@@ -68,7 +68,9 @@ export function declareWar(state: GameState, attacker: string, defender: string)
     .filter((ally) => ally !== attacker && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance') && !(warKey(attacker, ally) in next.wars))
     .sort();
   for (const ally of allies) {
-    next = { ...next, wars: { ...next.wars, [warKey(attacker, ally)]: { attacker, defender: ally, since: state.day, control: 0 } } };
+    const remaining = { ...next.treaties };
+    for (const type of ['trade', 'nonAggression', 'alliance'] as const) delete remaining[treatyKey(type, attacker, ally)];
+    next = { ...next, treaties: remaining, wars: { ...next.wars, [warKey(attacker, ally)]: { attacker, defender: ally, since: state.day, control: 0 } } };
     next = adjustRelation(next, attacker, ally, RELATION_ON_WAR);
     const text =
       ally === state.playerId

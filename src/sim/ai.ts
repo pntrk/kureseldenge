@@ -79,10 +79,11 @@ const WAR_MIN_STABILITY = 50;
 
 /** Askerlerin belli bir payını hedef cephelere ağırlıklarına göre dağıtır; diğer cepheleri boşaltır. */
 function redeploy(state: GameState, id: string, targets: string[], share: number, weight: (target: string) => number): GameState {
+  // Önce tüm cepheler boşaltılır; aksi hâlde büyümesi gereken cephe, küçülecek cephenin eski değeriyle kırpılır.
   let next = state;
   for (const key of Object.keys(state.deployments)) {
     const [from, to] = key.split('>');
-    if (from === id && !targets.includes(to)) next = setDeployment(next, id, to, 0);
+    if (from === id) next = setDeployment(next, id, to, 0);
   }
   const total = (next.countries[id]?.troops ?? 0) * share;
   const weights = targets.map((t) => Math.max(0, weight(t)));

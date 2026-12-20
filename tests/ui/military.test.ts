@@ -49,6 +49,33 @@ describe('askeri panel', () => {
     expect(calls).toEqual(['war:GRC']);
   });
 
+  it('onay adımında ilk düğme Vazgeç’tir (çift tıklama yanlışlıkla savaş ilan ettirmez)', () => {
+    const { g, panel, button } = setup();
+    panel.update(g, 'GRC');
+    button('Savaş ilan et')!.click();
+    expect(panel.el.querySelector('.actions button')!.textContent).toBe('Vazgeç');
+  });
+
+  it('kabul edilen barış sonucu savaş bittikten sonra da gösterilir (seçili ülkede ve kendi görünümünde)', () => {
+    for (const view of ['GRC', null] as const) {
+      const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
+      let current = declareWar(g, 'GRC', 'TUR');
+      const panel = createMilitaryPanel({
+        onRecruit: () => {},
+        onDeploy: () => {},
+        onDeclareWar: () => {},
+        onPeace: () => {
+          current = { ...current, wars: {} };
+          panel.update(current, view);
+          return { accepted: true, score: 5, threshold: 0, reasons: [{ label: 'Savaş süresi', amount: 5 }] };
+        },
+      });
+      panel.update(current, view);
+      [...panel.el.querySelectorAll('button')].find((b) => b.textContent === 'Barış öner')!.click();
+      expect(panel.el.textContent).toContain('Barış: Kabul edildi');
+    }
+  });
+
   it('komşu olmayana savaş düğmesi yok, nedeni yazılı', () => {
     const { g, panel, button } = setup();
     panel.update(g, 'JPN');

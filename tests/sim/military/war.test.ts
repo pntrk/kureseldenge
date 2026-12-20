@@ -40,6 +40,21 @@ describe('savaş ve barış', () => {
     expect(g.wars[warKey('A', 'C')].attacker).toBe('A');
   });
 
+  it('savaşa giren müttefikin saldıranla anlaşmaları düşer; savaştakiler arasında anlaşma teklif edilemez', () => {
+    let g = world();
+    g = adjustRelation(adjustRelation(adjustRelation(g, 'B', 'C', 50), 'A', 'C', 30), 'A', 'B', 0);
+    g = proposeTreaty(g, 'B', 'C', 'alliance').state;
+    g = proposeTreaty(proposeTreaty(g, 'A', 'C', 'trade').state, 'A', 'C', 'nonAggression').state;
+    g = declareWar(g, 'A', 'B');
+    expect(isAtWar(g, 'A', 'C')).toBe(true);
+    expect(hasTreaty(g, 'A', 'C', 'trade')).toBe(false);
+    expect(hasTreaty(g, 'A', 'C', 'nonAggression')).toBe(false);
+    const { state, result } = proposeTreaty(g, 'C', 'A', 'trade');
+    expect(result.accepted).toBe(false);
+    expect(result.reasons.map((r) => r.label)).toEqual(['Savaştasınız']);
+    expect(state).toBe(g);
+  });
+
   it('saldırmazlık paktını bozmak istikrar ve herkesle ilişki kaybettirir', () => {
     let g = adjustRelation(world(), 'A', 'B', 20);
     g = proposeTreaty(g, 'A', 'B', 'nonAggression').state;

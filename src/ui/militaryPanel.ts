@@ -52,24 +52,23 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     }
   };
 
+  function resultBox(target: string): HTMLElement | null {
+    if (result?.target !== target) return null;
+    const r = result.value;
+    return h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
+      h('strong', { text: `Barış: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${Math.round(r.score)} / gereken ${r.threshold})`}` }),
+      h('ul', {}, r.reasons.map((x) => h('li', { text: `${x.label} ${x.amount > 0 ? '+' : ''}${Math.round(x.amount)}` }))),
+    ]);
+  }
+
   function peaceBlock(target: string): HTMLElement[] {
-    const out: HTMLElement[] = [
-      button('Barış öner', () => {
-        result = { target, value: handlers.onPeace(target) };
-        resultVersion++;
-        rerender();
-      }),
-    ];
-    if (result?.target === target) {
-      const r = result.value;
-      out.push(
-        h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
-          h('strong', { text: `Barış: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${Math.round(r.score)} / gereken ${r.threshold})`}` }),
-          h('ul', {}, r.reasons.map((x) => h('li', { text: `${x.label} ${x.amount > 0 ? '+' : ''}${Math.round(x.amount)}` }))),
-        ]),
-      );
-    }
-    return out;
+    const box = resultBox(target);
+    const propose = button('Barış öner', () => {
+      result = { target, value: handlers.onPeace(target) };
+      resultVersion++;
+      rerender();
+    });
+    return box ? [propose, box] : [propose];
   }
 
   function renderPlayer(state: GameState, me: string): void {
@@ -109,6 +108,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
           )
         : h('p', { className: 'hint', text: 'Kara komşun yok.' }),
       h('h3', { text: 'Savaşlar' }),
+      // Savaşı bitiren (kabul edilen) barışın sonucu, savaş listeden çıktıktan sonra da gösterilir.
+      ...(result && !isAtWar(state, me, result.target) ? [h('p', { text: `${name(result.target)} ile:` }), resultBox(result.target)!] : []),
       wars.length > 0
         ? h(
             'ul',
@@ -132,6 +133,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
         return them && mine ? `Tahmini güç: ${formatInt(strength(them))} (senin: ${formatInt(strength(mine))})` : '';
       }, 'p'),
     ];
+    const settled = !isAtWar(state, me, target) ? resultBox(target) : null;
+    if (settled) parts.push(settled);
     if (isAtWar(state, me, target)) {
       parts.push(live((s) => (s.wars[warKey(me, target)] ? `Cephe: ${frontText(s.wars[warKey(me, target)], me)}` : ''), 'p'), ...peaceBlock(target));
     } else if (isNeighbor(state, me, target)) {
@@ -140,14 +143,15 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       }
       if (confirming) {
         parts.push(
+          // "Vazgeç" ilk sırada: savaş düğmesinin yerine gelir, çift tıklama yanlışlıkla savaş ilan ettirmez.
           h('div', { className: 'actions' }, [
+            button('Vazgeç', () => {
+              confirming = false;
+              rerender();
+            }),
             button('Emin misin? Evet, savaş ilan et', () => {
               confirming = false;
               handlers.onDeclareWar(target);
-              rerender();
-            }),
-            button('Vazgeç', () => {
-              confirming = false;
               rerender();
             }),
           ]),

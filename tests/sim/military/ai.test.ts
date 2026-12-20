@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { militaryAction } from '../../../src/sim/ai';
 import { adjustRelation, pairKey } from '../../../src/sim/diplomacy/relations';
 import { createGame, tick } from '../../../src/sim/game';
+import { setDeployment } from '../../../src/sim/military/forces';
 import { pendingTroops } from '../../../src/sim/military/recruit';
 import { declareWar, isAtWar, warKey } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
@@ -45,6 +46,15 @@ describe('yapay zekânın askeri kararları', () => {
     p = declareWar(p, 'A', 'P');
     p = { ...p, wars: { [warKey('A', 'P')]: { ...p.wars[warKey('A', 'P')], control: -60 } } };
     expect(isAtWar(militaryAction(p, 'A'), 'A', 'P')).toBe(true);
+  });
+
+  it('savaşta cepheler, eski konuşlandırmanın sırasından etkilenmeden dağıtılır', () => {
+    let g = createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: 100_000 }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'P', { A: ['B', 'C'], B: ['A'], C: ['A'], P: [] });
+    g = setDeployment(g, 'A', 'C', 80_000);
+    g = declareWar(declareWar(g, 'B', 'A'), 'C', 'A');
+    const n = militaryAction(g, 'A');
+    expect(n.deployments['A>B']).toBeCloseTo(40_000);
+    expect(n.deployments['A>C']).toBeCloseTo(40_000);
   });
 
   it('211 ülkeli 10 yıl: çoğu ülke ayakta, oyuncunun ordusuna dokunulmaz, yıl başına < 3 sn', () => {

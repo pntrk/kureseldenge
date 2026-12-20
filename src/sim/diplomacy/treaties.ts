@@ -1,6 +1,6 @@
 import { logForPlayer } from '../log';
 import type { GameState, Reason, TreatyType } from '../types';
-import { adjustRelation, getRelation, hasTreaty, isSanctioning, sanctionKey, treatyKey } from './relations';
+import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey, sanctionKey, treatyKey } from './relations';
 
 export interface ProposalResult {
   accepted: boolean;
@@ -28,6 +28,7 @@ const AID_RELATION_FACTOR = 1000; // ilişki artışı = 1000 × yardım / alıc
 function invalidReason(state: GameState, from: string, to: string, type: TreatyType): string | null {
   if (from === to) return 'Kendine teklif yapılamaz';
   if (!state.countries[from] || !state.countries[to]) return 'Bilinmeyen ülke';
+  if (pairKey(from, to) in state.wars) return 'Savaştasınız';
   if (hasTreaty(state, from, to, type)) return 'Bu anlaşma zaten var';
   return null;
 }
