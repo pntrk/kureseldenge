@@ -1,7 +1,7 @@
 import { stepEconomy } from './economy';
+import { appendLog } from './log';
 import type { Change, Country, GameState, LogEntry } from './types';
 
-const MAX_LOG = 200;
 const UNREST_THRESHOLD = 30;
 
 export function createGame(countries: Country[], playerId: string | null, neighbors: Record<string, string[]> = {}): GameState {
@@ -35,6 +35,5 @@ export function tick(state: GameState): GameState {
       events = playerEvents(day, country, next);
     }
   }
-  const log = events.length > 0 ? [...state.log, ...events].slice(-MAX_LOG) : state.log;
-  return { ...state, day, countries, lastChanges, log };
+  return appendLog({ ...state, day, countries, lastChanges }, events);
 }
