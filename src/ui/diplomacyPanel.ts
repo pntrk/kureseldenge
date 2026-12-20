@@ -2,7 +2,7 @@ import { getRelation, hasTreaty, isSanctioning, relationLabel, treatyKey } from 
 import { TREATY_NAMES, type ProposalResult } from '../sim/diplomacy/treaties';
 import type { GameState, TreatyType } from '../sim/types';
 import { h } from './dom';
-import { formatDate } from './format';
+import { formatDate, formatScore, roundParts } from './format';
 
 export interface DiplomacyHandlers {
   onPropose(target: string, type: TreatyType): ProposalResult;
@@ -30,6 +30,12 @@ function listOrNone(items: HTMLElement[]): HTMLElement {
   return items.length > 0 ? h('ul', {}, items) : h('p', { className: 'hint', text: 'Yok' });
 }
 
+/** Nedenleri, toplamları puanla tutarlı olacak şekilde yuvarlayarak listeler. */
+export function reasonItems(reasons: { label: string; amount: number }[]): HTMLElement[] {
+  const shown = roundParts(reasons.map((r) => r.amount));
+  return reasons.map((r, i) => h('li', { text: `${r.label} ${shown[i] > 0 ? '+' : ''}${formatScore(shown[i])}` }));
+}
+
 export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
   el: HTMLElement;
   update(state: GameState, selectedId: string | null): void;
@@ -51,7 +57,8 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
     const own = (k: string) => k.includes(player);
     const treaties = Object.entries(state.treaties).filter(([k]) => own(k)).map(([k, t]) => `${k}@${t.since}`);
     const sanctions = Object.keys(state.sanctions).filter(own);
-    return [selectedId, player, resultVersion, ...treaties.sort(), ...sanctions.sort()].join(';');
+    const canAid = (state.countries[player]?.treasury ?? 0) > 0;
+    return [selectedId, player, resultVersion, canAid, ...treaties.sort(), ...sanctions.sort()].join(';');
   }
 
   function renderPlayer(state: GameState, player: string): void {
@@ -70,6 +77,15 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       h('h3', { text: 'Yaptırımların' }),
       listOrNone(sanctions),
     );
+  }
+
+  function aidButton(state: GameState, player: string, target: string): HTMLButtonElement {
+    const b = button('Yardım gönder', () => handlers.onAid(target));
+    if ((state.countries[player]?.treasury ?? 0) <= 0) {
+      b.disabled = true;
+      b.title = 'Hazinen boş: yardım gönderilemez.';
+    }
+    return b;
   }
 
   function renderOther(state: GameState, player: string, target: string): void {
@@ -93,7 +109,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
         }),
       ),
       button(sanctioning ? 'Yaptırımı kaldır' : 'Yaptırım uygula', () => handlers.onSanction(target, !sanctioning)),
-      button('Yardım gönder', () => handlers.onAid(target)),
+      aidButton(state, player, target),
     ];
 
     const outcome: HTMLElement[] = [];
@@ -101,8 +117,8 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       const r = result.value;
       outcome.push(
         h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
-          h('strong', { text: `${capitalize(TREATY_NAMES[result.type])}: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${Math.round(r.score)} / gereken ${r.threshold})`}` }),
-          h('ul', {}, r.reasons.map((x) => h('li', { text: `${x.label} ${x.amount > 0 ? '+' : ''}${Math.round(x.amount)}` }))),
+          h('strong', { text: `${capitalize(TREATY_NAMES[result.type])}: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${formatScore(r.score)} / gereken ${r.threshold})`}` }),
+          h('ul', {}, reasonItems(r.reasons)),
         ]),
       );
     }
@@ -115,6 +131,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       h('h3', { text: 'Aranızdaki anlaşmalar' }),
       listOrNone(treatyItems),
       h('div', { className: 'actions' }, actions),
+      ...((state.countries[player]?.treasury ?? 0) <= 0 ? [h('p', { className: 'hint', text: 'Hazinen boş: yardım gönderilemez.' })] : []),
       ...outcome,
     );
   }

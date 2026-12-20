@@ -20,6 +20,11 @@ const STAT_LABELS: Record<StatKey, string> = {
 const MONEY_STATS = new Set<StatKey>(['gdp', 'treasury', 'debt']);
 const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);
 
+/** Ekranda sıfır olarak görünecek kadar küçük değerler gösterilmez. */
+function visible(stat: StatKey, n: number): boolean {
+  return Math.abs(n) >= (MONEY_STATS.has(stat) ? 0.5 : 0.005);
+}
+
 function isGood(stat: StatKey, delta: number): boolean {
   return BAD_WHEN_UP.has(stat) ? delta <= 0 : delta >= 0;
 }
@@ -74,8 +79,8 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
       for (const s of spending) setSlider(s.slider, country.spending[s.key]);
       const open = new Set([...reasons.querySelectorAll('details')].filter((d) => d.open).map((d) => d.dataset.stat));
       reasons.replaceChildren(
-        ...changes.map((ch) => {
-          const sorted = [...ch.reasons].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+        ...changes.filter((ch) => visible(ch.stat, ch.delta)).map((ch) => {
+          const sorted = ch.reasons.filter((r) => visible(ch.stat, r.amount)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
           const details = h('details', { className: isGood(ch.stat, ch.delta) ? 'pos' : 'neg', 'data-stat': ch.stat }, [
             h('summary', { text: `${STAT_LABELS[ch.stat]} ${signed(ch.stat, ch.delta)}` }),
             h('ul', {}, sorted.map((r) => h('li', { text: `${r.label} ${signed(ch.stat, r.amount)}` }))),

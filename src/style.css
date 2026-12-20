@@ -79,3 +79,8 @@ button.active { background: var(--accent); color: #1a1206; border-color: var(--a
 .military-panel .pos { color: var(--pos); }
 .military-panel .neg { color: var(--neg); }
 .game-over .dialog { text-align: center; }
+
+/* Cephe satırı: sayı sabit genişlikte, düğmeler kaymaz */
+.military-panel li.front { display: grid; grid-template-columns: 1fr 7.5rem auto auto; align-items: center; gap: 4px; }
+.military-panel li.front span:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }

@@ -19,14 +19,21 @@ export function pendingTroops(state: GameState, id: string): number {
   return state.recruitment.reduce((s, r) => (r.countryId === id ? s + r.count : s), 0);
 }
 
-export function orderTroops(state: GameState, id: string, count: number): GameState {
+/** Siparişin sınırlar (nüfus %1 / %5) ve hazineye göre gerçekte vereceği asker sayısı. */
+export function recruitableCount(state: GameState, id: string, count: number): number {
   const c = state.countries[id];
-  if (!c || !Number.isFinite(count) || count < 1) return state;
+  if (!c || !Number.isFinite(count) || count < 1) return 0;
   const cost = unitCost(c);
   const room = c.population * MAX_ARMY_SHARE - c.troops - pendingTroops(state, id);
   const affordable = cost > 0 ? c.treasury / cost : 0;
-  const actual = Math.floor(Math.min(count, c.population * MAX_ORDER_SHARE, room, affordable));
-  if (actual < 1) return state;
+  return Math.max(0, Math.floor(Math.min(count, c.population * MAX_ORDER_SHARE, room, affordable)));
+}
+
+export function orderTroops(state: GameState, id: string, count: number): GameState {
+  const c = state.countries[id];
+  const actual = recruitableCount(state, id, count);
+  if (!c || actual < 1) return state;
+  const cost = unitCost(c);
   return {
     ...state,
     countries: { ...state.countries, [id]: { ...c, treasury: c.treasury - actual * cost } },

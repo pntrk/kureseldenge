@@ -46,3 +46,27 @@ export function normalizeSearch(s: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 }
+
+const scoreFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+
+/** Puanı en fazla bir ondalıkla gösterir (5 → "5", 39,64 → "39,6"). */
+export function formatScore(n: number): string {
+  return scoreFormat.format(Math.round(n * 10) / 10 || 0);
+}
+
+/**
+ * Değerleri bir ondalığa yuvarlar; yuvarlanmış parçaların toplamı, toplamın yuvarlanmışına eşit olur
+ * (en büyük kalan yöntemi). Böylece ekrandaki nedenler ekrandaki puana tam uyar.
+ */
+export function roundParts(values: number[]): number[] {
+  const scaled = values.map((v) => v * 10);
+  const floors = scaled.map((v) => Math.floor(v + 1e-9));
+  let deficit = Math.round(scaled.reduce((a, b) => a + b, 0)) - floors.reduce((a, b) => a + b, 0);
+  const order = scaled.map((v, i) => ({ i, rem: v - floors[i] })).sort((a, b) => b.rem - a.rem || a.i - b.i);
+  for (const { i } of order) {
+    if (deficit <= 0) break;
+    floors[i] += 1;
+    deficit -= 1;
+  }
+  return floors.map((f) => f / 10 || 0);
+}

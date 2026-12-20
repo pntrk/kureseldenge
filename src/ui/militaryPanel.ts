@@ -1,11 +1,12 @@
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { hasTreaty } from '../sim/diplomacy/relations';
 import { deployedTotal, frontKey, isNeighbor, quality, reserve, strength } from '../sim/military/forces';
-import { recruitCost } from '../sim/military/recruit';
+import { recruitableCount, recruitCost } from '../sim/military/recruit';
+import { reasonItems } from './diplomacyPanel';
 import { isAtWar, PLAYER_GRACE_DAYS, warKey, warsOf } from '../sim/military/war';
 import type { GameState, War } from '../sim/types';
 import { h } from './dom';
-import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
+import { formatDate, formatDecimal, formatInt, formatMoney, formatScore } from './format';
 
 export interface MilitaryHandlers {
   onRecruit(count: number): void;
@@ -56,8 +57,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     if (result?.target !== target) return null;
     const r = result.value;
     return h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
-      h('strong', { text: `Barış: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${Math.round(r.score)} / gereken ${r.threshold})`}` }),
-      h('ul', {}, r.reasons.map((x) => h('li', { text: `${x.label} ${x.amount > 0 ? '+' : ''}${Math.round(x.amount)}` }))),
+      h('strong', { text: `Barış: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${formatScore(r.score)} / gereken ${r.threshold})`}` }),
+      h('ul', {}, reasonItems(r.reasons)),
     ]);
   }
 
@@ -89,7 +90,14 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
         'div',
         { className: 'recruit' },
         RECRUIT_OPTIONS.map((n) =>
-          h('div', {}, [button(`+${formatInt(n)}`, () => handlers.onRecruit(n)), live((s) => (s.countries[me] ? ` Maliyet: ${formatMoney(recruitCost(s.countries[me], n))}` : ''))]),
+          h('div', {}, [button(`+${formatInt(n)}`, () => handlers.onRecruit(n)), live((s) => {
+            const c = s.countries[me];
+            if (!c) return '';
+            const count = recruitableCount(s, me, n);
+            if (count === 0) return ' Şu an toplanamaz (nüfus sınırı ya da hazine)';
+            const cost = ` Maliyet: ${formatMoney(recruitCost(c, count))}`;
+            return count < n ? `${cost} (en fazla ${formatInt(count)} asker)` : cost;
+          })]),
         ),
       ),
       orders.length > 0 ? h('ul', {}, orders.map((o) => h('li', { text: `${formatInt(o.count)} asker — varış: ${formatDate(o.arrives)}` }))) : h('p', { className: 'hint', text: 'Bekleyen sipariş yok' }),
@@ -100,8 +108,9 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
             {},
             neighbors.map((n) => {
               const step = () => Math.round((last?.state.countries[me]?.troops ?? 0) * DEPLOY_STEP);
-              return h('li', {}, [
-                live((s) => `${name(n)}: ${formatInt(s.deployments[frontKey(me, n)] ?? 0)} asker `),
+              return h('li', { className: 'front' }, [
+                h('span', { text: `${name(n)}: ` }),
+                live((s) => `${formatInt(s.deployments[frontKey(me, n)] ?? 0)} asker`),
                 button('+', () => handlers.onDeploy(n, step())),
                 button('−', () => handlers.onDeploy(n, -step())),
               ]);

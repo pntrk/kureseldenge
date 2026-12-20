@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../../../src/sim/game';
-import { orderTroops, pendingTroops, processRecruitment, recruitCost } from '../../../src/sim/military/recruit';
+import { orderTroops, pendingTroops, processRecruitment, recruitableCount, recruitCost } from '../../../src/sim/military/recruit';
 import { makeCountry } from '../../helpers';
 
 const g = () => createGame([makeCountry({ id: 'A', population: 1e7, gdp: 1e11, treasury: 1e10, troops: 100_000 })], 'A');
@@ -26,6 +26,12 @@ describe('asker toplama', () => {
     expect(pendingTroops(orderTroops(g(), 'A', 1e6), 'A')).toBe(100_000);
     const full = createGame([makeCountry({ id: 'A', population: 1e7, gdp: 1e11, treasury: 1e10, troops: 480_000 })], 'A');
     expect(pendingTroops(orderTroops(full, 'A', 50_000), 'A')).toBe(20_000);
+  });
+
+  it('recruitableCount, siparişin gerçekte vereceği sayıyı söyler', () => {
+    expect(recruitableCount(g(), 'A', 1e6)).toBe(100_000);
+    expect(recruitableCount(g(), 'A', 50_000)).toBe(50_000);
+    expect(recruitableCount(g(), 'XXX', 10)).toBe(0);
   });
 
   it('hazine yetmezse karşılanabilen kadar; geçersiz miktar durumu değiştirmez', () => {

@@ -5,6 +5,7 @@ import { imposeSanction, proposeTreaty } from '../../src/sim/diplomacy/treaties'
 import { createGame } from '../../src/sim/game';
 import { createDiplomacyPanel } from '../../src/ui/diplomacyPanel';
 import { createTabs } from '../../src/ui/tabs';
+import { roundParts } from '../../src/ui/format';
 import { makeCountry } from '../helpers';
 
 const setup = () => {
@@ -41,6 +42,14 @@ describe('diplomasi paneli', () => {
     panel.update(later, 'GRC');
     expect(button('İttifak öner')).toBe(before);
     expect(panel.el.textContent).toContain('İlişki: 7 (Nötr)');
+  });
+
+  it('hazine boşken yardım düğmesi kapalı ve nedeni yazılı', () => {
+    const { g, panel, button } = setup();
+    const empty = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, treasury: 0 } } };
+    panel.update(empty, 'GRC');
+    expect(button('Yardım gönder')!.disabled).toBe(true);
+    expect(panel.el.textContent).toContain('Hazinen boş');
   });
 
   it('ret sonucu puan, eşik ve nedenlerle gösterilir; seçim değişince temizlenir', () => {
@@ -82,6 +91,13 @@ describe('diplomasi paneli', () => {
 });
 
 describe('sekmeler ve renkler', () => {
+  it('yuvarlanmış nedenlerin toplamı yuvarlanmış puana eşittir', () => {
+    expect(roundParts([10.26, 10.26, 10.26])).toEqual([10.3, 10.3, 10.2]);
+    expect(roundParts([-12.5, 0.04, 30])).toEqual([-12.5, 0, 30]);
+    const sum = roundParts([3.33, 3.33, 3.33]).reduce((a, b) => a + b, 0);
+    expect(Math.round(sum * 10) / 10).toBe(10);
+  });
+
   it('sekmeler tek paneli gösterir', () => {
     const a = document.createElement('div');
     const b = document.createElement('div');

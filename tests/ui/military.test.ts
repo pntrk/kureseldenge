@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ownerOf } from '../../src/map/renderer';
 import { createGame } from '../../src/sim/game';
 import { declareWar, warKey } from '../../src/sim/military/war';
-import { createGameOver } from '../../src/ui/gameOver';
+import { createGameOver, showGameOver } from '../../src/ui/gameOver';
 import { createMilitaryPanel } from '../../src/ui/militaryPanel';
 import { makeCountry } from '../helpers';
 
@@ -45,6 +45,13 @@ describe('askeri panel', () => {
     expect(panel.el.textContent).toContain('1 Ocak 2026');
     panel.update({ ...g, day: 365 }, null);
     expect(panel.el.textContent).not.toContain('Barış koruması');
+  });
+
+  it('asker toplama düğmesi sınıra takılan siparişin gerçek maliyetini gösterir', () => {
+    const { panel } = setup();
+    const tiny = createGame([makeCountry({ id: 'TUR', name: 'Türkiye', population: 2e6, gdp: 2e10, troops: 10_000 })], 'TUR', { TUR: [] });
+    panel.update(tiny, null);
+    expect(panel.el.textContent).toContain('en fazla 20.000 asker');
   });
 
   it('savaş ilanı iki adımlı onay ister', () => {
@@ -119,6 +126,15 @@ describe('askeri panel', () => {
 });
 
 describe('harita sahibi ve oyun sonu', () => {
+  it('oyun sonu arka planı kilitler', () => {
+    const root = document.createElement('div');
+    const game = document.createElement('div');
+    root.append(game);
+    showGameOver(root, game, 'Ülken X tarafından ilhak edildi', () => {});
+    expect(game.hasAttribute('inert')).toBe(true);
+    expect(root.textContent).toContain('ilhak edildi');
+  });
+
   it('ownerOf ve oyun sonu ekranı', () => {
     const g = createGame([makeCountry({ id: 'A' })], 'A');
     expect(ownerOf({ ...g, annexed: { B: 'A' } }, 'B')).toBe('A');

@@ -6,8 +6,20 @@ export function createStartScreen(countries: Country[], onPick: (id: string) => 
   const input = h('input', { type: 'search', placeholder: 'Ülke ara…', 'aria-label': 'Ülke ara' });
   const items = countries.map((c) => {
     const li = h('li', {}, [h('strong', { text: c.name }), h('span', { text: `${formatInt(c.population)} kişi · ${formatMoney(c.gdp)}` })]);
+    li.tabIndex = 0; // klavyeyle gezilebilir
     li.addEventListener('click', () => onPick(c.id));
+    li.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onPick(c.id);
+      }
+    });
     return { li, key: normalizeSearch(c.name) };
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const first = items.find((i) => !i.li.hidden);
+    if (first) onPick(countries[items.indexOf(first)].id);
   });
   input.addEventListener('input', () => {
     const q = normalizeSearch(input.value.trim());

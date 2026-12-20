@@ -22,6 +22,19 @@ describe('arayüz bileşenleri', () => {
     expect(picked).toEqual(['TUR']);
   });
 
+  it('başlangıç ekranı klavyeyle kullanılabilir', () => {
+    const picked: string[] = [];
+    const el = createStartScreen([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'CHL', name: 'Şili' })], (id) => picked.push(id));
+    const input = el.querySelector('input')!;
+    input.value = 'şili';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const item = [...el.querySelectorAll('li')].find((li) => li.textContent?.includes('Türkiye'))!;
+    expect(item.tabIndex).toBe(0);
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(picked).toEqual(['CHL', 'TUR']);
+  });
+
   it('HUD tarih gösterir ve hız düğmesi çalışır', () => {
     const speeds: number[] = [];
     const hud = createHud({ onSpeed: (s) => speeds.push(s), onSources: () => {}, onMapMode: () => {} });
@@ -78,6 +91,17 @@ describe('arayüz bileşenleri', () => {
     expect(cls('unemployment')).toBe('neg');
     expect(cls('debt')).toBe('pos');
     expect(cls('stability')).toBe('pos');
+  });
+
+  it('ekranda sıfır görünecek değişim ve nedenler gizlenir', () => {
+    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
+    p.update(makeCountry(), [
+      { stat: 'stability', delta: 0.001, reasons: [{ label: 'Denge eğilimi', amount: 0.001 }] },
+      { stat: 'unemployment', delta: 0.2, reasons: [{ label: 'Vergi yükü', amount: 0.2 }, { label: 'Doğal eğilim', amount: 0.0004 }] },
+    ]);
+    expect(p.el.querySelector('details[data-stat="stability"]')).toBeNull();
+    expect(p.el.textContent).toContain('Vergi yükü');
+    expect(p.el.textContent).not.toContain('Doğal eğilim');
   });
 
   it('ülke paneli boşken yönlendirme gösterir', () => {

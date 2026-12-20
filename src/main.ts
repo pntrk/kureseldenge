@@ -14,7 +14,7 @@ import { createCountryPanel } from './ui/countryPanel';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
 import { createEconomyPanel } from './ui/economyPanel';
-import { createGameOver } from './ui/gameOver';
+import { showGameOver } from './ui/gameOver';
 import { createHud } from './ui/hud';
 import { createLogPanel } from './ui/logPanel';
 import { createMilitaryPanel } from './ui/militaryPanel';
@@ -65,7 +65,7 @@ function startGame(data: GameData, playerId: string): void {
     },
     onCancel: (target, type) => act((s) => cancelTreaty(s, playerId, target, type)),
     onSanction: (target, on) => act((s) => (on ? imposeSanction(s, playerId, target) : liftSanction(s, playerId, target))),
-    onAid: (target) => act((s) => sendAid(s, playerId, target, s.countries[playerId].gdp / 1000)),
+    onAid: (target) => act((s) => (s.countries[playerId] ? sendAid(s, playerId, target, s.countries[playerId].gdp / 1000) : s)),
   });
   const military = createMilitaryPanel({
     onRecruit: (count) => act((s) => orderTroops(s, playerId, count)),
@@ -92,21 +92,20 @@ function startGame(data: GameData, playerId: string): void {
   const log = createLogPanel();
   const canvas = h('canvas', { className: 'map' });
 
-  app.replaceChildren(
-    h('div', { className: 'game' }, [
-      hud.el,
-      h('main', { className: 'map-area' }, [canvas]),
-      h('aside', { className: 'side' }, [
-        countryPanel.el,
-        createTabs([
-          { id: 'economy', label: 'Ekonomi', el: economy.el },
-          { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
-          { id: 'military', label: 'Askeri', el: military.el },
-        ]).el,
-      ]),
-      h('footer', { className: 'log' }, [log.el]),
+  const gameEl = h('div', { className: 'game' }, [
+    hud.el,
+    h('main', { className: 'map-area' }, [canvas]),
+    h('aside', { className: 'side' }, [
+      countryPanel.el,
+      createTabs([
+        { id: 'economy', label: 'Ekonomi', el: economy.el },
+        { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
+        { id: 'military', label: 'Askeri', el: military.el },
+      ]).el,
     ]),
-  );
+    h('footer', { className: 'log' }, [log.el]),
+  ]);
+  app.replaceChildren(gameEl);
 
   const mapView = createMapView(canvas, joinFeatures(data.topology, data.numericToId), {
     onSelect: (id) => {
@@ -129,13 +128,14 @@ function startGame(data: GameData, playerId: string): void {
     if (!me && !gameOver) {
       gameOver = true;
       loop.setSpeed(0);
+      hud.update(state, loop.speed); // duraklatma HUD'da da görünsün
       const text = [...state.log].reverse().find((e) => e.text.startsWith('Ülken'))?.text ?? 'Ülken artık haritada yok.';
-      app.append(createGameOver(text, () => location.reload()));
+      showGameOver(app, gameEl, text, () => location.reload());
     }
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.code !== 'Space' || isTextEntry(event.target)) return;
+    if (gameOver || event.code !== 'Space' || isTextEntry(event.target)) return;
     event.preventDefault();
     // Odaktaki düğme/kaydırıcı boşluğu kendisi de işlemesin (ör. "2x" düğmesine yeniden basılması).
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
