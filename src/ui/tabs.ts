@@ -1,0 +1,31 @@
+import { h } from './dom';
+
+export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[]): {
+  el: HTMLElement;
+  select(id: string): void;
+  readonly current: string;
+} {
+  let current = tabs[0]?.id ?? '';
+  const buttons = tabs.map((t) => {
+    const b = h('button', { text: t.label, className: 'tab' });
+    b.addEventListener('click', () => select(t.id));
+    return { b, id: t.id };
+  });
+  const el = h('div', { className: 'tabs' }, [h('nav', { className: 'tab-bar' }, buttons.map((x) => x.b)), ...tabs.map((t) => t.el)]);
+
+  function select(id: string): void {
+    if (!tabs.some((t) => t.id === id)) return;
+    current = id;
+    for (const t of tabs) t.el.hidden = t.id !== id;
+    for (const x of buttons) x.b.classList.toggle('active', x.id === id);
+  }
+  select(current);
+
+  return {
+    el,
+    select,
+    get current() {
+      return current;
+    },
+  };
+}

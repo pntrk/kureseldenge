@@ -1,6 +1,7 @@
 import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
+import { getRelation } from '../sim/diplomacy/relations';
 import type { GameState } from '../sim/types';
 import { invertClick, pickCountry, type MapCountry } from './geo';
 
@@ -16,18 +17,30 @@ const COLORS = {
 
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 
+export type MapMode = 'political' | 'relations';
+
+const RELATION_COLORS = { hostile: [0xc4, 0x48, 0x3a], neutral: [0x3d, 0x51, 0x66], friendly: [0x4f, 0x9e, 0x6b] } as const;
+
+/** −100 kırmızı → 0 nötr → +100 yeşil, doğrusal karışım. */
+export function relationColor(value: number): string {
+  const t = Math.max(-1, Math.min(1, value / 100));
+  const to = t < 0 ? RELATION_COLORS.hostile : RELATION_COLORS.friendly;
+  const k = Math.abs(t);
+  return `#${RELATION_COLORS.neutral.map((c, i) => Math.round(c + (to[i] - c) * k).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function createMapView(
   canvas: HTMLCanvasElement,
   map: MapCountry[],
   opts: { onSelect(id: string): void },
-): { render(state: GameState, selectedId: string | null): void } {
+): { render(state: GameState, selectedId: string | null, mode?: MapMode): void } {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D desteklenmiyor');
   const projection = geoNaturalEarth1();
   let transform: ZoomTransform = zoomIdentity;
   let paths: Path2D[] = [];
   let sphere = new Path2D();
-  let current: { state: GameState; selectedId: string | null } | null = null;
+  let current: { state: GameState; selectedId: string | null; mode: MapMode } | null = null;
 
   const zoomBehavior = zoom<HTMLCanvasElement, unknown>()
     .scaleExtent([1, 12])
@@ -54,7 +67,8 @@ export function createMapView(
 
   function draw(): void {
     if (!current || !ctx) return;
-    const { state, selectedId } = current;
+    const { state, selectedId, mode } = current;
+    const player = state.playerId;
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = COLORS.background;
@@ -67,7 +81,14 @@ export function createMapView(
     ctx.lineWidth = 0.5 / transform.k;
     ctx.strokeStyle = COLORS.border;
     map.forEach((m, i) => {
-      ctx.fillStyle = m.countryId === null ? COLORS.unplayable : m.countryId === state.playerId ? COLORS.player : COLORS.country;
+      ctx.fillStyle =
+        m.countryId === null
+          ? COLORS.unplayable
+          : m.countryId === player
+            ? COLORS.player
+            : mode === 'relations' && player
+              ? relationColor(getRelation(state, player, m.countryId))
+              : COLORS.country;
       ctx.fill(paths[i]);
       ctx.stroke(paths[i]);
     });
@@ -91,8 +112,8 @@ export function createMapView(
   new ResizeObserver(resize).observe(canvas);
 
   return {
-    render(state, selectedId) {
-      current = { state, selectedId };
+    render(state, selectedId, mode = 'political') {
+      current = { state, selectedId, mode };
       if (paths.length === 0) resize();
       else draw();
     },
