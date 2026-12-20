@@ -2,6 +2,7 @@ import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
 import { getRelation } from '../sim/diplomacy/relations';
+import { isAtWar } from '../sim/military/war';
 import type { GameState } from '../sim/types';
 import { invertClick, pickCountry, type MapCountry } from './geo';
 
@@ -13,11 +14,17 @@ const COLORS = {
   player: '#e3a63b',
   border: '#0b1622',
   selected: '#f4f1ea',
+  war: '#e05a4a',
 };
 
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 
 export type MapMode = 'political' | 'relations';
+
+/** İlhak edilmiş bir bölgenin bugünkü sahibi (yoksa kendisi). */
+export function ownerOf(state: GameState, id: string): string {
+  return state.annexed[id] ?? id;
+}
 
 const RELATION_COLORS = { hostile: [0xc4, 0x48, 0x3a], neutral: [0x3d, 0x51, 0x66], friendly: [0x4f, 0x9e, 0x6b] } as const;
 
@@ -81,23 +88,32 @@ export function createMapView(
     ctx.lineWidth = 0.5 / transform.k;
     ctx.strokeStyle = COLORS.border;
     map.forEach((m, i) => {
+      const owner = m.countryId === null ? null : ownerOf(state, m.countryId);
       ctx.fillStyle =
-        m.countryId === null
+        owner === null || !state.countries[owner]
           ? COLORS.unplayable
-          : m.countryId === player
+          : owner === player
             ? COLORS.player
             : mode === 'relations' && player
-              ? relationColor(getRelation(state, player, m.countryId))
+              ? relationColor(getRelation(state, player, owner))
               : COLORS.country;
       ctx.fill(paths[i]);
       ctx.stroke(paths[i]);
     });
 
+    if (player && Object.keys(state.wars).length > 0) {
+      ctx.lineWidth = 1.5 / transform.k;
+      ctx.strokeStyle = COLORS.war;
+      map.forEach((m, i) => {
+        if (m.countryId !== null && isAtWar(state, player, ownerOf(state, m.countryId))) ctx.stroke(paths[i]);
+      });
+    }
+
     if (selectedId) {
       ctx.lineWidth = 2 / transform.k;
       ctx.strokeStyle = COLORS.selected;
       map.forEach((m, i) => {
-        if (m.countryId === selectedId) ctx.stroke(paths[i]);
+        if (m.countryId !== null && ownerOf(state, m.countryId) === selectedId) ctx.stroke(paths[i]);
       });
     }
   }

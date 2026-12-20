@@ -1,0 +1,7 @@
+import { h } from './dom';
+
+export function createGameOver(text: string, onRestart: () => void): HTMLElement {
+  const restart = h('button', { text: 'Yeni oyun' });
+  restart.addEventListener('click', onRestart);
+  return h('div', { className: 'overlay game-over' }, [h('div', { className: 'dialog' }, [h('h2', { text: 'Oyun bitti' }), h('p', { text }), restart])]);
+}
