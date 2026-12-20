@@ -25,6 +25,10 @@ describe('ilişkiler', () => {
     expect(createGame([makeCountry({ id: 'A' })], 'A', { A: [] }).neighbors).toEqual({ A: [] });
   });
 
+  it('başlangıç sahiplikleri (bağımlı topraklar) createGame ile verilir', () => {
+    expect(createGame([makeCountry({ id: 'USA' })], 'USA', {}, {}, { VIR: 'USA' }).annexed).toEqual({ VIR: 'USA' });
+  });
+
   it('adjustRelation iki yönde aynı değeri verir ve ±100 ile kırpılır', () => {
     const g = two();
     const n = adjustRelation(g, 'B', 'A', 250);

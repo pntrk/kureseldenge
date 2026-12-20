@@ -27,7 +27,7 @@ type GameData = Awaited<ReturnType<typeof loadGameData>>;
 const app = document.getElementById('app')!;
 
 function startGame(data: GameData, playerId: string): void {
-  let state = createGame(data.countries, playerId, data.neighbors, data.history);
+  let state = createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies);
   let mapMode: MapMode = 'political';
   let selectedId: string | null = playerId;
   let resumeSpeed: Speed = 1;

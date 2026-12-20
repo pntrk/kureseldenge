@@ -2,6 +2,7 @@ import { geoContains, type GeoProjection } from 'd3-geo';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
+import { featureKey } from '../data/normalize';
 
 export interface MapCountry {
   feature: Feature<Geometry>;
@@ -12,7 +13,7 @@ export function joinFeatures(topology: Topology, numericToId: Record<string, str
   const collection = feature(topology, topology.objects.countries as GeometryCollection) as FeatureCollection<Geometry>;
   return collection.features.map((f) => ({
     feature: f,
-    countryId: f.id !== undefined ? (numericToId[String(f.id)] ?? null) : null,
+    countryId: numericToId[featureKey(f.id, (f.properties as { name?: string } | null)?.name)] ?? null,
   }));
 }
 

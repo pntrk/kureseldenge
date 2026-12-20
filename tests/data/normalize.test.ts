@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { toCountry } from '../../src/data/normalize';
+import { DEPENDENCIES, featureKey, toCountry } from '../../src/data/normalize';
 
 describe('toCountry', () => {
+  it('harita anahtarı: kimlik varsa kimlik, yoksa ad', () => {
+    expect(featureKey('792', 'Turkey')).toBe('792');
+    expect(featureKey(undefined, 'Kosovo')).toBe('name:Kosovo');
+  });
+
+  it('bağımlı topraklar bağlı oldukları ülkeye işaret eder', () => {
+    expect(DEPENDENCIES.VIR).toBe('USA');
+    expect(DEPENDENCIES.GRL).toBe('DNK');
+    expect(DEPENDENCIES.HKG).toBe('CHN');
+    expect(DEPENDENCIES.ABW).toBe('NLD');
+    expect(DEPENDENCIES.TUR).toBeUndefined();
+  });
+
   it('nüfus veya GSYİH yoksa null', () => {
     expect(toCountry('XXX', 'X', { gdp: 1e9 })).toBeNull();
     expect(toCountry('XXX', 'X', { population: 1e6 })).toBeNull();

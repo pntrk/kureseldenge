@@ -11,8 +11,26 @@ export interface WbValues {
 
 export interface CountryFile {
   countries: Country[];
-  numericToId: Record<string, string>; // '792' → 'TUR'
+  numericToId: Record<string, string>; // harita anahtarı → ISO3 ('792' → 'TUR', 'name:Kosovo' → 'XKX')
+  dependencies: Record<string, string>; // bağımlı toprak → bağlı olduğu ülke (haritada ve sınırlarda o ülkeye ait)
 }
+
+/** Harita özelliğinin anahtarı: sayısal kimlik varsa o, yoksa ad (ör. kimliksiz Kosova). */
+export function featureKey(id: string | number | undefined, name: string | undefined): string {
+  return id !== undefined ? String(id) : `name:${name ?? ''}`;
+}
+
+/** Ayrı oynanabilir ülke olmayan bağımlı topraklar ve bağlı oldukları ülke. */
+export const DEPENDENCIES: Record<string, string> = {
+  ASM: 'USA', GUM: 'USA', MNP: 'USA', PRI: 'USA', VIR: 'USA', UMI: 'USA',
+  AIA: 'GBR', BMU: 'GBR', CYM: 'GBR', FLK: 'GBR', GGY: 'GBR', GIB: 'GBR', IMN: 'GBR', IOT: 'GBR', JEY: 'GBR', MSR: 'GBR', PCN: 'GBR', SGS: 'GBR', SHN: 'GBR', TCA: 'GBR', VGB: 'GBR',
+  ABW: 'NLD', CUW: 'NLD', SXM: 'NLD',
+  FRO: 'DNK', GRL: 'DNK',
+  ATF: 'FRA', BLM: 'FRA', MAF: 'FRA', NCL: 'FRA', PYF: 'FRA', SPM: 'FRA', WLF: 'FRA',
+  HKG: 'CHN', MAC: 'CHN',
+  HMD: 'AUS', NFK: 'AUS',
+  ALA: 'FIN',
+};
 
 const DEFAULTS = {
   unemployment: 6,

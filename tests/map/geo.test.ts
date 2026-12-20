@@ -42,6 +42,11 @@ describe('harita coğrafyası', () => {
     expect(Math.abs(ll[1])).toBeLessThan(1);
   });
 
+  it('kimliksiz Kosova adıyla eşleşir', () => {
+    const m = joinFeatures(world50m as unknown as Topology, { 'name:Kosovo': 'XKX' });
+    expect(m.find((x) => (x.feature.properties as { name?: string } | null)?.name === 'Kosovo')?.countryId).toBe('XKX');
+  });
+
   it('noktayı içeren ülkeyi bulur, boşlukta ve id yoksa null', () => {
     const map = [square('AAA', 0), square(null, 20)];
     expect(pickCountry(map, [5, 5])).toBe('AAA');
