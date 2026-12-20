@@ -1,7 +1,10 @@
 import { setSpending, setTaxRate } from './actions';
 import { getRelation, hasTreaty, isSanctioning } from './diplomacy/relations';
 import { evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
-import type { GameState, TreatyType } from './types';
+import { setDeployment, strength } from './military/forces';
+import { orderTroops, recruitCost } from './military/recruit';
+import { declareWar, isAtWar, proposePeace, warsOf } from './military/war';
+import type { GameState, TreatyType, War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
@@ -62,9 +65,89 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
   return forgiven ? liftSanction(state, id, forgiven) : state;
 }
 
-/** Bir yapay zekâ ülkesinin tek karar turu: en fazla bir ekonomi ve bir diplomasi eylemi. */
+const AT_WAR_DEPLOY_SHARE = 0.8;
+const PEACE_DEPLOY_SHARE = 0.3;
+const RIVAL_THRESHOLD = -30;
+const WAR_HATE_THRESHOLD = -70;
+const LOSING_ADVANTAGE = -20;
+const LONG_WAR_DAYS = 365;
+const RECRUIT_SHARE = 0.005;
+const RECRUIT_TRIGGER = 0.8;
+const WAR_STRENGTH_RATIO = 2;
+const WAR_MIN_STABILITY = 50;
+
+/** Askerlerin belli bir payını hedef cephelere ağırlıklarına göre dağıtır; diğer cepheleri boşaltır. */
+function redeploy(state: GameState, id: string, targets: string[], share: number, weight: (target: string) => number): GameState {
+  let next = state;
+  for (const key of Object.keys(state.deployments)) {
+    const [from, to] = key.split('>');
+    if (from === id && !targets.includes(to)) next = setDeployment(next, id, to, 0);
+  }
+  const total = (next.countries[id]?.troops ?? 0) * share;
+  const weights = targets.map((t) => Math.max(0, weight(t)));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  targets.forEach((t, i) => {
+    next = setDeployment(next, id, t, total * (sum > 0 ? weights[i] / sum : 1 / targets.length));
+  });
+  return next;
+}
+
+/** Saldırana komşu olan, hedefin müttefiklerinin toplam gücü. */
+function nearbyAlliesStrength(state: GameState, attacker: string, target: string): number {
+  const near = state.neighbors[attacker] ?? [];
+  return Object.values(state.treaties)
+    .filter((t) => t.type === 'alliance' && (t.a === target || t.b === target))
+    .map((t) => (t.a === target ? t.b : t.a))
+    .filter((ally) => ally !== attacker && near.includes(ally) && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance'))
+    .reduce((s, ally) => s + strength(state.countries[ally]), 0);
+}
+
+/** Askeri karar: konuşlandırma ayarı ve en fazla bir eylem (barış, asker toplama ya da savaş ilanı). */
+export function militaryAction(state: GameState, id: string): GameState {
+  if (!state.countries[id] || id === state.playerId) return state;
+  const neighbors = (state.neighbors[id] ?? []).filter((n) => state.countries[n]);
+  const enemyOf = (w: War) => (w.attacker === id ? w.defender : w.attacker);
+  const wars = warsOf(state, id);
+  let next = state;
+
+  if (wars.length > 0) {
+    const fronts = wars.map(enemyOf).filter((e) => neighbors.includes(e));
+    next = redeploy(next, id, fronts, AT_WAR_DEPLOY_SHARE, (e) => strength(next.countries[e]));
+    for (const w of wars) {
+      const enemy = enemyOf(w);
+      if (enemy === state.playerId) continue; // oyuncuya barış teklif edilmez
+      const advantage = w.attacker === id ? w.control : -w.control;
+      if (advantage <= LOSING_ADVANTAGE || state.day - w.since > LONG_WAR_DAYS) return proposePeace(next, id, enemy).state;
+    }
+  } else {
+    const rivals = neighbors.filter((n) => getRelation(next, id, n) < RIVAL_THRESHOLD);
+    next = redeploy(next, id, rivals, PEACE_DEPLOY_SHARE, () => 1);
+  }
+
+  const me = next.countries[id];
+  const threats = neighbors.filter((n) => isAtWar(next, id, n) || getRelation(next, id, n) < RIVAL_THRESHOLD);
+  const maxThreat = Math.max(0, ...threats.map((n) => strength(next.countries[n])));
+  if (threats.length > 0 && strength(me) < RECRUIT_TRIGGER * maxThreat) {
+    const count = me.population * RECRUIT_SHARE;
+    if (me.treasury > 2 * recruitCost(me, count)) return orderTroops(next, id, count);
+  }
+
+  if (wars.length === 0 && me.stability > WAR_MIN_STABILITY) {
+    const targets = neighbors
+      .filter((n) => getRelation(next, id, n) < WAR_HATE_THRESHOLD && !hasTreaty(next, id, n, 'nonAggression'))
+      .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
+    for (const n of targets) {
+      const defence = strength(next.countries[n]) + nearbyAlliesStrength(next, id, n);
+      if (strength(me) >= WAR_STRENGTH_RATIO * defence) return declareWar(next, id, n);
+    }
+  }
+  return next;
+}
+
+/** Bir yapay zekâ ülkesinin tek karar turu: en fazla bir ekonomi, bir diplomasi ve bir askeri eylem. */
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const afterEconomy = economyAction(state, countryId);
-  return diplomacyAction(afterEconomy, countryId, topByGdp ?? topCountriesByGdp(afterEconomy));
+  const afterDiplomacy = diplomacyAction(afterEconomy, countryId, topByGdp ?? topCountriesByGdp(afterEconomy));
+  return militaryAction(afterDiplomacy, countryId);
 }

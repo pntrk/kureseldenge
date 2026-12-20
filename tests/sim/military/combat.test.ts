@@ -32,6 +32,14 @@ describe('çatışma ve ilhak', () => {
     expect(resolveCombat(front(100_000, 100_000)).wars[warKey('A', 'B')].control).toBeLessThan(0);
   });
 
+  it('küçük ülke, devin tek zayıf cephesini yense de onu ilhak edemez', () => {
+    let g = createGame([makeCountry({ id: 'A', troops: 1_000_000 }), makeCountry({ id: 'B', troops: 30_000, gdp: 4e10 })], null, { A: ['B'], B: ['A'] });
+    g = setDeployment(setDeployment(declareWar(g, 'A', 'B'), 'A', 'B', 10_000), 'B', 'A', 30_000);
+    for (let i = 0; i < 3650; i++) g = resolveCombat(g);
+    expect(g.countries.A).toBeDefined();
+    expect(g.wars[warKey('A', 'B')].control).toBeGreaterThan(-50);
+  });
+
   it('komşu olmayan savaşta çatışma olmaz', () => {
     let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'D' })], 'A', { A: ['B'], B: ['A'], D: [] });
     g = { ...g, wars: { [warKey('A', 'D')]: { attacker: 'A', defender: 'D', since: 0, control: 0 } } };

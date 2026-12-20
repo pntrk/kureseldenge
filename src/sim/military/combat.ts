@@ -1,6 +1,6 @@
 import { appendLog } from '../log';
 import { clamp, type GameState, type War } from '../types';
-import { deployedTotal, frontKey, isNeighbor, quality, reserve } from './forces';
+import { deployedTotal, frontKey, isNeighbor, quality, reserve, strength } from './forces';
 import { warsOf } from './war';
 
 const DEFENDER_BONUS = 1.2;
@@ -36,6 +36,10 @@ function fight(state: GameState, key: string, war: War): GameState {
   if (sA + sD <= 0) return state;
 
   const r = sA / (sA + sD);
+  // İlerleme, kazanan cephenin gücünün kaybedenin TÜM ordusuna oranıyla sınırlıdır:
+  // bir ülkeyi ilhak etmek, onun bütün ordusuyla boy ölçüşecek bir kuvvet ister (tek zayıf cephe yetmez).
+  const [winnerFront, loser] = r >= 0.5 ? [sA, def] : [sD, att];
+  const reach = clamp(winnerFront / Math.max(strength(loser), 1), 0, 1) ** 2; // yarı güçle dörtte bir hız
   const lossA = CASUALTY_RATE * aFront * (1 - r);
   const lossD = CASUALTY_RATE * (dFront + dReserve) * r;
   const fromFront = Math.min(dFront, lossD);
@@ -50,7 +54,7 @@ function fight(state: GameState, key: string, war: War): GameState {
       [war.attacker]: { ...att, troops: Math.max(0, att.troops - lossA) },
       [war.defender]: { ...def, troops: Math.max(0, def.troops - lossD) },
     },
-    wars: { ...state.wars, [key]: { ...war, control: clamp(war.control + CONTROL_RATE * (r - 0.5), -100, 100) } },
+    wars: { ...state.wars, [key]: { ...war, control: clamp(war.control + CONTROL_RATE * (r - 0.5) * reach, -100, 100) } },
   };
   next = fitDeployments(fitDeployments(next, war.attacker), war.defender);
   const control = next.wars[key].control;
