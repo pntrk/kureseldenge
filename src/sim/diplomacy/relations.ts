@@ -15,13 +15,14 @@ export function sanctionKey(by: string, target: string): string {
 }
 
 export function getRelation(state: GameState, a: string, b: string): number {
-  return state.relations[pairKey(a, b)] ?? 0;
+  const key = pairKey(a, b);
+  return state.relations[key] ?? state.history[key] ?? 0;
 }
 
 export function adjustRelation(state: GameState, a: string, b: string, delta: number): GameState {
   if (a === b || !Number.isFinite(delta) || !state.countries[a] || !state.countries[b]) return state;
   const key = pairKey(a, b);
-  const value = clamp((state.relations[key] ?? 0) + delta, ...RELATION_LIMITS);
+  const value = clamp(getRelation(state, a, b) + delta, ...RELATION_LIMITS);
   return { ...state, relations: { ...state.relations, [key]: value } };
 }
 

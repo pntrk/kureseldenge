@@ -1,3 +1,4 @@
+import { aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
 import { stepEconomy } from './economy';
 import { appendLog } from './log';
@@ -5,10 +6,15 @@ import type { Change, Country, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
 
-export function createGame(countries: Country[], playerId: string | null, neighbors: Record<string, string[]> = {}): GameState {
+export function createGame(
+  countries: Country[],
+  playerId: string | null,
+  neighbors: Record<string, string[]> = {},
+  history: Record<string, number> = {},
+): GameState {
   const byId: Record<string, Country> = {};
   for (const c of countries) byId[c.id] = c;
-  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors };
+  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history };
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
@@ -38,5 +44,11 @@ export function tick(state: GameState): GameState {
       events = playerEvents(day, country, next);
     }
   }
-  return driftRelations(appendLog({ ...state, day, countries, lastChanges }, events));
+  let next = driftRelations(appendLog({ ...state, day, countries, lastChanges }, events));
+  const actors = Object.keys(countries).filter((id, i) => id !== state.playerId && aiActsToday(day, i));
+  if (actors.length > 0) {
+    const top = topCountriesByGdp(next);
+    for (const id of actors) next = runAi(next, id, top);
+  }
+  return next;
 }

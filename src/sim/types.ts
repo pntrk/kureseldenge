@@ -58,6 +58,7 @@ export interface GameState {
   treaties: Record<string, Treaty>; // anahtar treatyKey(type,a,b)
   sanctions: Record<string, Sanction>; // anahtar sanctionKey(by,target)
   neighbors: Record<string, string[]>; // değişmez, haritadan
+  history: Record<string, number>; // değişmez; pairKey → tarihsel ilişki (kayıt yoksa ilişki budur)
 }
 
 export const START_DATE = '2025-01-01';

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { aiActsToday, runAi } from '../../src/sim/ai';
+import { adjustRelation, hasTreaty, isSanctioning, treatyKey } from '../../src/sim/diplomacy/relations';
+import { createGame, tick } from '../../src/sim/game';
+import { makeCountry } from '../helpers';
+
+describe('yapay zekâ', () => {
+  it('aiActsToday ülkeleri 30 güne yayar', () => {
+    expect(aiActsToday(30, 0)).toBe(true);
+    expect(aiActsToday(29, 1)).toBe(true);
+    expect(aiActsToday(30, 1)).toBe(false);
+  });
+
+  it('hazinesi biten ülke vergiyi artırır', () => {
+    const g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B', treasury: 0, taxRate: 0.2 })], 'A');
+    expect(runAi(g, 'B').countries.B.taxRate).toBeCloseTo(0.22);
+  });
+
+  it('huzursuz ülke vergiyi düşürür', () => {
+    const g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B', stability: 20, taxRate: 0.3 })], 'A');
+    expect(runAi(g, 'B').countries.B.taxRate).toBeCloseTo(0.28);
+  });
+
+  it('komşuyla ticaret anlaşması yapar, oyuncuyla anlaşma imzalamaz', () => {
+    const g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'A', { B: ['C'], C: ['B'] });
+    const n = runAi(g, 'B');
+    expect(hasTreaty(n, 'B', 'C', 'trade')).toBe(true);
+    expect(hasTreaty(n, 'A', 'B', 'trade')).toBe(false);
+  });
+
+  it('nefret ettiği ülkeye yaptırım uygular', () => {
+    const g = adjustRelation(createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'A', { B: ['C'], C: ['B'] }), 'B', 'C', -80);
+    expect(isSanctioning(runAi(g, 'B'), 'B', 'C')).toBe(true);
+  });
+
+  it('aynı girdiye aynı sonucu verir', () => {
+    const g = createGame(['A', 'B', 'C', 'D'].map((id) => makeCountry({ id })), 'A', { B: ['C', 'D'], C: ['B'], D: ['B'] });
+    expect(runAi(g, 'B')).toEqual(runAi(g, 'B'));
+  });
+
+  it('10 yıllık dünya: oyuncuya dokunulmaz, ilişkiler sınırda, kopya anlaşma yok', () => {
+    const ids = Array.from({ length: 30 }, (_, i) => `C${String(i).padStart(2, '0')}`);
+    const neighbors = Object.fromEntries(ids.map((id, i) => [id, [ids[(i + 1) % 30], ids[(i + 29) % 30]]]));
+    let g = createGame(ids.map((id, i) => makeCountry({ id, gdp: 1e11 * (i + 1), taxRate: 0.1 + (i % 5) * 0.1 })), 'C00', neighbors);
+    const player = g.countries.C00;
+    for (let d = 0; d < 3650; d++) g = tick(g);
+    expect(g.countries.C00.taxRate).toBe(player.taxRate);
+    expect(g.countries.C00.spending).toEqual(player.spending);
+    for (const v of Object.values(g.relations)) {
+      expect(v).toBeGreaterThanOrEqual(-100);
+      expect(v).toBeLessThanOrEqual(100);
+    }
+    for (const [k, t] of Object.entries(g.treaties)) {
+      expect(k).toBe(treatyKey(t.type, t.a, t.b));
+      expect(t.a < t.b).toBe(true);
+      expect([t.a, t.b]).not.toContain('C00');
+    }
+    expect(Object.keys(g.treaties).length).toBeGreaterThan(0);
+  });
+
+  it('211 ülkeli bir yıl 3 saniyeden kısa sürer', () => {
+    const ids = Array.from({ length: 211 }, (_, i) => `K${String(i).padStart(3, '0')}`);
+    const neighbors = Object.fromEntries(ids.map((id, i) => [id, [ids[(i + 1) % 211], ids[(i + 210) % 211]]]));
+    let g = createGame(ids.map((id, i) => makeCountry({ id, gdp: 1e10 * (i + 1) })), ids[0], neighbors);
+    const t0 = performance.now();
+    for (let d = 0; d < 365; d++) g = tick(g);
+    expect(performance.now() - t0).toBeLessThan(3000);
+  });
+});

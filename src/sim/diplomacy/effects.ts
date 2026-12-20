@@ -59,10 +59,11 @@ export function driftRelations(state: GameState): GameState {
 
   const relations: Record<string, number> = {};
   for (const key of new Set([...Object.keys(state.relations), ...targets.keys()])) {
-    const value = state.relations[key] ?? 0;
-    const target = targets.get(key) ?? 0;
-    const next = value + DRIFT_RATE * (target - value);
-    if (target === 0 && Math.abs(next) < DRIFT_EPSILON) continue;
+    const base = state.history[key] ?? 0;
+    const value = state.relations[key] ?? base;
+    const extra = targets.get(key) ?? 0;
+    const next = value + DRIFT_RATE * (base + extra - value);
+    if (extra === 0 && Math.abs(next - base) < DRIFT_EPSILON) continue; // tarihsel değere döndü: kayda gerek yok
     relations[key] = next;
   }
   return { ...state, relations };

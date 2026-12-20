@@ -60,3 +60,18 @@ describe('diplomasinin etkileri', () => {
     expect(getRelation(n, 'A', 'B')).toBeGreaterThan(10);
   });
 });
+
+describe('tarihsel ilişkiler', () => {
+  const withHistory = () => createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' })], 'A', { A: ['B'], B: ['A'] }, { 'A|B': -55 });
+
+  it('kayıt yoksa ilişki tarihsel değerdir ve kayma onu değiştirmez', () => {
+    const g = driftRelations(withHistory());
+    expect(getRelation(g, 'A', 'B')).toBe(-55);
+    expect(Object.keys(g.relations)).toEqual([]);
+  });
+
+  it('değişen ilişki tarihsel değere geri kayar', () => {
+    const g = driftRelations(adjustRelation(withHistory(), 'A', 'B', 20)); // −35, hedef −55
+    expect(getRelation(g, 'A', 'B')).toBeCloseTo(-35.2);
+  });
+});
