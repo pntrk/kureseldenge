@@ -24,11 +24,22 @@ describe('arayüz bileşenleri', () => {
 
   it('HUD tarih gösterir ve hız düğmesi çalışır', () => {
     const speeds: number[] = [];
-    const hud = createHud({ onSpeed: (s) => speeds.push(s), onSources: () => {} });
+    const hud = createHud({ onSpeed: (s) => speeds.push(s), onSources: () => {}, onMapMode: () => {} });
     hud.update({ ...createGame([makeCountry({ id: 'TUR' })], 'TUR'), day: 31 }, 1);
     expect(hud.el.textContent).toContain('1 Şubat 2025');
     [...hud.el.querySelectorAll('button')].find((b) => b.textContent === '2x')!.click();
     expect(speeds).toEqual([2]);
+  });
+
+  it('HUD harita modu düğmesi siyasi ve ilişkiler arasında geçer', () => {
+    const modes: string[] = [];
+    const hud = createHud({ onSpeed: () => {}, onSources: () => {}, onMapMode: (m) => modes.push(m) });
+    const b = [...hud.el.querySelectorAll('button')].find((x) => x.textContent === 'Harita: Siyasi')!;
+    b.click();
+    expect(modes).toEqual(['relations']);
+    expect(b.textContent).toBe('Harita: İlişkiler');
+    b.click();
+    expect(modes).toEqual(['relations', 'political']);
   });
 
   it('ekonomi paneli kaydırıcı değeri oran olarak bildirir ve nedenleri yazar', () => {

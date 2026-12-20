@@ -1,4 +1,5 @@
 import type { Speed } from '../game/loop';
+import type { MapMode } from '../map/renderer';
 import type { GameState } from '../sim/types';
 import { h } from './dom';
 import { formatDate, formatDecimal, formatMoney } from './format';
@@ -10,7 +11,7 @@ const SPEEDS: [Speed, string][] = [
   [4, '4x'],
 ];
 
-export function createHud(handlers: { onSpeed(s: Speed): void; onSources(): void }): {
+export function createHud(handlers: { onSpeed(s: Speed): void; onSources(): void; onMapMode(mode: MapMode): void }): {
   el: HTMLElement;
   update(state: GameState, speed: Speed): void;
 } {
@@ -23,7 +24,14 @@ export function createHud(handlers: { onSpeed(s: Speed): void; onSources(): void
   const stats = h('span', { className: 'hud-stats' });
   const sources = h('button', { text: 'Kaynaklar', className: 'hud-sources' });
   sources.addEventListener('click', () => handlers.onSources());
-  const el = h('header', { className: 'hud' }, [date, h('span', { className: 'hud-speed' }, buttons.map((x) => x.b)), stats, sources]);
+  let mode: MapMode = 'political';
+  const mapMode = h('button', { text: 'Harita: Siyasi', className: 'hud-map-mode' });
+  mapMode.addEventListener('click', () => {
+    mode = mode === 'political' ? 'relations' : 'political';
+    mapMode.textContent = mode === 'political' ? 'Harita: Siyasi' : 'Harita: İlişkiler';
+    handlers.onMapMode(mode);
+  });
+  const el = h('header', { className: 'hud' }, [date, h('span', { className: 'hud-speed' }, buttons.map((x) => x.b)), stats, mapMode, sources]);
 
   return {
     el,

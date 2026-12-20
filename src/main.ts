@@ -3,23 +3,27 @@ import { loadGameData } from './data/load';
 import { isTextEntry } from './game/keys';
 import { GameLoop, type Speed } from './game/loop';
 import { joinFeatures } from './map/geo';
-import { createMapView } from './map/renderer';
+import { createMapView, type MapMode } from './map/renderer';
+import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from './sim/diplomacy/treaties';
 import { setSpending, setTaxRate } from './sim/actions';
 import { createGame, tick } from './sim/game';
 import { createCountryPanel } from './ui/countryPanel';
+import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
 import { createEconomyPanel } from './ui/economyPanel';
 import { createHud } from './ui/hud';
 import { createLogPanel } from './ui/logPanel';
 import { createSourcesScreen } from './ui/sourcesScreen';
 import { createStartScreen } from './ui/startScreen';
+import { createTabs } from './ui/tabs';
 
 type GameData = Awaited<ReturnType<typeof loadGameData>>;
 
 const app = document.getElementById('app')!;
 
 function startGame(data: GameData, playerId: string): void {
-  let state = createGame(data.countries, playerId);
+  let state = createGame(data.countries, playerId, data.neighbors, data.history);
+  let mapMode: MapMode = 'political';
   let selectedId: string | null = playerId;
   let resumeSpeed: Speed = 1;
 
@@ -35,7 +39,29 @@ function startGame(data: GameData, playerId: string): void {
   };
 
   const sources = createSourcesScreen(() => sources.remove());
-  const hud = createHud({ onSpeed: setSpeed, onSources: () => app.append(sources) });
+  const hud = createHud({
+    onSpeed: setSpeed,
+    onSources: () => app.append(sources),
+    onMapMode: (mode) => {
+      mapMode = mode;
+      render();
+    },
+  });
+  const act = (change: (s: typeof state) => typeof state) => {
+    state = change(state);
+    render();
+  };
+  const diplomacy = createDiplomacyPanel({
+    onPropose: (target, type) => {
+      const { state: next, result } = proposeTreaty(state, playerId, target, type);
+      state = next;
+      render();
+      return result;
+    },
+    onCancel: (target, type) => act((s) => cancelTreaty(s, playerId, target, type)),
+    onSanction: (target, on) => act((s) => (on ? imposeSanction(s, playerId, target) : liftSanction(s, playerId, target))),
+    onAid: (target) => act((s) => sendAid(s, playerId, target, s.countries[playerId].gdp / 1000)),
+  });
   const countryPanel = createCountryPanel();
   const economy = createEconomyPanel({
     onTax: (rate) => {
@@ -54,7 +80,13 @@ function startGame(data: GameData, playerId: string): void {
     h('div', { className: 'game' }, [
       hud.el,
       h('main', { className: 'map-area' }, [canvas]),
-      h('aside', { className: 'side' }, [countryPanel.el, economy.el]),
+      h('aside', { className: 'side' }, [
+        countryPanel.el,
+        createTabs([
+          { id: 'economy', label: 'Ekonomi', el: economy.el },
+          { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
+        ]).el,
+      ]),
       h('footer', { className: 'log' }, [log.el]),
     ]),
   );
@@ -68,10 +100,11 @@ function startGame(data: GameData, playerId: string): void {
 
   function render(): void {
     hud.update(state, loop.speed);
-    mapView.render(state, selectedId);
+    mapView.render(state, selectedId, mapMode);
     countryPanel.update(selectedId ? (state.countries[selectedId] ?? null) : null);
     economy.update(state.countries[playerId], state.lastChanges);
     log.update(state.log);
+    diplomacy.update(state, selectedId);
   }
 
   window.addEventListener('keydown', (event) => {
