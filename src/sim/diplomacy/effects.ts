@@ -16,7 +16,14 @@ export interface DiplomacyIndex {
   sanctionsImposed: Record<string, number>;
 }
 
+// Durum değişmez (immutable) olduğu için, aynı anlaşma/yaptırım nesneleri için indeks bir kez kurulur.
+const indexCache = new WeakMap<object, WeakMap<object, DiplomacyIndex>>();
+
 export function buildDiplomacyIndex(state: GameState): DiplomacyIndex {
+  const byTreaties = indexCache.get(state.treaties) ?? new WeakMap<object, DiplomacyIndex>();
+  indexCache.set(state.treaties, byTreaties);
+  const cached = byTreaties.get(state.sanctions);
+  if (cached) return cached;
   const index: DiplomacyIndex = { tradeCount: {}, sanctionedBy: {}, sanctionsImposed: {} };
   for (const t of Object.values(state.treaties)) {
     if (t.type !== 'trade') continue;
@@ -27,7 +34,24 @@ export function buildDiplomacyIndex(state: GameState): DiplomacyIndex {
     (index.sanctionedBy[s.target] ??= []).push(s.by);
     index.sanctionsImposed[s.by] = (index.sanctionsImposed[s.by] ?? 0) + 1;
   }
+  byTreaties.set(state.sanctions, index);
   return index;
+}
+
+const allyCache = new WeakMap<object, Record<string, string[]>>();
+
+/** Ülke → müttefikleri (anlaşmalar nesnesi değişmedikçe önbellekten). */
+export function alliesIndex(state: GameState): Record<string, string[]> {
+  const cached = allyCache.get(state.treaties);
+  if (cached) return cached;
+  const allies: Record<string, string[]> = {};
+  for (const t of Object.values(state.treaties)) {
+    if (t.type !== 'alliance') continue;
+    (allies[t.a] ??= []).push(t.b);
+    (allies[t.b] ??= []).push(t.a);
+  }
+  allyCache.set(state.treaties, allies);
+  return allies;
 }
 
 /** Diplomasiden gelen yıllık büyüme oranı nedenleri (stepEconomy'ye verilir). */
@@ -47,8 +71,9 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
   return reasons;
 }
 
-/** İlişkileri anlaşma/yaptırım hedeflerine doğru her gün biraz kaydırır. */
-export function driftRelations(state: GameState): GameState {
+/** İlişkileri hedeflerine doğru kaydırır; `days` gün tek seferde (günlük %1'in bileşiği). */
+export function driftRelations(state: GameState, days = 1): GameState {
+  const rate = 1 - (1 - DRIFT_RATE) ** days;
   const targets = new Map<string, number>();
   for (const t of Object.values(state.treaties)) {
     const key = pairKey(t.a, t.b);
@@ -66,7 +91,7 @@ export function driftRelations(state: GameState): GameState {
     const base = state.history[key] ?? 0;
     const value = state.relations[key] ?? base;
     const extra = targets.get(key) ?? 0;
-    const next = clamp(value + DRIFT_RATE * (base + extra - value), ...RELATION_LIMITS);
+    const next = clamp(value + rate * (base + extra - value), ...RELATION_LIMITS);
     if (extra === 0 && Math.abs(next - base) < DRIFT_EPSILON) continue; // tarihsel değere döndü: kayda gerek yok
     relations[key] = next;
   }

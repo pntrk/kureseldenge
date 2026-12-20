@@ -8,6 +8,7 @@ import { processRecruitment } from './military/recruit';
 import type { Change, Country, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
+const DRIFT_INTERVAL = 7;
 
 export function createGame(
   countries: Country[],
@@ -50,7 +51,8 @@ export function tick(state: GameState): GameState {
   }
   let next = resolveCombat(processRecruitment(appendLog({ ...state, day, countries, lastChanges }, events)));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
-  next = driftRelations(next);
+  // İlişki kayması haftada bir, 7 günlük bileşik oranla uygulanır (günlükle eşdeğer, 7 kat ucuz).
+  if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = Object.keys(next.countries).filter((id, i) => id !== state.playerId && aiActsToday(day, i));
   if (actors.length > 0) {
     const top = topCountriesByGdp(next);

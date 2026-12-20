@@ -1,4 +1,5 @@
 import { setSpending, setTaxRate } from './actions';
+import { alliesIndex } from './diplomacy/effects';
 import { getRelation, hasTreaty, isSanctioning } from './diplomacy/relations';
 import { evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { setDeployment, strength } from './military/forces';
@@ -95,9 +96,7 @@ function redeploy(state: GameState, id: string, targets: string[], share: number
 /** Saldırana komşu olan, hedefin müttefiklerinin toplam gücü. */
 function nearbyAlliesStrength(state: GameState, attacker: string, target: string): number {
   const near = state.neighbors[attacker] ?? [];
-  return Object.values(state.treaties)
-    .filter((t) => t.type === 'alliance' && (t.a === target || t.b === target))
-    .map((t) => (t.a === target ? t.b : t.a))
+  return (alliesIndex(state)[target] ?? [])
     .filter((ally) => ally !== attacker && near.includes(ally) && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance'))
     .reduce((s, ally) => s + strength(state.countries[ally]), 0);
 }

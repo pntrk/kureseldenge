@@ -85,3 +85,12 @@ describe('ilişki sınırları', () => {
     expect(getRelation(g, 'A', 'B')).toBeGreaterThan(99);
   });
 });
+
+describe('toplu kayma', () => {
+  it('7 günlük tek kayma, 7 ayrı günlük kaymayla aynı sonucu verir', () => {
+    const g = proposeTreaty(createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' })], 'A'), 'A', 'B', 'trade').state;
+    let daily = g;
+    for (let i = 0; i < 7; i++) daily = driftRelations(daily);
+    expect(getRelation(driftRelations(g, 7), 'A', 'B')).toBeCloseTo(getRelation(daily, 'A', 'B'), 9);
+  });
+});
