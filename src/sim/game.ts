@@ -1,4 +1,4 @@
-import { aiActsToday, runAi, topCountriesByGdp } from './ai';
+import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
 import { stepEconomy } from './economy';
 import { appendLog } from './log';
@@ -8,6 +8,18 @@ import { processRecruitment } from './military/recruit';
 import type { Change, Country, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
+
+/** Ülke kimliğinden sabit bir gün kaydırması: ülke listesi değişse de karar günü kaymaz. */
+function aiDayOffset(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % AI_PERIOD_DAYS;
+  return h;
+}
+
+/** Bugün karar verecek yapay zekâ ülkeleri (her ülke 30 günde bir). */
+export function aiActorsToday(state: GameState, day: number): string[] {
+  return Object.keys(state.countries).filter((id) => id !== state.playerId && aiActsToday(day, aiDayOffset(id)));
+}
 const DRIFT_INTERVAL = 7;
 
 export function createGame(
@@ -53,7 +65,7 @@ export function tick(state: GameState): GameState {
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   // İlişki kayması haftada bir, 7 günlük bileşik oranla uygulanır (günlükle eşdeğer, 7 kat ucuz).
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
-  const actors = Object.keys(next.countries).filter((id, i) => id !== state.playerId && aiActsToday(day, i));
+  const actors = aiActorsToday(next, day);
   if (actors.length > 0) {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);

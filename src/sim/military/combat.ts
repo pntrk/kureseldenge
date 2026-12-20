@@ -16,7 +16,12 @@ function fitDeployments(state: GameState, id: string): GameState {
   if (total <= troops) return state;
   const factor = total > 0 ? troops / total : 0;
   const deployments = { ...state.deployments };
-  for (const key of Object.keys(deployments)) if (key.startsWith(`${id}>`)) deployments[key] = Math.min(troops, deployments[key] * factor);
+  for (const key of Object.keys(deployments)) {
+    if (!key.startsWith(`${id}>`)) continue;
+    const value = Math.min(troops, deployments[key] * factor);
+    if (value > 0) deployments[key] = value;
+    else delete deployments[key];
+  }
   return { ...state, deployments };
 }
 

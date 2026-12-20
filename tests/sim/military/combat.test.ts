@@ -40,6 +40,12 @@ describe('çatışma ve ilhak', () => {
     expect(g.wars[warKey('A', 'B')].control).toBeGreaterThan(-50);
   });
 
+  it('askeri kalmayan ülkenin boş konuşlandırma kaydı silinir', () => {
+    let g = createGame([makeCountry({ id: 'A', troops: 0 }), makeCountry({ id: 'B' })], null, { A: ['B'], B: ['A'] });
+    g = { ...declareWar(g, 'A', 'B'), deployments: { 'A>B': 100 } };
+    expect(Object.keys(resolveCombat(g).deployments)).not.toContain('A>B');
+  });
+
   it('komşu olmayan savaşta çatışma olmaz', () => {
     let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'D' })], 'A', { A: ['B'], B: ['A'], D: [] });
     g = { ...g, wars: { [warKey('A', 'D')]: { attacker: 'A', defender: 'D', since: 0, control: 0 } } };

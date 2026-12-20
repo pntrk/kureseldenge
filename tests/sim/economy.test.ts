@@ -68,6 +68,13 @@ describe('stepEconomy', () => {
     expect(c.stability).toBeLessThan(50);
   });
 
+  it('çok büyük değerlerde de nedenler toplamı deltaya tam eşit (yuvarlama kaybı yok)', () => {
+    const { changes } = stepEconomy(makeCountry({ treasury: 1e18 }));
+    const ch = changes.find((c) => c.stat === 'treasury')!;
+    const sum = ch.reasons.reduce((s, r) => s + r.amount, 0);
+    expect(Math.abs(sum - ch.delta)).toBeLessThanOrEqual(1e-9 * Math.abs(ch.delta));
+  });
+
   it('girdi nesnesini değiştirmez', () => {
     const c = makeCountry();
     const copy = structuredClone(c);

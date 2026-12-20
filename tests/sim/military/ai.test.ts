@@ -64,6 +64,15 @@ describe('yapay zekânın askeri kararları', () => {
     expect(n.deployments['A>C']).toBeCloseTo(40_000);
   });
 
+  it('kabul edilen barıştan sonra eski cepheden askerler hemen çekilir', () => {
+    let g = declareWar(rivals(150_000, 40), 'A', 'B');
+    g = setDeployment(g, 'A', 'B', 120_000);
+    g = { ...g, day: 800, wars: { [warKey('A', 'B')]: { ...g.wars[warKey('A', 'B')], control: -60 } } };
+    const n = militaryAction(g, 'A');
+    expect(isAtWar(n, 'A', 'B')).toBe(false);
+    expect(n.deployments['A>B'] ?? 0).toBe(0);
+  });
+
   it('211 ülkeli 10 yıl: çoğu ülke ayakta, oyuncunun ordusuna dokunulmaz, yıl başına < 3 sn', () => {
     const ids = Array.from({ length: 211 }, (_, i) => `K${String(i).padStart(3, '0')}`);
     const neighbors = Object.fromEntries(ids.map((id, i) => [id, [ids[(i + 1) % 211], ids[(i + 210) % 211]]]));

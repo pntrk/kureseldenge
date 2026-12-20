@@ -60,6 +60,11 @@ describe('teklifler', () => {
     }
   });
 
+  it('yaptırım oyuncunun anlaşmasını düşürünce günlüğe yazılır', () => {
+    const g = imposeSanction(proposeTreaty(world(), 'A', 'B', 'trade').state, 'B', 'A');
+    expect(g.log.map((e) => e.text)).toContain('Bölge ile ticaret anlaşması yaptırım nedeniyle sona erdi');
+  });
+
   it('aynı yaptırım iki kez eklenmez; kaldırılınca ilişki +10', () => {
     const once = imposeSanction(world(), 'A', 'B');
     expect(imposeSanction(once, 'A', 'B')).toBe(once);

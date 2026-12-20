@@ -21,6 +21,11 @@ describe('yapay zekâ', () => {
     expect(runAi(g, 'B').countries.B.taxRate).toBeCloseTo(0.28);
   });
 
+  it('hazinesi boş ve vergi tavandaysa vergiyi düşürmez (gidip gelme yok)', () => {
+    const g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B', treasury: 0, taxRate: 0.45, stability: 20 })], 'A');
+    expect(runAi(g, 'B').countries.B.taxRate).toBe(0.45);
+  });
+
   it('komşuyla ticaret anlaşması yapar, oyuncuyla anlaşma imzalamaz', () => {
     const g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'A', { B: ['C'], C: ['B'] });
     const n = runAi(g, 'B');

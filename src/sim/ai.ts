@@ -29,7 +29,7 @@ export function topCountriesByGdp(state: GameState, n = TOP_GDP_CANDIDATES): str
 
 function economyAction(state: GameState, id: string): GameState {
   const c = state.countries[id];
-  if (c.treasury === 0 && c.taxRate < MAX_AI_TAX) return setTaxRate(state, id, Math.min(MAX_AI_TAX, c.taxRate + 0.02));
+  if (c.treasury === 0) return c.taxRate < MAX_AI_TAX ? setTaxRate(state, id, Math.min(MAX_AI_TAX, c.taxRate + 0.02)) : state;
   if (c.stability < UNREST && c.taxRate > MIN_AI_TAX_CUT) return setTaxRate(state, id, c.taxRate - 0.02);
   if (c.stability < UNREST && c.spending.health < MAX_AI_HEALTH) return setSpending(state, id, 'health', Math.min(MAX_AI_HEALTH, c.spending.health + 0.01));
   return state;
@@ -103,25 +103,34 @@ function nearbyAlliesStrength(state: GameState, attacker: string, target: string
 }
 
 /** Askeri karar: konuşlandırma ayarı ve en fazla bir eylem (barış, asker toplama ya da savaş ilanı). */
+/** Savaştaysa askerlerin %80'i savaş cephelerine (düşman gücüyle orantılı), değilse %30'u hasım komşulara. */
+function adjustDeployments(state: GameState, id: string): GameState {
+  const neighbors = (state.neighbors[id] ?? []).filter((n) => state.countries[n]);
+  const wars = warsOf(state, id);
+  if (wars.length > 0) {
+    const fronts = wars.map((w) => (w.attacker === id ? w.defender : w.attacker)).filter((e) => neighbors.includes(e));
+    return redeploy(state, id, fronts, AT_WAR_DEPLOY_SHARE, (e) => strength(state.countries[e]));
+  }
+  const rivals = neighbors.filter((n) => getRelation(state, id, n) < RIVAL_THRESHOLD);
+  return redeploy(state, id, rivals, PEACE_DEPLOY_SHARE, () => 1);
+}
+
 export function militaryAction(state: GameState, id: string): GameState {
   if (!state.countries[id] || id === state.playerId) return state;
   const neighbors = (state.neighbors[id] ?? []).filter((n) => state.countries[n]);
   const enemyOf = (w: War) => (w.attacker === id ? w.defender : w.attacker);
   const wars = warsOf(state, id);
-  let next = state;
+  let next = adjustDeployments(state, id);
 
-  if (wars.length > 0) {
-    const fronts = wars.map(enemyOf).filter((e) => neighbors.includes(e));
-    next = redeploy(next, id, fronts, AT_WAR_DEPLOY_SHARE, (e) => strength(next.countries[e]));
-    for (const w of wars) {
-      const enemy = enemyOf(w);
-      if (enemy === state.playerId) continue; // oyuncuya barış teklif edilmez
-      const advantage = w.attacker === id ? w.control : -w.control;
-      if (advantage <= LOSING_ADVANTAGE || state.day - w.since > LONG_WAR_DAYS) return proposePeace(next, id, enemy).state;
+  for (const w of wars) {
+    const enemy = enemyOf(w);
+    if (enemy === state.playerId) continue; // oyuncuya barış teklif edilmez
+    const advantage = w.attacker === id ? w.control : -w.control;
+    if (advantage <= LOSING_ADVANTAGE || state.day - w.since > LONG_WAR_DAYS) {
+      const after = proposePeace(next, id, enemy).state;
+      // Barış kabul edildiyse askerler eski cepheden hemen yeni duruma göre dağıtılır.
+      return isAtWar(after, id, enemy) ? after : adjustDeployments(after, id);
     }
-  } else {
-    const rivals = neighbors.filter((n) => getRelation(next, id, n) < RIVAL_THRESHOLD);
-    next = redeploy(next, id, rivals, PEACE_DEPLOY_SHARE, () => 1);
   }
 
   const me = next.countries[id];

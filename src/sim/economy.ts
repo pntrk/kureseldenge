@@ -15,10 +15,12 @@ function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, h
   const sum = reasons.reduce((s, r) => s + r.amount, 0);
   const unclamped = current + sum;
   const value = clamp(unclamped, lo, hi);
-  const limit = value !== unclamped ? [{ label: 'Sınır', amount: value - current - sum }] : [];
+  // Kırpma yoksa delta nedenlerin toplamıdır (value − current büyük sayılarda yuvarlama kaybı yaratır).
+  const delta = value === unclamped ? sum : value - current;
+  const limit = value !== unclamped ? [{ label: 'Sınır', amount: delta - sum }] : [];
   const all = [...reasons, ...limit].filter((r) => r.amount !== 0);
   if (all.length === 0) return { value: current, change: null };
-  return { value, change: { stat, delta: value - current, reasons: all } };
+  return { value, change: { stat, delta, reasons: all } };
 }
 
 /** extraGrowth: GSYİH'ye eklenecek yıllık büyüme oranı nedenleri (ör. diplomasiden). */

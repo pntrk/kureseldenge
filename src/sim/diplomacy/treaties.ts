@@ -81,12 +81,15 @@ export function cancelTreaty(state: GameState, by: string, other: string, type: 
 export function imposeSanction(state: GameState, by: string, target: string): GameState {
   if (by === target || !state.countries[by] || !state.countries[target] || isSanctioning(state, by, target)) return state;
   const treaties = { ...state.treaties };
-  delete treaties[treatyKey('trade', by, target)];
-  delete treaties[treatyKey('alliance', by, target)];
+  const dropped = (['trade', 'alliance'] as const).filter((type) => treatyKey(type, by, target) in treaties);
+  for (const type of dropped) delete treaties[treatyKey(type, by, target)];
   const sanctions = { ...state.sanctions, [sanctionKey(by, target)]: { by, target, since: state.day } };
-  const next = adjustRelation({ ...state, treaties, sanctions }, by, target, RELATION_ON_SANCTION);
+  let next = adjustRelation({ ...state, treaties, sanctions }, by, target, RELATION_ON_SANCTION);
   const text = by === state.playerId ? `${nameOf(state, target)} ülkesine yaptırım uygulandı` : `${nameOf(state, by)} sana yaptırım uyguladı`;
-  return logForPlayer(next, [by, target], text);
+  next = logForPlayer(next, [by, target], text);
+  const other = by === state.playerId ? target : by;
+  for (const type of dropped) next = logForPlayer(next, [by, target], `${nameOf(state, other)} ile ${TREATY_NAMES[type]} yaptırım nedeniyle sona erdi`);
+  return next;
 }
 
 export function liftSanction(state: GameState, by: string, target: string): GameState {
