@@ -1,0 +1,83 @@
+import { clamp, LIMITS, SPENDING_KEYS, type Change, type Country, type Reason, type StatKey } from './types';
+
+const DAYS_PER_YEAR = 365;
+const DEBT_INTEREST = 0.03; // yıllık
+const UNEMPLOYMENT_ADJUST = 0.01; // günlük, hedefe yaklaşma oranı
+const STABILITY_ADJUST = 0.02; // günlük, hedefe yaklaşma oranı
+
+/** Nedenleri toplar, sonucu sınırlara kırpar; kırpma farkını "Sınır" nedeniyle ekler. */
+function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, hi: number): { value: number; change: Change | null } {
+  const sum = reasons.reduce((s, r) => s + r.amount, 0);
+  const value = clamp(current + sum, lo, hi);
+  const all = [...reasons, { label: 'Sınır', amount: value - current - sum }].filter((r) => r.amount !== 0);
+  if (all.length === 0) return { value: current, change: null };
+  return { value, change: { stat, delta: value - current, reasons: all } };
+}
+
+export function stepEconomy(c: Country): { next: Country; changes: Change[] } {
+  const totalSpending = SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0);
+  const perDay = (annual: number) => annual / DAYS_PER_YEAR;
+
+  // GSYİH: yıllık büyüme oranının bileşenleri
+  const growth: Reason[] = [
+    { label: 'Temel büyüme', amount: 0.02 },
+    { label: 'Altyapı yatırımı', amount: 0.4 * (c.spending.infrastructure - 0.04) },
+    { label: 'Eğitim', amount: 0.3 * (c.spending.education - 0.05) },
+    { label: 'Vergi yükü', amount: -0.15 * Math.max(0, c.taxRate - 0.3) },
+    { label: 'Siyasi istikrarsızlık', amount: -0.03 * Math.max(0, (50 - c.stability) / 50) },
+  ].map((r) => ({ label: r.label, amount: perDay(c.gdp * r.amount) }));
+  const gdp = settle('gdp', c.gdp, growth, Number.MIN_VALUE, Number.MAX_VALUE);
+
+  // Hazine ve borç
+  const budget: Reason[] = [
+    { label: 'Vergi geliri', amount: perDay(c.gdp * c.taxRate) },
+    { label: 'Kamu harcamaları', amount: -perDay(c.gdp * totalSpending) },
+    { label: 'Borç faizi', amount: -perDay(c.debt * DEBT_INTEREST) },
+  ];
+  const raw = c.treasury + budget.reduce((s, r) => s + r.amount, 0);
+  const borrowed = raw < 0 ? -raw : 0;
+  if (borrowed > 0) budget.push({ label: 'Borçlanma', amount: borrowed });
+  const treasury = settle('treasury', c.treasury, budget, 0, Number.MAX_VALUE);
+  const debt = settle('debt', c.debt, [{ label: 'Bütçe açığı', amount: borrowed }], 0, Number.MAX_VALUE);
+
+  // İşsizlik: doğal orana yaklaşır
+  const k = UNEMPLOYMENT_ADJUST;
+  const unemployment = settle(
+    'unemployment',
+    c.unemployment,
+    [
+      { label: 'Doğal eğilim', amount: k * (5 - c.unemployment) },
+      { label: 'Vergi yükü', amount: k * 30 * (c.taxRate - 0.25) },
+      { label: 'Altyapı yatırımı', amount: k * -40 * (c.spending.infrastructure - 0.04) },
+    ],
+    LIMITS.unemployment[0],
+    LIMITS.unemployment[1],
+  );
+
+  // İstikrar: hedefe yaklaşır
+  const s = STABILITY_ADJUST;
+  const stability = settle(
+    'stability',
+    c.stability,
+    [
+      { label: 'Denge eğilimi', amount: s * (60 - c.stability) },
+      { label: 'Sağlık hizmetleri', amount: s * 300 * (c.spending.health - 0.06) },
+      { label: 'İşsizlik', amount: s * -1.5 * (c.unemployment - 5) },
+      { label: 'Vergi yükü', amount: s * -80 * Math.max(0, c.taxRate - 0.3) },
+    ],
+    LIMITS.stability[0],
+    LIMITS.stability[1],
+  );
+
+  const next: Country = {
+    ...c,
+    spending: { ...c.spending },
+    gdp: gdp.value,
+    treasury: treasury.value,
+    debt: debt.value,
+    unemployment: unemployment.value,
+    stability: stability.value,
+  };
+  const changes = [gdp, treasury, debt, unemployment, stability].flatMap((x) => (x.change ? [x.change] : []));
+  return { next, changes };
+}
