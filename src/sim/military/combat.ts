@@ -49,8 +49,9 @@ function fight(state: GameState, key: string, war: War): GameState {
   const lossD = CASUALTY_RATE * (dFront + dReserve) * r;
   const fromFront = Math.min(dFront, lossD);
   const deployments = { ...state.deployments };
-  if (aFront > 0) deployments[frontKey(war.attacker, war.defender)] = Math.max(0, aFront - lossA);
-  if (dFront > 0) deployments[frontKey(war.defender, war.attacker)] = Math.max(0, dFront - fromFront);
+  const setFront = (key: string, value: number) => (value > 0 ? (deployments[key] = value) : delete deployments[key]);
+  if (aFront > 0) setFront(frontKey(war.attacker, war.defender), aFront - lossA);
+  if (dFront > 0) setFront(frontKey(war.defender, war.attacker), dFront - fromFront);
   let next: GameState = {
     ...state,
     deployments,

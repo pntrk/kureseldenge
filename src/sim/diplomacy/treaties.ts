@@ -8,6 +8,7 @@ export interface ProposalResult {
   score: number; // reasons toplamı
   threshold: number;
   reasons: Reason[];
+  blocked?: boolean; // yapısal engel (yaptırım, ortak sınırı): ilişkiyle ilgisi yok, ret cezası verilmez
 }
 
 export const THRESHOLDS: Record<TreatyType, number> = { trade: 0, nonAggression: 10, alliance: 40 };
@@ -52,20 +53,21 @@ export function evaluateProposal(state: GameState, from: string, to: string, typ
   }
   if (type === 'trade') {
     const counts = buildDiplomacyIndex(state).tradeCount;
-    if ((counts[from] ?? 0) >= MAX_TRADE_PARTNERS || (counts[to] ?? 0) >= MAX_TRADE_PARTNERS) {
+    for (const id of [to, from]) {
+      if ((counts[id] ?? 0) < MAX_TRADE_PARTNERS) continue;
       blocked = true;
-      reasons.push({ label: `Ticaret ortağı sınırı (${MAX_TRADE_PARTNERS})`, amount: 0 });
+      reasons.push({ label: `Ticaret ortağı sınırı: ${state.countries[id].name} (${MAX_TRADE_PARTNERS}/${MAX_TRADE_PARTNERS})`, amount: 0 });
     }
   }
   const score = reasons.reduce((s, r) => s + r.amount, 0);
-  return { accepted: !blocked && score >= threshold, score, threshold, reasons };
+  return { accepted: !blocked && score >= threshold, score, threshold, reasons, ...(blocked ? { blocked } : {}) };
 }
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
 
 export function proposeTreaty(state: GameState, from: string, to: string, type: TreatyType): { state: GameState; result: ProposalResult } {
   const result = evaluateProposal(state, from, to, type);
-  if (invalidReason(state, from, to, type)) return { state, result };
+  if (invalidReason(state, from, to, type) || result.blocked) return { state, result };
 
   const other = from === state.playerId ? to : from;
   if (!result.accepted) {

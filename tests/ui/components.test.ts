@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { stepEconomy } from '../../src/sim/economy';
 import { createGame } from '../../src/sim/game';
 import { createCountryPanel } from '../../src/ui/countryPanel';
 import { createEconomyPanel } from '../../src/ui/economyPanel';
@@ -33,6 +34,16 @@ describe('arayüz bileşenleri', () => {
     expect(item.tabIndex).toBe(0);
     item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(picked).toEqual(['CHL', 'TUR']);
+  });
+
+  it('listede boşlukla seçim olayı yukarı taşmaz', () => {
+    const el = createStartScreen([makeCountry({ id: 'TUR', name: 'Türkiye' })], () => {});
+    let reached = false;
+    document.body.append(el);
+    window.addEventListener('keydown', () => (reached = true), { once: true });
+    el.querySelector('li')!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    el.remove();
+    expect(reached).toBe(false);
   });
 
   it('HUD tarih gösterir ve hız düğmesi çalışır', () => {
@@ -102,6 +113,14 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.querySelector('details[data-stat="stability"]')).toBeNull();
     expect(p.el.textContent).toContain('Vergi yükü');
     expect(p.el.textContent).not.toContain('Doğal eğilim');
+  });
+
+  it('hazine boşken bütçe dökümü görünür (delta 0 ama nedenler büyük)', () => {
+    const c = makeCountry({ treasury: 0, taxRate: 0.15 });
+    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
+    p.update(c, stepEconomy(c).changes);
+    expect(p.el.textContent).toContain('Vergi geliri');
+    expect(p.el.textContent).toContain('Kamu harcamaları');
   });
 
   it('ülke paneli boşken yönlendirme gösterir', () => {

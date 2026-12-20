@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aiActsToday, runAi } from '../../src/sim/ai';
 import { adjustRelation, hasTreaty, isSanctioning, treatyKey } from '../../src/sim/diplomacy/relations';
+import { imposeSanction, proposeTreaty } from '../../src/sim/diplomacy/treaties';
 import { createGame, tick } from '../../src/sim/game';
 import { makeCountry } from '../helpers';
 
@@ -51,6 +52,23 @@ describe('yapay zekâ', () => {
     expect(isSanctioning(g, 'B', 'C')).toBe(false);
     g = runAi({ ...g, day: 1095 }, 'B');
     expect(isSanctioning(g, 'B', 'C')).toBe(true);
+  });
+
+  it('yapay zekâ ticaret yerlerini doldurmaz: büyük ekonomide oyuncuya yer kalır', () => {
+    const ids = Array.from({ length: 15 }, (_, i) => `A${String(i).padStart(2, '0')}`);
+    let g = createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'HUB', gdp: 2e13 }), ...ids.map((id) => makeCountry({ id }))], 'P');
+    for (let round = 0; round < 12; round++) for (const id of ['HUB', ...ids]) g = runAi({ ...g, day: round * 30 }, id);
+    const hubPartners = Object.values(g.treaties).filter((t) => t.type === 'trade' && (t.a === 'HUB' || t.b === 'HUB')).length;
+    expect(hubPartners).toBeLessThanOrEqual(7);
+    expect(proposeTreaty(g, 'P', 'HUB', 'trade').result.accepted).toBe(true);
+  });
+
+  it('aday listesinden çıkan ülkeye uygulanan yaptırım da süresi dolunca kalkar', () => {
+    let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'A', { B: [], C: [] });
+    g = imposeSanction(g, 'B', 'C');
+    g = { ...g, neighbors: { B: [], C: [] }, countries: { ...g.countries } };
+    g = runAi({ ...g, day: 730 }, 'B', []); // C artık aday değil
+    expect(isSanctioning(g, 'B', 'C')).toBe(false);
   });
 
   it('aynı girdiye aynı sonucu verir', () => {

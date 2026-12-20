@@ -46,6 +46,12 @@ describe('çatışma ve ilhak', () => {
     expect(Object.keys(resolveCombat(g).deployments)).not.toContain('A>B');
   });
 
+  it('çatışmada sıfıra inen konuşlandırma kaydı silinir', () => {
+    let g = createGame([makeCountry({ id: 'A', troops: 300_000 }), makeCountry({ id: 'B', troops: 1_000_000 })], null, { A: ['B'], B: ['A'] });
+    g = setDeployment(setDeployment(declareWar(g, 'A', 'B'), 'A', 'B', 300_000), 'B', 'A', 1e-6);
+    expect(Object.keys(resolveCombat(g).deployments)).not.toContain('B>A');
+  });
+
   it('komşu olmayan savaşta çatışma olmaz', () => {
     let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'D' })], 'A', { A: ['B'], B: ['A'], D: [] });
     g = { ...g, wars: { [warKey('A', 'D')]: { attacker: 'A', defender: 'D', since: 0, control: 0 } } };

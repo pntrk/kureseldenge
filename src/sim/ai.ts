@@ -1,5 +1,5 @@
 import { setSpending, setTaxRate } from './actions';
-import { alliesIndex } from './diplomacy/effects';
+import { alliesIndex, buildDiplomacyIndex } from './diplomacy/effects';
 import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { setDeployment, strength } from './military/forces';
@@ -10,6 +10,7 @@ import type { GameState, TreatyType, War } from './types';
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
 const HATE_THRESHOLD = -50;
+const AI_TRADE_ROOM = 7; // yapay zekâ 7 ortağı geçmez ve 7 ortaklı ülkeye teklif etmez: başkalarına (oyuncuya) yer kalır
 const SANCTION_MAX_DAYS = 730; // yaptırım iki yıl sonra kaldırılır
 const SANCTION_COOLDOWN_DAYS = 365; // kaldırıldıktan sonra bir yıl yeniden uygulanmaz
 const MAX_AI_TAX = 0.45;
@@ -48,6 +49,10 @@ function candidates(state: GameState, id: string, topByGdp: string[]): string[] 
 
 function wantsTreaty(state: GameState, id: string, other: string, type: TreatyType): boolean {
   if (other === state.playerId || hasTreaty(state, id, other, type)) return false; // oyuncu adına imza atılmaz
+  if (type === 'trade') {
+    const counts = buildDiplomacyIndex(state).tradeCount;
+    if ((counts[id] ?? 0) >= AI_TRADE_ROOM || (counts[other] ?? 0) >= AI_TRADE_ROOM) return false;
+  }
   const relation = getRelation(state, id, other);
   if (type === 'alliance' && relation < 40) return false;
   if (type === 'nonAggression' && (relation < 10 || !(state.neighbors[id] ?? []).includes(other))) return false;
@@ -60,10 +65,9 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
   const hated = list.find((c) => getRelation(state, id, c) < HATE_THRESHOLD && !isSanctioning(state, id, c) && !coolingDown(c));
   if (hated) return imposeSanction(state, id, hated);
 
-  const expired = list.find((c) => {
-    const s = state.sanctions[sanctionKey(id, c)];
-    return s !== undefined && state.day - s.since >= SANCTION_MAX_DAYS && !isAtWar(state, id, c);
-  });
+  // Kendi yaptırımlarının tümü taranır (hedef aday listesinden çıkmış olsa da).
+  const own = Object.values(state.sanctions).filter((s) => s.by === id && state.countries[s.target]).sort((x, y) => (x.target < y.target ? -1 : 1));
+  const expired = own.find((s) => state.day - s.since >= SANCTION_MAX_DAYS && !isAtWar(state, id, s.target))?.target;
   if (expired) {
     const lifted = liftSanction(state, id, expired);
     return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
@@ -74,7 +78,7 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
     if (partner) return proposeTreaty(state, id, partner, type).state;
   }
 
-  const forgiven = list.find((c) => getRelation(state, id, c) >= HATE_THRESHOLD && isSanctioning(state, id, c));
+  const forgiven = own.find((s) => getRelation(state, id, s.target) >= HATE_THRESHOLD)?.target;
   return forgiven ? liftSanction(state, id, forgiven) : state;
 }
 

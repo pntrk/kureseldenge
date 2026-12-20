@@ -67,13 +67,13 @@ describe('teklifler', () => {
 
   it('10 ticaret ortağı olan ülke yeni ticaret anlaşmasını reddeder (iki taraf için de)', () => {
     const ids = Array.from({ length: 12 }, (_, i) => `P${String(i).padStart(2, '0')}`);
-    let g = createGame([makeCountry({ id: 'HUB' }), ...ids.map((id) => makeCountry({ id }))], null);
+    let g = createGame([makeCountry({ id: 'HUB', name: 'HUB' }), ...ids.map((id) => makeCountry({ id }))], null);
     for (const id of ids.slice(0, 10)) g = proposeTreaty(g, id, 'HUB', 'trade').state;
     for (const [from, to] of [['P10', 'HUB'], ['HUB', 'P10']] as const) {
       const { state, result } = proposeTreaty(g, from, to, 'trade');
       expect(result.accepted).toBe(false);
-      expect(result.reasons.map((r) => r.label)).toContain('Ticaret ortağı sınırı (10)');
-      expect(state.treaties).toBe(g.treaties);
+      expect(result.reasons.map((r) => r.label).some((l) => l.startsWith('Ticaret ortağı sınırı: HUB'))).toBe(true);
+      expect(state).toBe(g); // yapısal engel: ilişki cezası yok
     }
   });
 

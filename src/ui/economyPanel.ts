@@ -79,8 +79,9 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
       for (const s of spending) setSlider(s.slider, country.spending[s.key]);
       const open = new Set([...reasons.querySelectorAll('details')].filter((d) => d.open).map((d) => d.dataset.stat));
       reasons.replaceChildren(
-        ...changes.filter((ch) => visible(ch.stat, ch.delta)).map((ch) => {
-          const sorted = ch.reasons.filter((r) => visible(ch.stat, r.amount)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+        ...changes.filter((ch) => visible(ch.stat, ch.delta) || ch.reasons.some((r) => visible(ch.stat, r.amount))).map((ch) => {
+          const shown = ch.reasons.filter((r) => visible(ch.stat, r.amount));
+          const sorted = (shown.length > 0 ? shown : ch.reasons).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
           const details = h('details', { className: isGood(ch.stat, ch.delta) ? 'pos' : 'neg', 'data-stat': ch.stat }, [
             h('summary', { text: `${STAT_LABELS[ch.stat]} ${signed(ch.stat, ch.delta)}` }),
             h('ul', {}, sorted.map((r) => h('li', { text: `${r.label} ${signed(ch.stat, r.amount)}` }))),

@@ -11,6 +11,7 @@ export function createStartScreen(countries: Country[], onPick: (id: string) => 
     li.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        e.stopPropagation(); // oyunun boşluk kısayoluna ulaşıp oyunu başlatmasın
         onPick(c.id);
       }
     });
