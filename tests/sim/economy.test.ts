@@ -36,6 +36,17 @@ describe('stepEconomy', () => {
     expect(next.debt).toBeGreaterThan(c.debt);
   });
 
+  it('sınıra takılmayan değişimlerde "Sınır" nedeni yok', () => {
+    const { changes } = stepEconomy(makeCountry());
+    for (const ch of changes) expect(ch.reasons.map((r) => r.label)).not.toContain('Sınır');
+  });
+
+  it('istikrar 0 sınırına takılınca fark "Sınır" nedeniyle açıklanır', () => {
+    const { next, changes } = stepEconomy(makeCountry({ stability: 0, unemployment: 50, taxRate: 0.6, spending: { health: 0, education: 0.05, infrastructure: 0.04, military: 0.02 } }));
+    expect(next.stability).toBe(0);
+    expect(changes.find((c) => c.stat === 'stability')?.reasons.map((r) => r.label) ?? []).toContain('Sınır');
+  });
+
   it('girdi nesnesini değiştirmez', () => {
     const c = makeCountry();
     const copy = structuredClone(c);

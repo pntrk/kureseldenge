@@ -8,8 +8,10 @@ const STABILITY_ADJUST = 0.02; // günlük, hedefe yaklaşma oranı
 /** Nedenleri toplar, sonucu sınırlara kırpar; kırpma farkını "Sınır" nedeniyle ekler. */
 function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, hi: number): { value: number; change: Change | null } {
   const sum = reasons.reduce((s, r) => s + r.amount, 0);
-  const value = clamp(current + sum, lo, hi);
-  const all = [...reasons, { label: 'Sınır', amount: value - current - sum }].filter((r) => r.amount !== 0);
+  const unclamped = current + sum;
+  const value = clamp(unclamped, lo, hi);
+  const limit = value !== unclamped ? [{ label: 'Sınır', amount: value - current - sum }] : [];
+  const all = [...reasons, ...limit].filter((r) => r.amount !== 0);
   if (all.length === 0) return { value: current, change: null };
   return { value, change: { stat, delta: value - current, reasons: all } };
 }

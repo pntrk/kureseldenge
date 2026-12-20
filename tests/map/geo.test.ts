@@ -26,6 +26,12 @@ describe('harita coğrafyası', () => {
     expect(cyprusN?.countryId).toBeNull();
   });
 
+  it('gerçek dünya verisinde Berlin yakınındaki nokta Almanya döner', () => {
+    const m = joinFeatures(world50m as unknown as Topology, { '276': 'DEU', '792': 'TUR' });
+    expect(pickCountry(m, [13.4, 52.5])).toBe('DEU');
+    expect(pickCountry(m, [32.8, 39.9])).toBe('TUR');
+  });
+
   it('noktayı içeren ülkeyi bulur, boşlukta ve id yoksa null', () => {
     const map = [square('AAA', 0), square(null, 20)];
     expect(pickCountry(map, [5, 5])).toBe('AAA');

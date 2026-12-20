@@ -1,0 +1,59 @@
+:root {
+  --bg: #0b1622;
+  --panel: #13202e;
+  --line: #22344a;
+  --text: #e6e2d8;
+  --muted: #8fa1b3;
+  --accent: #e3a63b;
+  --pos: #6fbf8a;
+  --neg: #e07a6a;
+  color-scheme: dark;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.active { background: var(--accent); color: #1a1206; border-color: var(--accent); }
+.hint, .loading { color: var(--muted); }
+.error { color: var(--neg); padding: 2rem; }
+
+/* Başlangıç ekranı */
+.start-screen { max-width: 640px; margin: 6vh auto; padding: 0 1rem; }
+.start-screen h1 { font-size: 2.6rem; letter-spacing: 0.04em; margin-bottom: 0.2rem; color: var(--accent); }
+.start-screen input { width: 100%; padding: 10px 12px; font-size: 1.05rem; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; }
+.country-list { list-style: none; padding: 0; margin: 1rem 0; max-height: 62vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.country-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.country-list li:hover { background: var(--panel); }
+.country-list li span { color: var(--muted); font-size: 0.85rem; }
+
+/* Oyun ekranı */
+.game { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr 150px; grid-template-areas: 'hud hud' 'map side' 'log side'; height: 100vh; }
+.hud { grid-area: hud; display: flex; align-items: center; gap: 1rem; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.hud-date { font-weight: 600; min-width: 9rem; }
+.hud-speed { display: flex; gap: 4px; }
+.hud-stats { flex: 1; color: var(--muted); }
+.map-area { grid-area: map; position: relative; min-height: 0; }
+.map { display: block; width: 100%; height: 100%; cursor: grab; }
+.side { grid-area: side; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
+.log { grid-area: log; overflow-y: auto; border-top: 1px solid var(--line); }
+.panel { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.panel h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.panel h3 { margin: 14px 0 6px; font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+.country-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.country-panel dt { color: var(--muted); }
+.country-panel dd { margin: 0; text-align: right; }
+.slider { display: grid; grid-template-columns: 7.5rem 1fr 3rem; align-items: center; gap: 8px; margin: 4px 0; }
+.slider input { accent-color: var(--accent); }
+.slider-value { text-align: right; }
+.reasons details { margin: 4px 0; }
+.reasons summary { cursor: pointer; }
+.reasons details.pos summary { color: var(--pos); }
+.reasons details.neg summary { color: var(--neg); }
+.reasons ul { margin: 4px 0 8px; padding-left: 1.2rem; color: var(--muted); font-size: 0.88rem; }
+.log-panel ul { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+.log-panel li { padding: 3px 0; }
+.overlay { position: fixed; inset: 0; background: rgba(5, 10, 16, 0.7); display: grid; place-items: center; }
+.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1.2rem 1.5rem; max-width: 560px; }

@@ -47,6 +47,28 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.textContent).toContain('Vergi yükü');
   });
 
+  it('açılan neden listesi güncellemeden sonra açık kalır', () => {
+    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
+    const changes = [{ stat: 'stability' as const, delta: -0.1, reasons: [{ label: 'Vergi yükü', amount: -0.1 }] }];
+    p.update(makeCountry(), changes);
+    p.el.querySelector('details')!.open = true;
+    p.update(makeCountry(), changes);
+    expect(p.el.querySelector('details')!.open).toBe(true);
+  });
+
+  it('renk işarete değil iyi/kötü yönüne göre: işsizlik artışı kötü, borç azalışı iyi', () => {
+    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
+    p.update(makeCountry(), [
+      { stat: 'unemployment', delta: 0.06, reasons: [{ label: 'Vergi yükü', amount: 0.06 }] },
+      { stat: 'debt', delta: -5, reasons: [{ label: 'Geri ödeme', amount: -5 }] },
+      { stat: 'stability', delta: 0.1, reasons: [{ label: 'Sağlık hizmetleri', amount: 0.1 }] },
+    ]);
+    const cls = (stat: string) => p.el.querySelector(`details[data-stat="${stat}"]`)!.className;
+    expect(cls('unemployment')).toBe('neg');
+    expect(cls('debt')).toBe('pos');
+    expect(cls('stability')).toBe('pos');
+  });
+
   it('ülke paneli boşken yönlendirme gösterir', () => {
     const p = createCountryPanel();
     p.update(null);
