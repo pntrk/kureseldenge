@@ -1,0 +1,39 @@
+import { stepEconomy } from './economy';
+import type { Change, Country, GameState, LogEntry } from './types';
+
+const MAX_LOG = 200;
+const UNREST_THRESHOLD = 30;
+
+export function createGame(countries: Country[], playerId: string | null): GameState {
+  const byId: Record<string, Country> = {};
+  for (const c of countries) byId[c.id] = c;
+  return { day: 0, countries: byId, playerId, lastChanges: [], log: [] };
+}
+
+/** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
+function playerEvents(day: number, before: Country, after: Country): LogEntry[] {
+  const texts: string[] = [];
+  if (before.debt === 0 && after.debt > 0) texts.push('Bütçe açığı borçla kapatılıyor');
+  if (before.stability >= UNREST_THRESHOLD && after.stability < UNREST_THRESHOLD) {
+    texts.push(`Halk huzursuz: istikrar ${UNREST_THRESHOLD}'un altına düştü`);
+  }
+  if (before.stability < UNREST_THRESHOLD && after.stability >= UNREST_THRESHOLD) texts.push('İstikrar yeniden sağlandı');
+  return texts.map((text) => ({ day, countryId: after.id, text }));
+}
+
+export function tick(state: GameState): GameState {
+  const day = state.day + 1;
+  const countries: Record<string, Country> = {};
+  let lastChanges: Change[] = [];
+  let events: LogEntry[] = [];
+  for (const [id, country] of Object.entries(state.countries)) {
+    const { next, changes } = stepEconomy(country);
+    countries[id] = next;
+    if (id === state.playerId) {
+      lastChanges = changes;
+      events = playerEvents(day, country, next);
+    }
+  }
+  const log = events.length > 0 ? [...state.log, ...events].slice(-MAX_LOG) : state.log;
+  return { day, countries, playerId: state.playerId, lastChanges, log };
+}
