@@ -48,6 +48,19 @@ export interface Sanction {
   since: number;
 }
 
+export interface Recruitment {
+  countryId: string;
+  count: number;
+  arrives: number; // gün
+}
+
+export interface War {
+  attacker: string;
+  defender: string;
+  since: number;
+  control: number; // −100…100; artı = saldıran ilerliyor
+}
+
 export interface GameState {
   day: number; // 0 = START_DATE
   countries: Record<string, Country>;
@@ -59,6 +72,10 @@ export interface GameState {
   sanctions: Record<string, Sanction>; // anahtar sanctionKey(by,target)
   neighbors: Record<string, string[]>; // değişmez, haritadan
   history: Record<string, number>; // değişmez; pairKey → tarihsel ilişki (kayıt yoksa ilişki budur)
+  recruitment: Recruitment[];
+  deployments: Record<string, number>; // anahtar frontKey(from, to): from'un to sınırındaki askeri
+  wars: Record<string, War>; // anahtar warKey(a, b)
+  annexed: Record<string, string>; // ilhak edilen → ilhak eden
 }
 
 export const START_DATE = '2025-01-01';
