@@ -22,7 +22,8 @@ function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, h
 }
 
 /** extraGrowth: GSYİH'ye eklenecek yıllık büyüme oranı nedenleri (ör. diplomasiden). */
-export function stepEconomy(c: Country, extraGrowth: Reason[] = []): { next: Country; changes: Change[] } {
+/** extraStability: istikrara eklenecek günlük değişim nedenleri (ör. savaştan). */
+export function stepEconomy(c: Country, extraGrowth: Reason[] = [], extraStability: Reason[] = []): { next: Country; changes: Change[] } {
   const totalSpending = SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0);
   const perDay = (annual: number) => annual / DAYS_PER_YEAR;
   const debtRatio = c.debt / c.gdp;
@@ -88,6 +89,7 @@ export function stepEconomy(c: Country, extraGrowth: Reason[] = []): { next: Cou
       { label: 'İşsizlik', amount: s * -1.5 * (c.unemployment - 5) },
       { label: 'Vergi yükü', amount: s * -80 * Math.max(0, c.taxRate - 0.3) },
       { label: 'Borç yükü', amount: s * -15 * Math.max(0, debtRatio - 1) },
+      ...extraStability,
     ],
     LIMITS.stability[0],
     LIMITS.stability[1],

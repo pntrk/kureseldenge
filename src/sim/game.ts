@@ -2,6 +2,9 @@ import { aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
 import { stepEconomy } from './economy';
 import { appendLog } from './log';
+import { resolveCombat } from './military/combat';
+import { militaryGrowth, militaryStability } from './military/effects';
+import { processRecruitment } from './military/recruit';
 import type { Change, Country, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
@@ -37,15 +40,18 @@ export function tick(state: GameState): GameState {
   const worldGdp = Object.values(state.countries).reduce((s, c) => s + c.gdp, 0);
   const index = buildDiplomacyIndex(state);
   for (const [id, country] of Object.entries(state.countries)) {
-    const { next, changes } = stepEconomy(country, diplomaticGrowth(state, id, worldGdp, index));
+    const growth = [...diplomaticGrowth(state, id, worldGdp, index), ...militaryGrowth(state, id)];
+    const { next, changes } = stepEconomy(country, growth, militaryStability(state, id));
     countries[id] = next;
     if (id === state.playerId) {
       lastChanges = changes;
       events = playerEvents(day, country, next);
     }
   }
-  let next = driftRelations(appendLog({ ...state, day, countries, lastChanges }, events));
-  const actors = Object.keys(countries).filter((id, i) => id !== state.playerId && aiActsToday(day, i));
+  let next = resolveCombat(processRecruitment(appendLog({ ...state, day, countries, lastChanges }, events)));
+  if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
+  next = driftRelations(next);
+  const actors = Object.keys(next.countries).filter((id, i) => id !== state.playerId && aiActsToday(day, i));
   if (actors.length > 0) {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);

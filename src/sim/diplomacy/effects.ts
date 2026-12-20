@@ -8,7 +8,7 @@ const MAX_SANCTION_LOSS = 0.03;
 const SANCTION_COST_PER_SANCTION = 0.001;
 const DRIFT_RATE = 0.01;
 const DRIFT_EPSILON = 0.01;
-const TARGETS = { trade: 20, nonAggression: 15, alliance: 30, sanction: -40 } as const;
+const TARGETS = { trade: 20, nonAggression: 15, alliance: 30, sanction: -40, war: -50 } as const;
 
 export interface DiplomacyIndex {
   tradeCount: Record<string, number>;
@@ -56,6 +56,10 @@ export function driftRelations(state: GameState): GameState {
   }
   const sanctionedPairs = new Set(Object.values(state.sanctions).map((s) => pairKey(s.by, s.target)));
   for (const key of sanctionedPairs) targets.set(key, (targets.get(key) ?? 0) + TARGETS.sanction);
+  for (const w of Object.values(state.wars)) {
+    const key = pairKey(w.attacker, w.defender);
+    targets.set(key, (targets.get(key) ?? 0) + TARGETS.war);
+  }
 
   const relations: Record<string, number> = {};
   for (const key of new Set([...Object.keys(state.relations), ...targets.keys()])) {
