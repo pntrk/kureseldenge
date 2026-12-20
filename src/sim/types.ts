@@ -33,12 +33,31 @@ export interface LogEntry {
   text: string;
 }
 
+export type TreatyType = 'trade' | 'nonAggression' | 'alliance';
+
+export interface Treaty {
+  type: TreatyType;
+  a: string; // a < b (alfabetik)
+  b: string;
+  since: number;
+}
+
+export interface Sanction {
+  by: string;
+  target: string;
+  since: number;
+}
+
 export interface GameState {
   day: number; // 0 = START_DATE
   countries: Record<string, Country>;
   playerId: string | null;
   lastChanges: Change[]; // oyuncu ülkesinin son günkü değişimleri
   log: LogEntry[]; // en yeni sonda, en fazla 200
+  relations: Record<string, number>; // anahtar pairKey(a,b); yoksa 0
+  treaties: Record<string, Treaty>; // anahtar treatyKey(type,a,b)
+  sanctions: Record<string, Sanction>; // anahtar sanctionKey(by,target)
+  neighbors: Record<string, string[]>; // değişmez, haritadan
 }
 
 export const START_DATE = '2025-01-01';

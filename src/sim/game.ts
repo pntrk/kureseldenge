@@ -4,10 +4,10 @@ import type { Change, Country, GameState, LogEntry } from './types';
 const MAX_LOG = 200;
 const UNREST_THRESHOLD = 30;
 
-export function createGame(countries: Country[], playerId: string | null): GameState {
+export function createGame(countries: Country[], playerId: string | null, neighbors: Record<string, string[]> = {}): GameState {
   const byId: Record<string, Country> = {};
   for (const c of countries) byId[c.id] = c;
-  return { day: 0, countries: byId, playerId, lastChanges: [], log: [] };
+  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors };
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
@@ -36,5 +36,5 @@ export function tick(state: GameState): GameState {
     }
   }
   const log = events.length > 0 ? [...state.log, ...events].slice(-MAX_LOG) : state.log;
-  return { day, countries, playerId: state.playerId, lastChanges, log };
+  return { ...state, day, countries, lastChanges, log };
 }
