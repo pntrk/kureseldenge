@@ -65,6 +65,18 @@ describe('teklifler', () => {
     expect(g.log.map((e) => e.text)).toContain('Bölge ile ticaret anlaşması yaptırım nedeniyle sona erdi');
   });
 
+  it('10 ticaret ortağı olan ülke yeni ticaret anlaşmasını reddeder (iki taraf için de)', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `P${String(i).padStart(2, '0')}`);
+    let g = createGame([makeCountry({ id: 'HUB' }), ...ids.map((id) => makeCountry({ id }))], null);
+    for (const id of ids.slice(0, 10)) g = proposeTreaty(g, id, 'HUB', 'trade').state;
+    for (const [from, to] of [['P10', 'HUB'], ['HUB', 'P10']] as const) {
+      const { state, result } = proposeTreaty(g, from, to, 'trade');
+      expect(result.accepted).toBe(false);
+      expect(result.reasons.map((r) => r.label)).toContain('Ticaret ortağı sınırı (10)');
+      expect(state.treaties).toBe(g.treaties);
+    }
+  });
+
   it('aynı yaptırım iki kez eklenmez; kaldırılınca ilişki +10', () => {
     const once = imposeSanction(world(), 'A', 'B');
     expect(imposeSanction(once, 'A', 'B')).toBe(once);

@@ -30,7 +30,7 @@ export function createGame(
 ): GameState {
   const byId: Record<string, Country> = {};
   for (const c of countries) byId[c.id] = c;
-  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: {} };
+  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: {}, cooldowns: {} };
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */

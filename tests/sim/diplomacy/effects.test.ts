@@ -9,13 +9,20 @@ import { makeCountry } from '../../helpers';
 const pair = () => createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' })], 'A');
 
 describe('diplomasinin etkileri', () => {
-  it('ticaret anlaşması iki tarafa da büyüme nedeni ekler, üst sınır %1,5', () => {
+  it('ticaret bonusu ortakların dünya GSYİH payıyla orantılı, üst sınır %1,5', () => {
     let g = createGame(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((id) => makeCountry({ id })), 'A');
     expect(diplomaticGrowth(g, 'A', 7e12)).toEqual([]);
     g = proposeTreaty(g, 'A', 'B', 'trade').state;
-    expect(diplomaticGrowth(g, 'B', 7e12)).toEqual([{ label: 'Ticaret anlaşmaları', amount: 0.003 }]);
+    expect(diplomaticGrowth(g, 'B', 7e12)[0].label).toBe('Ticaret anlaşmaları');
+    expect(diplomaticGrowth(g, 'B', 7e12)[0].amount).toBeCloseTo(0.06 / 7); // ortak A: dünyanın 1/7'si
     for (const id of ['C', 'D', 'E', 'F', 'G']) g = proposeTreaty(g, 'A', id, 'trade').state;
     expect(diplomaticGrowth(g, 'A', 7e12)[0].amount).toBeCloseTo(0.015);
+  });
+
+  it('büyük ekonomiyle ticaret küçük ekonomiyle ticaretten değerlidir', () => {
+    let g = createGame([makeCountry({ id: 'BIG', gdp: 5e12 }), makeCountry({ id: 'SML', gdp: 1e10 }), makeCountry({ id: 'X' }), makeCountry({ id: 'Y' })], null);
+    g = proposeTreaty(proposeTreaty(g, 'X', 'BIG', 'trade').state, 'Y', 'SML', 'trade').state;
+    expect(diplomaticGrowth(g, 'X', 7e12)[0].amount).toBeGreaterThan(diplomaticGrowth(g, 'Y', 7e12)[0].amount * 10);
   });
 
   it('yaptırım hedefin büyümesini düşürür, uygulayana küçük maliyet', () => {

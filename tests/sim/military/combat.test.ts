@@ -6,7 +6,7 @@ import { stepEconomy } from '../../../src/sim/economy';
 import { createGame, tick } from '../../../src/sim/game';
 import { resolveCombat } from '../../../src/sim/military/combat';
 import { militaryGrowth, militaryStability } from '../../../src/sim/military/effects';
-import { setDeployment } from '../../../src/sim/military/forces';
+import { deployedTotal, setDeployment } from '../../../src/sim/military/forces';
 import { orderTroops } from '../../../src/sim/military/recruit';
 import { declareWar, warKey } from '../../../src/sim/military/war';
 import type { GameState } from '../../../src/sim/types';
@@ -84,6 +84,7 @@ describe('çatışma ve ilhak', () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(g.countries[k.split('>')[0]].troops);
     }
+    for (const id of Object.keys(g.countries)) expect(deployedTotal(g, id)).toBeLessThanOrEqual(g.countries[id].troops + 1e-6);
   });
 
   it('savaş ve işgal ekonomi ve istikrar nedenleri olarak görünür; toplam kuralı tutar', () => {

@@ -76,6 +76,7 @@ export interface GameState {
   deployments: Record<string, number>; // anahtar frontKey(from, to): from'un to sınırındaki askeri
   wars: Record<string, War>; // anahtar warKey(a, b)
   annexed: Record<string, string>; // ilhak edilen → ilhak eden
+  cooldowns: Record<string, number>; // sanctionKey → yapay zekânın bu yaptırımı yeniden uygulayabileceği gün
 }
 
 export const START_DATE = '2025-01-01';

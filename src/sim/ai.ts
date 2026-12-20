@@ -1,6 +1,6 @@
 import { setSpending, setTaxRate } from './actions';
 import { alliesIndex } from './diplomacy/effects';
-import { getRelation, hasTreaty, isSanctioning } from './diplomacy/relations';
+import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { setDeployment, strength } from './military/forces';
 import { orderTroops, recruitCost } from './military/recruit';
@@ -10,6 +10,8 @@ import type { GameState, TreatyType, War } from './types';
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
 const HATE_THRESHOLD = -50;
+const SANCTION_MAX_DAYS = 730; // yaptırım iki yıl sonra kaldırılır
+const SANCTION_COOLDOWN_DAYS = 365; // kaldırıldıktan sonra bir yıl yeniden uygulanmaz
 const MAX_AI_TAX = 0.45;
 const MIN_AI_TAX_CUT = 0.2;
 const MAX_AI_HEALTH = 0.12;
@@ -54,8 +56,18 @@ function wantsTreaty(state: GameState, id: string, other: string, type: TreatyTy
 
 function diplomacyAction(state: GameState, id: string, topByGdp: string[]): GameState {
   const list = candidates(state, id, topByGdp);
-  const hated = list.find((c) => getRelation(state, id, c) < HATE_THRESHOLD && !isSanctioning(state, id, c));
+  const coolingDown = (c: string) => (state.cooldowns[sanctionKey(id, c)] ?? -1) > state.day;
+  const hated = list.find((c) => getRelation(state, id, c) < HATE_THRESHOLD && !isSanctioning(state, id, c) && !coolingDown(c));
   if (hated) return imposeSanction(state, id, hated);
+
+  const expired = list.find((c) => {
+    const s = state.sanctions[sanctionKey(id, c)];
+    return s !== undefined && state.day - s.since >= SANCTION_MAX_DAYS && !isAtWar(state, id, c);
+  });
+  if (expired) {
+    const lifted = liftSanction(state, id, expired);
+    return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
+  }
 
   for (const type of ['alliance', 'nonAggression', 'trade'] as const) {
     const partner = list.find((c) => wantsTreaty(state, id, c, type));

@@ -1,4 +1,5 @@
 import { logForPlayer } from '../log';
+import { buildDiplomacyIndex, MAX_TRADE_PARTNERS } from './effects';
 import type { GameState, Reason, TreatyType } from '../types';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey, sanctionKey, treatyKey } from './relations';
 
@@ -44,8 +45,18 @@ export function evaluateProposal(state: GameState, from: string, to: string, typ
   if (type === 'alliance' && hasTreaty(state, from, to, 'nonAggression')) reasons.push({ label: 'Saldırmazlık paktı var', amount: 10 });
   if (type !== 'trade' && hasTreaty(state, from, to, 'trade')) reasons.push({ label: 'Ticaret ortağı', amount: 5 });
   // Yaptırım varken ticaret ve ittifak puandan bağımsız olarak imkânsızdır (ilişki 100 olsa bile).
-  const blocked = type !== 'nonAggression' && (isSanctioning(state, from, to) || isSanctioning(state, to, from));
-  if (blocked) reasons.push({ label: 'Yaptırım varken anlaşma yapılamaz', amount: 0 });
+  let blocked = false;
+  if (type !== 'nonAggression' && (isSanctioning(state, from, to) || isSanctioning(state, to, from))) {
+    blocked = true;
+    reasons.push({ label: 'Yaptırım varken anlaşma yapılamaz', amount: 0 });
+  }
+  if (type === 'trade') {
+    const counts = buildDiplomacyIndex(state).tradeCount;
+    if ((counts[from] ?? 0) >= MAX_TRADE_PARTNERS || (counts[to] ?? 0) >= MAX_TRADE_PARTNERS) {
+      blocked = true;
+      reasons.push({ label: `Ticaret ortağı sınırı (${MAX_TRADE_PARTNERS})`, amount: 0 });
+    }
+  }
   const score = reasons.reduce((s, r) => s + r.amount, 0);
   return { accepted: !blocked && score >= threshold, score, threshold, reasons };
 }

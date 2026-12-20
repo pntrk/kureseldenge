@@ -1,8 +1,9 @@
 import { clamp, type GameState, type Reason } from '../types';
 import { pairKey, RELATION_LIMITS } from './relations';
 
-const TRADE_GROWTH_PER_TREATY = 0.003;
+const TRADE_GROWTH_PER_WORLD_SHARE = 0.06; // ortakların dünya GSYİH payı × 0,06
 const MAX_TRADE_GROWTH = 0.015;
+export const MAX_TRADE_PARTNERS = 10;
 const SANCTION_IMPACT = 0.02 * 10; // yaptırım uygulayanların dünya GSYİH payı başına büyüme kaybı
 const MAX_SANCTION_LOSS = 0.03;
 const SANCTION_COST_PER_SANCTION = 0.001;
@@ -12,6 +13,7 @@ const TARGETS = { trade: 20, nonAggression: 15, alliance: 30, sanction: -40, war
 
 export interface DiplomacyIndex {
   tradeCount: Record<string, number>;
+  tradePartners: Record<string, string[]>;
   sanctionedBy: Record<string, string[]>;
   sanctionsImposed: Record<string, number>;
 }
@@ -24,11 +26,13 @@ export function buildDiplomacyIndex(state: GameState): DiplomacyIndex {
   indexCache.set(state.treaties, byTreaties);
   const cached = byTreaties.get(state.sanctions);
   if (cached) return cached;
-  const index: DiplomacyIndex = { tradeCount: {}, sanctionedBy: {}, sanctionsImposed: {} };
+  const index: DiplomacyIndex = { tradeCount: {}, tradePartners: {}, sanctionedBy: {}, sanctionsImposed: {} };
   for (const t of Object.values(state.treaties)) {
     if (t.type !== 'trade') continue;
     index.tradeCount[t.a] = (index.tradeCount[t.a] ?? 0) + 1;
     index.tradeCount[t.b] = (index.tradeCount[t.b] ?? 0) + 1;
+    (index.tradePartners[t.a] ??= []).push(t.b);
+    (index.tradePartners[t.b] ??= []).push(t.a);
   }
   for (const s of Object.values(state.sanctions)) {
     (index.sanctionedBy[s.target] ??= []).push(s.by);
@@ -57,8 +61,12 @@ export function alliesIndex(state: GameState): Record<string, string[]> {
 /** Diplomasiden gelen yıllık büyüme oranı nedenleri (stepEconomy'ye verilir). */
 export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: number, index = buildDiplomacyIndex(state)): Reason[] {
   const reasons: Reason[] = [];
-  const trades = index.tradeCount[countryId] ?? 0;
-  if (trades > 0) reasons.push({ label: 'Ticaret anlaşmaları', amount: Math.min(MAX_TRADE_GROWTH, TRADE_GROWTH_PER_TREATY * trades) });
+  const partners = index.tradePartners[countryId] ?? [];
+  if (partners.length > 0 && worldGdp > 0) {
+    // Büyük ekonomilerle ticaret daha değerlidir: bonus ortakların dünya GSYİH payına bağlı.
+    const share = partners.reduce((s, id) => s + (state.countries[id]?.gdp ?? 0), 0) / worldGdp;
+    reasons.push({ label: 'Ticaret anlaşmaları', amount: Math.min(MAX_TRADE_GROWTH, TRADE_GROWTH_PER_WORLD_SHARE * share) });
+  }
 
   const sanctioners = index.sanctionedBy[countryId] ?? [];
   if (sanctioners.length > 0 && worldGdp > 0) {

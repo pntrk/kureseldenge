@@ -116,6 +116,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     deployments: without(state.deployments),
     relations: without(state.relations),
     history: without(state.history),
+    cooldowns: without(state.cooldowns),
     wars: Object.fromEntries(Object.entries(state.wars).filter(([, w]) => w.attacker !== victim && w.defender !== victim)),
     recruitment: state.recruitment.filter((r) => r.countryId !== victim),
     neighbors,
