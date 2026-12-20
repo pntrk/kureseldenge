@@ -13,7 +13,8 @@ export function createGame(countries: Country[], playerId: string | null): GameS
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
 function playerEvents(day: number, before: Country, after: Country): LogEntry[] {
   const texts: string[] = [];
-  if (before.debt === 0 && after.debt > 0) texts.push('Bütçe açığı borçla kapatılıyor');
+  const startedBorrowing = (before.treasury > 0 && after.treasury === 0) || (before.debt === 0 && after.debt > 0);
+  if (startedBorrowing) texts.push('Hazine tükendi: açık borçla kapatılıyor');
   if (before.stability >= UNREST_THRESHOLD && after.stability < UNREST_THRESHOLD) {
     texts.push(`Halk huzursuz: istikrar ${UNREST_THRESHOLD}'un altına düştü`);
   }

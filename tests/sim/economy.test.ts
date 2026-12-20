@@ -47,6 +47,27 @@ describe('stepEconomy', () => {
     expect(changes.find((c) => c.stat === 'stability')?.reasons.map((r) => r.label) ?? []).toContain('Sınır');
   });
 
+  it('bütçe fazlası borcu azaltır', () => {
+    const c = makeCountry({ taxRate: 0.4 });
+    const { next, changes } = stepEconomy(c);
+    expect(next.debt).toBeLessThan(c.debt);
+    expect(changes.find((x) => x.stat === 'debt')?.reasons.map((r) => r.label)).toContain('Borç geri ödemesi');
+  });
+
+  it('ağır borç büyümeyi ve istikrarı düşürür, nedeni "Borç yükü"', () => {
+    const light = stepEconomy(makeCountry({ debt: 0.5e12 }));
+    const heavy = stepEconomy(makeCountry({ debt: 3e12 }));
+    expect(heavy.next.gdp).toBeLessThan(light.next.gdp);
+    expect(heavy.next.stability).toBeLessThan(light.next.stability);
+    expect(heavy.changes.find((x) => x.stat === 'gdp')?.reasons.map((r) => r.label)).toContain('Borç yükü');
+  });
+
+  it('her şeye azami harcama 10 yılda bedava değildir', () => {
+    let c = makeCountry({ taxRate: 0.3, spending: { health: 0.3, education: 0.3, infrastructure: 0.3, military: 0.3 } });
+    for (let i = 0; i < 3650; i++) c = stepEconomy(c).next;
+    expect(c.stability).toBeLessThan(50);
+  });
+
   it('girdi nesnesini değiştirmez', () => {
     const c = makeCountry();
     const copy = structuredClone(c);

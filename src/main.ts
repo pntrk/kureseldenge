@@ -1,5 +1,6 @@
 import './style.css';
 import { loadGameData } from './data/load';
+import { isTextEntry } from './game/keys';
 import { GameLoop, type Speed } from './game/loop';
 import { joinFeatures } from './map/geo';
 import { createMapView } from './map/renderer';
@@ -74,8 +75,10 @@ function startGame(data: GameData, playerId: string): void {
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.code !== 'Space' || event.target instanceof HTMLInputElement) return;
+    if (event.code !== 'Space' || isTextEntry(event.target)) return;
     event.preventDefault();
+    // Odaktaki düğme/kaydırıcı boşluğu kendisi de işlemesin (ör. "2x" düğmesine yeniden basılması).
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (loop.speed === 0) setSpeed(resumeSpeed);
     else {
       resumeSpeed = loop.speed;

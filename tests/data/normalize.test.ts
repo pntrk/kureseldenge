@@ -26,6 +26,10 @@ describe('toCountry', () => {
     expect(c.debt).toBeCloseTo(3.3e11);
   });
 
+  it('inanılmaz borç oranı (>300) varsayılana döner', () => {
+    expect(toCountry('SOM', 'Somali', { population: 18e6, gdp: 1.3e10, debtPctGdp: 345062 })!.debt).toBe(0.65e10);
+  });
+
   it('NaN girdi eksik sayılır', () => {
     expect(toCountry('A', 'A', { population: 1e6, gdp: 1e9, unemployment: NaN })!.unemployment).toBe(6);
   });

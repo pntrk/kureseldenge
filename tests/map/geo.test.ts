@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Topology } from 'topojson-specification';
 import world50m from 'world-atlas/countries-50m.json';
-import { joinFeatures, pickCountry, type MapCountry } from '../../src/map/geo';
+import { geoNaturalEarth1 } from 'd3-geo';
+import { invertClick, joinFeatures, pickCountry, type MapCountry } from '../../src/map/geo';
 
 // saat yönünde kare: d3-geo dış halkayı saat yönünde bekler
 const square = (id: string | null, x: number): MapCountry => ({
@@ -30,6 +31,15 @@ describe('harita coğrafyası', () => {
     const m = joinFeatures(world50m as unknown as Topology, { '276': 'DEU', '792': 'TUR' });
     expect(pickCountry(m, [13.4, 52.5])).toBe('DEU');
     expect(pickCountry(m, [32.8, 39.9])).toBe('TUR');
+  });
+
+  it('dünya dışındaki tıklama null döner, içindeki koordinat döner', () => {
+    const projection = geoNaturalEarth1().fitSize([1000, 600], { type: 'Sphere' });
+    expect(invertClick(projection, [940, 80])).toBeNull();
+    expect(invertClick(projection, [0, 35])).toBeNull();
+    const ll = invertClick(projection, [500, 300])!;
+    expect(Math.abs(ll[0])).toBeLessThan(1);
+    expect(Math.abs(ll[1])).toBeLessThan(1);
   });
 
   it('noktayı içeren ülkeyi bulur, boşlukta ve id yoksa null', () => {

@@ -27,7 +27,7 @@ interface WbRow {
 }
 
 async function fetchIndicator(code: string): Promise<Map<string, number>> {
-  const url = `https://api.worldbank.org/v2/country/all/indicator/${code}?format=json&per_page=20000&mrnev=1`;
+  const url = `https://api.worldbank.org/v2/country/all/indicator/${code}?format=json&per_page=20000&mrnev=1&date=2015:2025`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${code}: HTTP ${res.status}`);
   const body = (await res.json()) as [unknown, WbRow[] | null];

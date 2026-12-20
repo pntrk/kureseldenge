@@ -22,6 +22,7 @@ const DEFAULTS = {
   debtShareOfGdp: 0.5,
   treasuryShareOfGdp: 0.02,
   troopsShareOfPopulation: 0.003,
+  maxPlausibleDebtPct: 300, // bunun üstü veri hatası sayılır
 };
 
 const valid = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -41,7 +42,10 @@ export function toCountry(id: string, name: string, wb: WbValues): Country | nul
     taxRate: DEFAULTS.taxRate,
     spending: { ...DEFAULTS.spending, military },
     treasury: gdp * DEFAULTS.treasuryShareOfGdp,
-    debt: valid(wb.debtPctGdp) && wb.debtPctGdp >= 0 ? (gdp * wb.debtPctGdp) / 100 : gdp * DEFAULTS.debtShareOfGdp,
+    debt:
+      valid(wb.debtPctGdp) && wb.debtPctGdp >= 0 && wb.debtPctGdp <= DEFAULTS.maxPlausibleDebtPct
+        ? (gdp * wb.debtPctGdp) / 100
+        : gdp * DEFAULTS.debtShareOfGdp,
     troops: valid(wb.armedForces) && wb.armedForces >= 0 ? Math.round(wb.armedForces) : Math.round(population * DEFAULTS.troopsShareOfPopulation),
   };
 }

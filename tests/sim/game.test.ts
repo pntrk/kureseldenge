@@ -22,6 +22,11 @@ describe('oyun durumu', () => {
     expect(tick(createGame([c], 'A')).log.at(-1)?.text).toContain('borç');
   });
 
+  it('borcu olan ülkede hazine tükenince günlüğe yazılır', () => {
+    const c = makeCountry({ id: 'A', treasury: 1, taxRate: 0, spending: heavy });
+    expect(tick(createGame([c], 'A')).log.at(-1)?.text).toContain('Hazine tükendi');
+  });
+
   it('istikrar 30 altına inince günlüğe yazılır', () => {
     const c = makeCountry({ id: 'A', stability: 30.01, unemployment: 40, taxRate: 0.6 });
     expect(tick(createGame([c], 'A')).log.at(-1)?.text).toContain('30');

@@ -2,7 +2,7 @@ import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
 import type { GameState } from '../sim/types';
-import { pickCountry, type MapCountry } from './geo';
+import { invertClick, pickCountry, type MapCountry } from './geo';
 
 const COLORS = {
   background: '#0b1622',
@@ -84,7 +84,7 @@ export function createMapView(
   // d3-zoom, sürüklemeden sonra gelen tıklamayı bastırır; burada yalnızca gerçek tıklamalar işlenir.
   canvas.addEventListener('click', (event) => {
     const [x, y] = transform.invert([event.offsetX, event.offsetY]);
-    const id = pickCountry(map, projection.invert?.([x, y]) ?? null);
+    const id = pickCountry(map, invertClick(projection, [x, y]));
     if (id) opts.onSelect(id);
   });
 

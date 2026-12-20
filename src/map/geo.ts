@@ -1,4 +1,4 @@
-import { geoContains } from 'd3-geo';
+import { geoContains, type GeoProjection } from 'd3-geo';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
@@ -22,4 +22,13 @@ export function pickCountry(map: MapCountry[], lonLat: [number, number] | null):
     if (m.countryId !== null && geoContains(m.feature, lonLat)) return m.countryId;
   }
   return null;
+}
+
+/** Tuval noktasını boylam/enleme çevirir; nokta dünya şeklinin dışındaysa null döner. */
+export function invertClick(projection: GeoProjection, point: [number, number]): [number, number] | null {
+  const ll = projection.invert?.(point);
+  if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1]) || Math.abs(ll[0]) > 180 || Math.abs(ll[1]) > 90) return null;
+  const back = projection(ll);
+  if (!back || Math.hypot(back[0] - point[0], back[1] - point[1]) > 0.5) return null;
+  return ll;
 }
