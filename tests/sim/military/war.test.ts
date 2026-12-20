@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { adjustRelation, getRelation, hasTreaty } from '../../../src/sim/diplomacy/relations';
+import { proposeTreaty } from '../../../src/sim/diplomacy/treaties';
+import { createGame } from '../../../src/sim/game';
+import { canDeclareWar, declareWar, evaluatePeace, isAtWar, proposePeace, warKey } from '../../../src/sim/military/war';
+import { makeCountry } from '../../helpers';
+
+const world = () => {
+  const g = createGame(['A', 'B', 'C', 'D'].map((id) => makeCountry({ id, name: `Ülke ${id}` })), 'A', { A: ['B'], B: ['A', 'C'], C: ['B'], D: [] });
+  return proposeTreaty(proposeTreaty(g, 'B', 'C', 'trade').state, 'B', 'D', 'trade').state;
+};
+
+describe('savaş ve barış', () => {
+  it('komşuya savaş ilanı: anlaşmalar düşer, ilişki −50, savaş eklenir', () => {
+    let g = proposeTreaty(world(), 'A', 'B', 'trade').state;
+    g = declareWar(g, 'A', 'B');
+    expect(isAtWar(g, 'B', 'A')).toBe(true);
+    expect(hasTreaty(g, 'A', 'B', 'trade')).toBe(false);
+    expect(getRelation(g, 'A', 'B')).toBe(-40);
+    expect(g.wars[warKey('A', 'B')]).toEqual({ attacker: 'A', defender: 'B', since: 0, control: 0 });
+    expect(g.log.at(-1)?.text).toContain('savaş ilan ettin');
+  });
+
+  it('geçersiz savaş ilanları nedenleriyle reddedilir ve durum değişmez', () => {
+    const g = world();
+    expect(canDeclareWar(g, 'A', 'A')).toBe('Kendine savaş ilan edilemez');
+    expect(canDeclareWar(g, 'A', 'XXX')).toBe('Bilinmeyen ülke');
+    expect(canDeclareWar(g, 'A', 'C')).toBe('Ortak sınırınız yok');
+    expect(declareWar(g, 'A', 'C')).toBe(g);
+    expect(canDeclareWar(declareWar(g, 'A', 'B'), 'A', 'B')).toBe('Zaten savaştasınız');
+  });
+
+  it('savunanın müttefikleri savaşa girer (komşu olmasa da)', () => {
+    let g = world();
+    g = adjustRelation(adjustRelation(g, 'B', 'C', 50), 'B', 'D', 50);
+    g = proposeTreaty(proposeTreaty(g, 'B', 'C', 'alliance').state, 'B', 'D', 'alliance').state;
+    g = declareWar(g, 'A', 'B');
+    expect(isAtWar(g, 'A', 'C')).toBe(true);
+    expect(isAtWar(g, 'A', 'D')).toBe(true);
+    expect(g.wars[warKey('A', 'C')].attacker).toBe('A');
+  });
+
+  it('saldırmazlık paktını bozmak istikrar ve herkesle ilişki kaybettirir', () => {
+    let g = adjustRelation(world(), 'A', 'B', 20);
+    g = proposeTreaty(g, 'A', 'B', 'nonAggression').state;
+    const before = g.countries.A.stability;
+    g = declareWar(g, 'A', 'B');
+    expect(g.countries.A.stability).toBe(before - 10);
+    expect(getRelation(g, 'A', 'C')).toBe(-10);
+  });
+
+  it('barış: kaybeden tarafın kabulü nedenleriyle', () => {
+    let g = declareWar(world(), 'A', 'B');
+    g = { ...g, wars: { ...g.wars, [warKey('A', 'B')]: { ...g.wars[warKey('A', 'B')], control: 60 } } };
+    const toLoser = evaluatePeace(g, 'A', 'B');
+    expect(toLoser.accepted).toBe(true);
+    expect(toLoser.reasons.reduce((s, r) => s + r.amount, 0)).toBe(toLoser.score);
+    const toWinner = evaluatePeace(g, 'B', 'A');
+    expect(toWinner.accepted).toBe(false);
+    const { state } = proposePeace(g, 'A', 'B');
+    expect(isAtWar(state, 'A', 'B')).toBe(false);
+    expect(state.log.at(-1)?.text).toContain('barış');
+    expect(evaluatePeace(world(), 'A', 'B').reasons.map((r) => r.label)).toEqual(['Savaşta değilsiniz']);
+  });
+});

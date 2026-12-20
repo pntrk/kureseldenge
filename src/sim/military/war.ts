@@ -1,0 +1,105 @@
+import { adjustRelation, getRelation, hasTreaty, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
+import type { ProposalResult } from '../diplomacy/treaties';
+import { logForPlayer } from '../log';
+import { clamp, type GameState, type War } from '../types';
+import { isNeighbor } from './forces';
+
+const RELATION_ON_WAR = -50;
+const PACT_BREAK_STABILITY = -10;
+const PACT_BREAK_RELATION = -10;
+const RELATION_ON_PEACE = 10;
+const PEACE_THRESHOLD = 0;
+
+export function warKey(a: string, b: string): string {
+  return pairKey(a, b);
+}
+
+export function isAtWar(state: GameState, a: string, b: string): boolean {
+  return warKey(a, b) in state.wars;
+}
+
+export function warsOf(state: GameState, id: string): War[] {
+  return Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id);
+}
+
+export function canDeclareWar(state: GameState, attacker: string, defender: string): string | null {
+  if (attacker === defender) return 'Kendine savaş ilan edilemez';
+  if (!state.countries[attacker] || !state.countries[defender]) return 'Bilinmeyen ülke';
+  if (isAtWar(state, attacker, defender)) return 'Zaten savaştasınız';
+  if (!isNeighbor(state, attacker, defender)) return 'Ortak sınırınız yok';
+  return null;
+}
+
+const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
+
+function breakPact(state: GameState, attacker: string, defender: string): GameState {
+  const c = state.countries[attacker];
+  const relations = { ...state.relations };
+  for (const other of Object.keys(state.countries)) {
+    if (other === attacker || other === defender) continue;
+    relations[pairKey(attacker, other)] = clamp(getRelation(state, attacker, other) + PACT_BREAK_RELATION, ...RELATION_LIMITS);
+  }
+  const next: GameState = {
+    ...state,
+    relations,
+    countries: { ...state.countries, [attacker]: { ...c, stability: Math.max(0, c.stability + PACT_BREAK_STABILITY) } },
+  };
+  return logForPlayer(next, [attacker], 'Saldırmazlık paktını bozdun: istikrar −10, tüm ülkelerle ilişki −10');
+}
+
+export function declareWar(state: GameState, attacker: string, defender: string): GameState {
+  if (canDeclareWar(state, attacker, defender)) return state;
+  const hadPact = hasTreaty(state, attacker, defender, 'nonAggression');
+  const treaties = { ...state.treaties };
+  for (const type of ['trade', 'nonAggression', 'alliance'] as const) delete treaties[treatyKey(type, attacker, defender)];
+
+  let next: GameState = { ...state, treaties };
+  next = adjustRelation(next, attacker, defender, RELATION_ON_WAR);
+  if (hadPact) next = breakPact(next, attacker, defender);
+  const wars: Record<string, War> = { ...next.wars, [warKey(attacker, defender)]: { attacker, defender, since: state.day, control: 0 } };
+  next = { ...next, wars };
+  const declared = attacker === state.playerId ? `${nameOf(state, defender)} ülkesine savaş ilan ettin` : `${nameOf(state, attacker)} sana savaş ilan etti`;
+  next = logForPlayer(next, [attacker, defender], declared);
+
+  // Savunanın müttefikleri (saldıranla müttefik olmayanlar) savaşa girer.
+  const allies = Object.values(state.treaties)
+    .filter((t) => t.type === 'alliance' && (t.a === defender || t.b === defender))
+    .map((t) => (t.a === defender ? t.b : t.a))
+    .filter((ally) => ally !== attacker && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance') && !(warKey(attacker, ally) in next.wars))
+    .sort();
+  for (const ally of allies) {
+    next = { ...next, wars: { ...next.wars, [warKey(attacker, ally)]: { attacker, defender: ally, since: state.day, control: 0 } } };
+    next = adjustRelation(next, attacker, ally, RELATION_ON_WAR);
+    const text =
+      ally === state.playerId
+        ? `Müttefikin ${nameOf(state, defender)} için ${nameOf(state, attacker)} ile savaşa girdin`
+        : `${nameOf(state, ally)}, ${nameOf(state, defender)} müttefiki olarak savaşa girdi`;
+    next = logForPlayer(next, [attacker, defender, ally], text);
+  }
+  return next;
+}
+
+/** Barış kararı `to`'nundur. */
+export function evaluatePeace(state: GameState, from: string, to: string): ProposalResult {
+  const war = state.wars[warKey(from, to)];
+  if (!war || from === to) return { accepted: false, score: 0, threshold: PEACE_THRESHOLD, reasons: [{ label: 'Savaşta değilsiniz', amount: 0 }] };
+  const advantageForTo = to === war.attacker ? war.control : -war.control;
+  const reasons = [
+    { label: 'Cephe durumu', amount: -0.5 * advantageForTo },
+    { label: 'Savaş süresi', amount: Math.min(40, (state.day - war.since) / 20) },
+    { label: 'İlişki', amount: getRelation(state, from, to) / 4 },
+  ];
+  const score = reasons.reduce((s, r) => s + r.amount, 0);
+  return { accepted: score >= PEACE_THRESHOLD, score, threshold: PEACE_THRESHOLD, reasons };
+}
+
+export function proposePeace(state: GameState, from: string, to: string): { state: GameState; result: ProposalResult } {
+  const result = evaluatePeace(state, from, to);
+  if (!result.accepted) return { state, result };
+  const wars = { ...state.wars };
+  delete wars[warKey(from, to)];
+  let next = adjustRelation({ ...state, wars }, from, to, RELATION_ON_PEACE);
+  const other = from === state.playerId ? to : from;
+  next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı`);
+  return { state: next, result };
+}
