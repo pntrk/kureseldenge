@@ -1,3 +1,4 @@
+import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
 import { stepEconomy } from './economy';
 import { appendLog } from './log';
 import type { Change, Country, GameState, LogEntry } from './types';
@@ -27,13 +28,15 @@ export function tick(state: GameState): GameState {
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];
+  const worldGdp = Object.values(state.countries).reduce((s, c) => s + c.gdp, 0);
+  const index = buildDiplomacyIndex(state);
   for (const [id, country] of Object.entries(state.countries)) {
-    const { next, changes } = stepEconomy(country);
+    const { next, changes } = stepEconomy(country, diplomaticGrowth(state, id, worldGdp, index));
     countries[id] = next;
     if (id === state.playerId) {
       lastChanges = changes;
       events = playerEvents(day, country, next);
     }
   }
-  return appendLog({ ...state, day, countries, lastChanges }, events);
+  return driftRelations(appendLog({ ...state, day, countries, lastChanges }, events));
 }

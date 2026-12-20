@@ -21,7 +21,8 @@ function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, h
   return { value, change: { stat, delta: value - current, reasons: all } };
 }
 
-export function stepEconomy(c: Country): { next: Country; changes: Change[] } {
+/** extraGrowth: GSYİH'ye eklenecek yıllık büyüme oranı nedenleri (ör. diplomasiden). */
+export function stepEconomy(c: Country, extraGrowth: Reason[] = []): { next: Country; changes: Change[] } {
   const totalSpending = SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0);
   const perDay = (annual: number) => annual / DAYS_PER_YEAR;
   const debtRatio = c.debt / c.gdp;
@@ -34,6 +35,7 @@ export function stepEconomy(c: Country): { next: Country; changes: Change[] } {
     { label: 'Vergi yükü', amount: -0.15 * Math.max(0, c.taxRate - 0.3) },
     { label: 'Siyasi istikrarsızlık', amount: -0.03 * Math.max(0, (50 - c.stability) / 50) },
     { label: 'Borç yükü', amount: -0.05 * Math.max(0, debtRatio - 0.9) },
+    ...extraGrowth,
   ].map((r) => ({ label: r.label, amount: perDay(c.gdp * r.amount) }));
   const gdp = settle('gdp', c.gdp, growth, Number.MIN_VALUE, Number.MAX_VALUE);
 

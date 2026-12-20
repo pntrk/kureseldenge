@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { diplomaticGrowth, driftRelations } from '../../../src/sim/diplomacy/effects';
+import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relations';
+import { imposeSanction, proposeTreaty } from '../../../src/sim/diplomacy/treaties';
+import { stepEconomy } from '../../../src/sim/economy';
+import { createGame, tick } from '../../../src/sim/game';
+import { makeCountry } from '../../helpers';
+
+const pair = () => createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' })], 'A');
+
+describe('diplomasinin etkileri', () => {
+  it('ticaret anlaşması iki tarafa da büyüme nedeni ekler, üst sınır %1,5', () => {
+    let g = createGame(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((id) => makeCountry({ id })), 'A');
+    expect(diplomaticGrowth(g, 'A', 7e12)).toEqual([]);
+    g = proposeTreaty(g, 'A', 'B', 'trade').state;
+    expect(diplomaticGrowth(g, 'B', 7e12)).toEqual([{ label: 'Ticaret anlaşmaları', amount: 0.003 }]);
+    for (const id of ['C', 'D', 'E', 'F', 'G']) g = proposeTreaty(g, 'A', id, 'trade').state;
+    expect(diplomaticGrowth(g, 'A', 7e12)[0].amount).toBeCloseTo(0.015);
+  });
+
+  it('yaptırım hedefin büyümesini düşürür, uygulayana küçük maliyet', () => {
+    const g = imposeSanction(createGame([makeCountry({ id: 'A', gdp: 5e12 }), makeCountry({ id: 'B' })], 'A'), 'A', 'B');
+    const target = diplomaticGrowth(g, 'B', 1e13).find((r) => r.label === 'Maruz kalınan yaptırımlar')!;
+    expect(target.amount).toBeCloseTo(-0.03);
+    expect(diplomaticGrowth(g, 'A', 1e13)).toEqual([{ label: 'Uygulanan yaptırımlar', amount: -0.001 }]);
+  });
+
+  it('küçük ülkenin yaptırımı orantılı ve küçüktür', () => {
+    const g = imposeSanction(createGame([makeCountry({ id: 'A', gdp: 1e11 }), makeCountry({ id: 'B' })], 'A'), 'A', 'B');
+    const target = diplomaticGrowth(g, 'B', 1e13).find((r) => r.label === 'Maruz kalınan yaptırımlar')!;
+    expect(target.amount).toBeCloseTo(-0.002); // −0.02 × 0.01 × 10
+  });
+
+  it('stepEconomy ek büyüme nedenlerini GSYİH değişimine katar ve toplam kuralı tutar', () => {
+    const base = stepEconomy(makeCountry());
+    const withTrade = stepEconomy(makeCountry(), [{ label: 'Ticaret anlaşmaları', amount: 0.01 }]);
+    expect(withTrade.next.gdp).toBeGreaterThan(base.next.gdp);
+    const ch = withTrade.changes.find((c) => c.stat === 'gdp')!;
+    expect(ch.reasons.map((r) => r.label)).toContain('Ticaret anlaşmaları');
+    expect(Math.abs(ch.reasons.reduce((s, r) => s + r.amount, 0) - ch.delta)).toBeLessThanOrEqual(1e-9 * Math.abs(ch.delta));
+  });
+
+  it('ilişkiler anlaşma hedefine yaklaşır, hedefsiz küçük kayıtlar silinir', () => {
+    let g = proposeTreaty(pair(), 'A', 'B', 'trade').state;
+    g = driftRelations(g);
+    expect(getRelation(g, 'A', 'B')).toBeCloseTo(10.1);
+    const h = adjustRelation(pair(), 'A', 'B', 0.005);
+    expect(Object.keys(driftRelations(h).relations)).toEqual([]);
+  });
+
+  it('yaptırım hedefi ilişkiyi −40 yönüne çeker', () => {
+    const g = driftRelations(imposeSanction(pair(), 'A', 'B')); // −30 → hedef −40
+    expect(getRelation(g, 'A', 'B')).toBeCloseTo(-30.1);
+  });
+
+  it('tick ekonomiye diplomasiyi katar ve ilişkileri kaydırır', () => {
+    const g = proposeTreaty(pair(), 'A', 'B', 'trade').state;
+    const n = tick(g);
+    expect(n.lastChanges.find((c) => c.stat === 'gdp')!.reasons.map((r) => r.label)).toContain('Ticaret anlaşmaları');
+    expect(getRelation(n, 'A', 'B')).toBeGreaterThan(10);
+  });
+});
