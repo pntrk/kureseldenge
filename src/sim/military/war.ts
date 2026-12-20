@@ -9,6 +9,9 @@ const PACT_BREAK_STABILITY = -10;
 const PACT_BREAK_RELATION = -10;
 const RELATION_ON_PEACE = 10;
 const PEACE_THRESHOLD = 0;
+const WAR_WEARINESS_START = 365; // bu günden sonra her ay barışa +1
+/** Oyunun ilk yılında yapay zekâ ülkeler oyuncuya savaş ilan edemez. */
+export const PLAYER_GRACE_DAYS = 365;
 
 export function warKey(a: string, b: string): string {
   return pairKey(a, b);
@@ -89,6 +92,7 @@ export function evaluatePeace(state: GameState, from: string, to: string): Propo
   const reasons = [
     { label: 'Cephe durumu', amount: -0.5 * advantageForTo },
     { label: 'Savaş süresi', amount: Math.min(40, (state.day - war.since) / 20) },
+    { label: 'Savaş yorgunluğu', amount: Math.max(0, (state.day - war.since - WAR_WEARINESS_START) / 30) },
     { label: 'İlişki', amount: getRelation(state, from, to) / 4 },
   ];
   const score = reasons.reduce((s, r) => s + r.amount, 0);

@@ -38,6 +38,15 @@ describe('askeri panel', () => {
     expect(calls).toEqual(['recruit:50000', 'deploy:GRC:40000']);
   });
 
+  it('ilk yıl barış koruması gösterilir, sonra kaybolur', () => {
+    const { g, panel } = setup();
+    panel.update(g, null);
+    expect(panel.el.textContent).toContain('Barış koruması');
+    expect(panel.el.textContent).toContain('1 Ocak 2026');
+    panel.update({ ...g, day: 365 }, null);
+    expect(panel.el.textContent).not.toContain('Barış koruması');
+  });
+
   it('savaş ilanı iki adımlı onay ister', () => {
     const { calls, g, panel, button } = setup();
     panel.update(g, 'GRC');

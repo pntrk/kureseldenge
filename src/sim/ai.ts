@@ -4,7 +4,7 @@ import { getRelation, hasTreaty, isSanctioning } from './diplomacy/relations';
 import { evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { setDeployment, strength } from './military/forces';
 import { orderTroops, recruitCost } from './military/recruit';
-import { declareWar, isAtWar, proposePeace, warsOf } from './military/war';
+import { declareWar, isAtWar, PLAYER_GRACE_DAYS, proposePeace, warsOf } from './military/war';
 import type { GameState, TreatyType, War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
@@ -135,6 +135,7 @@ export function militaryAction(state: GameState, id: string): GameState {
   if (wars.length === 0 && me.stability > WAR_MIN_STABILITY) {
     const targets = neighbors
       .filter((n) => getRelation(next, id, n) < WAR_HATE_THRESHOLD && !hasTreaty(next, id, n, 'nonAggression'))
+      .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS)) // oyuncuya ilk yıl koruma
       .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
     for (const n of targets) {
       const defence = strength(next.countries[n]) + nearbyAlliesStrength(next, id, n);

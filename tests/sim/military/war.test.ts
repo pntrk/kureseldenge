@@ -64,6 +64,16 @@ describe('savaş ve barış', () => {
     expect(getRelation(g, 'A', 'C')).toBe(-10);
   });
 
+  it('uzayan savaşta "Savaş yorgunluğu" barışı kazanan için de kabul edilebilir kılar', () => {
+    let g = adjustRelation(declareWar(world(), 'A', 'B'), 'A', 'B', -50); // ilişki −100
+    g = { ...g, wars: { ...g.wars, [warKey('A', 'B')]: { ...g.wars[warKey('A', 'B')], control: 60 } } };
+    expect(evaluatePeace(g, 'B', 'A').accepted).toBe(false); // A kazanıyor, savaş yeni
+    const late = evaluatePeace({ ...g, day: 1095 }, 'B', 'A');
+    expect(late.reasons.find((r) => r.label === 'Savaş yorgunluğu')?.amount).toBeCloseTo(730 / 30);
+    expect(late.accepted).toBe(true);
+    expect(evaluatePeace({ ...g, day: 200 }, 'B', 'A').reasons.find((r) => r.label === 'Savaş yorgunluğu')?.amount).toBe(0);
+  });
+
   it('barış: kaybeden tarafın kabulü nedenleriyle', () => {
     let g = declareWar(world(), 'A', 'B');
     g = { ...g, wars: { ...g.wars, [warKey('A', 'B')]: { ...g.wars[warKey('A', 'B')], control: 60 } } };

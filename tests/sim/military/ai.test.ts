@@ -20,6 +20,13 @@ describe('yapay zekânın askeri kararları', () => {
     expect(isAtWar(militaryAction(rivals(1_000_000, -80), 'A'), 'A', 'B')).toBe(true);
   });
 
+  it('yapay zekâ ilk yıl oyuncuya savaş ilan etmez, sonra edebilir', () => {
+    const g = adjustRelation(createGame([makeCountry({ id: 'P', troops: 100_000 }), makeCountry({ id: 'A', troops: 1_000_000 })], 'P', { A: ['P'], P: ['A'] }), 'A', 'P', -80);
+    expect(isAtWar(militaryAction(g, 'A'), 'A', 'P')).toBe(false);
+    expect(isAtWar(militaryAction({ ...g, day: 364 }, 'A'), 'A', 'P')).toBe(false);
+    expect(isAtWar(militaryAction({ ...g, day: 365 }, 'A'), 'A', 'P')).toBe(true);
+  });
+
   it('yeterince güçlü değilse ya da nefret yoksa savaş ilan etmez', () => {
     expect(isAtWar(militaryAction(rivals(150_000, -80), 'A'), 'A', 'B')).toBe(false);
     expect(isAtWar(militaryAction(rivals(1_000_000, -40), 'A'), 'A', 'B')).toBe(false);

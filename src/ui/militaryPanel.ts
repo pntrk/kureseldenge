@@ -2,7 +2,7 @@ import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { hasTreaty } from '../sim/diplomacy/relations';
 import { deployedTotal, frontKey, isNeighbor, quality, reserve, strength } from '../sim/military/forces';
 import { recruitCost } from '../sim/military/recruit';
-import { isAtWar, warKey, warsOf } from '../sim/military/war';
+import { isAtWar, PLAYER_GRACE_DAYS, warKey, warsOf } from '../sim/military/war';
 import type { GameState, War } from '../sim/types';
 import { h } from './dom';
 import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
@@ -78,6 +78,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const wars = warsOf(state, me);
     el.replaceChildren(
       h('h2', { text: 'Ordu' }),
+      live((s) => (s.day < PLAYER_GRACE_DAYS ? `Barış koruması: yapay zekâ ülkeler sana ${formatDate(PLAYER_GRACE_DAYS)} tarihine kadar savaş ilan edemez.` : ''), 'p'),
       live((s) => {
         const c = s.countries[me];
         return c ? `Asker: ${formatInt(c.troops)} · Kalite: ${formatDecimal(quality(c))} · Güç: ${formatInt(strength(c))}` : '';
