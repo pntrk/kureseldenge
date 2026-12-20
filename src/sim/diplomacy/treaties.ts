@@ -42,8 +42,11 @@ export function evaluateProposal(state: GameState, from: string, to: string, typ
   if (isSanctioning(state, to, from)) reasons.push({ label: 'Sana yaptırım uyguluyor', amount: -100 });
   if (type === 'alliance' && hasTreaty(state, from, to, 'nonAggression')) reasons.push({ label: 'Saldırmazlık paktı var', amount: 10 });
   if (type !== 'trade' && hasTreaty(state, from, to, 'trade')) reasons.push({ label: 'Ticaret ortağı', amount: 5 });
+  // Yaptırım varken ticaret ve ittifak puandan bağımsız olarak imkânsızdır (ilişki 100 olsa bile).
+  const blocked = type !== 'nonAggression' && (isSanctioning(state, from, to) || isSanctioning(state, to, from));
+  if (blocked) reasons.push({ label: 'Yaptırım varken anlaşma yapılamaz', amount: 0 });
   const score = reasons.reduce((s, r) => s + r.amount, 0);
-  return { accepted: score >= threshold, score, threshold, reasons };
+  return { accepted: !blocked && score >= threshold, score, threshold, reasons };
 }
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;

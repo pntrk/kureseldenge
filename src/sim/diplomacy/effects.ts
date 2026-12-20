@@ -1,5 +1,5 @@
-import type { GameState, Reason } from '../types';
-import { pairKey } from './relations';
+import { clamp, type GameState, type Reason } from '../types';
+import { pairKey, RELATION_LIMITS } from './relations';
 
 const TRADE_GROWTH_PER_TREATY = 0.003;
 const MAX_TRADE_GROWTH = 0.015;
@@ -62,7 +62,7 @@ export function driftRelations(state: GameState): GameState {
     const base = state.history[key] ?? 0;
     const value = state.relations[key] ?? base;
     const extra = targets.get(key) ?? 0;
-    const next = value + DRIFT_RATE * (base + extra - value);
+    const next = clamp(value + DRIFT_RATE * (base + extra - value), ...RELATION_LIMITS);
     if (extra === 0 && Math.abs(next - base) < DRIFT_EPSILON) continue; // tarihsel değere döndü: kayda gerek yok
     relations[key] = next;
   }

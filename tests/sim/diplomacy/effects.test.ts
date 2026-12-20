@@ -75,3 +75,13 @@ describe('tarihsel ilişkiler', () => {
     expect(getRelation(g, 'A', 'B')).toBeCloseTo(-35.2);
   });
 });
+
+describe('ilişki sınırları', () => {
+  it('tarihsel +60 ve üç anlaşma ile ilişki 100 sınırını aşmaz', () => {
+    let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], null, { A: ['B'], B: ['A'] }, { 'A|B': 60 });
+    for (const type of ['trade', 'nonAggression', 'alliance'] as const) g = proposeTreaty(g, 'A', 'B', type).state;
+    for (let i = 0; i < 400; i++) g = driftRelations(g);
+    expect(getRelation(g, 'A', 'B')).toBeLessThanOrEqual(100);
+    expect(getRelation(g, 'A', 'B')).toBeGreaterThan(99);
+  });
+});

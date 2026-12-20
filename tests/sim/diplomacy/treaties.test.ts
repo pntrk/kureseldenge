@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRelation, hasTreaty, isSanctioning } from '../../../src/sim/diplomacy/relations';
+import { adjustRelation, getRelation, hasTreaty, isSanctioning } from '../../../src/sim/diplomacy/relations';
 import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from '../../../src/sim/diplomacy/treaties';
 import { createGame } from '../../../src/sim/game';
 import { makeCountry } from '../../helpers';
@@ -45,6 +45,19 @@ describe('teklifler', () => {
     const { result } = proposeTreaty(g, 'A', 'B', 'trade');
     expect(result.accepted).toBe(false);
     expect(result.reasons.map((r) => r.label)).toContain('Sana yaptırım uyguluyor');
+  });
+
+  it('ilişki 100 olsa da yaptırım varken ticaret ve ittifak reddedilir', () => {
+    for (const [by, target] of [['A', 'B'], ['B', 'A']] as const) {
+      let g = imposeSanction(world(), by, target);
+      g = adjustRelation(g, 'A', 'B', 500);
+      for (const type of ['trade', 'alliance'] as const) {
+        const { state, result } = proposeTreaty(g, 'A', 'B', type);
+        expect(result.accepted).toBe(false);
+        expect(result.reasons.map((r) => r.label)).toContain('Yaptırım varken anlaşma yapılamaz');
+        expect(hasTreaty(state, 'A', 'B', type)).toBe(false);
+      }
+    }
   });
 
   it('aynı yaptırım iki kez eklenmez; kaldırılınca ilişki +10', () => {

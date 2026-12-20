@@ -33,6 +33,16 @@ describe('diplomasi paneli', () => {
     button('Yardım gönder')!.click();
   });
 
+  it('yapısal değişiklik yoksa düğmeler yeniden kurulmaz (oyun akarken tıklamalar kaybolmaz), ilişki metni güncellenir', () => {
+    const { g, panel, button } = setup();
+    panel.update(g, 'GRC');
+    const before = button('İttifak öner');
+    const later = { ...g, day: 5, relations: { 'GRC|TUR': 7 } };
+    panel.update(later, 'GRC');
+    expect(button('İttifak öner')).toBe(before);
+    expect(panel.el.textContent).toContain('İlişki: 7 (Nötr)');
+  });
+
   it('ret sonucu puan, eşik ve nedenlerle gösterilir; seçim değişince temizlenir', () => {
     const { calls, g, panel, button } = setup();
     panel.update(g, 'GRC');

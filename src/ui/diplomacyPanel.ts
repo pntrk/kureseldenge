@@ -37,6 +37,22 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
   const el = h('section', { className: 'panel diplomacy-panel' });
   let last: { state: GameState; selectedId: string | null } | null = null;
   let result: { target: string; type: TreatyType; value: ProposalResult } | null = null;
+  let resultVersion = 0;
+  let structure = '';
+  let relationText: HTMLElement | null = null;
+
+  const relationLine = (state: GameState, player: string, target: string) => {
+    const relation = getRelation(state, player, target);
+    return `İlişki: ${Math.round(relation)} (${relationLabel(relation)})`;
+  };
+
+  /** Düğmeleri yeniden kurmayı gerektiren her şey; ilişki sayısı dahil değil (o yalnızca metin olarak güncellenir). */
+  function signature(state: GameState, player: string, selectedId: string | null): string {
+    const own = (k: string) => k.includes(player);
+    const treaties = Object.entries(state.treaties).filter(([k]) => own(k)).map(([k, t]) => `${k}@${t.since}`);
+    const sanctions = Object.keys(state.sanctions).filter(own);
+    return [selectedId, player, resultVersion, ...treaties.sort(), ...sanctions.sort()].join(';');
+  }
 
   function renderPlayer(state: GameState, player: string): void {
     const name = (id: string) => state.countries[id]?.name ?? id;
@@ -58,7 +74,6 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
 
   function renderOther(state: GameState, player: string, target: string): void {
     const country = state.countries[target];
-    const relation = getRelation(state, player, target);
     const existing = TYPES.filter((t) => hasTreaty(state, player, target, t));
     const treatyItems = existing.map((t) => {
       const since = state.treaties[treatyKey(t, player, target)].since;
@@ -73,6 +88,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       ...TYPES.filter((t) => !existing.includes(t)).map((t) =>
         button(PROPOSE_LABELS[t], () => {
           result = { target, type: t, value: handlers.onPropose(target, t) };
+          resultVersion++;
           if (last) update(last.state, last.selectedId);
         }),
       ),
@@ -91,9 +107,10 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       );
     }
 
+    relationText = h('p', { text: relationLine(state, player, target) });
     el.replaceChildren(
       h('h2', { text: country?.name ?? target }),
-      h('p', { text: `İlişki: ${Math.round(relation)} (${relationLabel(relation)})` }),
+      relationText,
       ...status,
       h('h3', { text: 'Aranızdaki anlaşmalar' }),
       listOrNone(treatyItems),
@@ -108,10 +125,19 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
     const player = state.playerId;
     if (!player) {
       el.replaceChildren();
+      structure = '';
       return;
     }
-    if (!selectedId || selectedId === player || !state.countries[selectedId]) renderPlayer(state, player);
-    else renderOther(state, player, selectedId);
+    const isOther = Boolean(selectedId && selectedId !== player && state.countries[selectedId]);
+    const sig = signature(state, player, selectedId);
+    if (sig !== structure) {
+      structure = sig;
+      relationText = null;
+      if (isOther) renderOther(state, player, selectedId!);
+      else renderPlayer(state, player);
+    } else if (isOther && relationText) {
+      relationText.textContent = relationLine(state, player, selectedId!);
+    }
   }
 
   return { el, update };
