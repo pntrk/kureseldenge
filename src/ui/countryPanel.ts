@@ -1,3 +1,4 @@
+import { strength } from '../sim/military/forces';
 import type { Country } from '../sim/types';
 import { h } from './dom';
 import { formatDecimal, formatInt, formatMoney } from './format';
@@ -18,6 +19,7 @@ export function createCountryPanel(): { el: HTMLElement; update(country: Country
         ['İstikrar', formatDecimal(country.stability)],
         ['Borç', formatMoney(country.debt)],
         ['Asker', formatInt(country.troops)],
+        ['Güç', formatInt(strength(country))],
       ];
       el.replaceChildren(
         h('h2', { text: country.name }),

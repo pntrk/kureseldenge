@@ -88,6 +88,12 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.textContent).toContain('Türkiye');
   });
 
+  it('ülke paneli askeri gücü gösterir', () => {
+    const p = createCountryPanel();
+    p.update(makeCountry({ name: 'Türkiye' }));
+    expect(p.el.textContent).toContain('Güç');
+  });
+
   it('günlük en yeni kaydı üstte gösterir', () => {
     const p = createLogPanel();
     p.update([{ day: 0, countryId: 'A', text: 'eski' }, { day: 5, countryId: 'A', text: 'yeni' }]);
