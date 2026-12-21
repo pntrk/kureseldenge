@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { HISTORY_INTERVAL_DAYS, MAX_HISTORY_SAMPLES, computeRankings, recordHistory } from '../../src/game/history';
 import { deleteSave, getLatestSave, listSaves, loadSave, saveGame } from '../../src/game/storage';
+import { modelDef } from '../../src/sim/military/models';
 import { createGame } from '../../src/sim/game';
 import { makeCountry } from '../helpers';
 
@@ -64,13 +65,38 @@ describe('kayıt sistemi', () => {
       JSON.stringify({ version: 3, savedAt: 1, summary: { playerId: 'TUR' }, state: { ...oldState, countries: { TUR: oldTur } }, history: [] }),
     );
     const rec = loadSave('slot-3')!;
-    expect(rec.version).toBe(4);
+    expect(rec.version).toBe(5);
     expect(rec.state.energyPrice).toBe(1);
     expect(rec.state.energyShock).toBe(0);
     expect(rec.state.scheduledEvents).toEqual([]);
     expect(rec.state.countries.TUR.support).toBe(55);
     expect(rec.state.countries.TUR.exports.length).toBeGreaterThan(0);
-    expect(saveGame('slot-1', rec.state, [])!.version).toBe(4);
+    expect(saveGame('slot-1', rec.state, [])!.version).toBe(5);
+  });
+
+  it('v4 kaydı v5e göç eder: envanter dolar, forces toplamları aynı, eski sipariş genel modele bağlanır', () => {
+    const g = game();
+    const { inventory: _i, ...v4Tur } = g.countries.TUR;
+    const old = {
+      ...g,
+      countries: { TUR: v4Tur, GRC: (({ inventory: _x, ...r }) => r)(g.countries.GRC) },
+      recruitment: [{ countryId: 'TUR', unitType: 'armor', count: 20, arrives: 50, source: 'domestic' }],
+    };
+    localStorage.setItem(
+      'kuresel-denge:save:slot-3',
+      JSON.stringify({ version: 4, savedAt: 1, summary: { playerId: 'TUR' }, state: old, history: [] }),
+    );
+    const rec = loadSave('slot-3')!;
+    expect(rec.version).toBe(5);
+    const c = rec.state.countries.TUR;
+    expect(c.forces).toEqual(g.countries.TUR.forces);
+    for (const b of ['armor', 'air', 'navy', 'drones'] as const) {
+      const sum = Object.entries(c.inventory).filter(([m]) => modelDef(m)!.branch === b).reduce((t, [, n]) => t + n, 0);
+      expect(sum).toBeCloseTo(c.forces[b], 6);
+    }
+    expect(Object.keys(c.inventory).length).toBeGreaterThan(0);
+    expect(rec.state.recruitment[0].modelId).toBe('generic-armor');
+    expect(saveGame('slot-1', rec.state, [])!.version).toBe(5);
   });
 
   it('listeleme, en son kayıt ve silme', () => {

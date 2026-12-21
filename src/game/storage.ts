@@ -1,6 +1,7 @@
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
 import { ensureCountryFields } from '../sim/military/units';
+import { GENERIC_MODEL } from '../data/models';
 import type { ArmyGroup, Country, GameState, Recruitment, War } from '../sim/types';
 import type { HistorySample } from './history';
 
@@ -23,7 +24,7 @@ export interface SaveSummary {
 }
 
 export interface SaveRecord {
-  version: 4;
+  version: 5;
   slotId: SaveSlotId;
   savedAt: number;
   summary: SaveSummary;
@@ -37,17 +38,17 @@ function storageKey(slotId: SaveSlotId): string {
   return `${KEY_PREFIX}${slotId}`;
 }
 
-/** v1–v4 kayıtlarını güncel GameState yapısına güvenle dönüştürür. */
+/** v1–v5 kayıtlarını güncel GameState yapısına güvenle dönüştürür. */
 function migrateState(raw: GameState): GameState {
   const countries: Record<string, Country> = {};
   for (const [id, c] of Object.entries(raw.countries ?? {})) {
     countries[id] = ensureCountryFields(c, (raw.neighbors?.[id] ?? []).length);
   }
-  const recruitment: Recruitment[] = (raw.recruitment ?? []).map((r) => ({
-    ...r,
-    unitType: r.unitType ?? 'infantry',
-    source: r.source ?? 'domestic',
-  }));
+  const recruitment: Recruitment[] = (raw.recruitment ?? []).map((r) => {
+    const unitType = r.unitType ?? 'infantry';
+    const modelId = r.modelId ?? (unitType === 'infantry' ? undefined : GENERIC_MODEL[unitType]);
+    return { ...r, unitType, source: r.source ?? 'domestic', ...(modelId ? { modelId } : {}) };
+  });
   const wars: Record<string, War> = {};
   for (const [key, w] of Object.entries(raw.wars ?? {})) {
     wars[key] = {
@@ -82,12 +83,12 @@ function migrateState(raw: GameState): GameState {
 function parseRecord(raw: unknown): SaveRecord | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<Omit<SaveRecord, 'version'>> & { version?: number };
-  if (r.version !== 1 && r.version !== 2 && r.version !== 3 && r.version !== 4) return null;
+  if (r.version !== 1 && r.version !== 2 && r.version !== 3 && r.version !== 4 && r.version !== 5) return null;
   if (typeof r.savedAt !== 'number' || !r.summary || typeof r.summary.playerId !== 'string') return null;
   if (!r.state || typeof r.state !== 'object' || typeof r.state.day !== 'number' || !r.state.countries) return null;
   if (!Array.isArray(r.history)) return null;
   return {
-    version: 4,
+    version: 5,
     slotId: (r.slotId ?? 'slot-1') as SaveSlotId,
     savedAt: r.savedAt,
     summary: r.summary,
@@ -101,7 +102,7 @@ export function saveGame(slotId: SaveSlotId, state: GameState, history: HistoryS
   const player = state.countries[state.playerId];
   if (!player) return null;
   const record: SaveRecord = {
-    version: 4,
+    version: 5,
     slotId,
     savedAt: Date.now(),
     summary: {

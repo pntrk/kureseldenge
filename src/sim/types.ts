@@ -94,6 +94,7 @@ export interface Country {
   debt: number; // USD, ≥ 0
   troops: number; // tüm birlik kollarının personel eşdeğeri toplamı
   forces: Forces; // 5 askeri birlik kolu
+  inventory: Record<ModelId, number>; // model adetleri; her kolda Σ = forces[kol]
   doctrine: DoctrineId;
   doctrineChangedDay: number;
   coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)

@@ -65,3 +65,5 @@ export function modelBuildDays(c: Country, id: ModelId): number {
   if (!def) return unitBuildDays(c, id as UnitType);
   return Math.max(20, Math.round(unitBuildDays(c, def.branch) * GEN_DAYS[def.generation]));
 }
+
+export { addToInventory, initialInventory, syncInventory } from './inventory';

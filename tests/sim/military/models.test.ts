@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STARTING_MIX, SUPPLIERS } from '../../../src/data/startingMix';
 import { MODELS } from '../../../src/data/models';
 import {
   bestBuildableModel,
@@ -7,6 +8,7 @@ import {
   modelDef,
   modelPowerFactor,
   modelUnitCost,
+  syncInventory,
 } from '../../../src/sim/military/models';
 import { unitCost } from '../../../src/sim/military/recruit';
 import { makeCountry } from '../../helpers';
@@ -50,5 +52,61 @@ describe('model kataloğu', () => {
     expect(modelUnitCost(tur, 'altay')).toBeCloseTo(unitCost(tur, 'armor') * 1.6);
     expect(modelUnitCost(tur, 'tb2')).toBeCloseTo(unitCost(tur, 'drones') * 1.0 * 0.75);
     expect(modelPowerFactor(modelDef('tb2')!)).toBeCloseTo(0.9);
+  });
+});
+
+describe('başlangıç envanteri ve eşitleme', () => {
+  it('başlangıç envanteri kol toplamlarını korur (her ülke)', () => {
+    for (const id of ['TUR', 'USA', 'MLI', 'EGY', 'CHE']) {
+      const c = makeCountry({ id, coastal: true, regime: id === 'EGY' ? 'authoritarian' : 'democracy' });
+      for (const b of ['armor', 'air', 'navy', 'drones'] as const) {
+        const sum = Object.entries(c.inventory).filter(([m]) => modelDef(m)!.branch === b).reduce((s, [, n]) => s + n, 0);
+        expect(sum).toBeCloseTo(c.forces[b], 6);
+      }
+      expect(Object.values(c.inventory).every((n) => n > 0)).toBe(true);
+    }
+  });
+
+  it('TUR zırhlısında Altay %15, M60T %45; Mısır yalnız ABD/Rusya/Fransa ve genel modelleri alır', () => {
+    const tur = makeCountry({ id: 'TUR' });
+    expect(tur.inventory['altay'] / tur.forces.armor).toBeCloseTo(0.15, 2);
+    expect(tur.inventory['m60t'] / tur.forces.armor).toBeCloseTo(0.45, 2);
+    const egy = makeCountry({ id: 'EGY', regime: 'authoritarian' });
+    for (const m of Object.keys(egy.inventory)) {
+      const d = modelDef(m)!;
+      expect(d.generic || d.origins.some((o) => ['USA', 'RUS', 'FRA'].includes(o))).toBe(true);
+    }
+  });
+
+  it('düşük bütçeli ülkenin zırhlısının %70i genel model', () => {
+    const poor = makeCountry({ id: 'XYZ', gdp: 2e10, troops: 100_000, spending: { health: 0.03, education: 0.03, infrastructure: 0.02, military: 0.01 } });
+    expect(poor.inventory['generic-armor'] / poor.forces.armor).toBeCloseTo(0.7, 2);
+  });
+
+  it('syncInventory: forces değişince karışımı koruyarak ölçekler; boş envanteri genel modele yazar', () => {
+    const tur = makeCountry({ id: 'TUR' });
+    const halved = syncInventory({ ...tur, forces: { ...tur.forces, armor: tur.forces.armor / 2 } });
+    expect(halved.inventory['altay']).toBeCloseTo(tur.inventory['altay'] / 2);
+    const bare = syncInventory({ ...tur, inventory: {} });
+    expect(bare.inventory['generic-armor']).toBeCloseTo(tur.forces.armor);
+    expect(syncInventory(tur)).toBe(tur);
+  });
+
+  it('syncInventory: negatif adet temizlenir, kesirli adetlerde toplam korunur', () => {
+    const tur = makeCountry({ id: 'TUR' });
+    const bad = syncInventory({ ...tur, forces: { ...tur.forces, air: 10.37 }, inventory: { ...tur.inventory, 'f-35': -5 } });
+    expect(bad.inventory['f-35']).toBeUndefined();
+    const sum = Object.entries(bad.inventory).filter(([m]) => modelDef(m)!.branch === 'air').reduce((s, [, n]) => s + n, 0);
+    expect(sum).toBeCloseTo(10.37, 6);
+  });
+
+  it('başlangıç tabloları: payların toplamı 1, kimlikler kolu ile uyumlu', () => {
+    for (const [country, mix] of Object.entries(STARTING_MIX)) {
+      for (const [branch, rows] of Object.entries(mix)) {
+        expect(rows!.reduce((s, [, w]) => s + w, 0), `${country}/${branch}`).toBeCloseTo(1, 9);
+        for (const [id] of rows!) expect(MODELS[id]?.branch, `${country}/${id}`).toBe(branch);
+      }
+    }
+    for (const list of Object.values(SUPPLIERS)) expect(list.length).toBeGreaterThan(0);
   });
 });

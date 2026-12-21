@@ -1,4 +1,5 @@
 import { isCoastalCountry } from '../../data/coastal';
+import { initialInventory, syncInventory } from './inventory';
 import { initialTechsFor } from '../tech/engine';
 import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, initialGovSince, regimeFor } from '../identity';
 import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type RegimeId, type UnitType } from '../types';
@@ -240,11 +241,13 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
   const support = typeof raw.support === 'number' && Number.isFinite(raw.support) ? clamp(raw.support, ...LIMITS.support) : INITIAL_SUPPORT;
   const nextElection = electionPeriod(regime) === null ? null : typeof raw.nextElection === 'number' ? raw.nextElection : firstElectionDay(raw.id, regime);
 
-  return {
+  const finalTroops = Math.max(troops, manpowerTotal(forces));
+  const base = {
     ...raw,
     coastal,
     forces,
-    troops: Math.max(troops, manpowerTotal(forces)),
+    inventory: raw.inventory ?? {},
+    troops: finalTroops,
     techs,
     research,
     doctrine,
@@ -255,4 +258,6 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     nextElection,
     govSince: typeof raw.govSince === 'number' && Number.isFinite(raw.govSince) ? raw.govSince : initialGovSince(raw.id),
   };
+  if (!raw.inventory) return { ...base, inventory: initialInventory(base) };
+  return syncInventory(base);
 }
