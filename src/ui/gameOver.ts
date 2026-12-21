@@ -85,7 +85,34 @@ export function createGameOver(text: string, onRestart: () => void, summary?: Ga
   return overlay;
 }
 
-/** Oyun sonu ekranını gösterir ve arka plandaki oyunu etkileşime kapatır. */
+/**
+ * Kaplama açıkken oyun kısayolları (Boşluk, Esc, H, O, T…) arka plandaki oyuna ulaşmaz; F11 serbest kalır.
+ * Kaplamanın içindeki tuşlar düğmelere gider ama oyuna sızmaz. Döndürülen işlev engeli kaldırır; kaplama
+ * başka bir yolla silinirse engel ilk tuşta kendiliğinden kalkar.
+ */
+function guardShortcuts(overlay: HTMLElement): () => void {
+  const passes = (e: KeyboardEvent) => e.key === 'F11';
+  const outside = (e: KeyboardEvent) => {
+    if (!overlay.isConnected) {
+      release();
+      return;
+    }
+    if (passes(e) || (e.target instanceof Node && overlay.contains(e.target))) return;
+    e.stopImmediatePropagation();
+  };
+  const inside = (e: KeyboardEvent) => {
+    if (!passes(e)) e.stopPropagation();
+  };
+  function release(): void {
+    window.removeEventListener('keydown', outside, true);
+    overlay.removeEventListener('keydown', inside);
+  }
+  window.addEventListener('keydown', outside, true);
+  overlay.addEventListener('keydown', inside);
+  return release;
+}
+
+/** Oyun sonu ekranını gösterir ve arka plandaki oyunu etkileşime ve klavye kısayollarına kapatır. */
 export function showGameOver(
   root: HTMLElement,
   game: HTMLElement,
@@ -95,11 +122,19 @@ export function showGameOver(
   onContinue?: () => void, // zaferde: kaplamayı kaldırıp oyunu sürdürür
 ): void {
   game.setAttribute('inert', '');
+  let release = () => {};
+  const restart = () => {
+    release();
+    onRestart();
+  };
   const resume = onContinue
     ? () => {
+        release();
         game.removeAttribute('inert');
         onContinue();
       }
     : undefined;
-  root.append(createGameOver(text, onRestart, summary, resume));
+  const overlay = createGameOver(text, restart, summary, resume);
+  root.append(overlay);
+  release = guardShortcuts(overlay);
 }
