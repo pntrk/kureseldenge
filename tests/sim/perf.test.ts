@@ -41,9 +41,10 @@ describe('performans ve uzun dünya', () => {
   }, 120_000);
 
   it.each([
-    ['tutumlar kapalı', false],
-    ['tutumlar açık (gerçek oyun)', true],
-  ])('gerçek veride olaylar durgunluğu kırar (%s): 3 tohumda ortalama 10 yılın en az 7\'sinde (her tohumda en az 6) yeni savaş, her tohumda en az 8, toplamda en az 26 yılında yeni anlaşma', (_label, personalities) => {
+    ['tutumlar kapalı, Standart', false, 'standard'],
+    ['tutumlar açık, Standart', true, 'standard'],
+    ['tutumlar açık, Gerçekçi (gerçek oyunun varsayılanı)', true, 'realistic'],
+  ] as const)('gerçek veride olaylar durgunluğu kırar ama dünya savaşa boğulmaz (%s): 3 tohumda ortalama 10 yılın en az 7\'sinde (her tohumda en az 6) yeni savaş, her tohumda en az 8, toplamda en az 26 yılında yeni anlaşma; tohum başına en fazla 100 yeni savaş kaydı', (_label, personalities, difficulty) => {
     const file = JSON.parse(readFileSync('public/data/countries.json', 'utf8'));
     const nb = mergeDependencies(computeNeighbors(world50m as unknown as Topology, file.numericToId), file.dependencies);
     const hist = historicalRelations(nb);
@@ -51,9 +52,10 @@ describe('performans ve uzun dünya', () => {
     let totalWarYears = 0;
     let totalTreatyYears = 0;
     for (const seed of [1, 7, 42]) {
-      let g = createGame(file.countries, 'TUR', nb, hist, file.dependencies, seed, 'standard', { personalities });
+      let g = createGame(file.countries, 'TUR', nb, hist, file.dependencies, seed, difficulty, { personalities });
       let warYears = 0;
       let treatyYears = 0;
+      const warEntries = new Set<string>(); // müttefik katılımları dahil her yeni savaş kaydı
       for (let year = 0; year < 10; year++) {
         const wars = new Set(Object.entries(g.wars).map(([k, w]) => k + '@' + w.since));
         const treaties = new Set(Object.keys(g.treaties));
@@ -63,7 +65,11 @@ describe('performans ve uzun dünya', () => {
         for (let d = 0; d < 365; d++) {
           g = tick(g);
           if (g.pendingDecision) g = resolveDecision(g, 0);
-          for (const [k, w] of Object.entries(g.wars)) if (!wars.has(k + '@' + w.since)) newWar = true;
+          for (const [k, w] of Object.entries(g.wars)) {
+            if (wars.has(k + '@' + w.since)) continue;
+            newWar = true;
+            warEntries.add(k + '@' + w.since);
+          }
           for (const k of Object.keys(g.treaties)) if (!treaties.has(k)) newTreaty = true;
         }
         worstYear = Math.max(worstYear, performance.now() - t0);
@@ -72,6 +78,9 @@ describe('performans ve uzun dünya', () => {
       }
       // Savaşlar yıllara kümelenebilir: tek tohumda 6 yıl olağan (8 tohumluk ölçümde ortalama ~7,8).
       expect({ seed, warYears: warYears >= 6, treatyYears: treatyYears >= 8 }).toEqual({ seed, warYears: true, treatyYears: true });
+      // Zincirleme koalisyon savaşı sınırı: 12 tohumluk ölçümde olağan on yıl 40–92 kayıt; barıştaki büyük güce her yıl
+      // koalisyon saldırdığında 100–167 kayda çıkıyordu.
+      expect(warEntries.size, `tohum ${seed}: 10 yılda yeni savaş kaydı`).toBeLessThanOrEqual(100);
       totalWarYears += warYears;
       totalTreatyYears += treatyYears;
     }

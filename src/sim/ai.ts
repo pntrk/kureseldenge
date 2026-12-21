@@ -560,6 +560,10 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       if ((target.threat ?? 0) < coalitionThreatCut) continue;
       if (targetId === next.playerId && next.day < PLAYER_GRACE_DAYS) continue;
       if (next.day - col.lastInterventionDay < 365) continue;
+      // Kolektif güvenlik süren saldırıya karşılık verir: barıştaki ya da yalnızca savunan hedefe yaptırım ve silah
+      // yardımı sürer ama savaş açılmaz. (Aksi hâlde eşiği aşmış bir büyük güç her yıl işgal edilir ve geniş
+      // ittifak ağı yüzünden zincirleme dünya savaşları doğar.)
+      if (!Object.values(next.wars).some((w) => w.attacker === targetId)) continue;
       if (canDeclareWar(next, id, targetId)) continue;
       const colStrength = col.members.reduce((s, m) => s + (next.countries[m] ? strength(next.countries[m], next.customModels) : 0), 0);
       if (colStrength >= strength(target, next.customModels) * (aggro > 1.2 ? 0.78 : 0.9)) {

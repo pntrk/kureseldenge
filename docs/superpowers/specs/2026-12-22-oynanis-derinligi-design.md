@@ -88,6 +88,10 @@ Dağılım ve atama:
 
 Denge koşulu: Kişilikler açıkken gerçek veriyle 3 tohumda dünya durgunlaşmamalı. Mevcut durgunluk ölçütü aynen geçmeli.
 
+Savaş sınırı (inceleme sonrası eklendi): Kişilikler açıkken dünya savaşa da boğulmamalı. Gerçek veride her tohumda 10 yılda en fazla 100 yeni savaş kaydı olur (müttefik katılımları dahil). Bu, hem Standart hem Gerçekçi zorlukta sınanır.
+- Ölçüm: zincirleme savaşların kaynağı kişilikler değil, var olan koalisyon döngüsüydü. Tehdit eşiğini aşan bir büyük güce, barışta olsa bile koalisyon her yıl saldırıyordu. Hedefin geniş ittifak ağı da her saldırgana karşı savaşa giriyordu.
+- Kural: koalisyon yalnızca o an saldırı savaşı yürüten hedefe savaş açar. Barıştaki ya da yalnızca savunan hedefe yaptırım ve silah yardımı sürer. Kural oyuncu için de geçerlidir.
+
 ## Danışman
 
 Saf bir kural kümesi; önem sırasıyla (kritik, uyarı, fırsat, bilgi) en fazla üç öneri:
