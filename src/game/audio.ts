@@ -1,7 +1,9 @@
 /**
  * Hafif Web Audio API akustik geri bildirim motoru.
- * Harici ses dosyası gerektirmez; susturma tercihi localStorage'da saklanır.
+ * Harici ses dosyası gerektirmez; susturma tercihi platform deposunda saklanır.
  */
+
+import { getStore } from '../platform/desktop';
 
 const MUTE_KEY = 'kuresel-denge:muted';
 
@@ -11,7 +13,7 @@ class SoundEngine {
 
   constructor() {
     try {
-      this.muted = localStorage.getItem(MUTE_KEY) === '1';
+      this.muted = getStore().get(MUTE_KEY) === '1';
     } catch {
       this.muted = false;
     }
@@ -24,7 +26,7 @@ class SoundEngine {
   toggleMute(): boolean {
     this.muted = !this.muted;
     try {
-      localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0');
+      getStore().set(MUTE_KEY, this.muted ? '1' : '0');
     } catch {
       // Depolama kapalıysa sessizce yoksay
     }

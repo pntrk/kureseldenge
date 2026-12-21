@@ -1,3 +1,4 @@
+import { getStore } from '../platform/desktop';
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
 import { modelDef } from '../sim/military/models';
@@ -134,8 +135,7 @@ export function saveGame(slotId: SaveSlotId, state: GameState, history: HistoryS
     history,
   };
   try {
-    localStorage.setItem(storageKey(slotId), JSON.stringify(record));
-    return record;
+    return getStore().set(storageKey(slotId), JSON.stringify(record)) ? record : null;
   } catch {
     return null;
   }
@@ -143,7 +143,7 @@ export function saveGame(slotId: SaveSlotId, state: GameState, history: HistoryS
 
 export function loadSave(slotId: SaveSlotId): SaveRecord | null {
   try {
-    const raw = localStorage.getItem(storageKey(slotId));
+    const raw = getStore().get(storageKey(slotId));
     if (!raw) return null;
     return parseRecord(JSON.parse(raw));
   } catch {
@@ -153,7 +153,7 @@ export function loadSave(slotId: SaveSlotId): SaveRecord | null {
 
 export function deleteSave(slotId: SaveSlotId): void {
   try {
-    localStorage.removeItem(storageKey(slotId));
+    getStore().remove(storageKey(slotId));
   } catch {
     // Sessizce yoksay
   }
