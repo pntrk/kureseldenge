@@ -29,7 +29,7 @@ describe('oyun durumu', () => {
 
   it('istikrar 30 altına inince günlüğe yazılır', () => {
     const c = makeCountry({ id: 'A', stability: 30.01, unemployment: 40, taxRate: 0.6 });
-    expect(tick(createGame([c], 'A')).log.at(-1)?.text).toContain('30');
+    expect(tick(createGame([c], 'A')).log.map((e) => e.text)).toContain("Halk huzursuz: istikrar 30'un altına düştü");
   });
 
   it('10 yıl sonra tüm değerler geçerli ve sınırlar içinde', () => {

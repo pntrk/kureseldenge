@@ -1,0 +1,52 @@
+import { nextRandom, pick } from '../rng';
+import type { EventKind, GameState } from '../types';
+import { applyEvent, eventOther } from './apply';
+import { EVENTS } from './catalog';
+
+export const WORLD_DAILY_CHANCE = 0.1; // ≈ ayda 3 dünya olayı
+export const PLAYER_DAILY_CHANCE = 4 / 365; // oyuncuya yılda ≈ 4 ek olay
+export const DECISION_SPACING_DAYS = 30; // oyuncuya karar sorusu en fazla 30 günde bir
+
+/** Bir ülkede olay oluşturur: uygun türlerden ağırlıkla seçer; oyuncuya karar gerekirse bekletir. */
+function happen(state: GameState, id: string, rng: number): { state: GameState; rng: number } {
+  const kinds = (Object.keys(EVENTS) as EventKind[]).filter((k) => EVENTS[k].eligible(state, id));
+  if (kinds.length === 0) return { state, rng };
+  const total = kinds.reduce((s, k) => s + EVENTS[k].weight, 0);
+  const r = nextRandom(rng);
+  let roll = r.value * total;
+  const kind = kinds.find((k) => (roll -= EVENTS[k].weight) < 0) ?? kinds[kinds.length - 1];
+  const other = eventOther(state, kind, id, r.rng);
+  const asksPlayer = id === state.playerId && EVENTS[kind].options.length > 0 && state.day - state.lastDecisionDay >= DECISION_SPACING_DAYS;
+  if (asksPlayer) return { state: { ...state, pendingDecision: { kind, countryId: id, otherId: other.otherId, day: state.day } }, rng: other.rng };
+  return { state: applyEvent(state, kind, id, other.otherId, 0), rng: other.rng };
+}
+
+/** Günlük olay çekimi. Oyuncunun kararı beklenirken hiçbir şey yapmaz. */
+export function rollEvents(state: GameState): GameState {
+  if (state.pendingDecision) return state;
+  let next = state;
+  let rng = state.rng;
+  const world = nextRandom(rng);
+  rng = world.rng;
+  if (world.value < WORLD_DAILY_CHANCE) {
+    const target = pick(rng, Object.keys(next.countries).sort());
+    ({ state: next, rng } = happen(next, target.item, target.rng));
+  }
+  const player = next.playerId;
+  if (player && next.countries[player] && !next.pendingDecision) {
+    const p = nextRandom(rng);
+    rng = p.rng;
+    if (p.value < PLAYER_DAILY_CHANCE) ({ state: next, rng } = happen(next, player, rng));
+  }
+  return { ...next, rng };
+}
+
+/** Oyuncunun seçimini uygular. Geçersiz seçenek ya da bekleyen karar yoksa durum aynı kalır. */
+export function resolveDecision(state: GameState, option: number): GameState {
+  const pending = state.pendingDecision;
+  if (!pending) return state;
+  if (!state.countries[pending.countryId]) return { ...state, pendingDecision: null };
+  if (!Number.isInteger(option) || option < 0 || option >= EVENTS[pending.kind].options.length) return state;
+  const applied = applyEvent({ ...state, pendingDecision: null }, pending.kind, pending.countryId, pending.otherId, option);
+  return { ...applied, lastDecisionDay: state.day };
+}

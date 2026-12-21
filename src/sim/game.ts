@@ -2,6 +2,7 @@ import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
 import { stepEconomy } from './economy';
 import { eventGrowth, eventStability, expireEvents } from './events/apply';
+import { rollEvents } from './events/engine';
 import { appendLog } from './log';
 import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
@@ -73,5 +74,5 @@ export function tick(state: GameState): GameState {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);
   }
-  return next;
+  return rollEvents(next);
 }
