@@ -6,6 +6,33 @@ export const UNIT_TYPES: readonly UnitType[] = ['infantry', 'armor', 'air', 'nav
 
 export type Forces = Record<UnitType, number>;
 
+export type ModelBranch = Exclude<UnitType, 'infantry'>;
+
+export type TraitId =
+  | 'armored'
+  | 'mobile'
+  | 'defensive'
+  | 'antiArmor'
+  | 'antiAir'
+  | 'antiShip'
+  | 'stealth'
+  | 'carrier'
+  | 'cheap';
+
+export type ModelId = string;
+
+export interface ModelDef {
+  id: ModelId;
+  name: string;
+  branch: ModelBranch;
+  generation: 1 | 2 | 3 | 4;
+  origins: string[];
+  traits: TraitId[];
+  requires: TechId | null;
+  exportable: boolean;
+  generic?: boolean;
+}
+
 export type DoctrineId = 'maneuver' | 'defense' | 'asymmetric' | 'maritime';
 
 export type FrontStance = 'assault' | 'balanced' | 'defense';
@@ -116,6 +143,7 @@ export interface Sanction {
 export interface Recruitment {
   countryId: string;
   unitType: UnitType;
+  modelId?: ModelId;
   count: number;
   arrives: number; // gün
   startedDay?: number;
