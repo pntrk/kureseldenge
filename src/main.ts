@@ -86,10 +86,11 @@ const toggleFullscreen = () => {
   updateSettings({ ...settings, fullscreen: !settings.fullscreen });
   syncSettingsDialog(document, settings);
 };
-const settingsModal = (onClose: () => void, extra: { onChanged?: (s: Settings) => void; confirmQuit?: boolean } = {}) =>
+const settingsModal = (onClose: () => void, extra: { onChanged?: (s: Settings) => void; confirmQuit?: boolean; onSources?: () => void } = {}) =>
   createSettingsModal(settings, {
     desktop: getDesktop() !== null,
     confirmQuit: extra.confirmQuit,
+    onSources: extra.onSources,
     onChange: (patch) => {
       updateSettings({ ...settings, ...patch });
       extra.onChanged?.(settings);
@@ -235,6 +236,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     modal = null;
     activeModalRefresh = null;
   };
+  // Oyun içi ayarlar: ses durumu HUD'a yansır, çıkış onay ister, veri kaynakları buradan da açılır.
+  const gameSettings = () =>
+    settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true, onSources: () => openModal(createSourcesScreen(closeModal)) });
+
   const openModal = (el: HTMLElement, refresh?: () => void, cleanup?: () => void) => {
     closeModal();
     modal = el;
@@ -488,7 +493,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       return settings.muted;
     },
     onSources: () => openModal(createSourcesScreen(closeModal)),
-    onSettings: () => openModal(settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true })),
+    onSettings: () => openModal(gameSettings()),
     initialMuted: settings.muted,
   });
 
@@ -979,7 +984,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      openModal(settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true }));
+      openModal(gameSettings());
       return;
     }
 

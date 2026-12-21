@@ -20,6 +20,7 @@ export interface SettingsModalOptions {
   onChange(patch: Partial<Settings>): void; // yalnızca değişen alan
   onClose(): void;
   onQuit(): void;
+  onSources?(): void; // verilirse "Veri kaynakları" düğmesi (dar üst çubukta Kaynaklar düğmesi gizlenir)
 }
 
 /**
@@ -59,6 +60,9 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
   const row = (label: string, control: HTMLElement, extra?: HTMLElement) =>
     h('label', { className: 'settings-row' }, [h('span', { text: label }), h('span', { className: 'settings-control' }, extra ? [control, extra] : [control])]);
 
+  const sourcesBtn = h('button', { className: 'btn-subtle', text: 'Veri kaynakları' });
+  sourcesBtn.addEventListener('click', () => opts.onSources?.());
+
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', () => opts.onClose());
 
@@ -96,6 +100,7 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       h('h3', { text: 'Ses' }),
       row('Ses seviyesi', volume, volumeValue),
       row('Sessiz', muted),
+      ...(opts.onSources ? [h('h3', { text: 'Bilgi' }), h('div', { className: 'settings-row' }, [h('span', { text: 'Oyunun kullandığı açık veriler' }), sourcesBtn])] : []),
       h('h3', { text: 'Kısayollar' }),
       h(
         'dl',

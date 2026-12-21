@@ -5,6 +5,7 @@ import { createGame } from '../../src/sim/game';
 import { createCountryPanel } from '../../src/ui/countryPanel';
 import { createEconomyPanel } from '../../src/ui/economyPanel';
 import { createHud, type HudHandlers } from '../../src/ui/hud';
+import { TECH_IDS } from '../../src/sim/tech/catalog';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSourcesScreen } from '../../src/ui/sourcesScreen';
 import { createStartScreen, type StartScreenOptions } from '../../src/ui/startScreen';
@@ -126,6 +127,36 @@ describe('arayüz bileşenleri', () => {
     const b = [...hud.el.querySelectorAll('button')].find((x) => x.textContent === 'Ses: Açık')!;
     b.click();
     expect(b.textContent).toBe('Ses: Kapalı');
+  });
+
+  it('HUD Ar-Ge ve Ses durumunu dar ekranda gizlenebilen ayrı bir parçada tutar; sessizlik sınıf ve aria ile de görünür', () => {
+    let muted = false;
+    const hud = createHud(hudHandlers({ onToggleSound: () => (muted = !muted) }));
+    hud.update(createGame([makeCountry({ id: 'TUR' })], 'TUR'), 1);
+    const tech = hud.el.querySelector<HTMLElement>('.hud-tech-btn')!;
+    expect(tech.textContent).toBe('Ar-Ge: Boşta');
+    expect(tech.querySelector('.hud-btn-detail')?.textContent).toBe(': Boşta');
+    const sound = hud.el.querySelector<HTMLElement>('.hud-sound-btn')!;
+    expect(sound.textContent).toBe('Ses: Açık');
+    expect(sound.querySelector('.hud-btn-detail')?.textContent).toBe(': Açık');
+    expect(sound.getAttribute('aria-pressed')).toBe('true');
+    sound.click();
+    expect(sound.textContent).toBe('Ses: Kapalı');
+    expect(sound.classList.contains('is-muted')).toBe(true);
+    expect(sound.getAttribute('aria-pressed')).toBe('false');
+    hud.setMuted(false);
+    expect(sound.textContent).toBe('Ses: Açık');
+    expect(sound.classList.contains('is-muted')).toBe(false);
+  });
+
+  it('HUD araştırma sürerken yüzdeyi ayrıntının dışında tutar (dar ekranda "Ar-Ge %40" kalır)', () => {
+    const hud = createHud(hudHandlers());
+    const g = createGame([makeCountry({ id: 'TUR' })], 'TUR');
+    const me = g.countries.TUR;
+    hud.update({ ...g, countries: { TUR: { ...me, research: [{ techId: TECH_IDS[0], progress: 40, cost: 100 }] } } } as typeof g, 1);
+    const tech = hud.el.querySelector<HTMLElement>('.hud-tech-btn')!;
+    expect(tech.textContent).toMatch(/^Ar-Ge: .+ %40$/);
+    expect(tech.querySelector('.hud-btn-detail')!.textContent).not.toContain('%');
   });
 
   it('HUD menü düğmesi sağ bölgeyi açıp kapatır', () => {

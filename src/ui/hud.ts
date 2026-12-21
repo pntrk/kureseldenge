@@ -200,6 +200,13 @@ export function createHud(handlers: HudHandlers): {
     title: 'Teknoloji ve Ar-Ge ağacını aç (T)',
   });
   techBtn.addEventListener('click', () => handlers.onOpenTech());
+  // Durum ayrıntısı ayrı parçada: dar ekranda CSS ile gizlenir ("Ar-Ge %40"), tam metin geniş ekranda görünür.
+  let techLabel = '';
+  const setTechLabel = (detail: string, tail = '') => {
+    if (techLabel === detail + tail) return;
+    techLabel = detail + tail;
+    techBtn.replaceChildren('Ar-Ge', h('span', { className: 'hud-btn-detail', text: detail }), ...(tail ? [tail] : []));
+  };
 
   const goalsBtn = h('button', { className: 'hud-action-btn hud-goals-btn', text: 'Hedefler', title: 'Zafer yolları ve gidişat (H)' });
   goalsBtn.addEventListener('click', () => handlers.onGoals?.());
@@ -210,15 +217,15 @@ export function createHud(handlers: HudHandlers): {
   const savesBtn = h('button', { className: 'hud-action-btn', text: 'Kayıt', title: 'Oyunu kaydet veya yükle' });
   savesBtn.addEventListener('click', () => handlers.onSaves());
 
-  const soundBtn = h('button', {
-    className: 'hud-action-btn',
-    text: handlers.initialMuted ? 'Ses: Kapalı' : 'Ses: Açık',
-    title: 'Arayüz seslerini aç/kapat',
-  });
-  soundBtn.addEventListener('click', () => {
-    const muted = handlers.onToggleSound();
-    soundBtn.textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
-  });
+  const soundBtn = h('button', { className: 'hud-action-btn hud-sound-btn', title: 'Arayüz seslerini aç/kapat' });
+  // Dar ekranda yalnız "Ses" kalır; durum üstü çizili görünüm ve aria-pressed ile korunur.
+  const setSoundLabel = (muted: boolean) => {
+    soundBtn.replaceChildren('Ses', h('span', { className: 'hud-btn-detail', text: muted ? ': Kapalı' : ': Açık' }));
+    soundBtn.classList.toggle('is-muted', muted);
+    soundBtn.setAttribute('aria-pressed', String(!muted));
+  };
+  setSoundLabel(handlers.initialMuted);
+  soundBtn.addEventListener('click', () => setSoundLabel(handlers.onToggleSound()));
 
   const settingsBtn = h('button', { className: 'hud-action-btn', text: 'Ayarlar', title: 'Görüntü ve ses ayarları (Esc)' });
   settingsBtn.addEventListener('click', () => handlers.onSettings?.());
@@ -253,7 +260,7 @@ export function createHud(handlers: HudHandlers): {
   return {
     el,
     setMuted(muted: boolean) {
-      soundBtn.textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
+      setSoundLabel(muted);
     },
     focusSearch() {
       searchInput.focus();
@@ -342,13 +349,13 @@ export function createHud(handlers: HudHandlers): {
       if (activeRes) {
         const pct = Math.min(99, Math.round((activeRes.progress / Math.max(activeRes.cost, 1)) * 100));
         const extra = p.research.length > 1 ? ` +${p.research.length - 1}` : '';
-        techBtn.textContent = `Ar-Ge: ${TECHS[activeRes.techId].short} %${pct}${extra}`;
+        setTechLabel(`: ${TECHS[activeRes.techId].short}`, ` %${pct}${extra}`);
         techBtn.classList.remove('is-idle');
       } else if (p.techs.length >= TECH_IDS.length) {
-        techBtn.textContent = `Ar-Ge: ${TECH_IDS.length}/${TECH_IDS.length}`;
+        setTechLabel(`: ${TECH_IDS.length}/${TECH_IDS.length}`);
         techBtn.classList.remove('is-idle');
       } else {
-        techBtn.textContent = 'Ar-Ge: Boşta';
+        setTechLabel(': Boşta');
         techBtn.classList.add('is-idle');
       }
     },

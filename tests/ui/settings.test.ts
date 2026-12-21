@@ -79,6 +79,14 @@ describe('ayarlar penceresi', () => {
     el.remove();
   });
 
+  it('veri kaynakları ayarlardan da açılır; işleyici verilmezse düğme yok', () => {
+    const calls: string[] = [];
+    const el = createSettingsModal(DEFAULT_SETTINGS, { desktop: false, onChange: () => {}, onClose: () => {}, onQuit: () => {}, onSources: () => calls.push('sources') });
+    [...el.querySelectorAll('button')].find((b) => b.textContent === 'Veri kaynakları')!.click();
+    expect(calls).toEqual(['sources']);
+    expect([...open(false).el.querySelectorAll('button')].some((b) => b.textContent === 'Veri kaynakları')).toBe(false);
+  });
+
   it('kısayollar listelenir', () => {
     const { el } = open(false);
     expect(el.textContent).toContain('Kısayollar');
