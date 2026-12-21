@@ -23,7 +23,7 @@ export function samplePlayer(state: GameState): HistorySample | null {
     treasury: c.treasury,
     debt: c.debt,
     stability: c.stability,
-    strength: strength(c),
+    strength: strength(c, state.customModels),
   };
 }
 
@@ -60,7 +60,7 @@ export function computeRankings(state: GameState): RankedCountry[] {
   const strengths = new Map<string, number>();
   let maxStr = 1;
   for (const c of list) {
-    const s = strength(c);
+    const s = strength(c, state.customModels);
     strengths.set(c.id, s);
     if (s > maxStr) maxStr = s;
   }

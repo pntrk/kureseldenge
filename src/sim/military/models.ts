@@ -20,20 +20,59 @@ export const TRAIT_LABELS: Record<TraitId, string> = {
   cheap: 'Ekonomik',
 };
 
-export function modelDef(id: ModelId): ModelDef | undefined {
-  return MODELS[id];
+export type CustomModels = Record<ModelId, ModelDef>;
+
+const STATIC_MODELS_LIST: ModelDef[] = Object.values(MODELS);
+const allModelsMemo = new WeakMap<CustomModels, ModelDef[]>();
+const customByOriginMemo = new WeakMap<CustomModels, Record<string, ModelDef[]>>();
+
+// Statik modellerin üretici ülkeye göre hızlı dizini (211 ülke × günlük AI aramalarında tüm customModels taranmasın)
+const STATIC_BY_ORIGIN: Record<string, ModelDef[]> = {};
+for (const m of STATIC_MODELS_LIST) {
+  for (const o of m.origins) (STATIC_BY_ORIGIN[o] ??= []).push(m);
 }
 
-export function branchOf(id: ModelId | UnitType): UnitType {
-  return MODELS[id]?.branch ?? (id as UnitType);
+export function modelDef(id: ModelId, custom?: CustomModels): ModelDef | undefined {
+  return custom?.[id] ?? MODELS[id];
+}
+
+export function allModels(custom?: CustomModels): ModelDef[] {
+  if (!custom) return STATIC_MODELS_LIST;
+  let cached = allModelsMemo.get(custom);
+  if (!cached) {
+    const customList = Object.values(custom);
+    cached = customList.length > 0 ? [...STATIC_MODELS_LIST, ...customList] : STATIC_MODELS_LIST;
+    allModelsMemo.set(custom, cached);
+  }
+  return cached;
+}
+
+/** Belirli bir üretici ülkenin (origins içinde olan) statik + özel modelleri; O(1) dizinli. */
+export function modelsOfOrigin(countryId: string, custom?: CustomModels): ModelDef[] {
+  const stat = STATIC_BY_ORIGIN[countryId] ?? [];
+  if (!custom) return stat;
+  let byOrigin = customByOriginMemo.get(custom);
+  if (!byOrigin) {
+    byOrigin = {};
+    for (const m of Object.values(custom)) {
+      for (const o of m.origins) (byOrigin[o] ??= []).push(m);
+    }
+    customByOriginMemo.set(custom, byOrigin);
+  }
+  const extra = byOrigin[countryId];
+  return extra && extra.length > 0 ? [...stat, ...extra] : stat;
+}
+
+export function branchOf(id: ModelId | UnitType, custom?: CustomModels): UnitType {
+  return modelDef(id, custom)?.branch ?? (id as UnitType);
 }
 
 export function modelPowerFactor(def: ModelDef): number {
-  return GEN_POWER[def.generation] * (def.traits.includes('cheap') ? 0.9 : 1);
+  return GEN_POWER[def.generation] * (def.traits.includes('cheap') ? 0.9 : 1) * (def.powerScale ?? 1);
 }
 
-export function canBuildModel(c: Country, id: ModelId): { ok: boolean; reason?: string } {
-  const def = MODELS[id];
+export function canBuildModel(c: Country, id: ModelId, custom?: CustomModels): { ok: boolean; reason?: string } {
+  const def = modelDef(id, custom);
   if (!def) return { ok: false, reason: 'Bilinmeyen model' };
   if (def.branch === 'navy' && !c.coastal) return { ok: false, reason: 'Kıyı gerekli' };
   if (!def.generic && !def.origins.includes(c.id)) {
@@ -45,33 +84,35 @@ export function canBuildModel(c: Country, id: ModelId): { ok: boolean; reason?: 
   return { ok: true };
 }
 
-export function buildableModels(c: Country, branch: ModelBranch): ModelDef[] {
-  return Object.values(MODELS)
-    .filter((m) => m.branch === branch && canBuildModel(c, m.id).ok)
-    .sort((a, b) => b.generation - a.generation);
+export function buildableModels(c: Country, branch: ModelBranch, custom?: CustomModels): ModelDef[] {
+  if (branch === 'navy' && !c.coastal) return [];
+  const candidates = [MODELS[GENERIC_MODEL[branch]], ...modelsOfOrigin(c.id, custom)];
+  return candidates
+    .filter((m) => m.branch === branch && canBuildModel(c, m.id, custom).ok)
+    .sort((a, b) => b.generation - a.generation || modelPowerFactor(b) - modelPowerFactor(a));
 }
 
-export function bestBuildableModel(c: Country, branch: ModelBranch): ModelId {
-  return buildableModels(c, branch)[0]?.id ?? GENERIC_MODEL[branch];
+export function bestBuildableModel(c: Country, branch: ModelBranch, custom?: CustomModels): ModelId {
+  return buildableModels(c, branch, custom)[0]?.id ?? GENERIC_MODEL[branch];
 }
 
 /** Bir kolda en çok tutulan modeller (adet azalan, en az 1 adet); boş envanterde boş liste. */
-export function topModels(c: Country, branch: ModelBranch, n = 2): { id: ModelId; name: string; count: number }[] {
+export function topModels(c: Country, branch: ModelBranch, n = 2, custom?: CustomModels): { id: ModelId; name: string; count: number }[] {
   return Object.entries(c.inventory ?? {})
-    .filter(([id, count]) => MODELS[id]?.branch === branch && count >= 1)
-    .map(([id, count]) => ({ id, name: MODELS[id].name, count }))
+    .filter(([id, count]) => modelDef(id, custom)?.branch === branch && count >= 1)
+    .map(([id, count]) => ({ id, name: modelDef(id, custom)!.name, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, n);
 }
 
-export function modelUnitCost(c: Country, id: ModelId): number {
-  const def = MODELS[id];
+export function modelUnitCost(c: Country, id: ModelId, custom?: CustomModels): number {
+  const def = modelDef(id, custom);
   if (!def) return unitCost(c, id as UnitType);
   return unitCost(c, def.branch) * GEN_COST[def.generation] * (def.traits.includes('cheap') ? 0.75 : 1);
 }
 
-export function modelBuildDays(c: Country, id: ModelId): number {
-  const def = MODELS[id];
+export function modelBuildDays(c: Country, id: ModelId, custom?: CustomModels): number {
+  const def = modelDef(id, custom);
   if (!def) return unitBuildDays(c, id as UnitType);
   return Math.max(20, Math.round(unitBuildDays(c, def.branch) * GEN_DAYS[def.generation]));
 }
@@ -92,15 +133,51 @@ function emptyShares(): Record<TraitId, number> {
 
 const NEUTRAL: BranchProfile = Object.freeze({ powerMult: 1, traitShare: Object.freeze(emptyShares()) as Record<TraitId, number> }) as BranchProfile;
 
-// Envanter nesnesi değişmez (her değişiklikte yeni nesne üretilir); bu yüzden nesne anahtarlı bellekleme güvenli.
-const profileMemo = new WeakMap<Record<ModelId, number>, Partial<Record<UnitType, BranchProfile>>>();
+interface ProfileCacheEntry {
+  profile: BranchProfile;
+  customToken: string;
+}
 
-function computeProfile(inv: Record<ModelId, number>, branch: ModelBranch): BranchProfile {
+interface InvMemo {
+  hasCustom: boolean;
+  customIds: ModelId[];
+  perBranch: Partial<Record<UnitType, ProfileCacheEntry>>;
+}
+
+// Envanter nesnesi değişmez (her değişiklikte yeni nesne üretilir). Envanterde yerli model yoksa (çoğu ülke)
+// for..in döngüsü bile çalışmaz; yerli model varsa yalnız o birkaç kimliğin powerScale değeri kontrol edilir.
+const profileMemo = new WeakMap<Record<ModelId, number>, InvMemo>();
+
+function getInvMemo(inv: Record<ModelId, number>): InvMemo {
+  let memo = profileMemo.get(inv);
+  if (!memo) {
+    const customIds: ModelId[] = [];
+    for (const id in inv) {
+      if (!MODELS[id]) customIds.push(id);
+    }
+    memo = { hasCustom: customIds.length > 0, customIds, perBranch: {} };
+    profileMemo.set(inv, memo);
+  }
+  return memo;
+}
+
+function customScaleToken(memo: InvMemo, custom?: CustomModels): string {
+  if (!memo.hasCustom || !custom) return '';
+  let token = '';
+  for (let i = 0; i < memo.customIds.length; i++) {
+    const id = memo.customIds[i];
+    const cm = custom[id];
+    if (cm) token += `${id}:${cm.powerScale ?? 1};`;
+  }
+  return token;
+}
+
+function computeProfile(inv: Record<ModelId, number>, branch: ModelBranch, custom?: CustomModels): BranchProfile {
   let n = 0;
   let w = 0;
   const traitW = emptyShares();
   for (const [id, count] of Object.entries(inv)) {
-    const def = MODELS[id];
+    const def = modelDef(id, custom);
     if (!def || def.branch !== branch || !(count > 0)) continue;
     const wt = count * modelPowerFactor(def);
     n += count;
@@ -113,15 +190,16 @@ function computeProfile(inv: Record<ModelId, number>, branch: ModelBranch): Bran
 }
 
 /** Kolun envanter karışımından güç çarpanı ve özellik payları. Piyade ve boş/bozuk envanter: çarpan 1, pay 0. */
-export function branchProfile(c: Country, branch: UnitType): BranchProfile {
+export function branchProfile(c: Country, branch: UnitType, custom?: CustomModels): BranchProfile {
   const inv = c.inventory;
   if (branch === 'infantry' || !inv) return NEUTRAL;
-  let perBranch = profileMemo.get(inv);
-  if (!perBranch) {
-    perBranch = {};
-    profileMemo.set(inv, perBranch);
-  }
-  return (perBranch[branch] ??= computeProfile(inv, branch as ModelBranch));
+  const memo = getInvMemo(inv);
+  const token = customScaleToken(memo, custom);
+  const hit = memo.perBranch[branch];
+  if (hit && hit.customToken === token) return hit.profile;
+  const profile = computeProfile(inv, branch as ModelBranch, custom);
+  memo.perBranch[branch] = { profile, customToken: token };
+  return profile;
 }
 
 /**
@@ -132,12 +210,13 @@ export function frontTraitShares(
   c: Country,
   forces: Forces,
   branches: readonly UnitType[] = ['infantry', ...PROFILE_BRANCHES],
+  custom?: CustomModels,
 ): Record<TraitId, number> {
   const out = emptyShares();
   const raw: Partial<Record<UnitType, number>> = {};
   let total = 0;
   for (const u of branches) {
-    const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchProfile(c, u).powerMult;
+    const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchProfile(c, u, custom).powerMult;
     raw[u] = p;
     total += p;
   }
@@ -145,7 +224,7 @@ export function frontTraitShares(
   for (const u of branches) {
     const share = (raw[u] ?? 0) / total;
     if (share <= 0 || u === 'infantry') continue;
-    const ts = branchProfile(c, u).traitShare;
+    const ts = branchProfile(c, u, custom).traitShare;
     for (const t of TRAIT_IDS) out[t] += share * ts[t];
   }
   return out;
@@ -155,12 +234,12 @@ export function frontTraitShares(
  * Muharebede kullanılan özellik payları. Tanksavar, hava savunma ve savunmacı cephe genelidir;
  * hayalet hava+SİHA içinde, hareketli kara kollarında (piyade + zırhlı), gemisavar donanma kolunda ölçülür.
  */
-export function combatTraitShares(c: Country, forces: Forces): Record<TraitId, number> {
+export function combatTraitShares(c: Country, forces: Forces, custom?: CustomModels): Record<TraitId, number> {
   return {
-    ...frontTraitShares(c, forces),
-    stealth: frontTraitShares(c, forces, ['air', 'drones']).stealth,
-    mobile: frontTraitShares(c, forces, ['infantry', 'armor']).mobile,
-    antiShip: branchProfile(c, 'navy').traitShare.antiShip,
+    ...frontTraitShares(c, forces, undefined, custom),
+    stealth: frontTraitShares(c, forces, ['air', 'drones'], custom).stealth,
+    mobile: frontTraitShares(c, forces, ['infantry', 'armor'], custom).mobile,
+    antiShip: branchProfile(c, 'navy', custom).traitShare.antiShip,
   };
 }
 
@@ -168,11 +247,11 @@ export function combatTraitShares(c: Country, forces: Forces): Record<TraitId, n
  * Bir kolun kaybını modellere dağıtır: ağırlık = adet × (ağır zırhlıysa 0,75). Hiçbir model adedinin altına düşmez.
  * Dönen kayıtlar yalnızca o kolun modellerini içerir; toplam, kolun envanter toplamıyla sınırlıdır.
  */
-export function distributeBranchLoss(c: Country, branch: ModelBranch, loss: number): Record<ModelId, number> {
+export function distributeBranchLoss(c: Country, branch: ModelBranch, loss: number, custom?: CustomModels): Record<ModelId, number> {
   const out: Record<ModelId, number> = {};
   const items = Object.entries(c.inventory ?? {})
-    .filter(([id, n]) => MODELS[id]?.branch === branch && n > 0)
-    .map(([id, n]) => ({ id, n, w: n * (MODELS[id].traits.includes('armored') ? 0.75 : 1) }));
+    .filter(([id, n]) => modelDef(id, custom)?.branch === branch && n > 0)
+    .map(([id, n]) => ({ id, n, w: n * (modelDef(id, custom)!.traits.includes('armored') ? 0.75 : 1) }));
   let left = Math.min(Math.max(0, loss), items.reduce((s, i) => s + i.n, 0));
   let open = items;
   // Sınıra takılan modeller tamamen düşer, kalan kayıp diğerlerine ağırlıkla dağılır.

@@ -194,7 +194,7 @@ export function createMapControls(handlers: {
           h('dt', { text: 'GSYİH' }),
           h('dd', { text: formatMoney(c.gdp) }),
           h('dt', { text: 'Askeri Güç' }),
-          h('dd', { text: formatInt(strength(c)) }),
+          h('dd', { text: formatInt(strength(c, state.customModels)) }),
           h('dt', { text: 'Teknoloji' }),
           h('dd', { text: `%${Math.round(techScore(c))} (${c.techs.length}/${TECH_IDS.length})` }),
           h('dt', { text: 'İstikrar' }),

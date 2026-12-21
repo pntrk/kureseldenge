@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { createGame } from '../../src/sim/game';
+import { startProgram, stepPrograms } from '../../src/sim/military/programs';
+import { createMilitaryPanel, type MilitaryHandlers } from '../../src/ui/militaryPanel';
+import { createProgramModal } from '../../src/ui/programModal';
+import { makeCountry } from '../helpers';
+
+const baseHandlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
+  onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
+  onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
+  onOpenHq: (tab) => calls.push(`hq:${tab}`),
+  onOpenWarRoom: (e) => calls.push(`room:${e}`),
+  onDeclareWar: (t) => calls.push(`war:${t}`),
+  onPeace: (t) => {
+    calls.push(`peace:${t}`);
+    return { accepted: false, score: 0, threshold: 0, reasons: [] };
+  },
+  onSetStance: (e, st) => calls.push(`stance:${e}:${st}`),
+  onOpenProgramModal: () => calls.push('openProgram'),
+  onCancelProgram: (pid) => calls.push(`cancelProgram:${pid}`),
+  onUpgradeModel: (mid) => calls.push(`upgradeModel:${mid}`),
+  ...over,
+});
+
+describe('askeri panel — savunma sanayii bölümü', () => {
+  it('Savunma Sanayii başlığı ve + Program Başlat düğmesi görünür; yürüyen program ilerleme çubuğu ve iptal gösterir', () => {
+    const calls: string[] = [];
+    let g = createGame(
+      [
+        makeCountry({
+          id: 'TUR',
+          name: 'Türkiye',
+          coastal: true,
+          gdp: 1.2e12,
+          treasury: 1e11,
+          techs: ['ind_ports', 'ind_modular'],
+        }),
+      ],
+      'TUR',
+    );
+    const panel = createMilitaryPanel(baseHandlers(calls));
+    panel.update(g, null);
+    expect(panel.el.textContent).toContain('Savunma Sanayii');
+    const openBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent === '+ Program Başlat')!;
+    expect(openBtn).toBeDefined();
+    openBtn.click();
+    expect(calls).toEqual(['openProgram']);
+
+    // Aktif program ekle ve birkaç gün ilerlet
+    g = startProgram(g, 'TUR', { branch: 'armor', generation: 2, trait: 'armored', name: 'Anadolu Tankı' });
+    for (let d = 0; d < 100; d++) g = stepPrograms(g);
+    panel.update(g, null);
+
+    expect(panel.el.textContent).toContain('Anadolu Tankı');
+    expect(panel.el.querySelector('.program-card .tech-bar-fill')).not.toBeNull();
+
+    // Hazine sıfırlanınca duraklama uyarısı gösterilir
+    const paused = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, treasury: 0 } } };
+    panel.update(paused, null);
+    expect(panel.el.textContent).toContain('Hazine yetersiz');
+
+    // İptal düğmesi çalışır
+    const cancelBtn = [...panel.el.querySelectorAll<HTMLButtonElement>('.program-card button')].find((b) => b.textContent === 'İptal')!;
+    cancelBtn.click();
+    expect(calls.at(-1)).toBe(`cancelProgram:${g.countries.TUR.programs[0].id}`);
+  });
+
+  it('tamamlanmış ×0,9 yerli model varsa Geliştir kısayolunu gösterir ve üretim listesinde yer alır', () => {
+    const calls: string[] = [];
+    let g = createGame(
+      [
+        makeCountry({
+          id: 'BRA',
+          name: 'Brezilya',
+          coastal: true,
+          gdp: 6e11,
+          treasury: 1e11,
+          techs: ['ind_ports', 'ind_modular'],
+        }),
+      ],
+      'BRA',
+    );
+    g = startProgram(g, 'BRA', { branch: 'armor', generation: 2, trait: 'mobile', name: 'Osório II' });
+    const days = g.countries.BRA.programs[0].totalDays;
+    for (let d = 0; d < days; d++) g = stepPrograms(g);
+
+    const panel = createMilitaryPanel(baseHandlers(calls));
+    panel.update(g, null);
+    expect(panel.el.textContent).toContain('Osório II');
+    const upBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Geliştir'))!;
+    expect(upBtn).toBeDefined();
+    upBtn.click();
+    const customId = Object.keys(g.customModels)[0];
+    expect(calls).toEqual([`upgradeModel:${customId}`]);
+
+    // Zırhlı sekmesine geçince yerli model üretim listesinde seçili gelir
+    [...panel.el.querySelectorAll('button')].find((b) => b.textContent === 'Zırhlı')!.click();
+    const activeRow = panel.el.querySelector('.model-row.active');
+    expect(activeRow?.textContent).toContain('Osório II');
+  });
+});
+
+describe('program başlatma penceresi (programModal)', () => {
+  it('kol, nesil, özellik ve ad seçtirir; şart sağlanmıyorsa gerekçeyi gösterir ve başlatmayı kilitler', () => {
+    const started: unknown[] = [];
+    let closed = 0;
+    let state = createGame(
+      [
+        makeCountry({
+          id: 'BRA',
+          name: 'Brezilya',
+          coastal: true,
+          gdp: 5e11,
+          treasury: 5e10,
+          exports: ['industry'],
+          techs: ['ind_ports', 'ind_modular'], // 2. nesil açık, 3. nesil kilitli (Endüstriyel Otomasyon eksik)
+        }),
+      ],
+      'BRA',
+    );
+
+    const modal = createProgramModal(() => state, {
+      onStartProgram: (opts) => started.push(opts),
+      onStartUpgrade: () => {},
+      onClose: () => closed++,
+    });
+
+    // Varsayılan olarak 2. nesil seçili ve açık, sanayi ihracatı indirimi belirtilir
+    expect(modal.el.textContent).toContain('Savunma Sanayii Programı');
+    expect(modal.el.textContent).toContain('−%20');
+    const startBtn = () => modal.el.querySelector<HTMLButtonElement>('button.program-submit-btn')!;
+    expect(startBtn().disabled).toBe(false);
+
+    // 3. nesil sekmesine tıklayınca gerekçe gösterilir ve düğme kilitlenir
+    const gen3Btn = [...modal.el.querySelectorAll('button')].find((b) => b.textContent?.includes('3. Nesil'))!;
+    gen3Btn.click();
+    expect(modal.el.textContent).toContain('Endüstriyel Otomasyon gerekir');
+    expect(startBtn().disabled).toBe(true);
+
+    // Tekrar 2. nesle dön, Hava kolunu, Hayalet özelliğini ve özel adı seçip başlat
+    const gen2Btn = [...modal.el.querySelectorAll('button')].find((b) => b.textContent?.includes('2. Nesil'))!;
+    gen2Btn.click();
+    const airBtn = [...modal.el.querySelectorAll('button')].find((b) => b.textContent === 'Hava')!;
+    airBtn.click();
+    const stealthBtn = [...modal.el.querySelectorAll('button')].find((b) => b.textContent === 'Hayalet')!;
+    stealthBtn.click();
+
+    const input = modal.el.querySelector<HTMLInputElement>('input.program-name-input')!;
+    expect(input.maxLength).toBe(24);
+    input.value = 'Brezilya Kartalı';
+    input.dispatchEvent(new Event('input'));
+
+    startBtn().click();
+    expect(started).toEqual([{ branch: 'air', generation: 2, trait: 'stealth', name: 'Brezilya Kartalı' }]);
+    expect(closed).toBe(1);
+  });
+});

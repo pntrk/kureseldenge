@@ -5,12 +5,23 @@ import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, setDeployment, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
+import {
+  BRANCH_TRAITS,
+  canStartProgram,
+  canStartUpgradeProgram,
+  hasOwnModelAtGen,
+  MAX_ACTIVE_PROGRAMS,
+  programCostAndDays,
+  startProgram,
+  startUpgradeProgram,
+  upgradeableModels,
+} from './military/programs';
 import { orderUnits, recruitableCount, unitCost } from './military/recruit';
 import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
-import { UNIT_TYPES, type DoctrineId, type GameState, type TechId, type TreatyType, type UnitType, type War } from './types';
+import { UNIT_TYPES, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
@@ -165,7 +176,7 @@ function nearbyAlliesStrength(state: GameState, attacker: string, target: string
   const near = state.neighbors[attacker] ?? [];
   return (alliesIndex(state)[target] ?? [])
     .filter((ally) => ally !== attacker && near.includes(ally) && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance'))
-    .reduce((s, ally) => s + strength(state.countries[ally]), 0);
+    .reduce((s, ally) => s + strength(state.countries[ally], state.customModels), 0);
 }
 
 /** Savaştaysa askerlerin %80'i tüm savaş cephelerine (kara + denizaşırı), değilse %30'u hasım komşulara. */
@@ -174,7 +185,7 @@ function adjustDeployments(state: GameState, id: string): GameState {
   const wars = warsOf(state, id);
   if (wars.length > 0) {
     const fronts = wars.map((w) => (w.attacker === id ? w.defender : w.attacker)).filter((e) => canDeployTo(state, id, e));
-    return redeploy(state, id, fronts, AT_WAR_DEPLOY_SHARE, (e) => strength(state.countries[e]));
+    return redeploy(state, id, fronts, AT_WAR_DEPLOY_SHARE, (e) => strength(state.countries[e], state.customModels));
   }
   const rivals = neighbors.filter((n) => getRelation(state, id, n) < RIVAL_THRESHOLD);
   return redeploy(state, id, rivals, PEACE_DEPLOY_SHARE, () => 1);
@@ -200,7 +211,8 @@ function maybeAdoptDoctrine(state: GameState, id: string): GameState {
 function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; count: number } | null {
   const me = state.countries[id];
   if (!me) return null;
-  const totalPower = Math.max(1, UNIT_TYPES.reduce((sum, u) => sum + branchPower(me, u), 0));
+  const custom = state.customModels;
+  const totalPower = Math.max(1, UNIT_TYPES.reduce((sum, u) => sum + branchPower(me, u, custom), 0));
   const desiredShares: Record<UnitType, number> = me.coastal
     ? { infantry: 0.3, armor: 0.22, air: 0.2, navy: 0.14, drones: 0.14 }
     : { infantry: 0.36, armor: 0.26, air: 0.22, navy: 0, drones: 0.16 };
@@ -208,7 +220,7 @@ function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; 
   const candidates: { unitType: UnitType; deficit: number }[] = (['infantry', 'armor', 'air', 'navy', 'drones'] as const)
     .filter((u) => !(u === 'navy' && !me.coastal))
     .map((u) => {
-      const share = branchPower(me, u) / totalPower;
+      const share = branchPower(me, u, custom) / totalPower;
       return { unitType: u, deficit: desiredShares[u] - share };
     })
     .sort((a, b) => b.deficit - a.deficit);
@@ -217,12 +229,70 @@ function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; 
     const desiredCount = UNITS[unitType].orderSizes[0];
     const actual = recruitableCount(state, id, desiredCount, unitType);
     // Yedek akçe, gerçekten sipariş edilecek modelin birim maliyetiyle ölçülür (piyade modelsiz)
-    const perUnit = unitType === 'infantry' ? unitCost(me, unitType) : modelUnitCost(me, bestBuildableModel(me, unitType));
+    const perUnit = unitType === 'infantry' ? unitCost(me, unitType) : modelUnitCost(me, bestBuildableModel(me, unitType, custom), custom);
     if (actual >= 1 && me.treasury > 2.2 * actual * perUnit) {
       return { unitType, count: actual };
     }
   }
   return null;
+}
+
+const AI_DOCTRINE_TRAITS: Record<DoctrineId, Record<ModelBranch, TraitId>> = {
+  maneuver: { armor: 'mobile', air: 'mobile', navy: 'antiShip', drones: 'antiArmor' },
+  defense: { armor: 'defensive', air: 'stealth', navy: 'antiAir', drones: 'antiAir' },
+  asymmetric: { armor: 'cheap', air: 'stealth', navy: 'stealth', drones: 'antiArmor' },
+  maritime: { armor: 'armored', air: 'antiShip', navy: 'carrier', drones: 'antiAir' },
+};
+
+function pickAiProgramTrait(doctrine: DoctrineId, branch: ModelBranch): TraitId {
+  const preferred = AI_DOCTRINE_TRAITS[doctrine]?.[branch];
+  return preferred && BRANCH_TRAITS[branch].includes(preferred) ? preferred : BRANCH_TRAITS[branch][0];
+}
+
+/**
+ * Yapay zekâ, şartları sağlıyor ve hazinesi toplam maliyetin 1,5 katından fazlaysa
+ * önce mevcut ×0,9 yerli modelini geliştirir, yoksa en zayıf kolunda yeni yerli program başlatır.
+ */
+function maybeStartDefenseProgram(state: GameState, id: string): GameState {
+  const me = state.countries[id];
+  if (!me || (me.programs?.length ?? 0) >= MAX_ACTIVE_PROGRAMS) return state;
+  const custom = state.customModels;
+
+  // 1) Mevcut ×0,9 yerli modeli ×1,0'a yükseltme fırsatı
+  for (const m of upgradeableModels(me, custom)) {
+    if (canStartUpgradeProgram(me, m.id, custom)) continue;
+    const { totalCost } = programCostAndDays(me, m.generation as ProgramGeneration, 'upgrade');
+    if (me.treasury > 1.5 * totalCost) {
+      return startUpgradeProgram(state, id, m.id);
+    }
+  }
+
+  // 2) En zayıf kolda yeni yerli model programı: en düşük program eşiği 100B $ GSYİH
+  if (me.gdp < 1e11) return state;
+  const branches: ModelBranch[] = me.coastal ? ['armor', 'air', 'navy', 'drones'] : ['armor', 'air', 'drones'];
+  const totalPower = Math.max(1, UNIT_TYPES.reduce((sum, u) => sum + branchPower(me, u, custom), 0));
+  const desiredShares: Record<ModelBranch, number> = me.coastal
+    ? { armor: 0.22, air: 0.2, navy: 0.14, drones: 0.14 }
+    : { armor: 0.26, air: 0.22, navy: 0, drones: 0.16 };
+
+  const orderedBranches = [...branches].sort((a, b) => {
+    const defA = desiredShares[a] - branchPower(me, a, custom) / totalPower;
+    const defB = desiredShares[b] - branchPower(me, b, custom) / totalPower;
+    return defB - defA;
+  });
+
+  for (const branch of orderedBranches) {
+    const trait = pickAiProgramTrait(me.doctrine, branch);
+    for (const gen of [4, 3, 2] as const) {
+      if (hasOwnModelAtGen(me, branch, gen, custom)) break;
+      if (canStartProgram(me, branch, gen, trait, custom)) continue;
+      const { totalCost } = programCostAndDays(me, gen, 'new');
+      if (me.treasury > 1.5 * totalCost) {
+        return startProgram(state, id, { branch, generation: gen, trait });
+      }
+    }
+  }
+  return state;
 }
 
 /** AI tehdit altındayken dost teknoloji liderlerinden silah paketi satın alabilir. */
@@ -242,7 +312,7 @@ function maybeBuyArms(state: GameState, id: string, topByGdp: string[]): GameSta
   const unitPref: TradableUnit[] = me.coastal && me.forces.navy < 8 ? ['navy', 'drones', 'air', 'armor'] : ['drones', 'armor', 'air'];
   for (const unitType of unitPref) {
     if (!TRADABLE_UNITS.includes(unitType)) continue;
-    const price = armsPackagePrice(seller, unitType);
+    const price = armsPackagePrice(seller, unitType, state.customModels);
     if (me.treasury < price * 2.5) continue;
     if (evaluateArmsBuy(state, id, sellerId, unitType).accepted) {
       return buyArms(state, id, sellerId, unitType).state;
@@ -266,7 +336,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     const enemyCountry = next.countries[enemy];
     const meNow = next.countries[id];
     if (!enemyCountry || !meNow) continue;
-    const ratio = strength(meNow) / Math.max(strength(enemyCountry), 1);
+    const ratio = strength(meNow, next.customModels) / Math.max(strength(enemyCountry, next.customModels), 1);
     const desiredStance = ratio >= 1.45 ? 'assault' : ratio <= 0.8 ? 'defense' : 'balanced';
     next = setWarStance(next, id, enemy, desiredStance);
   }
@@ -283,8 +353,8 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
 
   const me = next.countries[id];
   const threats = neighbors.filter((n) => isAtWar(next, id, n) || getRelation(next, id, n) < RIVAL_THRESHOLD);
-  const maxThreat = Math.max(0, ...threats.map((n) => strength(next.countries[n])));
-  const underThreat = wars.length > 0 || (threats.length > 0 && strength(me) < RECRUIT_TRIGGER * maxThreat);
+  const maxThreat = Math.max(0, ...threats.map((n) => strength(next.countries[n], next.customModels)));
+  const underThreat = wars.length > 0 || (threats.length > 0 && strength(me, next.customModels) < RECRUIT_TRIGGER * maxThreat);
 
   if (underThreat) {
     // Önce uygun silah ithalatı, yoksa yerli üretim
@@ -301,8 +371,8 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
       .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
     for (const n of targets) {
-      const defence = strength(next.countries[n]) + nearbyAlliesStrength(next, id, n);
-      if (strength(me) >= WAR_STRENGTH_RATIO * defence) return declareWar(next, id, n);
+      const defence = strength(next.countries[n], next.customModels) + nearbyAlliesStrength(next, id, n);
+      if (strength(me, next.customModels) >= WAR_STRENGTH_RATIO * defence) return declareWar(next, id, n);
     }
 
     // Denizaşırı deniz gücü hedefleri (güçlü donanmaya sahip kıyı ülkeleri için)
@@ -314,13 +384,16 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
         .filter((n) => !canDeclareWar(next, id, n));
       for (const n of seaTargets) {
         const enemy = next.countries[n];
-        if (strength(me) >= 2.3 * strength(enemy) && navalPower(me) >= 1.8 * Math.max(navalPower(enemy), 1)) {
+        if (
+          strength(me, next.customModels) >= 2.3 * strength(enemy, next.customModels) &&
+          navalPower(me, next.customModels) >= 1.8 * Math.max(navalPower(enemy, next.customModels), 1)
+        ) {
           return declareWar(next, id, n);
         }
       }
     }
   }
-  return next;
+  return maybeStartDefenseProgram(next, id);
 }
 
 /** Bir yapay zekâ ülkesinin tek karar turu: ekonomi, Ar-Ge, diplomasi ve askeri/silah eylemleri. */

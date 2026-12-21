@@ -1,8 +1,9 @@
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
+import { modelDef } from '../sim/military/models';
 import { ensureCountryFields } from '../sim/military/units';
-import { GENERIC_MODEL, MODELS } from '../data/models';
-import type { ArmyGroup, Country, GameState, Recruitment, War } from '../sim/types';
+import { GENERIC_MODEL } from '../data/models';
+import type { ArmyGroup, Country, GameState, ModelDef, ModelId, Recruitment, War } from '../sim/types';
 import type { HistorySample } from './history';
 
 export type SaveSlotId = 'autosave' | 'slot-1' | 'slot-2' | 'slot-3';
@@ -40,14 +41,16 @@ function storageKey(slotId: SaveSlotId): string {
 
 /** v1–v5 kayıtlarını güncel GameState yapısına güvenle dönüştürür. */
 function migrateState(raw: GameState): GameState {
+  const customModels: Record<ModelId, ModelDef> =
+    raw.customModels && typeof raw.customModels === 'object' ? { ...raw.customModels } : {};
   const countries: Record<string, Country> = {};
   for (const [id, c] of Object.entries(raw.countries ?? {})) {
-    countries[id] = ensureCountryFields(c, (raw.neighbors?.[id] ?? []).length);
+    countries[id] = ensureCountryFields(c, (raw.neighbors?.[id] ?? []).length, customModels);
   }
   const recruitment: Recruitment[] = (raw.recruitment ?? []).map((r) => {
     const unitType = r.unitType ?? 'infantry';
     // eksik ya da katalogda olmayan model kimliği kolun genel modeline bağlanır
-    const modelId = unitType === 'infantry' ? undefined : r.modelId && MODELS[r.modelId] ? r.modelId : GENERIC_MODEL[unitType];
+    const modelId = unitType === 'infantry' ? undefined : r.modelId && modelDef(r.modelId, customModels) ? r.modelId : GENERIC_MODEL[unitType];
     return { ...r, unitType, source: r.source ?? 'domestic', ...(modelId ? { modelId } : {}) };
   });
   const wars: Record<string, War> = {};
@@ -74,6 +77,7 @@ function migrateState(raw: GameState): GameState {
     energyPrice: typeof raw.energyPrice === 'number' && Number.isFinite(raw.energyPrice) ? raw.energyPrice : 1,
     energyShock: typeof raw.energyShock === 'number' && Number.isFinite(raw.energyShock) ? raw.energyShock : 0,
     scheduledEvents: Array.isArray(raw.scheduledEvents) ? raw.scheduledEvents : [],
+    customModels,
   };
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
@@ -112,7 +116,7 @@ export function saveGame(slotId: SaveSlotId, state: GameState, history: HistoryS
       day: state.day,
       gdp: player.gdp,
       stability: player.stability,
-      militaryStrength: strength(player),
+      militaryStrength: strength(player, state.customModels),
     },
     state,
     history,

@@ -31,7 +31,7 @@ function happen(state: GameState, id: string, rng: number): { state: GameState; 
 /** Yapay zekânın olay seçimi: sınır olayında yalnızca güçlüyse (1,2×) ve dargınsa sert karşılık, değilse özür. */
 export function aiOption(state: GameState, kind: EventKind, id: string, otherId: string | null): number {
   if (kind !== 'border' || !otherId || !state.countries[otherId]) return 0;
-  const stronger = strength(state.countries[id]) >= 1.2 * strength(state.countries[otherId]);
+  const stronger = strength(state.countries[id], state.customModels) >= 1.2 * strength(state.countries[otherId], state.customModels);
   return stronger && getRelation(state, id, otherId) < 0 ? 0 : 1;
 }
 

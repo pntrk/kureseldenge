@@ -12,10 +12,11 @@ import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } fr
 import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
 import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } from './sim/military/groups';
+import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military/programs';
 import { orderModel, orderUnits } from './sim/military/recruit';
 import { declareWar, proposePeace, setDoctrine, setWarStance, warsOf } from './sim/military/war';
 import { cancelResearch, startResearch } from './sim/tech/engine';
-import type { GameState } from './sim/types';
+import type { GameState, ModelBranch } from './sim/types';
 import { createArmyHqModal, type HqTab } from './ui/armyHqModal';
 import { createCountryPanel } from './ui/countryPanel';
 import { createDecisionDialog } from './ui/decisionDialog';
@@ -29,6 +30,7 @@ import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
 import { createMobileShell } from './ui/mobileShell';
+import { createProgramModal } from './ui/programModal';
 import { createRankingsModal } from './ui/rankingsModal';
 import { createSaveModal } from './ui/saveModal';
 import { createSourcesScreen } from './ui/sourcesScreen';
@@ -193,6 +195,26 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(ctrl.el, ctrl.refresh);
   };
 
+  const openProgramModal = (initialBranch?: ModelBranch) => {
+    sound.click();
+    const ctrl = createProgramModal(
+      () => state,
+      {
+        onStartProgram: (opts) => {
+          sound.select();
+          act((s) => startProgram(s, playerId, opts));
+        },
+        onStartUpgrade: (modelId) => {
+          sound.select();
+          act((s) => startUpgradeProgram(s, playerId, modelId));
+        },
+        onClose: closeModal,
+      },
+      initialBranch,
+    );
+    openModal(ctrl.el, ctrl.refresh);
+  };
+
   const openArmyHq = (initialTab: HqTab = 'groups') => {
     sound.click();
     const ctrl = createArmyHqModal(
@@ -221,6 +243,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         onSetDoctrine: (doctrine) => {
           sound.select();
           act((s) => setDoctrine(s, playerId, doctrine));
+        },
+        onOpenProgramModal: (branch) => openProgramModal(branch),
+        onCancelProgram: (programId) => {
+          sound.click();
+          act((s) => cancelProgram(s, playerId, programId));
         },
         onClose: closeModal,
       },
@@ -427,6 +454,15 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onSetStance: (enemy, stance) => {
       sound.click();
       act((s) => setWarStance(s, playerId, enemy, stance));
+    },
+    onOpenProgramModal: (branch) => openProgramModal(branch),
+    onCancelProgram: (programId) => {
+      sound.click();
+      act((s) => cancelProgram(s, playerId, programId));
+    },
+    onUpgradeModel: (modelId) => {
+      sound.select();
+      act((s) => startUpgradeProgram(s, playerId, modelId));
     },
     onJumpCountry: selectAndFocus,
   });

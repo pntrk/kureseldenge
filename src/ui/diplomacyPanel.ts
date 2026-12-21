@@ -212,7 +212,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
     const armsButtons = TRADABLE_UNITS.map((unitType) => {
       const pkg = ARMS_PACKAGES[unitType];
       const seller = armsMode === 'buy' ? them : me;
-      const price = seller ? armsPackagePrice(seller, unitType) : 0;
+      const price = seller ? armsPackagePrice(seller, unitType, state.customModels) : 0;
       const ev = armsMode === 'buy' ? evaluateArmsBuy(state, player, target, unitType) : evaluateArmsExport(state, player, target, unitType);
       const statusText = ev.blocked
         ? 'Uygun değil'

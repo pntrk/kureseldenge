@@ -11,6 +11,7 @@ import {
   zeroForces,
 } from '../sim/military/groups';
 import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels } from '../sim/military/models';
+import { MAX_ACTIVE_PROGRAMS } from '../sim/military/programs';
 import { recruitableCount, unitBuildDays, unitCost } from '../sim/military/recruit';
 import { DOCTRINE_IDS, DOCTRINES, manpowerTotal, UNITS } from '../sim/military/units';
 import { canChangeDoctrine } from '../sim/military/war';
@@ -38,6 +39,8 @@ export interface ArmyHqHandlers {
   onAssignGroup(groupId: string, targetId: string | null): void;
   onDissolveGroup(groupId: string): void;
   onSetDoctrine(doctrine: DoctrineId): void;
+  onOpenProgramModal?(branch?: ModelBranch): void;
+  onCancelProgram?(programId: string): void;
   onClose(): void;
 }
 
@@ -114,6 +117,7 @@ export function createArmyHqModal(
   function renderProductionTab(state: GameState): void {
     const me = state.playerId ? state.countries[state.playerId] : null;
     if (!me) return;
+    const custom = state.customModels;
     const free = freeReserveForces(state, me.id);
     const orders = state.recruitment.filter((r) => r.countryId === me.id);
 
@@ -121,15 +125,15 @@ export function createArmyHqModal(
       const spec = UNITS[u];
       const locked = Boolean(spec.coastalOnly && !me.coastal);
       const branch = u === 'infantry' ? null : (u as ModelBranch);
-      const entries = branch ? modelEntries(me, branch) : [];
+      const entries = branch ? modelEntries(me, branch, custom) : [];
       let chosen: ModelId | undefined;
       if (branch) {
         const cur = selectedModels[branch];
-        chosen = cur && entries.some((e) => e.def.id === cur && e.ok) ? cur : bestBuildableModel(me, branch);
+        chosen = cur && entries.some((e) => e.def.id === cur && e.ok) ? cur : bestBuildableModel(me, branch, custom);
         selectedModels[branch] = chosen;
       }
-      const uCost = chosen ? modelUnitCost(me, chosen) : unitCost(me, u);
-      const days = chosen ? modelBuildDays(me, chosen) : unitBuildDays(me, u);
+      const uCost = chosen ? modelUnitCost(me, chosen, custom) : unitCost(me, u);
+      const days = chosen ? modelBuildDays(me, chosen, custom) : unitBuildDays(me, u);
       const target = chosen ?? u;
       const maxNow = recruitableCount(state, me.id, spec.orderSizes[2] * 2, target);
       const currentVal = Math.max(1, Math.min(Math.max(maxNow, 1), customCounts[u]));
@@ -190,7 +194,7 @@ export function createArmyHqModal(
             entries.map((e) => {
               const opt = h('option', {
                 value: e.def.id,
-                text: modelOptionLabel(me, e),
+                text: modelOptionLabel(me, e, custom),
               });
               opt.disabled = !e.ok;
               return opt;
@@ -205,8 +209,8 @@ export function createArmyHqModal(
           render(true);
         });
       }
-      const chosenDef = chosen ? modelDef(chosen) : undefined;
-      const top = branch ? topModels(me, branch, 2) : [];
+      const chosenDef = chosen ? modelDef(chosen, custom) : undefined;
+      const top = branch ? topModels(me, branch, 2, custom) : [];
 
       return h('div', { className: `hq-unit-card ${locked ? 'is-muted' : ''}` }, [
         createUnitVisual(u, {
@@ -240,7 +244,10 @@ export function createArmyHqModal(
             'div',
             { className: 'hq-queue-list' },
             orders.map((o) => {
-              const totalDays = Math.max(1, o.arrives - (o.startedDay ?? Math.max(0, o.arrives - (o.modelId ? modelBuildDays(me, o.modelId) : unitBuildDays(me, o.unitType)))));
+              const totalDays = Math.max(
+                1,
+                o.arrives - (o.startedDay ?? Math.max(0, o.arrives - (o.modelId ? modelBuildDays(me, o.modelId, custom) : unitBuildDays(me, o.unitType)))),
+              );
               const elapsed = Math.max(0, state.day - (o.startedDay ?? o.arrives - totalDays));
               const pct = Math.min(99, Math.max(2, Math.round((elapsed / totalDays) * 100)));
               const rem = Math.max(1, o.arrives - state.day);
@@ -250,7 +257,7 @@ export function createArmyHqModal(
                 createUnitVisual(o.unitType, { variant: 'thumb' }),
                 h('div', { className: 'hq-queue-content' }, [
                   h('div', { className: 'hq-queue-top' }, [
-                    h('strong', { text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId)?.name : undefined) ?? UNITS[o.unitType].label}` }),
+                    h('strong', { text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId, custom)?.name : undefined) ?? UNITS[o.unitType].label}` }),
                     h('span', {
                       className: 'mono hint',
                       text: `${o.source === 'import' ? 'İthalat' : 'Yerli Üretim'} · ${formatDate(o.arrives)} (${rem} gün)`,
@@ -263,8 +270,55 @@ export function createArmyHqModal(
           )
         : h('p', { className: 'hint', text: 'Aktif üretim veya silah ithalatı siparişi yok.' });
 
+    const programs = me.programs ?? [];
+    const newProgBtn = h('button', { className: 'btn-primary btn-xs', text: '+ Yerli Program Başlat' });
+    newProgBtn.disabled = programs.length >= MAX_ACTIVE_PROGRAMS;
+    newProgBtn.addEventListener('click', () => handlers.onOpenProgramModal?.());
+
+    const programRows =
+      programs.length > 0
+        ? h(
+            'div',
+            { className: 'hq-queue-list' },
+            programs.map((p) => {
+              const pct = Math.min(99, Math.round((p.progress / Math.max(p.totalDays, 1)) * 100));
+              const rem = Math.max(1, p.totalDays - p.progress);
+              const stalled = me.treasury < p.dailyCost;
+              const bar = h('div', { className: 'tech-bar-fill' });
+              bar.style.width = `${pct}%`;
+              const cancelBtn = h('button', { className: 'btn-xs btn-subtle', text: 'İptal' });
+              cancelBtn.addEventListener('click', () => {
+                handlers.onCancelProgram?.(p.id);
+                lastRenderSig = '';
+                render(true);
+              });
+              return h('div', { className: 'hq-queue-item' }, [
+                createUnitVisual(p.branch, { variant: 'thumb' }),
+                h('div', { className: 'hq-queue-content' }, [
+                  h('div', { className: 'hq-queue-top' }, [
+                    h('strong', { text: `${p.name} (${p.generation}. nesil · ${p.kind === 'upgrade' ? 'Geliştirme' : TRAIT_LABELS[p.trait]})` }),
+                    h('div', { className: 'hq-group-actions' }, [
+                      h('span', {
+                        className: `mono ${stalled ? 'neg' : 'hint'}`,
+                        text: stalled ? 'Hazine yetersiz' : `%${pct} · ${formatInt(rem)} gün · ${formatMoney(p.dailyCost)}/gün`,
+                      }),
+                      cancelBtn,
+                    ]),
+                  ]),
+                  h('div', { className: 'tech-track' }, [bar]),
+                ]),
+              ]);
+            }),
+          )
+        : h('p', { className: 'hint', text: 'Aktif yerli savunma sanayii programı yok.' });
+
     bodyEl.replaceChildren(
       h('div', { className: 'hq-unit-grid' }, cards),
+      h('div', { className: 'hq-section-head' }, [
+        h('h3', { text: `Yerli Savunma Sanayii Programları (${programs.length}/${MAX_ACTIVE_PROGRAMS})` }),
+        newProgBtn,
+      ]),
+      programRows,
       h('h3', { text: `Üretim ve Teslimat Kuyruğu (${orders.length})` }),
       queueRows,
     );
@@ -316,7 +370,7 @@ export function createArmyHqModal(
       myGroups.length > 0
         ? myGroups.map((g) => {
             const isSelected = editingGroupId === g.id;
-            const pwr = groupPower(me, g);
+            const pwr = groupPower(me, g, state.customModels);
             const mp = groupManpower(g);
             const selectEl = h('select', { className: 'hq-select', 'aria-label': `${g.name} cephe ataması` }, [
               h('option', { value: '', text: 'Merkez Yedek (Beklemede)' }),
@@ -431,7 +485,7 @@ export function createArmyHqModal(
     });
 
     const updateDraftPreview = () => {
-      const pwr = forcesPower(me, draftForces);
+      const pwr = forcesPower(me, draftForces, state.customModels);
       const mp = manpowerTotal(draftForces);
       previewPowerEl.textContent = `Tahmini Güç: ${formatInt(pwr)}`;
       previewMpEl.textContent = `${formatInt(mp)} personel eşd.`;
@@ -551,10 +605,10 @@ export function createArmyHqModal(
     const me = state.playerId ? state.countries[state.playerId] : null;
     if (!me) return;
     const cooldown = canChangeDoctrine(state, me.id);
-    const totalPower = Math.max(1, UNIT_TYPES.reduce((s, u) => s + branchPower(me, u), 0));
+    const totalPower = Math.max(1, UNIT_TYPES.reduce((s, u) => s + branchPower(me, u, state.customModels), 0));
 
     const branchBars = UNIT_TYPES.map((u) => {
-      const p = branchPower(me, u);
+      const p = branchPower(me, u, state.customModels);
       const share = (p / totalPower) * 100;
       const fill = h('div', { className: 'hq-balance-fill' });
       fill.style.width = `${Math.min(100, share).toFixed(1)}%`;
@@ -610,7 +664,7 @@ export function createArmyHqModal(
     const me = state.playerId ? state.countries[state.playerId] : null;
     if (!me) return;
 
-    subText.textContent = `${me.name} · Toplam Güç ${formatInt(strength(me))} (×${formatDecimal(quality(me))}) · Hazine ${formatMoney(me.treasury)} · ${groupsOf(state, me.id).length} aktif birlik`;
+    subText.textContent = `${me.name} · Toplam Güç ${formatInt(strength(me, state.customModels))} (×${formatDecimal(quality(me))}) · Hazine ${formatMoney(me.treasury)} · ${groupsOf(state, me.id).length} aktif birlik`;
     for (const tb of tabBtns) tb.el.classList.toggle('active', tb.id === activeTab);
 
     // Kullanıcı grup adını yazarken canlı gün geçişlerinde formu sıfırlama
@@ -619,7 +673,7 @@ export function createArmyHqModal(
       activeTab === 'groups'
         ? `groups:${myGroups.map((g) => `${g.id}@${g.assignedTo ?? ''}:${Math.round(groupManpower(g))}`).join(',')}:${editingGroupId ?? 'new'}:${draftRole}`
         : activeTab === 'production'
-          ? `prod:${state.day}:${Math.round(me.treasury / 1e6)}:${state.recruitment.filter((r) => r.countryId === me.id).length}`
+          ? `prod:${state.day}:${Math.round(me.treasury / 1e6)}:${state.recruitment.filter((r) => r.countryId === me.id).length}:${me.programs.length}:${Object.keys(state.customModels).length}`
           : `doc:${me.doctrine}:${canChangeDoctrine(state, me.id) > 0}:${Math.round(me.troops / 100)}`;
 
     if (!force && sig === lastRenderSig && lastGroupsCount === myGroups.length) return;
@@ -658,7 +712,7 @@ export function createArmyHqModal(
         const state = getState();
         const me = state.playerId ? state.countries[state.playerId] : null;
         if (me) {
-          subText.textContent = `${me.name} · Toplam Güç ${formatInt(strength(me))} (×${formatDecimal(quality(me))}) · Hazine ${formatMoney(me.treasury)} · ${groupsOf(state, me.id).length} aktif birlik`;
+          subText.textContent = `${me.name} · Toplam Güç ${formatInt(strength(me, state.customModels))} (×${formatDecimal(quality(me))}) · Hazine ${formatMoney(me.treasury)} · ${groupsOf(state, me.id).length} aktif birlik`;
         }
         return;
       }

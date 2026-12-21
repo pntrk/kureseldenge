@@ -12,7 +12,7 @@ import {
   type UnitType,
 } from '../types';
 import { canDeployTo, frontKey, quality } from './forces';
-import { branchProfile } from './models';
+import { branchProfile, type CustomModels } from './models';
 import { DOCTRINES, manpowerTotal, UNITS } from './units';
 
 export interface ArmyRoleDef {
@@ -116,7 +116,7 @@ export function groupManpower(group: Pick<ArmyGroup, 'forces'>): number {
   return manpowerTotal(group.forces);
 }
 
-export function forcesPower(c: Country, forces: Forces): number {
+export function forcesPower(c: Country, forces: Forces, custom?: CustomModels): number {
   const tech = aggregateTechEffects(c.techs);
   const doc = DOCTRINES[c.doctrine];
   let total = 0;
@@ -134,13 +134,13 @@ export function forcesPower(c: Country, forces: Forces): number {
               ? 1 + tech.navyBonus
               : 1 + tech.dronesBonus;
     const docMult = 1 + (doc?.unitBonus[u] ?? 0);
-    total += count * UNITS[u].powerPerUnit * techMult * docMult * branchProfile(c, u).powerMult;
+    total += count * UNITS[u].powerPerUnit * techMult * docMult * branchProfile(c, u, custom).powerMult;
   }
   return total * quality(c);
 }
 
-export function groupPower(c: Country, group: Pick<ArmyGroup, 'forces'>): number {
-  return forcesPower(c, group.forces);
+export function groupPower(c: Country, group: Pick<ArmyGroup, 'forces'>, custom?: CustomModels): number {
+  return forcesPower(c, group.forces, custom);
 }
 
 /** Verilen rol şablonu için serbest yedekten önerilen birlik bileşimi oluşturur. */

@@ -264,7 +264,7 @@ export function createWarRoomModal(
                   ]),
                 ]),
                 h('div', { className: 'hq-group-actions' }, [
-                  h('span', { className: 'mono hint', text: `Güç ${formatInt(groupPower(me, g))}` }),
+                  h('span', { className: 'mono hint', text: `Güç ${formatInt(groupPower(me, g, state.customModels))}` }),
                   toggleBtn,
                 ]),
               ]);

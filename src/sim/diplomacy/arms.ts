@@ -1,6 +1,6 @@
 import { logForPlayer } from '../log';
-import { GENERIC_MODEL, MODELS } from '../../data/models';
-import { modelUnitCost } from '../military/models';
+import { GENERIC_MODEL } from '../../data/models';
+import { modelPowerFactor, modelsOfOrigin, modelUnitCost, type CustomModels } from '../military/models';
 import { UNITS } from '../military/units';
 import { isAtWar } from '../military/war';
 import { techScore } from '../tech/engine';
@@ -36,24 +36,27 @@ export function armsCooldownKey(buyer: string, seller: string): string {
  * Aşama 1 geçici kuralı: satıcı, kendi ürettiği (origins), ihraç edilebilir ve teknolojisi yeten modeller arasından
  * en yüksek nesli teslim eder; yoksa kolun genel modeli.
  */
-export function armsDeliveryModel(seller: Country, unitType: TradableUnit): ModelId {
+export function armsDeliveryModel(seller: Country, unitType: TradableUnit, custom?: CustomModels): ModelId {
   let best: ModelId | undefined;
   let bestGen = 0;
-  for (const m of Object.values(MODELS)) {
-    if (m.branch !== unitType || m.generic || !m.exportable || !m.origins.includes(seller.id)) continue;
+  let bestPwr = 0;
+  for (const m of modelsOfOrigin(seller.id, custom)) {
+    if (m.branch !== unitType || m.generic || !m.exportable) continue;
     if (m.requires && !seller.techs.includes(m.requires)) continue;
-    if (m.generation > bestGen) {
+    const pwr = modelPowerFactor(m);
+    if (m.generation > bestGen || (m.generation === bestGen && pwr > bestPwr)) {
       best = m.id;
       bestGen = m.generation;
+      bestPwr = pwr;
     }
   }
   return best ?? GENERIC_MODEL[unitType as ModelBranch];
 }
 
 /** Silah paketi fiyatı: satıcının teslim edeceği modelin üretim maliyeti + %18 ihracat kâr marjı (alıcı için hızlı teslimat avantajı). */
-export function armsPackagePrice(seller: Country, unitType: TradableUnit): number {
+export function armsPackagePrice(seller: Country, unitType: TradableUnit, custom?: CustomModels): number {
   const pkg = ARMS_PACKAGES[unitType];
-  return pkg.count * modelUnitCost(seller, armsDeliveryModel(seller, unitType)) * 1.18;
+  return pkg.count * modelUnitCost(seller, armsDeliveryModel(seller, unitType, custom), custom) * 1.18;
 }
 
 function commonArmsCheck(state: GameState, buyerId: string, sellerId: string, unitType: TradableUnit): string | null {
@@ -76,7 +79,7 @@ export function evaluateArmsBuy(state: GameState, buyerId: string, sellerId: str
 
   const buyer = state.countries[buyerId];
   const seller = state.countries[sellerId];
-  const price = armsPackagePrice(seller, unitType);
+  const price = armsPackagePrice(seller, unitType, state.customModels);
   const pkg = ARMS_PACKAGES[unitType];
 
   if (buyer.treasury < price) {
@@ -105,7 +108,7 @@ export function evaluateArmsExport(state: GameState, sellerId: string, buyerId: 
   const seller = state.countries[sellerId];
   const buyer = state.countries[buyerId];
   const pkg = ARMS_PACKAGES[unitType];
-  const price = armsPackagePrice(seller, unitType);
+  const price = armsPackagePrice(seller, unitType, state.customModels);
 
   const canSupply = seller.forces[unitType] >= Math.max(2, Math.floor(pkg.count * 0.35)) || seller.techs.includes('ind_modular');
   if (!canSupply) {
@@ -133,7 +136,7 @@ function executeArmsDeal(state: GameState, buyerId: string, sellerId: string, un
   const buyer = state.countries[buyerId];
   const seller = state.countries[sellerId];
   const pkg = ARMS_PACKAGES[unitType];
-  const price = armsPackagePrice(seller, unitType);
+  const price = armsPackagePrice(seller, unitType, state.customModels);
 
   let next: GameState = {
     ...state,
@@ -144,7 +147,14 @@ function executeArmsDeal(state: GameState, buyerId: string, sellerId: string, un
     },
     recruitment: [
       ...state.recruitment,
-      { countryId: buyerId, unitType, modelId: armsDeliveryModel(seller, unitType), count: pkg.count, arrives: state.day + ARMS_DELIVERY_DAYS, source: 'import' },
+      {
+        countryId: buyerId,
+        unitType,
+        modelId: armsDeliveryModel(seller, unitType, state.customModels),
+        count: pkg.count,
+        arrives: state.day + ARMS_DELIVERY_DAYS,
+        source: 'import',
+      },
     ],
     cooldowns: {
       ...state.cooldowns,

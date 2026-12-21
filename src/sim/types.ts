@@ -31,6 +31,29 @@ export interface ModelDef {
   requires: TechId | null;
   exportable: boolean;
   generic?: boolean;
+  /** Yerli model başlangıç gücü ×0,9, geliştirme sonrası ×1,0 (tanımsızsa 1). */
+  powerScale?: number;
+  /** Oyun içi savunma sanayii programıyla üretilmiş yerli model mi? */
+  custom?: boolean;
+}
+
+export type ProgramGeneration = 2 | 3 | 4;
+
+export type ProgramKind = 'new' | 'upgrade';
+
+export interface DefenseProgram {
+  id: string;
+  kind: ProgramKind;
+  branch: ModelBranch;
+  generation: ProgramGeneration;
+  trait: TraitId;
+  name: string;
+  progress: number; // tamamlanan gün
+  totalDays: number;
+  dailyCost: number;
+  totalCost: number;
+  /** Geliştirme programında yükseltilecek mevcut yerli modelin kimliği. */
+  targetModelId?: ModelId;
 }
 
 export type DoctrineId = 'maneuver' | 'defense' | 'asymmetric' | 'maritime';
@@ -100,6 +123,7 @@ export interface Country {
   coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)
   techs: TechId[];
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
+  programs: DefenseProgram[]; // yürüyen yerli savunma sanayii programları (en fazla 2)
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
   support: number; // halk desteği, 0–100
@@ -241,6 +265,7 @@ export interface GameState {
   energyPrice: number; // dünya enerji fiyatı endeksi, 1 = normal
   energyShock: number; // olaylardan gelen geçici fiyat sapması (sönümlenir)
   scheduledEvents: ScheduledEvent[];
+  customModels: Record<ModelId, ModelDef>; // yerli savunma sanayii programlarıyla üretilen modeller
 }
 
 export const START_DATE = '2025-01-01';

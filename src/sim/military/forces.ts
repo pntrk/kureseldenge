@@ -1,6 +1,6 @@
 import { aggregateTechEffects } from '../tech/engine';
 import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType } from '../types';
-import { branchProfile } from './models';
+import { branchProfile, type CustomModels } from './models';
 import { DOCTRINES, UNITS } from './units';
 
 export const REFERENCE_SPENDING_PER_SOLDIER = 100_000;
@@ -43,7 +43,7 @@ export function quality(c: Country): number {
 }
 
 /** Tek bir birlik kolunun teknoloji ve doktrin dahil ham muharebe gücü. */
-export function branchPower(c: Country, unit: UnitType): number {
+export function branchPower(c: Country, unit: UnitType, custom?: CustomModels): number {
   const count = c.forces[unit] ?? 0;
   if (count <= 0) return 0;
   const tech = aggregateTechEffects(c.techs);
@@ -58,22 +58,22 @@ export function branchPower(c: Country, unit: UnitType): number {
             ? 1 + tech.navyBonus
             : 1 + tech.dronesBonus;
   const docMult = 1 + (DOCTRINES[c.doctrine]?.unitBonus[unit] ?? 0);
-  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit).powerMult;
+  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit, custom).powerMult;
 }
 
 /** Ülkenin deniz kuvveti puanı (denizaşırı harekât ve kıyı desteği için). */
-export function navalPower(c: Country): number {
-  return branchPower(c, 'navy') * quality(c);
+export function navalPower(c: Country, custom?: CustomModels): number {
+  return branchPower(c, 'navy', custom) * quality(c);
 }
 
 /** Ülkenin hava kuvveti puanı. */
-export function airPower(c: Country): number {
-  return branchPower(c, 'air') * quality(c);
+export function airPower(c: Country, custom?: CustomModels): number {
+  return branchPower(c, 'air', custom) * quality(c);
 }
 
 /** Ülkenin toplam bileşik askeri gücü (5 birlik kolu × kalite). */
-export function strength(c: Country): number {
-  const totalBranch = UNIT_TYPES.reduce((sum, u) => sum + branchPower(c, u), 0);
+export function strength(c: Country, custom?: CustomModels): number {
+  const totalBranch = UNIT_TYPES.reduce((sum, u) => sum + branchPower(c, u, custom), 0);
   return totalBranch * quality(c);
 }
 

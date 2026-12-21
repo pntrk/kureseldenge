@@ -242,7 +242,7 @@ export function createHud(handlers: HudHandlers): {
       mSupport.val.textContent = formatDecimal(p.support);
       mSupport.val.classList.toggle('neg', p.support < 35);
       mSupport.val.classList.toggle('pos', p.support >= 60);
-      mPower.val.textContent = formatInt(strength(p));
+      mPower.val.textContent = formatInt(strength(p, state.customModels));
       mEnergy.val.textContent = `${formatDecimal(state.energyPrice)}×`;
       mEnergy.val.classList.toggle('neg', state.energyPrice >= 1.4);
 

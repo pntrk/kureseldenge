@@ -3778,3 +3778,82 @@ button.active {
 .branch-slot .branch-models {
   text-align: center;
 }
+
+/* Yerli savunma sanayii programı */
+.program-card {
+  margin-bottom: 6px;
+}
+
+.program-upgrade-inline {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.program-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.program-trait-seg {
+  flex-wrap: wrap;
+}
+
+.program-summary-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.program-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  font-size: 12.5px;
+}
+
+.program-summary-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.program-req-line,
+.program-bonus-line {
+  margin: 0;
+  font-size: 12px;
+}
+
+.program-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.program-upgrade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.program-upgrade-row {
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .program-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .program-modal-actions {
+    flex-direction: column-reverse;
+  }
+  .program-modal-actions button {
+    width: 100%;
+    min-height: 44px;
+  }
+}

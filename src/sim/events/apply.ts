@@ -160,10 +160,20 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   // Yalnızca sert karşılıkta (seçenek 0); savaştaki, paktlı ya da gücü sıfır taraflar arasında tırmanmaz.
   if (kind === 'border' && option === 0 && otherId && next.countries[otherId] && getRelation(next, countryId, otherId) < ESCALATION_RELATION && !hasTreaty(next, countryId, otherId, 'nonAggression')) {
     // İki taraftan güçlü olan ilan eder (oyuncu adına asla; oyuncunun ilk yılı korunur).
-    const [strong, weak] = strength(next.countries[countryId]) >= strength(next.countries[otherId]) ? [countryId, otherId] : [otherId, countryId];
+    const [strong, weak] =
+      strength(next.countries[countryId], next.customModels) >= strength(next.countries[otherId], next.customModels)
+        ? [countryId, otherId]
+        : [otherId, countryId];
     const protectedPlayer = weak === player && state.day < PLAYER_GRACE_DAYS;
-    const strongPower = strength(next.countries[strong]);
-    if (strong !== player && !protectedPlayer && strongPower > 0 && warsOf(next, strong).length === 0 && !isDigesting(next, strong) && strongPower >= ESCALATION_STRENGTH * strength(next.countries[weak])) {
+    const strongPower = strength(next.countries[strong], next.customModels);
+    if (
+      strong !== player &&
+      !protectedPlayer &&
+      strongPower > 0 &&
+      warsOf(next, strong).length === 0 &&
+      !isDigesting(next, strong) &&
+      strongPower >= ESCALATION_STRENGTH * strength(next.countries[weak], next.customModels)
+    ) {
       next = declareWar(next, strong, weak);
     }
   }

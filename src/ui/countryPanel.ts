@@ -56,7 +56,7 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
       }
 
       const featured = UNIT_TYPES.filter((u): u is ModelBranch => u !== 'infantry' && (country.forces[u] ?? 0) > 0)
-        .map((u) => topModels(country, u, 1)[0])
+        .map((u) => topModels(country, u, 1, state.customModels)[0])
         .filter((m) => m !== undefined)
         .map((m) => m.name)
         .join(' · ');
@@ -68,7 +68,7 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         ['İstikrar', `${formatDecimal(country.stability)} / 100`, country.stability < 35 ? 'neg' : country.stability >= 70 ? 'pos' : ''],
         ['İşsizlik', `%${formatDecimal(country.unemployment)}`, country.unemployment > 15 ? 'neg' : ''],
         ['Borç', `${formatMoney(country.debt)} (%${debtPct})`, debtPct > 100 ? 'neg' : ''],
-        ['Asker / Güç', `${formatInt(country.troops)} · ${formatInt(strength(country))} (×${formatDecimal(quality(country))})`],
+        ['Asker / Güç', `${formatInt(country.troops)} · ${formatInt(strength(country, state.customModels))} (×${formatDecimal(quality(country))})`],
         ...(featured ? [['Öne çıkan silahlar', featured] as [string, string]] : []),
         ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
         ['Doktrin', DOCTRINES[country.doctrine].short],

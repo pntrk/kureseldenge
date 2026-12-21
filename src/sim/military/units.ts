@@ -2,7 +2,7 @@ import { isCoastalCountry } from '../../data/coastal';
 import { initialInventory, syncInventory } from './inventory';
 import { initialTechsFor } from '../tech/engine';
 import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, initialGovSince, regimeFor } from '../identity';
-import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type RegimeId, type UnitType } from '../types';
+import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type ModelDef, type ModelId, type RegimeId, type UnitType } from '../types';
 
 export interface UnitSpec {
   id: UnitType;
@@ -220,6 +220,7 @@ export function initialDoctrine(coastal: boolean, gdp: number, neighborsCount: n
 export function ensureCountryFields<T extends Partial<Country> & Pick<Country, 'id' | 'name' | 'population' | 'gdp' | 'unemployment' | 'stability' | 'taxRate' | 'spending' | 'treasury' | 'debt' | 'troops'>>(
   raw: T,
   neighborCount = 2,
+  customModels?: Record<ModelId, ModelDef>,
 ): Country {
   const coastal = typeof raw.coastal === 'boolean' ? raw.coastal : isCoastalCountry(raw.id);
   const forces: Forces = raw.forces
@@ -234,6 +235,7 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
   const troops = raw.forces ? manpowerTotal(forces) : Math.max(0, Math.round(raw.troops));
   const techs = Array.isArray(raw.techs) ? raw.techs : initialTechsFor(raw.gdp, raw.population, raw.spending.military);
   const research = Array.isArray(raw.research) ? raw.research : [];
+  const programs = Array.isArray(raw.programs) ? raw.programs : [];
   const doctrine: DoctrineId = raw.doctrine && raw.doctrine in DOCTRINES ? raw.doctrine : initialDoctrine(coastal, raw.gdp, neighborCount);
   const doctrineChangedDay = typeof raw.doctrineChangedDay === 'number' ? raw.doctrineChangedDay : -1000;
   const exports = Array.isArray(raw.exports) && raw.exports.length > 0 ? raw.exports : exportsFor(raw.id, raw.gdp, raw.population, coastal);
@@ -250,6 +252,7 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     troops: finalTroops,
     techs,
     research,
+    programs,
     doctrine,
     doctrineChangedDay,
     exports,
@@ -259,5 +262,5 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     govSince: typeof raw.govSince === 'number' && Number.isFinite(raw.govSince) ? raw.govSince : initialGovSince(raw.id),
   };
   if (!raw.inventory) return { ...base, inventory: initialInventory(base) };
-  return syncInventory(base);
+  return syncInventory(base, customModels);
 }

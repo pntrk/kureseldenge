@@ -1,4 +1,3 @@
-import { MODELS } from '../../data/models';
 import { appendLog } from '../log';
 import { aggregateTechEffects } from '../tech/engine';
 import {
@@ -15,7 +14,7 @@ import {
   type War,
 } from '../types';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
-import { branchProfile, combatTraitShares, distributeBranchLoss, syncInventory } from './models';
+import { branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
@@ -101,7 +100,7 @@ export function counterAdvantage(
   return clamp(advantage - vulnerability, -0.3, 0.3);
 }
 
-function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType): number {
+function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType, custom?: CustomModels): number {
   const count = Math.max(0, forces[unit] ?? 0);
   if (count <= 0) return 0;
   const tech = aggregateTechEffects(c.techs);
@@ -116,17 +115,17 @@ function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType): number
             ? 1 + tech.navyBonus
             : 1 + tech.dronesBonus;
   const docMult = 1 + (DOCTRINES[c.doctrine]?.unitBonus[unit] ?? 0);
-  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit).powerMult;
+  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit, custom).powerMult;
 }
 
 /** Cephede savaşan 5 birlik kolunun güç paylarını hesaplar. */
-function branchSharesFromForces(c: Country, forces: Forces, includeNavy: boolean): Record<UnitType, number> {
+function branchSharesFromForces(c: Country, forces: Forces, includeNavy: boolean, custom?: CustomModels): Record<UnitType, number> {
   const raw: Record<UnitType, number> = {
-    infantry: unitPowerFromForces(c, forces, 'infantry'),
-    armor: unitPowerFromForces(c, forces, 'armor'),
-    air: unitPowerFromForces(c, forces, 'air'),
-    navy: includeNavy ? unitPowerFromForces(c, forces, 'navy') : 0,
-    drones: unitPowerFromForces(c, forces, 'drones'),
+    infantry: unitPowerFromForces(c, forces, 'infantry', custom),
+    armor: unitPowerFromForces(c, forces, 'armor', custom),
+    air: unitPowerFromForces(c, forces, 'air', custom),
+    navy: includeNavy ? unitPowerFromForces(c, forces, 'navy', custom) : 0,
+    drones: unitPowerFromForces(c, forces, 'drones', custom),
   };
   const total = Math.max(1, UNIT_TYPES.reduce((s, u) => s + raw[u], 0));
   return {
@@ -144,6 +143,7 @@ function applyBranchCasualties(
   fightingForces: Forces,
   lostManpower: number,
   includeNavy: boolean,
+  custom?: CustomModels,
 ): { forces: Forces; troops: number; losses: Forces; inventory: Record<ModelId, number> } {
   const losses = zeroForces();
   if (lostManpower <= 0 || c.troops <= 0) return { forces: c.forces, troops: c.troops, losses, inventory: c.inventory };
@@ -162,16 +162,16 @@ function applyBranchCasualties(
   const inventory: Record<ModelId, number> = { ...c.inventory };
   for (const u of UNIT_TYPES) {
     // Ağır zırhlı modeller kolun kayıp ağırlığını düşürür (kolun kendi özellik payı)
-    const armoredShare = branchProfile(c, u).traitShare.armored;
+    const armoredShare = branchProfile(c, u, custom).traitShare.armored;
     const rawLoss = (fightingForces[u] ?? 0) * lossRatio * weights[u] * (1 - 0.25 * armoredShare);
     const actualLoss = Math.min(forces[u] ?? 0, Math.max(0, rawLoss));
     losses[u] = actualLoss;
     forces[u] = Math.max(0, (forces[u] ?? 0) - actualLoss);
     if (u !== 'infantry' && actualLoss > 0) {
-      for (const [id, n] of Object.entries(distributeBranchLoss(c, u, actualLoss))) inventory[id] = Math.max(0, (inventory[id] ?? 0) - n);
+      for (const [id, n] of Object.entries(distributeBranchLoss(c, u, actualLoss, custom))) inventory[id] = Math.max(0, (inventory[id] ?? 0) - n);
     }
   }
-  const synced = syncInventory({ ...c, forces, inventory });
+  const synced = syncInventory({ ...c, forces, inventory }, custom);
   return { forces, troops: manpowerTotal(forces), losses, inventory: synced.inventory };
 }
 
@@ -204,16 +204,17 @@ function fight(state: GameState, key: string, war: War): GameState {
   const attEwSuppress = clamp(attTech.electronicWarfare * (1 - defTech.cyberDefense), 0, 0.25);
   const defEwSuppress = clamp(defTech.electronicWarfare * (1 - attTech.cyberDefense), 0, 0.25);
 
-  const aTraits = combatTraitShares(att, attFrontForces);
-  const dTraits = combatTraitShares(def, defFrontForces);
+  const custom = state.customModels;
+  const aTraits = combatTraitShares(att, attFrontForces, custom);
+  const dTraits = combatTraitShares(def, defFrontForces, custom);
 
   const aAirEff =
-    (unitPowerFromForces(att, attFrontForces, 'air') + unitPowerFromForces(att, attFrontForces, 'drones') * 0.5) *
+    (unitPowerFromForces(att, attFrontForces, 'air', custom) + unitPowerFromForces(att, attFrontForces, 'drones', custom) * 0.5) *
     quality(att) *
     (1 + 0.15 * aTraits.stealth) *
     (1 - defEwSuppress);
   const dAirEff =
-    (unitPowerFromForces(def, defFrontForces, 'air') + unitPowerFromForces(def, defFrontForces, 'drones') * 0.5) *
+    (unitPowerFromForces(def, defFrontForces, 'air', custom) + unitPowerFromForces(def, defFrontForces, 'drones', custom) * 0.5) *
     quality(def) *
     (1 + 0.15 * dTraits.stealth) *
     (1 - attEwSuppress);
@@ -223,19 +224,19 @@ function fight(state: GameState, key: string, war: War): GameState {
   // Deniz üstünlüğü (cepheye atanan filo + ulusal kıyı savunma desteği)
   const aNav =
     (attFrontInfo.fromGroups
-      ? Math.max(unitPowerFromForces(att, attFrontForces, 'navy') * quality(att), navalPower(att) * 0.3)
-      : navalPower(att)) *
+      ? Math.max(unitPowerFromForces(att, attFrontForces, 'navy', custom) * quality(att), navalPower(att, custom) * 0.3)
+      : navalPower(att, custom)) *
     (1 + 0.2 * aTraits.antiShip);
   const dNav =
     (defFrontInfo.fromGroups
-      ? Math.max(unitPowerFromForces(def, defFrontForces, 'navy') * quality(def), navalPower(def) * 0.35)
-      : navalPower(def)) *
+      ? Math.max(unitPowerFromForces(def, defFrontForces, 'navy', custom) * quality(def), navalPower(def, custom) * 0.35)
+      : navalPower(def, custom)) *
     (1 + 0.2 * dTraits.antiShip);
   const navalRatio = aNav + dNav > 0 ? aNav / (aNav + dNav) : att.coastal ? 0.5 : 0;
   const navalSupport = coastalShared || isNaval ? (navalRatio - 0.5) * 2 : 0;
 
-  const aShares = branchSharesFromForces(att, attFrontForces, isNaval || coastalShared);
-  const dShares = branchSharesFromForces(def, defFrontForces, isNaval || coastalShared);
+  const aShares = branchSharesFromForces(att, attFrontForces, isNaval || coastalShared, custom);
+  const dShares = branchSharesFromForces(def, defFrontForces, isNaval || coastalShared, custom);
   const counterBonus = counterAdvantage(aShares, dShares, aTraits, dTraits);
   const aSynergy = combinedArmsSynergy(aShares);
   const dSynergy = combinedArmsSynergy(dShares);
@@ -244,10 +245,10 @@ function fight(state: GameState, key: string, war: War): GameState {
   const attSupply = supplyEfficiency(att, war.attackerStance ?? 'balanced', isNaval, navalRatio);
   const defSupply = supplyEfficiency(def, war.defenderStance ?? 'defense', false, 1 - navalRatio);
 
-  const attBasePower = forcesPower(att, attFrontForces);
-  const defBasePower = forcesPower(def, defFrontForces);
+  const attBasePower = forcesPower(att, attFrontForces, custom);
+  const defBasePower = forcesPower(def, defFrontForces, custom);
 
-  const hasCarrier = isNaval && Object.entries(att.inventory ?? {}).some(([id, n]) => n >= 1 && MODELS[id]?.traits.includes('carrier'));
+  const hasCarrier = isNaval && Object.entries(att.inventory ?? {}).some(([id, n]) => n >= 1 && modelDef(id, custom)?.traits.includes('carrier'));
   const seaAttackFactor =
     (isNaval ? (att.forces.navy >= 1 ? 0.4 + 0.85 * navalRatio : 0.15) : 1 + Math.max(0, navalSupport) * 0.12) + (hasCarrier ? 0.1 : 0);
   const seaDefenseFactor = isNaval ? 1.15 + Math.max(0, -navalSupport) * 0.25 : 1 + Math.max(0, -navalSupport) * 0.12;
@@ -275,7 +276,7 @@ function fight(state: GameState, key: string, war: War): GameState {
 
   const r = sA / (sA + sD);
   const [winnerFront, loser] = r >= 0.5 ? [sA, def] : [sD, att];
-  const reach = clamp(winnerFront / Math.max(strength(loser), 1), 0, 1) ** 2;
+  const reach = clamp(winnerFront / Math.max(strength(loser, custom), 1), 0, 1) ** 2;
   const speedMult =
     r >= 0.5
       ? attDoc.advanceSpeed * attStance.speedMult * (1 + 0.1 * aTraits.mobile)
@@ -298,8 +299,8 @@ function fight(state: GameState, key: string, war: War): GameState {
   if (aFront > 0) setFront(frontKey(war.attacker, war.defender), aFront - lossA);
   if (dFront > 0) setFront(frontKey(war.defender, war.attacker), dFront - fromFront);
 
-  const nextAttForces = applyBranchCasualties(att, attFrontForces, lossA, isNaval || coastalShared);
-  const nextDefForces = applyBranchCasualties(def, defFrontForces, lossD, isNaval || coastalShared);
+  const nextAttForces = applyBranchCasualties(att, attFrontForces, lossA, isNaval || coastalShared, custom);
+  const nextDefForces = applyBranchCasualties(def, defFrontForces, lossD, isNaval || coastalShared, custom);
 
   const lastBreakdown: CombatBreakdown = {
     attackerPower: sA,

@@ -247,7 +247,7 @@ export function createMapView(
       const vals = countries.map((c) => Math.log10(Math.max(c.gdp, 1e7)));
       return { minLog: Math.min(...vals), maxLog: Math.max(...vals) };
     }
-    const vals = countries.map((c) => Math.log10(Math.max(strength(c), 100)));
+    const vals = countries.map((c) => Math.log10(Math.max(strength(c, state.customModels), 100)));
     return { minLog: Math.min(...vals), maxLog: Math.max(...vals) };
   }
 
@@ -280,7 +280,7 @@ export function createMapView(
       return multiStopColor(GDP_STOPS, t);
     }
     if (mode === 'military') {
-      const val = Math.log10(Math.max(strength(c), 100));
+      const val = Math.log10(Math.max(strength(c, state.customModels), 100));
       const t = (val - scale.minLog) / Math.max(scale.maxLog - scale.minLog, 0.01);
       return multiStopColor(MIL_STOPS, t);
     }

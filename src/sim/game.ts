@@ -8,6 +8,7 @@ import { appendLog } from './log';
 import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
 import { initialPlayerGroups } from './military/groups';
+import { stepPrograms } from './military/programs';
 import { processRecruitment } from './military/recruit';
 import { stepPolitics, supportStability } from './politics';
 import { ensureCountryFields } from './military/units';
@@ -65,6 +66,7 @@ export function createGame(
     energyPrice: 1,
     energyShock: 0,
     scheduledEvents: [],
+    customModels: {},
   };
 }
 
@@ -96,7 +98,7 @@ export function tick(state: GameState): GameState {
       events = playerEvents(day, country, next);
     }
   }
-  let next = stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events)))))));
+  let next = stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events))))))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);

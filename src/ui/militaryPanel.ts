@@ -2,11 +2,12 @@ import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { hasTreaty } from '../sim/diplomacy/relations';
 import { deployedTotal, frontTargets, isNeighbor, quality, reserve, strength } from '../sim/military/forces';
 import { ARMY_ROLES, groupPower, groupsOf } from '../sim/military/groups';
-import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels } from '../sim/military/models';
+import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels, type CustomModels } from '../sim/military/models';
+import { canStartUpgradeProgram, MAX_ACTIVE_PROGRAMS, programCostAndDays, upgradeableModels } from '../sim/military/programs';
 import { recruitableCount, unitBuildDays, unitCost as recruitUnitCost } from '../sim/military/recruit';
 import { DOCTRINES, STANCE_DEFS, UNITS } from '../sim/military/units';
 import { canDeclareWar, isAtWar, PLAYER_GRACE_DAYS, warKey, warKindBetween, warsOf } from '../sim/military/war';
-import { UNIT_TYPES, type FrontStance, type GameState, type ModelBranch, type ModelId, type UnitType, type War } from '../sim/types';
+import { UNIT_TYPES, type FrontStance, type GameState, type ModelBranch, type ModelId, type ProgramGeneration, type UnitType, type War } from '../sim/types';
 import type { HqTab } from './armyHqModal';
 import { reasonItems } from './diplomacyPanel';
 import { h } from './dom';
@@ -22,6 +23,9 @@ export interface MilitaryHandlers {
   onDeclareWar(target: string): void;
   onPeace(target: string): ProposalResult;
   onSetStance(enemy: string, stance: FrontStance): void;
+  onOpenProgramModal?(branch?: ModelBranch): void;
+  onCancelProgram?(programId: string): void;
+  onUpgradeModel?(modelId: ModelId): void;
   onJumpCountry?(id: string): void;
 }
 
@@ -132,10 +136,10 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     ]);
   }
 
-  function pickModel(c: GameState['countries'][string], branch: ModelBranch, ids: ModelId[]): ModelId {
+  function pickModel(c: GameState['countries'][string], branch: ModelBranch, ids: ModelId[], custom?: CustomModels): ModelId {
     const cur = selectedModels[branch];
-    if (cur && ids.includes(cur) && modelEntries(c, branch).find((e) => e.def.id === cur)?.ok) return cur;
-    const best = bestBuildableModel(c, branch);
+    if (cur && ids.includes(cur) && modelEntries(c, branch, custom).find((e) => e.def.id === cur)?.ok) return cur;
+    const best = bestBuildableModel(c, branch, custom);
     selectedModels[branch] = best;
     return best;
   }
@@ -154,6 +158,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
 
   function renderPlayer(state: GameState, me: string): void {
     const c = state.countries[me];
+    const custom = state.customModels;
     const name = (id: string) => state.countries[id]?.name ?? id;
     const targets = frontTargets(state, me);
     const orders = state.recruitment.filter((r) => r.countryId === me);
@@ -188,7 +193,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
           'span',
           'branch-val mono',
         );
-        const top = u === 'infantry' ? [] : topModels(c, u, 2);
+        const top = u === 'infantry' ? [] : topModels(c, u, 2, custom);
         return h('div', { className: 'branch-slot' }, [
           h('div', { className: `branch-cell branch-cell-visual ${disabledNavy ? 'is-muted' : ''}` }, [
             createUnitVisual(u, { variant: 'thumb', muted: disabledNavy }),
@@ -231,7 +236,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
                     (s) => {
                       const cur = s.countries[me];
                       const grp = groupsOf(s, me).find((x) => x.id === g.id);
-                      return cur && grp ? formatInt(groupPower(cur, grp)) : '';
+                      return cur && grp ? formatInt(groupPower(cur, grp, s.customModels)) : '';
                     },
                     'span',
                     'mono hint',
@@ -262,11 +267,12 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
 
     const spec = UNITS[selectedUnit];
     const branch = selectedUnit === 'infantry' ? null : (selectedUnit as ModelBranch);
-    const entries = branch ? modelEntries(c, branch) : [];
-    const chosen = branch ? (pickModel(c, branch, entries.map((e) => e.def.id))) : undefined;
-    const chosenDef = chosen ? modelDef(chosen) : undefined;
-    const buildDays = chosen ? modelBuildDays(c, chosen) : unitBuildDays(c, selectedUnit);
-    const unitPrice = (cur: typeof c) => (chosen ? modelUnitCost(cur, chosen) : recruitUnitCost(cur, selectedUnit));
+    const entries = branch ? modelEntries(c, branch, custom) : [];
+    const chosen = branch ? pickModel(c, branch, entries.map((e) => e.def.id), custom) : undefined;
+    const chosenDef = chosen ? modelDef(chosen, custom) : undefined;
+    const buildDays = chosen ? modelBuildDays(c, chosen, custom) : unitBuildDays(c, selectedUnit);
+    const unitPrice = (cur: typeof c, curCustom?: CustomModels) =>
+      chosen ? modelUnitCost(cur, chosen, curCustom) : recruitUnitCost(cur, selectedUnit);
     const modelList = branch
       ? h(
           'div',
@@ -283,7 +289,10 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
                 { className: 'model-traits' },
                 e.def.traits.map((t) => h('span', { className: 'trait-badge', text: TRAIT_LABELS[t] })),
               ),
-              h('div', { className: 'model-meta mono hint', text: locked ? (e.reason ?? '') : `${formatMoney(modelUnitCost(c, e.def.id))} · ${modelBuildDays(c, e.def.id)} gün` }),
+              h('div', {
+                className: 'model-meta mono hint',
+                text: locked ? (e.reason ?? '') : `${formatMoney(modelUnitCost(c, e.def.id, custom))} · ${modelBuildDays(c, e.def.id, custom)} gün`,
+              }),
             ]);
             if (!locked) {
               row.setAttribute('role', 'option');
@@ -305,7 +314,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
             if (!cur) return '';
             const count = recruitableCount(s, me, n, chosen ?? selectedUnit);
             if (count === 0) return spec.coastalOnly && !cur.coastal ? 'Kıyı gerekli' : 'Yetersiz hazine/nüfus';
-            const cost = formatMoney(count * unitPrice(cur));
+            const cost = formatMoney(count * unitPrice(cur, s.customModels));
             return count < n ? `${cost} (maks ${formatInt(count)})` : cost;
           },
           'span',
@@ -313,6 +322,62 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
         ),
       ]),
     );
+
+    // Yerli Savunma Sanayii bölümü (Aşama 2)
+    const programs = c.programs ?? [];
+    const upgrades = upgradeableModels(c, custom);
+    const startProgBtn = button(
+      '+ Program Başlat',
+      () => handlers.onOpenProgramModal?.(branch ?? undefined),
+      'btn-xs btn-primary',
+    );
+    startProgBtn.disabled = programs.length >= MAX_ACTIVE_PROGRAMS;
+
+    const programCards = programs.map((p) => {
+      const fill = h('div', { className: 'tech-bar-fill' });
+      const meta = h('span', { className: 'mono hint' });
+      refreshers.push((s) => {
+        const cur = s.countries[me];
+        const curProg = cur?.programs?.find((x) => x.id === p.id);
+        if (!cur || !curProg) return;
+        const pct = Math.min(99, Math.round((curProg.progress / Math.max(curProg.totalDays, 1)) * 100));
+        const rem = Math.max(1, curProg.totalDays - curProg.progress);
+        const stalled = cur.treasury < curProg.dailyCost;
+        fill.style.width = `${pct}%`;
+        meta.textContent = stalled
+          ? `%${pct} · Hazine yetersiz (${formatMoney(curProg.dailyCost)}/gün gerekli)`
+          : `%${pct} · ${formatInt(rem)} gün kaldı · ${formatMoney(curProg.dailyCost)}/gün`;
+        meta.className = `mono ${stalled ? 'neg' : 'hint'}`;
+      });
+      const cancelBtn = button('İptal', () => handlers.onCancelProgram?.(p.id), 'btn-xs btn-subtle');
+      cancelBtn.title = 'Programı iptal et (harcanan bütçe iade edilmez)';
+      return h('div', { className: 'tech-active-card program-card' }, [
+        h('div', { className: 'tech-active-head' }, [
+          h('div', {}, [
+            h('strong', { text: p.name }),
+            h('span', {
+              className: 'hint',
+              text: ` · ${UNITS[p.branch].short} · ${p.generation}. nesil · ${p.kind === 'upgrade' ? 'Geliştirme' : TRAIT_LABELS[p.trait]}`,
+            }),
+          ]),
+          cancelBtn,
+        ]),
+        h('div', { className: 'tech-track' }, [fill]),
+        meta,
+      ]);
+    });
+
+    const upgradeRows = upgrades.map((m) => {
+      const upReason = canStartUpgradeProgram(c, m.id, custom);
+      const upCost = programCostAndDays(c, m.generation as ProgramGeneration, 'upgrade');
+      const upBtn = button('Geliştir (×1,0)', () => handlers.onUpgradeModel?.(m.id), 'btn-xs btn-subtle');
+      upBtn.disabled = Boolean(upReason);
+      upBtn.title = upReason ?? `${formatInt(upCost.totalDays)} gün · ${formatMoney(upCost.totalCost)}`;
+      return h('div', { className: 'list-row program-upgrade-inline' }, [
+        h('span', { className: 'mono', text: `${m.name} (×0,9)` }),
+        upBtn,
+      ]);
+    });
 
     el.replaceChildren(
       graceEl,
@@ -322,7 +387,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
           live(
             (s) =>
               s.countries[me]
-                ? `${formatInt(strength(s.countries[me]))} (×${formatDecimal(quality(s.countries[me]))}) · ${DOCTRINES[s.countries[me].doctrine].short}`
+                ? `${formatInt(strength(s.countries[me], s.customModels))} (×${formatDecimal(quality(s.countries[me]))}) · ${DOCTRINES[s.countries[me].doctrine].short}`
                 : '',
             'span',
             'mono',
@@ -359,7 +424,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
                 h('li', { className: 'list-row' }, [
                   h('span', {
                     className: 'mono',
-                    text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId)?.name : undefined) ?? UNITS[o.unitType].short}${o.source === 'import' ? ' (İthalat)' : ''}`,
+                    text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId, custom)?.name : undefined) ?? UNITS[o.unitType].short}${o.source === 'import' ? ' (İthalat)' : ''}`,
                   }),
                   h('span', { className: 'hint mono', text: formatDate(o.arrives) }),
                 ]),
@@ -367,6 +432,14 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
             ),
           ]
         : []),
+      h('div', { className: 'panel-subhead' }, [
+        h('h3', { text: `Savunma Sanayii (${programs.length}/${MAX_ACTIVE_PROGRAMS})` }),
+        startProgBtn,
+      ]),
+      ...(programCards.length > 0
+        ? programCards
+        : [h('p', { className: 'hint', text: 'Aktif yerli silah programı yok. Sanayi ve teknolojiyle kendi modelini geliştir.' })]),
+      ...upgradeRows,
       h('h3', { text: `Aktif Savaşlar (${wars.length})` }),
       ...(result && !isAtWar(state, me, result.target) ? [h('p', { text: `${name(result.target)} ile:` }), resultBox(result.target)!] : []),
       wars.length > 0
@@ -392,8 +465,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       const them = s.countries[target];
       const mine = s.countries[me];
       if (!them || !mine) return;
-      const myStr = strength(mine);
-      const theirStr = strength(them);
+      const myStr = strength(mine, s.customModels);
+      const theirStr = strength(them, s.customModels);
       const ratio = myStr / Math.max(myStr + theirStr, 1);
       compareFill.style.width = `${(ratio * 100).toFixed(1)}%`;
       compareText.textContent = `${formatInt(myStr)} vs ${formatInt(theirStr)}`;
@@ -491,10 +564,12 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const wars = Object.keys(state.wars).filter((k) => k.split('|').includes(me)).sort();
     const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.modelId ?? r.unitType}:${r.count}@${r.arrives}`);
     const groups = groupsOf(state, me).map((g) => `${g.id}:${g.assignedTo ?? ''}:${g.name}:${g.role}`);
-    const stock = c ? UNIT_TYPES.filter((u) => u !== 'infantry').map((u) => topModels(c, u as ModelBranch, 2).map((m) => m.id).join('+')) : [];
+    const stock = c ? UNIT_TYPES.filter((u) => u !== 'infantry').map((u) => topModels(c, u as ModelBranch, 2, state.customModels).map((m) => m.id).join('+')) : [];
+    const progs = (c?.programs ?? []).map((p) => `${p.id}:${p.kind}`).join(',');
+    const customs = Object.entries(state.customModels ?? {}).map(([id, m]) => `${id}:${m.powerScale ?? 1}`).join(',');
     const pact = selectedId ? hasTreaty(state, me, selectedId, 'nonAggression') : false;
     const canWar = selectedId ? (canDeclareWar(state, me, selectedId) ?? 'ok') : '';
-    return [selectedId, me, confirming, selectedUnit, ...Object.values(selectedModels), resultVersion, pact, canWar, c?.doctrine, ...stock, ...groups, ...wars, ...orders].join(';');
+    return [selectedId, me, confirming, selectedUnit, ...Object.values(selectedModels), resultVersion, pact, canWar, c?.doctrine, progs, customs, ...stock, ...groups, ...wars, ...orders].join(';');
   }
 
   function update(state: GameState, selectedId: string | null): void {

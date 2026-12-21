@@ -3,13 +3,18 @@
 // gövdelerinde, çağrı anında kullanılır (modül yüklenirken okunmaz).
 import { GENERIC_MODEL, MODELS } from '../../data/models';
 import { STARTING_MIX, SUPPLIERS, SUPPLIER_DEFAULT } from '../../data/startingMix';
-import type { Country, ModelBranch, ModelId } from '../types';
+import type { Country, ModelBranch, ModelDef, ModelId } from '../types';
 import { manpowerTotal } from './units';
 
 const BRANCHES: readonly ModelBranch[] = ['armor', 'air', 'navy', 'drones'];
 const EPS = 1e-7;
 
 type Inventory = Record<ModelId, number>;
+type CustomModels = Record<ModelId, ModelDef>;
+
+function lookupModel(id: ModelId, custom?: CustomModels): ModelDef | undefined {
+  return custom?.[id] ?? MODELS[id];
+}
 
 function add(inv: Inventory, id: ModelId, n: number): void {
   if (n > 0) inv[id] = (inv[id] ?? 0) + n;
@@ -53,13 +58,13 @@ export function initialInventory(c: Pick<Country, 'id' | 'forces' | 'gdp' | 'spe
 }
 
 /** Her kolda envanteri forces[kol] toplamına oranlı ölçekler. Tutarlıysa aynı nesneyi döndürür. */
-export function syncInventory(c: Country): Country {
+export function syncInventory(c: Country, custom?: CustomModels): Country {
   const src = c.inventory ?? {};
   const next: Inventory = {};
   let changed = false;
   for (const branch of BRANCHES) {
     const target = Math.max(0, c.forces[branch]);
-    const entries = Object.entries(src).filter(([id]) => MODELS[id]?.branch === branch);
+    const entries = Object.entries(src).filter(([id]) => lookupModel(id, custom)?.branch === branch);
     const clean = entries.filter(([, n]) => n > 0 && Number.isFinite(n));
     if (clean.length !== entries.length) changed = true;
     const sum = clean.reduce((s, [, n]) => s + n, 0);
@@ -81,12 +86,12 @@ export function syncInventory(c: Country): Country {
     }
   }
   // Bilinmeyen kimlikli kayıtlar düşer
-  if (Object.keys(src).some((id) => !MODELS[id])) changed = true;
+  if (Object.keys(src).some((id) => !lookupModel(id, custom))) changed = true;
   return changed || !c.inventory ? { ...c, inventory: next } : c;
 }
 
-export function addToInventory(c: Country, id: ModelId, n: number): Country {
-  const def = MODELS[id];
+export function addToInventory(c: Country, id: ModelId, n: number, custom?: CustomModels): Country {
+  const def = lookupModel(id, custom);
   if (!def || !(n > 0)) return c;
   const forces = { ...c.forces, [def.branch]: c.forces[def.branch] + n };
   const inventory = { ...c.inventory, [id]: (c.inventory?.[id] ?? 0) + n };
