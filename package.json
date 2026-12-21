@@ -12,6 +12,10 @@
   "type": "module",
   "private": true,
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/newsreader": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "d3-geo": "^3.1.2",
     "d3-selection": "^3.0.1",
     "d3-zoom": "^3.0.1",

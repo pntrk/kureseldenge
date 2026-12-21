@@ -1,3 +1,4 @@
+import './fonts';
 import { loadGameData } from './data/load';
 import { sound } from './game/audio';
 import { recordHistory, samplePlayer, type HistorySample } from './game/history';

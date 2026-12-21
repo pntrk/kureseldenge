@@ -153,6 +153,7 @@ function serveBundledDev(): Plugin {
 }
 
 export default defineConfig({
+  base: './', // masaüstü kabuğu dist/'i app:// üzerinden göreli yollarla yükler
   plugins: [serveBundledDev()],
   server: {
     port: 3000,
