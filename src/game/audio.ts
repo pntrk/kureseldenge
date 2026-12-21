@@ -10,6 +10,7 @@ const MUTE_KEY = 'kuresel-denge:muted';
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean;
+  private level = 0.8; // ses seviyesi 0–1
 
   constructor() {
     try {
@@ -21,6 +22,18 @@ class SoundEngine {
 
   get isMuted(): boolean {
     return this.muted;
+  }
+
+  get volume(): number {
+    return this.level;
+  }
+
+  setVolume(v: number): void {
+    this.level = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : this.level;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
   }
 
   toggleMute(): boolean {
@@ -53,14 +66,14 @@ class SoundEngine {
 
   private tone(freq: number, duration: number, type: OscillatorType, gainPeak: number, delay = 0): void {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || this.level <= 0) return;
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, gainPeak * this.level * 1.25), now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
