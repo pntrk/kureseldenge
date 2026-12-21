@@ -60,6 +60,9 @@ export function createGame(
     pendingDecision: null,
     lastDecisionDay: -1000,
     recentEvents: [],
+    energyPrice: 1,
+    energyShock: 0,
+    scheduledEvents: [],
   };
 }
 

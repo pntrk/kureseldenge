@@ -55,6 +55,24 @@ describe('kayıt sistemi', () => {
     expect(s.armyGroups.length).toBeGreaterThan(0);
   });
 
+  it('v3 kaydı yeni alanlarla açılır (kimlik, enerji, zincir olaylar)', () => {
+    const g = game();
+    const { exports: _e, regime: _r, support: _s, nextElection: _n, ...oldTur } = g.countries.TUR;
+    const { energyPrice: _p, energyShock: _k, scheduledEvents: _q, ...oldState } = g;
+    localStorage.setItem(
+      'kuresel-denge:save:slot-3',
+      JSON.stringify({ version: 3, savedAt: 1, summary: { playerId: 'TUR' }, state: { ...oldState, countries: { TUR: oldTur } }, history: [] }),
+    );
+    const rec = loadSave('slot-3')!;
+    expect(rec.version).toBe(4);
+    expect(rec.state.energyPrice).toBe(1);
+    expect(rec.state.energyShock).toBe(0);
+    expect(rec.state.scheduledEvents).toEqual([]);
+    expect(rec.state.countries.TUR.support).toBe(55);
+    expect(rec.state.countries.TUR.exports.length).toBeGreaterThan(0);
+    expect(saveGame('slot-1', rec.state, [])!.version).toBe(4);
+  });
+
   it('listeleme, en son kayıt ve silme', () => {
     const g = game();
     saveGame('autosave', g, []);

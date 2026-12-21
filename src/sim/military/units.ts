@@ -1,6 +1,7 @@
 import { isCoastalCountry } from '../../data/coastal';
 import { initialTechsFor } from '../tech/engine';
-import type { Country, DoctrineId, Forces, FrontStance, UnitType } from '../types';
+import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, regimeFor } from '../identity';
+import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type RegimeId, type UnitType } from '../types';
 
 export interface UnitSpec {
   id: UnitType;
@@ -234,6 +235,10 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
   const research = Array.isArray(raw.research) ? raw.research : [];
   const doctrine: DoctrineId = raw.doctrine && raw.doctrine in DOCTRINES ? raw.doctrine : initialDoctrine(coastal, raw.gdp, neighborCount);
   const doctrineChangedDay = typeof raw.doctrineChangedDay === 'number' ? raw.doctrineChangedDay : -1000;
+  const exports = Array.isArray(raw.exports) && raw.exports.length > 0 ? raw.exports : exportsFor(raw.id, raw.gdp, raw.population, coastal);
+  const regime: RegimeId = raw.regime === 'democracy' || raw.regime === 'hybrid' || raw.regime === 'authoritarian' ? raw.regime : regimeFor(raw.id);
+  const support = typeof raw.support === 'number' && Number.isFinite(raw.support) ? clamp(raw.support, ...LIMITS.support) : INITIAL_SUPPORT;
+  const nextElection = electionPeriod(regime) === null ? null : typeof raw.nextElection === 'number' ? raw.nextElection : firstElectionDay(raw.id, regime);
 
   return {
     ...raw,
@@ -244,5 +249,9 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     research,
     doctrine,
     doctrineChangedDay,
+    exports,
+    regime,
+    support,
+    nextElection,
   };
 }

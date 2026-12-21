@@ -10,7 +10,7 @@ export interface WbValues {
   debtPctGdp?: number;
 }
 
-export type RawCountry = Omit<Country, 'forces' | 'doctrine' | 'doctrineChangedDay' | 'coastal' | 'techs' | 'research'>;
+export type RawCountry = Omit<Country, 'forces' | 'doctrine' | 'doctrineChangedDay' | 'coastal' | 'techs' | 'research' | 'exports' | 'regime' | 'support' | 'nextElection'>;
 
 export interface CountryFile {
   countries: (RawCountry | Country)[];

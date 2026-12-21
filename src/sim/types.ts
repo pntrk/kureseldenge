@@ -42,6 +42,12 @@ export type TechId =
   | 'cyb_ew'
   | 'cyb_quantum';
 
+export type ResourceId = 'oil' | 'gas' | 'agriculture' | 'industry' | 'tech' | 'tourism';
+
+export const RESOURCE_IDS: readonly ResourceId[] = ['oil', 'gas', 'agriculture', 'industry', 'tech', 'tourism'];
+
+export type RegimeId = 'democracy' | 'hybrid' | 'authoritarian';
+
 export interface ActiveResearch {
   techId: TechId;
   progress: number;
@@ -66,6 +72,10 @@ export interface Country {
   coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)
   techs: TechId[];
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
+  exports: ResourceId[]; // 1–3 ana ihracat kalemi
+  regime: RegimeId;
+  support: number; // halk desteği, 0–100
+  nextElection: number | null; // sonraki seçim günü; otoriterde null
 }
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
@@ -153,6 +163,15 @@ export interface ActiveEvent {
   stability: number; // günlük istikrar etkisi
 }
 
+/** Bir kararın sonucu olarak ileride gelecek zincir olayı. */
+export interface ScheduledEvent {
+  kind: EventKind;
+  countryId: string;
+  otherId: string | null;
+  day: number;
+  chance: number; // 0–1; günü gelince bu olasılıkla olur
+}
+
 export interface PendingDecision {
   kind: EventKind;
   countryId: string;
@@ -182,6 +201,9 @@ export interface GameState {
   pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay
   lastDecisionDay: number;
   recentEvents: { kind: EventKind; countryId: string; day: number }[]; // son 30 günün olayları (harita işareti)
+  energyPrice: number; // dünya enerji fiyatı endeksi, 1 = normal
+  energyShock: number; // olaylardan gelen geçici fiyat sapması (sönümlenir)
+  scheduledEvents: ScheduledEvent[];
 }
 
 export const START_DATE = '2025-01-01';
@@ -191,6 +213,7 @@ export const LIMITS = {
   spending: [0, 0.3],
   stability: [0, 100],
   unemployment: [0, 50],
+  support: [0, 100],
 } as const;
 
 export const SPENDING_KEYS: readonly SpendingKey[] = ['health', 'education', 'infrastructure', 'military'];
