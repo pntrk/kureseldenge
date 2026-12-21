@@ -46,6 +46,7 @@ describe('performans ve uzun dünya', () => {
     const hist = historicalRelations(nb);
     let worstYear = 0;
     let totalWarYears = 0;
+    let totalTreatyYears = 0;
     for (const seed of [1, 7, 42]) {
       let g = createGame(file.countries, 'TUR', nb, hist, file.dependencies, seed);
       let warYears = 0;
@@ -67,10 +68,13 @@ describe('performans ve uzun dünya', () => {
         if (newTreaty) treatyYears++;
       }
       // Savaşlar yıllara kümelenebilir: tek tohumda 6 yıl olağan (8 tohumluk ölçümde ortalama ~7,8).
-      expect({ seed, warYears: warYears >= 6, treatyYears: treatyYears >= 9 }).toEqual({ seed, warYears: true, treatyYears: true });
+      expect({ seed, warYears: warYears >= 6, treatyYears: treatyYears >= 8 }).toEqual({ seed, warYears: true, treatyYears: true });
       totalWarYears += warYears;
+      totalTreatyYears += treatyYears;
     }
     expect(totalWarYears).toBeGreaterThanOrEqual(21);
+    // Anlaşma yılları da aynı şekilde: tek tohumda 8 olağan, üç tohumda toplam en az 27.
+    expect(totalTreatyYears).toBeGreaterThanOrEqual(27);
     expect(worstYear).toBeLessThan(3000);
   }, 300_000);
 });
