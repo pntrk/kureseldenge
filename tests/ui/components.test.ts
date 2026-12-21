@@ -223,6 +223,46 @@ describe('arayüz bileşenleri', () => {
     expect(focused).toBe(1);
   });
 
+  it('ülke kartı kimliği gösterir: ihracat, rejim, destek, seçim', () => {
+    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const g = createGame(
+      [
+        makeCountry({ id: 'SAU', name: 'Suudi Arabistan', exports: ['oil'], regime: 'authoritarian', support: 48 }),
+        makeCountry({ id: 'NOR', name: 'Norveç', exports: ['oil', 'gas'], regime: 'democracy', support: 61, nextElection: 400 }),
+      ],
+      'NOR',
+    );
+    p.update(g, 'SAU', []);
+    expect(p.el.textContent).toContain('Ana ihracat');
+    expect(p.el.textContent).toContain('Petrol');
+    expect(p.el.textContent).toContain('Otoriter');
+    expect(p.el.textContent).toContain('Halk desteği');
+    expect(p.el.textContent).not.toContain('Sonraki seçim');
+    p.update(g, 'NOR', []);
+    expect(p.el.textContent).toContain('Petrol · Doğalgaz');
+    expect(p.el.textContent).toContain('Demokrasi');
+    expect(p.el.textContent).toContain('Sonraki seçim');
+    expect(p.el.textContent).toContain('2026'); // 400. gün: Şubat 2026
+  });
+
+  it('HUD destek ve enerji fiyatını gösterir', () => {
+    const hud = createHud(hudHandlers());
+    const g = { ...createGame([makeCountry({ id: 'TUR', support: 52.4 })], 'TUR'), energyPrice: 1.24 };
+    hud.update(g, 1);
+    expect(hud.el.querySelector('.hud-m-support')!.textContent).toContain('52');
+    expect(hud.el.querySelector('.hud-m-energy')!.textContent).toContain('1,24×');
+  });
+
+  it('ekonomi paneli dünya enerji fiyatını ve ülkeye etkisini gösterir', () => {
+    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
+    p.update(makeCountry({ exports: ['industry'] }), [], 1.24);
+    expect(p.el.textContent).toContain('Dünya enerji fiyatı');
+    expect(p.el.textContent).toContain('1,24×');
+    expect(p.el.textContent).toContain('ithalatçı');
+    p.update(makeCountry({ exports: ['oil'] }), [], 1.24);
+    expect(p.el.textContent).toContain('ihracatçı');
+  });
+
   it('günlük en yeni kaydı üstte gösterir, süzgeç ve tıklama çalışır', () => {
     const selected: string[] = [];
     const p = createLogPanel({ onSelectCountry: (id) => selected.push(id), onToggleCollapse: () => {} });

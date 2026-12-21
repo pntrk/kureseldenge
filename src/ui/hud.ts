@@ -53,22 +53,26 @@ export function createHud(handlers: HudHandlers): {
   const playerBtn = h('button', { className: 'hud-player-btn', title: 'Ülkene odaklan (Home)' });
   playerBtn.addEventListener('click', () => handlers.onFocusPlayer());
 
-  const makeMetric = (label: string) => {
+  const makeMetric = (label: string, cls: string) => {
     const val = h('span', { className: 'hud-metric-val' });
     const dir = h('span', { className: 'hud-metric-dir' });
-    const wrap = h('div', { className: 'hud-metric' }, [
+    const wrap = h('div', { className: `hud-metric ${cls}` }, [
       h('span', { className: 'hud-metric-label', text: label }),
       h('span', { className: 'hud-metric-num' }, [val, dir]),
     ]);
     return { wrap, val, dir };
   };
 
-  const mGdp = makeMetric('GSYİH');
-  const mTreasury = makeMetric('Hazine');
-  const mDebt = makeMetric('Borç');
-  const mStability = makeMetric('İstikrar');
-  const mPower = makeMetric('Güç');
-  const metrics = h('div', { className: 'hud-metrics' }, [playerBtn, mGdp.wrap, mTreasury.wrap, mDebt.wrap, mStability.wrap, mPower.wrap]);
+  const mGdp = makeMetric('GSYİH', 'hud-m-gdp');
+  const mTreasury = makeMetric('Hazine', 'hud-m-treasury');
+  const mDebt = makeMetric('Borç', 'hud-m-debt');
+  const mStability = makeMetric('İstikrar', 'hud-m-stability');
+  const mSupport = makeMetric('Destek', 'hud-m-support');
+  const mPower = makeMetric('Güç', 'hud-m-power');
+  const mEnergy = makeMetric('Enerji', 'hud-m-energy');
+  mSupport.wrap.title = 'Halk desteği: düşükse seçim kaybedilir, otoriter rejimde istikrar sarsılır';
+  mEnergy.wrap.title = 'Dünya enerji fiyatı (1,00× = normal)';
+  const metrics = h('div', { className: 'hud-metrics' }, [playerBtn, mGdp.wrap, mTreasury.wrap, mDebt.wrap, mStability.wrap, mSupport.wrap, mPower.wrap, mEnergy.wrap]);
 
   // Oyun içi hızlı ülke arama
   const searchInput = h('input', {
@@ -235,7 +239,12 @@ export function createHud(handlers: HudHandlers): {
       mStability.val.classList.toggle('pos', p.stability >= 70);
       setDir(mStability.dir, deltaArrow(state, 'stability'));
 
+      mSupport.val.textContent = formatDecimal(p.support);
+      mSupport.val.classList.toggle('neg', p.support < 35);
+      mSupport.val.classList.toggle('pos', p.support >= 60);
       mPower.val.textContent = formatInt(strength(p));
+      mEnergy.val.textContent = `${formatDecimal(state.energyPrice)}×`;
+      mEnergy.val.classList.toggle('neg', state.energyPrice >= 1.4);
 
       const activeWars = warsOf(state, p.id).length;
       hqBtn.textContent = activeWars > 0 ? `Ordu (${activeWars} Savaş)` : 'Ordu';

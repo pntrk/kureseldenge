@@ -680,6 +680,19 @@ button.active {
   background: var(--surface-hover);
 }
 
+.energy-line {
+  margin: 10px 0 0;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.energy-line.pos {
+  color: var(--pos, #4caf7d);
+}
+.energy-line.neg {
+  color: var(--neg, #e0574f);
+}
+
 .hud-search-sub {
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -3161,12 +3174,19 @@ button.active {
   }
 }
 
-/* Dar ekranlarda üst çubuk taşmasın: önce borç, sonra hazine göstergesi gizlenir (değerler ülke panelinde de var). */
+/* Dar ekranlarda üst çubuk taşmasın: sırayla enerji, borç, güç ve hazine göstergeleri gizlenir
+   (değerler ekonomi ve ülke panelinde de var). */
+@media (max-width: 1680px) {
+  .hud-metrics .hud-m-energy { display: none; }
+}
+@media (max-width: 1560px) {
+  .hud-metrics .hud-m-debt { display: none; }
+}
 @media (max-width: 1400px) {
-  .hud-metrics .hud-metric:nth-child(4) { display: none; }
+  .hud-metrics .hud-m-power { display: none; }
 }
 @media (max-width: 1300px) {
-  .hud-metrics .hud-metric:nth-child(3) { display: none; }
+  .hud-metrics .hud-m-treasury { display: none; }
 }
 
 /* ───────────── Telefon kabuğu: alt sayfa ve alt sekme çubuğu ───────────── */
@@ -3353,13 +3373,11 @@ button.active {
     justify-content: flex-end;
   }
   .hud-metrics .hud-player-btn,
-  .hud-metrics .hud-metric:nth-child(2),
-  .hud-metrics .hud-metric:nth-child(4),
-  .hud-metrics .hud-metric:nth-child(6) {
+  .hud-metrics .hud-metric {
     display: none;
   }
-  .hud-metrics .hud-metric:nth-child(3),
-  .hud-metrics .hud-metric:nth-child(5) {
+  .hud-metrics .hud-m-treasury,
+  .hud-metrics .hud-m-stability {
     display: flex;
   }
   .hud-metric-label {

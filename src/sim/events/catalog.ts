@@ -17,6 +17,7 @@ export interface EventDef {
   options: EventOption[]; // ilk seçenek yapay zekânın seçimidir; boşsa karar sorulmaz
   effects?: EventEffect[]; // seçeneksiz yeni olayların etkileri
   chainOnly?: boolean; // yalnızca bir kararın sonucu olarak gelir, rastgele çekilmez
+  playerWeight?: number; // oyuncu ülkesinde farklı ağırlık (yoksa weight)
 }
 
 /** Seçenek: etiketin sonuna etkilerin özeti eklenir; `hint` gizli sonuçlar için ipucu. */
@@ -62,9 +63,10 @@ export const EVENTS: Record<EventKind, EventDef> = {
     // istikrarsızlıkta ya da halkın desteğini yitirmiş otoriter yönetimde
     eligible: (s, id) => s.countries[id].stability < 35 || (s.countries[id].regime === 'authoritarian' && s.countries[id].support < 30),
   },
-  // Yeni olay türleri eklenince sınır olaylarının (savaşa tırmanma kaynağı) payı korunsun diye ağırlık 4'ten 8'e çıktı.
+  // Yeni olay türleri eklenince sınır olaylarının (savaşa tırmanma kaynağı) dünyadaki payı korunsun diye ağırlık 4'ten 8'e çıktı;
+  // oyuncuda 4 kalır ki oyuncunun karar pencereleri çeşitli olsun.
   border: {
-    kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 8, eligible: (s, id) => neighborsOf(s, id).length > 0,
+    kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 8, playerWeight: 4, eligible: (s, id) => neighborsOf(s, id).length > 0,
     options: [{ label: 'Sert karşılık ver (ilişki −60, istikrar +5; savaşa dönüşebilir)' }, { label: 'Özür dile (ilişki −15, istikrar −3)' }],
   },
   discovery: { kind: 'discovery', label: 'Kaynak keşfi', description: 'Büyük bir enerji yatağı bulundu; komşular kıskanıyor.', weight: 1, eligible: always, options: [] },
@@ -226,3 +228,9 @@ export const EVENTS: Record<EventKind, EventDef> = {
     effects: [{ type: 'debt', gdpShare: 0.01 }, { type: 'growth', rate: -0.005, days: 365 }],
   },
 };
+
+/** Olayın çekilme ağırlığı: oyuncu ülkesi için `playerWeight` varsa o. */
+export function eventWeight(kind: EventKind, isPlayer: boolean): number {
+  const def = EVENTS[kind];
+  return isPlayer && def.playerWeight !== undefined ? def.playerWeight : def.weight;
+}

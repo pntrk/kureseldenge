@@ -1,3 +1,4 @@
+import { isEnergyExporter } from '../sim/identity';
 import { SPENDING_KEYS, type Change, type Country, type SpendingKey, type StatKey } from '../sim/types';
 import { h } from './dom';
 import { formatDecimal, formatMoney } from './format';
@@ -61,7 +62,7 @@ function createSlider(name: string, label: string, maxPct: number, onChange: (ra
 
 export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpending(key: SpendingKey, value: number): void }): {
   el: HTMLElement;
-  update(country: Country, changes: Change[]): void;
+  update(country: Country, changes: Change[], energyPrice?: number): void;
 } {
   const tax = createSlider('tax', 'Vergi Oranı', 60, handlers.onTax);
   const spending = SPENDING_KEYS.map((key) => ({ key, ...createSlider(key, SPENDING_LABELS[key], 30, (v) => handlers.onSpending(key, v)) }));
@@ -79,9 +80,11 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
     balanceSub,
   ]);
 
+  const energyLine = h('p', { className: 'energy-line' });
   const reasons = h('div', { className: 'reasons' });
   const el = h('section', { className: 'panel economy-panel' }, [
     fiscalBox,
+    energyLine,
     h('h3', { text: 'Gelir Politikası (GSYİH payı)' }),
     tax.el,
     h('h3', { text: 'Kamu Harcamaları (GSYİH payı)' }),
@@ -101,7 +104,12 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
 
   return {
     el,
-    update(country, changes) {
+    update(country, changes, energyPrice = 1) {
+      const exporter = isEnergyExporter(country);
+      const effect = (exporter ? 0.04 : -0.015) * (energyPrice - 1);
+      const effectText = Math.abs(effect) < 0.0005 ? 'etkisi yok' : `büyüme ${effect > 0 ? '+' : '−'}%${formatDecimal(Math.abs(effect) * 100)}/yıl`;
+      energyLine.textContent = `Dünya enerji fiyatı ${formatDecimal(energyPrice)}× · ${exporter ? 'ihracatçı' : 'ithalatçı'}: ${effectText}`;
+      energyLine.className = `energy-line ${effect > 0.0005 ? 'pos' : effect < -0.0005 ? 'neg' : ''}`;
       setSlider(tax.slider, country.taxRate, country.gdp);
       for (const s of spending) setSlider(s.slider, country.spending[s.key], country.gdp);
 

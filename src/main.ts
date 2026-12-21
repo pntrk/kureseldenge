@@ -599,7 +599,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (lastHover) mapControls.updateTooltip(state, lastHover, mapArea.clientWidth, mapArea.clientHeight);
     countryPanel.update(state, selectedId, history);
     const me = state.countries[playerId];
-    if (me) economy.update(me, state.lastChanges);
+    if (me) economy.update(me, state.lastChanges, state.energyPrice);
     log.update(state.log);
     diplomacy.update(state, selectedId);
     military.update(state, selectedId);

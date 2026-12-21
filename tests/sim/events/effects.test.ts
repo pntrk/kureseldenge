@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getRelation } from '../../../src/sim/diplomacy/relations';
-import { EVENTS } from '../../../src/sim/events/catalog';
+import { EVENTS, eventWeight } from '../../../src/sim/events/catalog';
 import { applyEffects } from '../../../src/sim/events/effects';
 import { applyEvent } from '../../../src/sim/events/apply';
 import { createGame } from '../../../src/sim/game';
@@ -108,6 +108,12 @@ describe('yeni olayların uygunluğu', () => {
     expect(eligible('protests', base({ support: 45 }))).toBe(false);
     expect(eligible('reformMovement', base({ regime: 'authoritarian' }))).toBe(true);
     expect(eligible('scandal', base({ regime: 'authoritarian' }))).toBe(false);
+  });
+
+  it('sınır olayı dünyada 8, oyuncuda 4 ağırlıklı (oyuncunun kararları çeşitli kalsın)', () => {
+    expect(eventWeight('border', false)).toBe(8);
+    expect(eventWeight('border', true)).toBe(4);
+    expect(eventWeight('scandal', true)).toBe(1);
   });
 
   it('zincir olayları rastgele çekilmez', () => {

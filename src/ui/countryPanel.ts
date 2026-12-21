@@ -1,13 +1,14 @@
 import { computeRankings, type HistorySample } from '../game/history';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { quality, strength } from '../sim/military/forces';
+import { REGIME_LABELS, RESOURCE_LABELS } from '../sim/identity';
 import { DOCTRINES } from '../sim/military/units';
 import { isAtWar } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import type { GameState } from '../sim/types';
 import { h } from './dom';
-import { formatDecimal, formatInt, formatMoney } from './format';
+import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createSparkline } from './sparkline';
 
 export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
@@ -39,6 +40,7 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
 
       const metaParts: string[] = [];
       if (rank) metaParts.push(`#${rank.powerRank} Güç · #${rank.gdpRank} GSYİH · #${rank.militaryRank} Ordu`);
+      metaParts.push(REGIME_LABELS[country.regime]);
       metaParts.push(country.coastal ? 'Deniz kıyısı' : 'Kara ülkesi');
       if (!isPlayer && player && state.countries[player]) {
         const rel = getRelation(state, player, country.id);
@@ -62,6 +64,9 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         ['Asker / Güç', `${formatInt(country.troops)} · ${formatInt(strength(country))} (×${formatDecimal(quality(country))})`],
         ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
         ['Doktrin', DOCTRINES[country.doctrine].short],
+        ['Ana ihracat', country.exports.map((r) => RESOURCE_LABELS[r]).join(' · ')],
+        ['Halk desteği', `${formatDecimal(country.support)} / 100`, country.support < 35 ? 'neg' : country.support >= 60 ? 'pos' : ''],
+        ...(country.nextElection !== null ? [['Sonraki seçim', formatDate(country.nextElection)] as [string, string]] : []),
       ];
 
       const trendsBlock: HTMLElement[] = [];

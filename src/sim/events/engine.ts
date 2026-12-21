@@ -4,7 +4,7 @@ import { getRelation } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { applyEvent, eventOther } from './apply';
 import { processScheduled } from './effects';
-import { EVENTS } from './catalog';
+import { EVENTS, eventWeight } from './catalog';
 
 export const WORLD_DAILY_CHANCE = 0.1; // ≈ ayda 3 dünya olayı
 export const PLAYER_DAILY_CHANCE = 6 / 365; // oyuncuya yılda ≈ 6 ek olay
@@ -14,10 +14,11 @@ export const DECISION_SPACING_DAYS = 30; // oyuncuya karar sorusu en fazla 30 g�
 function happen(state: GameState, id: string, rng: number): { state: GameState; rng: number } {
   const kinds = (Object.keys(EVENTS) as EventKind[]).filter((k) => !EVENTS[k].chainOnly && EVENTS[k].eligible(state, id));
   if (kinds.length === 0) return { state, rng };
-  const total = kinds.reduce((s, k) => s + EVENTS[k].weight, 0);
+  const isPlayer = id === state.playerId;
+  const total = kinds.reduce((s, k) => s + eventWeight(k, isPlayer), 0);
   const r = nextRandom(rng);
   let roll = r.value * total;
-  const kind = kinds.find((k) => (roll -= EVENTS[k].weight) < 0) ?? kinds[kinds.length - 1];
+  const kind = kinds.find((k) => (roll -= eventWeight(k, isPlayer)) < 0) ?? kinds[kinds.length - 1];
   const other = eventOther(state, kind, id, r.rng);
   if (id === state.playerId && EVENTS[kind].options.length > 0) {
     // Oyuncu adına asla seçilmez: aralık dolmadıysa olay atlanır.
