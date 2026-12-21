@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../../../src/sim/game';
 import {
+  orderModel,
   orderTroops,
   orderUnits,
   pendingTroops,
@@ -76,4 +77,37 @@ describe('asker toplama', () => {
     for (const bad of [0, -5, NaN, Infinity, 0.5]) expect(orderTroops(s, 'A', bad)).toBe(s);
     expect(orderTroops(s, 'XXX', 10)).toBe(s);
   });
+
+describe('model bazlı üretim', () => {
+  const w = (over = {}) => createGame([makeCountry({ id: 'TUR', population: 8e7, gdp: 9e11, treasury: 1e11, troops: 1000, coastal: true, techs: ['mil_armor'], ...over })], 'TUR');
+
+  it('TUR zırhlı siparişi varsayılan olarak Altay; teslimatta envantere Altay girer', () => {
+    let s = orderUnits(w(), 'TUR', 'armor', 50);
+    expect(s.recruitment[0]).toMatchObject({ unitType: 'armor', modelId: 'altay', source: 'domestic' });
+    const before = s.countries.TUR.forces.armor;
+    s = processRecruitment({ ...s, day: 1000 });
+    expect(s.countries.TUR.inventory?.altay).toBeGreaterThanOrEqual(50);
+    expect(s.countries.TUR.forces.armor).toBe(before + 50);
+    expect(s.log.at(-1)?.text).toContain('(Altay)');
+  });
+
+  it('MLI Leopard sipariş edemez (state aynı kalır); zırhlı siparişi genel modele gider', () => {
+    const g = createGame([makeCountry({ id: 'MLI', population: 2e7, gdp: 2e10, treasury: 1e10 })], 'MLI');
+    expect(orderModel(g, 'MLI', 'leopard-2a7', 10)).toBe(g);
+    expect(orderUnits(g, 'MLI', 'armor', 10).recruitment[0].modelId).toBe('generic-armor');
+  });
+
+  it('kıyısız ülke deniz modeli sipariş edemez', () => {
+    const g = w({ coastal: false });
+    expect(orderUnits(g, 'TUR', 'navy', 1)).toBe(g);
+    expect(orderModel(g, 'TUR', 'generic-navy', 1)).toBe(g);
+    expect(recruitableCount(g, 'TUR', 5, 'generic-navy')).toBe(0);
+  });
+
+  it('modelsiz eski sipariş kaydı teslimatta genel modele girer', () => {
+    const g = w();
+    const s = processRecruitment({ ...g, day: 5, recruitment: [{ countryId: 'TUR', unitType: 'air', count: 4, arrives: 5 }] });
+    expect(s.countries.TUR.inventory?.['generic-air']).toBeGreaterThanOrEqual(4);
+  });
+});
 });

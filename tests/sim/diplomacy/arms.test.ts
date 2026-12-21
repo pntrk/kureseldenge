@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ARMS_COOLDOWN_DAYS, ARMS_DELIVERY_DAYS, ARMS_PACKAGES, armsPackagePrice, buyArms, evaluateArmsBuy, evaluateArmsExport, exportArms } from '../../../src/sim/diplomacy/arms';
+import { ARMS_COOLDOWN_DAYS, ARMS_DELIVERY_DAYS, ARMS_PACKAGES, armsDeliveryModel, armsPackagePrice, buyArms, evaluateArmsBuy, evaluateArmsExport, exportArms } from '../../../src/sim/diplomacy/arms';
 import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relations';
 import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
 import { createGame } from '../../../src/sim/game';
-import { pendingTroops, processRecruitment, unitCost } from '../../../src/sim/military/recruit';
+import { modelUnitCost } from '../../../src/sim/military/models';
+import { pendingTroops, processRecruitment } from '../../../src/sim/military/recruit';
 import { UNITS } from '../../../src/sim/military/units';
 import { declareWar } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
@@ -24,7 +25,7 @@ const world = (rel = 20) =>
 describe('silah ticareti', () => {
   it('fiyat satıcının üretim maliyeti + %18', () => {
     const s = world().countries.S;
-    expect(armsPackagePrice(s, 'armor')).toBeCloseTo(80 * unitCost(s, 'armor') * 1.18);
+    expect(armsPackagePrice(s, 'armor')).toBeCloseTo(80 * modelUnitCost(s, 'generic-armor') * 1.18);
   });
 
   it('kabul edilen alım: hazineden ödenir, 30 günde gelir, ilişki artar, bekleme başlar', () => {
@@ -34,7 +35,7 @@ describe('silah ticareti', () => {
     expect(result.accepted).toBe(true);
     expect(state.countries.P.treasury).toBeCloseTo(1e11 - price);
     expect(state.countries.S.treasury).toBeCloseTo(g.countries.S.treasury + price);
-    expect(state.recruitment).toEqual([{ countryId: 'P', unitType: 'armor', count: 80, arrives: ARMS_DELIVERY_DAYS, source: 'import' }]);
+    expect(state.recruitment).toEqual([{ countryId: 'P', unitType: 'armor', modelId: 'generic-armor', count: 80, arrives: ARMS_DELIVERY_DAYS, source: 'import' }]);
     expect(pendingTroops(state, 'P')).toBe(80 * UNITS.armor.manpowerPerUnit);
     expect(getRelation(state, 'P', 'S')).toBe(26);
     expect(state.log.at(-1)?.text).toContain('satın alındı');
@@ -80,5 +81,31 @@ describe('silah ticareti', () => {
     expect(result.accepted).toBe(true);
     expect(state.recruitment.at(-1)).toMatchObject({ countryId: 'B', unitType: 'drones', source: 'import' });
     expect(state.log.at(-1)?.text).toContain('ihraç edildi');
+  });
+
+  it('ABD’den zırhlı paketi M1A2 Abrams olarak teslim edilir, fiyatı Abrams maliyetiyle hesaplanır', () => {
+    const g = createGame(
+      [makeCountry({ id: 'P', treasury: 1e11 }), makeCountry({ id: 'USA', name: 'ABD', gdp: 2e13, population: 3e8, techs: ['ind_modular'] })],
+      'P',
+      { P: ['USA'], USA: ['P'] },
+    );
+    const usa = g.countries.USA;
+    expect(armsDeliveryModel(usa, 'armor')).toBe('m1a2-abrams');
+    expect(armsPackagePrice(usa, 'armor')).toBeCloseTo(80 * modelUnitCost(usa, 'm1a2-abrams') * 1.18);
+    const { state, result } = buyArms(adjustRelation(g, 'P', 'USA', 40), 'P', 'USA', 'armor');
+    expect(result.accepted).toBe(true);
+    expect(state.recruitment[0].modelId).toBe('m1a2-abrams');
+    const arrived = processRecruitment({ ...state, day: ARMS_DELIVERY_DAYS });
+    expect((arrived.countries.P.inventory?.['m1a2-abrams'] ?? 0) - (g.countries.P.inventory?.['m1a2-abrams'] ?? 0)).toBe(80);
+  });
+
+  it('F-22 hiçbir pakette teslim edilmez (satılmaz)', () => {
+    const usa = makeCountry({ id: 'USA', techs: ['mil_air', 'mil_hypersonic', 'mil_armor'] });
+    expect(armsDeliveryModel(usa, 'air')).not.toBe('f-22');
+    expect(armsDeliveryModel(usa, 'air')).toBeTruthy();
+  });
+
+  it('kendi ihraç modeli olmayan satıcı genel modele düşer', () => {
+    expect(armsDeliveryModel(makeCountry({ id: 'XXX' }), 'drones')).toBe('generic-drones');
   });
 });

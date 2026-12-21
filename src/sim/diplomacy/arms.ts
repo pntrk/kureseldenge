@@ -1,9 +1,10 @@
 import { logForPlayer } from '../log';
-import { unitCost } from '../military/recruit';
+import { GENERIC_MODEL, MODELS } from '../../data/models';
+import { modelUnitCost } from '../military/models';
 import { UNITS } from '../military/units';
 import { isAtWar } from '../military/war';
 import { techScore } from '../tech/engine';
-import type { Country, GameState, Reason, UnitType } from '../types';
+import type { Country, GameState, ModelBranch, ModelId, Reason, UnitType } from '../types';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning } from './relations';
 import type { ProposalResult } from './treaties';
 
@@ -31,10 +32,28 @@ export function armsCooldownKey(buyer: string, seller: string): string {
   return `arms:${buyer}>${seller}`;
 }
 
-/** Silah paketi fiyatı: satıcının üretim maliyeti + %20 ihracat kâr marjı (alıcı için hızlı teslimat avantajı). */
+/**
+ * Aşama 1 geçici kuralı: satıcı, kendi ürettiği (origins), ihraç edilebilir ve teknolojisi yeten modeller arasından
+ * en yüksek nesli teslim eder; yoksa kolun genel modeli.
+ */
+export function armsDeliveryModel(seller: Country, unitType: TradableUnit): ModelId {
+  let best: ModelId | undefined;
+  let bestGen = 0;
+  for (const m of Object.values(MODELS)) {
+    if (m.branch !== unitType || m.generic || !m.exportable || !m.origins.includes(seller.id)) continue;
+    if (m.requires && !seller.techs.includes(m.requires)) continue;
+    if (m.generation > bestGen) {
+      best = m.id;
+      bestGen = m.generation;
+    }
+  }
+  return best ?? GENERIC_MODEL[unitType as ModelBranch];
+}
+
+/** Silah paketi fiyatı: satıcının teslim edeceği modelin üretim maliyeti + %18 ihracat kâr marjı (alıcı için hızlı teslimat avantajı). */
 export function armsPackagePrice(seller: Country, unitType: TradableUnit): number {
   const pkg = ARMS_PACKAGES[unitType];
-  return pkg.count * unitCost(seller, unitType) * 1.18;
+  return pkg.count * modelUnitCost(seller, armsDeliveryModel(seller, unitType)) * 1.18;
 }
 
 function commonArmsCheck(state: GameState, buyerId: string, sellerId: string, unitType: TradableUnit): string | null {
@@ -125,7 +144,7 @@ function executeArmsDeal(state: GameState, buyerId: string, sellerId: string, un
     },
     recruitment: [
       ...state.recruitment,
-      { countryId: buyerId, unitType, count: pkg.count, arrives: state.day + ARMS_DELIVERY_DAYS, source: 'import' },
+      { countryId: buyerId, unitType, modelId: armsDeliveryModel(seller, unitType), count: pkg.count, arrives: state.day + ARMS_DELIVERY_DAYS, source: 'import' },
     ],
     cooldowns: {
       ...state.cooldowns,
