@@ -5514,3 +5514,15 @@ button.active {
 .advice-text { font-size: 0.76rem; color: var(--muted, #8fa1b3); line-height: 1.35; }
 .advisor-calm { margin: 2px 4px 4px; font-size: 0.78rem; }
 @media (max-width: 760px) { .advisor-card { display: none; } }
+
+/* Bildirim kartları: haritanın sağ altı */
+.toast-host { position: absolute; right: 14px; bottom: 64px; z-index: 7; display: flex; flex-direction: column; gap: 8px; width: min(280px, 40%); pointer-events: none; }
+.toast { pointer-events: auto; display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 9px; background: rgba(10, 18, 28, 0.94); border: 1px solid var(--border, #2a3a4c); border-left: 3px solid var(--info, #4aa3df); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); animation: toast-in 0.25s ease-out; }
+.toast.is-clickable { cursor: pointer; }
+.toast.is-clickable:hover { background: var(--surface-hover, #16263a); }
+.toast.tone-good { border-left-color: var(--pos, #4caf7a); }
+.toast.tone-alert { border-left-color: var(--neg, #e05d5d); }
+.toast-title { font-size: 0.84rem; }
+.toast-text { font-size: 0.76rem; color: var(--muted, #8fa1b3); line-height: 1.35; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

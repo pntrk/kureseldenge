@@ -64,10 +64,12 @@ import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createAdvisorCard } from './ui/advisorCard';
 import { adviseFor } from './game/advisor';
+import { noticesBetween } from './game/notifications';
+import { createToastHost } from './ui/toasts';
 import { VICTORY_NAMES } from './sim/victory';
 import { applySettings, isFullscreenKey, loadSettings, saveSettings, type Settings } from './game/settings';
 import { getDesktop } from './platform/desktop';
-import { loadUnlocked, newAchievements, saveUnlocked, syncUnlocked } from './game/achievements';
+import { ACHIEVEMENTS, loadUnlocked, newAchievements, saveUnlocked, syncUnlocked } from './game/achievements';
 
 type GameData = Awaited<ReturnType<typeof loadGameData>>;
 
@@ -443,7 +445,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       else openGoals();
     },
   });
-  mapArea.append(canvas, warStrip.el, warBanner.el, advisor.el, ...mapControls.elements);
+  const toasts = createToastHost();
+  mapArea.append(canvas, warStrip.el, warBanner.el, advisor.el, toasts.el, ...mapControls.elements);
 
   const hud = createHud({
     onSpeed: (s) => {
@@ -826,6 +829,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         for (const id of fresh) {
           unlockedAchievements.add(id);
           getDesktop()?.steam.unlock(id);
+          const def = ACHIEVEMENTS.find((a) => a.id === id);
+          if (def) toasts.push({ tone: 'good', title: `Başarım açıldı: ${def.name}`, text: def.description });
         }
         saveUnlocked(unlockedAchievements);
       }
@@ -836,9 +841,27 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     achievementBase = state;
   };
 
+  // Bildirim kartları: anlaşmalar ve zafer kilometre taşları. Savaş başlangıç ve bitişini büyük savaş afişi zaten duyurur.
+  let noticeBase = state;
+  const shownMilestones = new Set<string>();
+  const pushNotices = () => {
+    if (state === noticeBase) return;
+    for (const n of noticesBetween(noticeBase, state)) {
+      if (n.id.startsWith('war-')) continue;
+      if (n.id.startsWith('milestone-')) {
+        if (shownMilestones.has(n.id)) continue; // oturumda bir kez: koşul gidip gelirse kart yağmuru olmasın
+        shownMilestones.add(n.id);
+      }
+      const target = n.countryId;
+      toasts.push({ tone: n.tone, title: n.title, text: n.text, ...(target ? { onClick: () => selectAndFocus(target) } : {}) });
+    }
+    noticeBase = state;
+  };
+
   function render(): void {
     if (disposed) return;
     checkAchievements();
+    pushNotices();
     if (selectedId && !state.countries[selectedId]) {
       selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
     }
