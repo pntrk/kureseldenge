@@ -12,8 +12,8 @@ const world = (owners: Record<string, string> = {}) =>
 const none = new Set<string>();
 
 describe('başarımlar', () => {
-  it('altı başarım tanımlı', () => {
-    expect(ACHIEVEMENTS.map((a) => a.id)).toEqual(['FIRST_TREATY', 'FIRST_ANNEX', 'DEFENSE_INDUSTRY', 'DECADE', 'TOP_TEN_ECONOMY', 'PEACEMAKER']);
+  it('dokuz başarım tanımlı', () => {
+    expect(ACHIEVEMENTS.map((a) => a.id)).toEqual(['FIRST_TREATY', 'FIRST_ANNEX', 'DEFENSE_INDUSTRY', 'DECADE', 'TOP_TEN_ECONOMY', 'PEACEMAKER', 'ECONOMIC_VICTORY', 'HEGEMONY_VICTORY', 'PEACE_VICTORY']);
     for (const a of ACHIEVEMENTS) expect(a.name.length).toBeGreaterThan(0);
   });
 
@@ -90,5 +90,13 @@ describe('başarımlar', () => {
     expect(() => syncUnlocked(new Set(['DECADE']), null)).not.toThrow();
     const broken = { available: (): boolean => { throw new Error('Steam'); }, unlock: () => {} };
     expect(() => syncUnlocked(new Set(['DECADE']), broken)).not.toThrow();
+  });
+
+  it('zafer başarımları yalnızca zafer anında, kazanılan yol için açılır', () => {
+    const g = world();
+    const won = { ...g, victory: { ...g.victory!, achieved: { path: 'peace' as const, day: 10 } } };
+    expect(newAchievements(g, won, none)).toContain('PEACE_VICTORY');
+    expect(newAchievements(g, won, none)).not.toContain('ECONOMIC_VICTORY');
+    expect(newAchievements(won, won, none)).not.toContain('PEACE_VICTORY');
   });
 });

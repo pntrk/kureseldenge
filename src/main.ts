@@ -61,6 +61,8 @@ import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
+import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
+import { VICTORY_NAMES } from './sim/victory';
 import { applySettings, isFullscreenKey, loadSettings, saveSettings, type Settings } from './game/settings';
 import { getDesktop } from './platform/desktop';
 import { loadUnlocked, newAchievements, saveUnlocked, syncUnlocked } from './game/achievements';
@@ -240,6 +242,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const act = (change: (s: GameState) => GameState) => {
     state = change(state);
     render();
+  };
+
+  const openGoals = () => {
+    sound.click();
+    const goals = createGoalsModal(state, history, { onClose: closeModal });
+    openModal(goals.el, () => goals.update(state, history));
   };
 
   const openTechTree = () => {
@@ -438,6 +446,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onJumpCountry: selectAndFocus,
     onOpenHq: () => openArmyHq('groups'),
     onOpenTech: openTechTree,
+    onGoals: openGoals,
     onRankings: () => {
       sound.click();
       openModal(createRankingsModal(state, { onSelectCountry: selectAndFocus, onClose: closeModal }));
@@ -690,6 +699,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   app.replaceChildren(gameEl);
 
   let gameOver = false;
+  let victoryShown = Boolean(state.victory?.achieved);
   let dialog: HTMLElement | null = null;
   type TrackedWar = { enemyId: string; enemyName: string; kind: 'land' | 'naval'; adv: number; alertedPos: boolean; alertedNeg: boolean; alertedVictory: boolean };
   const trackedWars = new Map<string, TrackedWar>();
@@ -870,6 +880,35 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       app.append(dialog);
     }
 
+    // Zafer bir kez gösterilir; zaten kazanılmış bir kayıt yüklenince yeniden açılmaz.
+    const won = state.victory?.achieved;
+    if (me && won && !victoryShown && !gameOver) {
+      victoryShown = true;
+      if (loop.speed !== 0) resumeSpeed = loop.speed;
+      loop.setSpeed(0);
+      hud.update(state, loop.speed);
+      sound.victory();
+      saveGame('autosave', state, history);
+      const originalCountry = data.countries.find((c) => c.id === playerId);
+      showGameOver(
+        app,
+        gameEl,
+        `${VICTORY_SUMMARY[won.path]} Dilersen oynamaya devam edebilirsin.`,
+        () => showStartScreen(data, mapFeatures),
+        {
+          outcome: 'victory',
+          victoryName: VICTORY_NAMES[won.path],
+          countryId: playerId,
+          countryName: me.name,
+          day: state.day,
+          peakGdp: history.reduce((m, sample) => Math.max(m, sample.gdp), originalCountry?.gdp ?? me.gdp),
+          treatiesCount: Object.values(state.treaties).filter((t) => t.a === playerId || t.b === playerId).length,
+          annexedCount: Object.values(state.annexed).filter((owner) => owner === playerId).length,
+        },
+        () => setSpeed(resumeSpeed),
+      );
+    }
+
     if (!me && !gameOver) {
       gameOver = true;
       loop.setSpeed(0);
@@ -938,6 +977,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (event.key === 't' || event.key === 'T') {
       event.preventDefault();
       openTechTree();
+      return;
+    }
+    if (event.key === 'h' || event.key === 'H') {
+      event.preventDefault();
+      openGoals();
       return;
     }
     const modeMatch = MAP_MODES.find((m) => m.key === event.key);

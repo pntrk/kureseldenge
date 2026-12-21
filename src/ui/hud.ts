@@ -27,6 +27,7 @@ export interface HudHandlers {
   onToggleSound(): boolean;
   onSources(): void;
   onSettings?(): void;
+  onGoals?(): void;
   initialMuted: boolean;
 }
 
@@ -200,6 +201,9 @@ export function createHud(handlers: HudHandlers): {
   });
   techBtn.addEventListener('click', () => handlers.onOpenTech());
 
+  const goalsBtn = h('button', { className: 'hud-action-btn hud-goals-btn', text: 'Hedefler', title: 'Zafer yolları ve gidişat (H)' });
+  goalsBtn.addEventListener('click', () => handlers.onGoals?.());
+
   const rankingsBtn = h('button', { className: 'hud-action-btn', text: 'Sıralama', title: 'Küresel güç sıralaması' });
   rankingsBtn.addEventListener('click', () => handlers.onRankings());
 
@@ -226,7 +230,7 @@ export function createHud(handlers: HudHandlers): {
     date,
     h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, buttons.map((x) => x.b)),
   ]);
-  const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, settingsBtn, sourcesBtn]);
+  const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, goalsBtn, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, settingsBtn, sourcesBtn]);
 
   // Telefonda sağ bölge (arama + eylemler) "⋯" düğmesiyle açılan bir menüye dönüşür; masaüstünde düğme gizli.
   const moreBtn = h('button', { className: 'hud-more', text: '⋯', title: 'Menü', 'aria-label': 'Menü', 'aria-expanded': 'false' });

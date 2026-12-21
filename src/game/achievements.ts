@@ -1,5 +1,5 @@
 import { getStore, type DesktopBridge, type KeyValueStore } from '../platform/desktop';
-import type { GameState } from '../sim/types';
+import type { GameState, VictoryPath } from '../sim/types';
 
 /** Steam başarımları; kimlikler Steamworks'teki API adlarıyla aynıdır (docs/steam.md). */
 export const ACHIEVEMENTS: readonly { id: string; name: string; description: string }[] = [
@@ -9,6 +9,9 @@ export const ACHIEVEMENTS: readonly { id: string; name: string; description: str
   { id: 'DECADE', name: 'On Yıl', description: 'Ülkeni on yıl ayakta tut.' },
   { id: 'TOP_TEN_ECONOMY', name: 'İlk 10 Ekonomi', description: 'Dünyanın en büyük 10 ekonomisi arasına gir.' },
   { id: 'PEACEMAKER', name: 'Barışçı', description: 'Bir savaşı barışla sonlandır.' },
+  { id: 'ECONOMIC_VICTORY', name: 'Ekonomik Yükseliş', description: 'Oyunu ekonomik yükseliş yoluyla kazan.' },
+  { id: 'HEGEMONY_VICTORY', name: 'Hegemonya', description: 'Oyunu hegemonya yoluyla kazan.' },
+  { id: 'PEACE_VICTORY', name: 'Barış Mimarı', description: 'Oyunu barış mimarı yoluyla kazan.' },
 ];
 
 /** prev → next geçişinde yeni koşulu sağlanan, henüz açılmamış başarımlar (ACHIEVEMENTS sırasıyla). */
@@ -22,6 +25,7 @@ function gdpRank(state: GameState, id: string): number {
 export function newAchievements(prev: GameState, next: GameState, unlocked: ReadonlySet<string>): string[] {
   const player = next.playerId;
   if (!player || !next.countries[player]) return [];
+  const wonNow = (path: VictoryPath) => next.victory?.achieved?.path === path && !prev.victory?.achieved;
   const met: Record<string, boolean> = {
     FIRST_TREATY: Object.values(next.treaties).some((t) => t.a === player || t.b === player),
     FIRST_ANNEX: Object.entries(next.annexed).some(([victim, owner]) => owner === player && prev.annexed[victim] !== player),
@@ -34,6 +38,9 @@ export function newAchievements(prev: GameState, next: GameState, unlocked: Read
       const enemy = w.attacker === player ? w.defender : w.attacker;
       return !(key in next.wars) && next.countries[enemy] !== undefined;
     }),
+    ECONOMIC_VICTORY: wonNow('economic'),
+    HEGEMONY_VICTORY: wonNow('hegemony'),
+    PEACE_VICTORY: wonNow('peace'),
   };
   return ACHIEVEMENTS.map((a) => a.id).filter((id) => met[id] && !unlocked.has(id));
 }

@@ -22,6 +22,9 @@ Steamworks → Uygulama Yönetimi → Stats & Achievements bölümünde aşağı
 | `DECADE` | On Yıl | Ülkeni on yıl ayakta tut. |
 | `TOP_TEN_ECONOMY` | İlk 10 Ekonomi | Dünyanın en büyük 10 ekonomisi arasına gir. |
 | `PEACEMAKER` | Barışçı | Bir savaşı barışla sonlandır. |
+| `ECONOMIC_VICTORY` | Ekonomik Yükseliş | Oyunu ekonomik yükseliş yoluyla kazan. |
+| `HEGEMONY_VICTORY` | Hegemonya | Oyunu hegemonya yoluyla kazan. |
+| `PEACE_VICTORY` | Barış Mimarı | Oyunu barış mimarı yoluyla kazan. |
 
 Kaynak: `src/game/achievements.ts` (`ACHIEVEMENTS`). Yeni başarım eklenirse bu tablo ve Steamworks birlikte güncellenir.
 
