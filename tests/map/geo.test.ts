@@ -5,14 +5,14 @@ import { geoNaturalEarth1 } from 'd3-geo';
 import { invertClick, joinFeatures, pickCountry, type MapCountry } from '../../src/map/geo';
 
 // saat yönünde kare: d3-geo dış halkayı saat yönünde bekler
-const square = (id: string | null, x: number): MapCountry => ({
-  countryId: id,
-  feature: {
+const square = (id: string | null, x: number): MapCountry => {
+  const feature: MapCountry['feature'] = {
     type: 'Feature',
     properties: {},
     geometry: { type: 'Polygon', coordinates: [[[x, 0], [x, 10], [x + 10, 10], [x + 10, 0], [x, 0]]] },
-  },
-});
+  };
+  return { countryId: id, feature, mainland: feature, geoBounds: [[x, 0], [x + 10, 10]] };
+};
 
 describe('harita coğrafyası', () => {
   it('bilinen sayısal kod ISO3 ile eşleşir, bilinmeyen null olur', () => {
@@ -40,6 +40,19 @@ describe('harita coğrafyası', () => {
     const ll = invertClick(projection, [500, 300])!;
     expect(Math.abs(ll[0])).toBeLessThan(1);
     expect(Math.abs(ll[1])).toBeLessThan(1);
+  });
+
+  it('çok parçalı ülkede anakara en büyük poligondur ve sınır kutusu hesaplanır', () => {
+    const m = joinFeatures(world50m as unknown as Topology, { '792': 'TUR', '250': 'FRA' });
+    const fra = m.find((x) => x.countryId === 'FRA')!;
+    expect(fra.mainland.geometry.type).toBe('Polygon');
+    expect(pickCountry([{ ...fra, feature: fra.mainland }], [2.35, 48.85])).toBe('FRA');
+    const tur = m.find((x) => x.countryId === 'TUR')!;
+    const [[minLon, minLat], [maxLon, maxLat]] = tur.geoBounds;
+    expect(minLon).toBeLessThan(27);
+    expect(maxLon).toBeGreaterThan(44);
+    expect(minLat).toBeLessThan(37);
+    expect(maxLat).toBeGreaterThan(41);
   });
 
   it('kimliksiz Kosova adıyla eşleşir', () => {

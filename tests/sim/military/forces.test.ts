@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../../../src/sim/game';
-import { deployedTotal, frontKey, quality, reserve, setDeployment, strength } from '../../../src/sim/military/forces';
+import { branchPower, deployedTotal, frontKey, quality, reserve, setDeployment, strength } from '../../../src/sim/military/forces';
 import { makeCountry } from '../../helpers';
 
 const pair = () => createGame([makeCountry({ id: 'A', troops: 100_000 }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'A', { A: ['B'], B: ['A'] });
@@ -18,7 +18,17 @@ describe('askeri güçler', () => {
     expect(quality(makeCountry())).toBeCloseTo(Math.SQRT1_2);
     expect(quality(makeCountry({ troops: 0 }))).toBe(4);
     expect(quality(makeCountry({ spending: { health: 0.06, education: 0.05, infrastructure: 0.04, military: 0 } }))).toBe(0.25);
-    expect(strength(makeCountry())).toBeCloseTo(400_000 * Math.SQRT1_2);
+    const infantryOnly = makeCountry({ forces: { infantry: 400_000, armor: 0, air: 0, navy: 0, drones: 0 }, doctrine: 'maneuver' });
+    expect(strength(infantryOnly)).toBeCloseTo(400_000 * Math.SQRT1_2);
+  });
+
+  it('güç birlik kollarına, doktrine ve teknolojiye göre artar', () => {
+    const base = { forces: { infantry: 100_000, armor: 500, air: 50, navy: 0, drones: 100 }, doctrine: 'maneuver' as const };
+    const c = makeCountry(base);
+    expect(branchPower(c, 'armor')).toBeCloseTo(500 * 55 * 1.2);
+    expect(branchPower(c, 'navy')).toBe(0);
+    expect(strength(makeCountry({ ...base, techs: ['mil_infantry'] }))).toBeGreaterThan(strength(c));
+    expect(branchPower(makeCountry({ ...base, doctrine: 'defense' }), 'infantry')).toBeCloseTo(100_000 * 1.15);
   });
 
   it('konuşlandırma yalnızca komşuya, askerle sınırlı; geçersiz girdi yok sayılır', () => {

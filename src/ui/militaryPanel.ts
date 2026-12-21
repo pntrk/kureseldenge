@@ -200,7 +200,15 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
                     createUnitVisual(leadUnit, { variant: 'mini' }),
                     h('span', {}, [h('strong', { text: g.name }), h('span', { className: 'hint', text: ` · ${ARMY_ROLES[g.role].short}` })]),
                   ]),
-                  h('span', { className: 'mono hint', text: formatInt(groupPower(c, g)) }),
+                  live(
+                    (s) => {
+                      const cur = s.countries[me];
+                      const grp = groupsOf(s, me).find((x) => x.id === g.id);
+                      return cur && grp ? formatInt(groupPower(cur, grp)) : '';
+                    },
+                    'span',
+                    'mono hint',
+                  ),
                 ]),
                 selectEl,
               ]);
@@ -420,7 +428,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const c = state.countries[me];
     const wars = Object.keys(state.wars).filter((k) => k.split('|').includes(me)).sort();
     const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.unitType}:${r.count}@${r.arrives}`);
-    const groups = groupsOf(state, me).map((g) => `${g.id}:${g.assignedTo ?? ''}:${Math.round(groupPower(c, g))}`);
+    const groups = groupsOf(state, me).map((g) => `${g.id}:${g.assignedTo ?? ''}:${g.name}:${g.role}`);
     const pact = selectedId ? hasTreaty(state, me, selectedId, 'nonAggression') : false;
     const canWar = selectedId ? (canDeclareWar(state, me, selectedId) ?? 'ok') : '';
     return [selectedId, me, confirming, selectedUnit, resultVersion, pact, canWar, c?.doctrine, ...groups, ...wars, ...orders].join(';');

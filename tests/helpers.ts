@@ -1,7 +1,9 @@
+import { ensureCountryFields } from '../src/sim/military/units';
 import type { Country } from '../src/sim/types';
 
+/** Deneme ülkesi: teknoloji yok (etkisiz), birlik kolları asker sayısından türetilir. */
 export function makeCountry(overrides: Partial<Country> = {}): Country {
-  return {
+  return ensureCountryFields({
     id: 'AAA',
     name: 'Deneme',
     population: 80e6,
@@ -13,6 +15,9 @@ export function makeCountry(overrides: Partial<Country> = {}): Country {
     treasury: 2e10,
     debt: 5e11,
     troops: 400000,
+    coastal: false,
+    techs: [],
+    research: [],
     ...overrides,
-  };
+  });
 }

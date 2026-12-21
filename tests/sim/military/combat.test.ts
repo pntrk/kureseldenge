@@ -52,19 +52,28 @@ describe('çatışma ve ilhak', () => {
     expect(Object.keys(resolveCombat(g).deployments)).not.toContain('B>A');
   });
 
-  it('komşu olmayan savaşta çatışma olmaz', () => {
+  it('komşu olmayan savaş deniz savaşıdır; donanmasız saldıran ilerleyemez', () => {
     let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'D' })], 'A', { A: ['B'], B: ['A'], D: [] });
-    g = { ...g, wars: { [warKey('A', 'D')]: { attacker: 'A', defender: 'D', since: 0, control: 0 } } };
+    const war = { attacker: 'A', defender: 'D', since: 0, control: 0, kind: 'naval' as const, attackerStance: 'balanced' as const, defenderStance: 'defense' as const, attackerCasualties: 0, defenderCasualties: 0 };
+    g = setDeployment({ ...g, wars: { [warKey('A', 'D')]: war } }, 'A', 'D', 100_000);
     const n = resolveCombat(g);
-    expect(n.wars[warKey('A', 'D')].control).toBe(0);
-    expect(n.countries.D.troops).toBe(g.countries.D.troops);
+    expect(n.countries.A.forces.navy).toBe(0);
+    expect(n.wars[warKey('A', 'D')].control).toBeLessThan(0);
+  });
+
+  it('çatışma, savaş kaydına kayıpları ve günlük dökümü yazar', () => {
+    const n = resolveCombat(front(400_000, 100_000)).wars[warKey('A', 'B')];
+    expect(n.attackerCasualties).toBeGreaterThan(0);
+    expect(n.defenderCasualties).toBeGreaterThan(0);
+    expect(n.lastBreakdown?.dailyDelta).toBeCloseTo(n.control);
+    expect(n.lastBreakdown?.attackerBranches.infantry).toBeGreaterThan(0);
   });
 
   it('cephe 100 olunca ilhak: referanslar temizlenir, komşuluk devralınır', () => {
     let g = front(400_000, 100_000);
     g = proposeTreaty(g, 'B', 'C', 'trade').state;
     g = orderTroops(g, 'B', 1000);
-    g = withControl({ ...g, annexed: { X: 'B' } }, 99.9);
+    g = withControl({ ...g, annexed: { X: 'B' } }, 99.99);
     const n = resolveCombat(g);
     expect(n.countries.B).toBeUndefined();
     expect(n.annexed).toEqual({ X: 'A', B: 'A' });
@@ -105,7 +114,7 @@ describe('çatışma ve ilhak', () => {
   });
 
   it('oyuncu ilhak edilince tick çökmez ve günlüğe yazılır', () => {
-    const g = withControl({ ...front(400_000, 100_000), playerId: 'B' }, 99.9);
+    const g = withControl({ ...front(400_000, 100_000), playerId: 'B' }, 99.99);
     const n = tick(g);
     expect(n.countries.B).toBeUndefined();
     expect(n.lastChanges).toEqual([]);

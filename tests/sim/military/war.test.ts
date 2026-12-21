@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { adjustRelation, getRelation, hasTreaty } from '../../../src/sim/diplomacy/relations';
 import { proposeTreaty } from '../../../src/sim/diplomacy/treaties';
 import { createGame } from '../../../src/sim/game';
-import { canDeclareWar, declareWar, evaluatePeace, isAtWar, proposePeace, warKey } from '../../../src/sim/military/war';
+import { canChangeDoctrine, canDeclareWar, declareWar, setDoctrine, setWarStance, evaluatePeace, isAtWar, proposePeace, warKey } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
 
 const world = () => {
@@ -17,7 +17,17 @@ describe('savaş ve barış', () => {
     expect(isAtWar(g, 'B', 'A')).toBe(true);
     expect(hasTreaty(g, 'A', 'B', 'trade')).toBe(false);
     expect(getRelation(g, 'A', 'B')).toBe(-40);
-    expect(g.wars[warKey('A', 'B')]).toEqual({ attacker: 'A', defender: 'B', since: 0, control: 0 });
+    expect(g.wars[warKey('A', 'B')]).toEqual({
+      attacker: 'A',
+      defender: 'B',
+      since: 0,
+      control: 0,
+      kind: 'land',
+      attackerStance: 'balanced',
+      defenderStance: 'defense',
+      attackerCasualties: 0,
+      defenderCasualties: 0,
+    });
     expect(g.log.at(-1)?.text).toContain('savaş ilan ettin');
   });
 
@@ -25,9 +35,37 @@ describe('savaş ve barış', () => {
     const g = world();
     expect(canDeclareWar(g, 'A', 'A')).toBe('Kendine savaş ilan edilemez');
     expect(canDeclareWar(g, 'A', 'XXX')).toBe('Bilinmeyen ülke');
-    expect(canDeclareWar(g, 'A', 'C')).toBe('Ortak sınırınız yok');
+    expect(canDeclareWar(g, 'A', 'C')).toBe('Ortak kara sınırı yok ve denizaşırı erişim mümkün değil');
     expect(declareWar(g, 'A', 'C')).toBe(g);
     expect(canDeclareWar(declareWar(g, 'A', 'B'), 'A', 'B')).toBe('Zaten savaştasınız');
+  });
+
+  it('denizaşırı savaş: iki taraf kıyıdaysa ve saldıranın en az 5 gemisi varsa', () => {
+    const sea = (navy: number) =>
+      createGame(
+        [
+          makeCountry({ id: 'A', coastal: true, forces: { infantry: 100_000, armor: 0, air: 0, navy, drones: 0 } }),
+          makeCountry({ id: 'D', coastal: true }),
+        ],
+        'A',
+        { A: [], D: [] },
+      );
+    expect(canDeclareWar(sea(4), 'A', 'D')).toBe('Denizaşırı harekât için en az 5 savaş gemisi gerekir');
+    const g = declareWar(sea(5), 'A', 'D');
+    expect(g.wars[warKey('A', 'D')].kind).toBe('naval');
+    expect(g.log.at(-1)?.text).toContain('denizaşırı savaş ilan ettin');
+  });
+
+  it('savaş duruşu ve doktrin değişimi; doktrin 180 gün beklemeli', () => {
+    let g = setWarStance(declareWar(world(), 'A', 'B'), 'B', 'A', 'assault');
+    expect(g.wars[warKey('A', 'B')].defenderStance).toBe('assault');
+    g = { ...g, day: 1000 };
+    const before = g.countries.A.doctrine;
+    const next = before === 'defense' ? 'maneuver' : 'defense';
+    g = setDoctrine(g, 'A', next);
+    expect(g.countries.A.doctrine).toBe(next);
+    expect(canChangeDoctrine(g, 'A')).toBe(180);
+    expect(setDoctrine(g, 'A', before)).toBe(g);
   });
 
   it('savunanın müttefikleri savaşa girer (komşu olmasa da)', () => {

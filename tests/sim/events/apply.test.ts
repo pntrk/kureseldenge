@@ -39,7 +39,7 @@ describe('olay etkileri', () => {
   });
 
   it('düşmanca sınır olayı, güçlü yapay zekâ için savaşa dönüşür; oyuncunun ilk yılı korunur', () => {
-    const base = createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 })], 'P', { A: ['B', 'P'], B: ['A'], P: ['A'] });
+    const base = createGame([makeCountry({ id: 'P', troops: 300_000 }), makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 })], 'P', { A: ['B', 'P'], B: ['A'], P: ['A'] });
     const hostile = adjustRelation(base, 'A', 'B', -30);
     expect(isAtWar(applyEvent(hostile, 'border', 'A', 'B', 0), 'A', 'B')).toBe(true);
     expect(applyEvent(hostile, 'border', 'B', 'A', 0).wars['A|B']?.attacker).toBe('A'); // olay zayıf tarafta olsa da güçlü taraf ilan eder
@@ -58,7 +58,7 @@ describe('olay etkileri', () => {
   });
 
   it('tırmanma: savaştaki, paktlı ya da gücü sıfır taraflar arasında savaş çıkmaz', () => {
-    const base = createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 }), makeCountry({ id: 'C' })], 'P', { A: ['B', 'C'], B: ['A'], C: ['A'] });
+    const base = createGame([makeCountry({ id: 'P', troops: 300_000 }), makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 }), makeCountry({ id: 'C' })], 'P', { A: ['B', 'C'], B: ['A'], C: ['A'] });
     const hostile = adjustRelation(base, 'A', 'B', -30);
     expect(isAtWar(applyEvent(declareWar(hostile, 'A', 'C'), 'border', 'A', 'B', 0), 'A', 'B')).toBe(false);
     const pact = adjustRelation(proposeTreaty(adjustRelation(base, 'A', 'B', 20), 'A', 'B', 'nonAggression').state, 'A', 'B', -70);

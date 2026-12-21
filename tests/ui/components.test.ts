@@ -4,66 +4,115 @@ import { stepEconomy } from '../../src/sim/economy';
 import { createGame } from '../../src/sim/game';
 import { createCountryPanel } from '../../src/ui/countryPanel';
 import { createEconomyPanel } from '../../src/ui/economyPanel';
-import { createHud } from '../../src/ui/hud';
+import { createHud, type HudHandlers } from '../../src/ui/hud';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSourcesScreen } from '../../src/ui/sourcesScreen';
-import { createStartScreen } from '../../src/ui/startScreen';
+import { createStartScreen, type StartScreenOptions } from '../../src/ui/startScreen';
+import type { SaveRecord } from '../../src/game/storage';
 import { makeCountry } from '../helpers';
 
 describe('arayüz bileşenleri', () => {
-  it('başlangıç ekranı arama ve seçim', () => {
-    const picked: string[] = [];
-    const el = createStartScreen([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'CHL', name: 'Şili' })], (id) => picked.push(id));
-    const input = el.querySelector('input')!;
-    input.value = 'turk';
-    input.dispatchEvent(new Event('input'));
-    const items = [...el.querySelectorAll('li')].filter((li) => !li.hidden);
-    expect(items.map((li) => li.textContent)).toEqual([expect.stringContaining('Türkiye')]);
-    items[0].click();
-    expect(picked).toEqual(['TUR']);
+  const startOpts = (onStart: (id: string) => void, extra: Partial<StartScreenOptions> = {}): StartScreenOptions => ({
+    countries: [makeCountry({ id: 'TUR', name: 'Türkiye', gdp: 1e12 }), makeCountry({ id: 'CHL', name: 'Şili', gdp: 3e11 })],
+    neighbors: {},
+    mapFeatures: [],
+    latestSave: null,
+    onStart,
+    onResumeSave: () => {},
+    onOpenSaves: () => {},
+    onSources: () => {},
+    ...extra,
   });
 
-  it('başlangıç ekranı klavyeyle kullanılabilir', () => {
+  it('başlangıç ekranı arama, inceleme ve seçim', () => {
     const picked: string[] = [];
-    const el = createStartScreen([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'CHL', name: 'Şili' })], (id) => picked.push(id));
-    const input = el.querySelector('input')!;
+    const el = createStartScreen(startOpts((id) => picked.push(id)));
+    const input = el.querySelector<HTMLInputElement>('input.start-search')!;
     input.value = 'şili';
     input.dispatchEvent(new Event('input'));
+    const items = [...el.querySelectorAll('.start-country-list li')];
+    expect(items.map((li) => li.textContent)).toEqual([expect.stringContaining('Şili')]);
+    expect(el.querySelector('.start-briefing-body h2')!.textContent).toBe('Şili');
+    el.querySelector<HTMLButtonElement>('.start-cta')!.click();
+    expect(picked).toEqual(['CHL']);
+  });
+
+  it('başlangıç ekranı klavyeyle kullanılabilir: ilk Enter inceler, ikincisi başlatır', () => {
+    const picked: string[] = [];
+    const el = createStartScreen(startOpts((id) => picked.push(id)));
+    const input = el.querySelector<HTMLInputElement>('input.start-search')!;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    const item = [...el.querySelectorAll('li')].find((li) => li.textContent?.includes('Türkiye'))!;
-    expect(item.tabIndex).toBe(0);
-    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(picked).toEqual(['CHL', 'TUR']);
+    expect(picked).toEqual(['TUR']); // varsayılan odak Türkiye
+    const sili = () => [...el.querySelectorAll<HTMLLIElement>('.start-country-list li')].find((li) => li.textContent?.includes('Şili'))!;
+    expect(sili().tabIndex).toBe(0);
+    sili().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(picked).toEqual(['TUR']);
+    sili().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(picked).toEqual(['TUR', 'CHL']);
   });
 
   it('listede boşlukla seçim olayı yukarı taşmaz', () => {
-    const el = createStartScreen([makeCountry({ id: 'TUR', name: 'Türkiye' })], () => {});
+    const el = createStartScreen(startOpts(() => {}));
     let reached = false;
     document.body.append(el);
     window.addEventListener('keydown', () => (reached = true), { once: true });
-    el.querySelector('li')!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    el.querySelector('.start-country-list li')!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     el.remove();
     expect(reached).toBe(false);
   });
 
+  it('son kayıt varsa devam düğmesi o kaydı açar', () => {
+    const resumed: string[] = [];
+    const save = { slotId: 'auto', savedAt: 0, summary: { playerName: 'Türkiye', day: 40, gdp: 1e12, stability: 60 } } as unknown as SaveRecord;
+    const el = createStartScreen(startOpts(() => {}, { latestSave: save, onResumeSave: (s) => resumed.push(s.summary.playerName) }));
+    expect(el.textContent).toContain('Son Kayıt: Türkiye');
+    [...el.querySelectorAll('button')].find((b) => b.textContent === 'Devam Et')!.click();
+    expect(resumed).toEqual(['Türkiye']);
+  });
+
+  const hudHandlers = (over: Partial<HudHandlers> = {}): HudHandlers => ({
+    onSpeed: () => {},
+    onFocusPlayer: () => {},
+    onJumpCountry: () => {},
+    onOpenHq: () => {},
+    onOpenTech: () => {},
+    onRankings: () => {},
+    onSaves: () => {},
+    onToggleSound: () => true,
+    onSources: () => {},
+    initialMuted: false,
+    ...over,
+  });
+
   it('HUD tarih gösterir ve hız düğmesi çalışır', () => {
     const speeds: number[] = [];
-    const hud = createHud({ onSpeed: (s) => speeds.push(s), onSources: () => {}, onMapMode: () => {} });
+    const hud = createHud(hudHandlers({ onSpeed: (s) => speeds.push(s) }));
     hud.update({ ...createGame([makeCountry({ id: 'TUR' })], 'TUR'), day: 31 }, 1);
     expect(hud.el.textContent).toContain('1 Şubat 2025');
     [...hud.el.querySelectorAll('button')].find((b) => b.textContent === '2x')!.click();
     expect(speeds).toEqual([2]);
   });
 
-  it('HUD harita modu düğmesi siyasi ve ilişkiler arasında geçer', () => {
-    const modes: string[] = [];
-    const hud = createHud({ onSpeed: () => {}, onSources: () => {}, onMapMode: (m) => modes.push(m) });
-    const b = [...hud.el.querySelectorAll('button')].find((x) => x.textContent === 'Harita: Siyasi')!;
+  it('HUD arama kutusu ülkeyi bulur ve Enter ile oraya atlar; Ar-Ge ve savaş durumunu gösterir', () => {
+    const jumps: string[] = [];
+    const hud = createHud(hudHandlers({ onJumpCountry: (id) => jumps.push(id) }));
+    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
+    hud.update(g, 1);
+    const input = hud.el.querySelector<HTMLInputElement>('.hud-search-input')!;
+    input.value = 'yuna';
+    input.dispatchEvent(new Event('input'));
+    expect(hud.el.querySelector('.hud-search-results')!.textContent).toContain('Yunanistan');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(jumps).toEqual(['GRC']);
+    expect(hud.el.textContent).toContain('Ar-Ge: Boşta');
+  });
+
+  it('HUD ses düğmesi durumu yazar', () => {
+    let muted = false;
+    const hud = createHud(hudHandlers({ onToggleSound: () => (muted = !muted) }));
+    const b = [...hud.el.querySelectorAll('button')].find((x) => x.textContent === 'Ses: Açık')!;
     b.click();
-    expect(modes).toEqual(['relations']);
-    expect(b.textContent).toBe('Harita: İlişkiler');
-    b.click();
-    expect(modes).toEqual(['relations', 'political']);
+    expect(b.textContent).toBe('Ses: Kapalı');
   });
 
   it('ekonomi paneli kaydırıcı değeri oran olarak bildirir ve nedenleri yazar', () => {
@@ -124,23 +173,38 @@ describe('arayüz bileşenleri', () => {
   });
 
   it('ülke paneli boşken yönlendirme gösterir', () => {
-    const p = createCountryPanel();
-    p.update(null);
-    expect(p.el.textContent).toContain('Bir ülke seç');
-    p.update(makeCountry({ name: 'Türkiye' }));
+    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' })], 'TUR');
+    p.update(g, null, []);
+    expect(p.el.textContent).toContain('haritada bir ülkeye tıkla');
+    p.update(g, 'TUR', []);
     expect(p.el.textContent).toContain('Türkiye');
   });
 
-  it('ülke paneli askeri gücü gösterir', () => {
-    const p = createCountryPanel();
-    p.update(makeCountry({ name: 'Türkiye' }));
-    expect(p.el.textContent).toContain('Güç');
+  it('ülke paneli askeri gücü gösterir; başka ülkede ülkeme dön düğmesi çalışır', () => {
+    let focused = 0;
+    const p = createCountryPanel({ onFocusPlayer: () => focused++ });
+    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
+    p.update(g, 'GRC', []);
+    expect(p.el.textContent).toContain('Asker / Güç');
+    expect(p.el.textContent).toContain('Doktrin');
+    [...p.el.querySelectorAll('button')].find((b) => b.textContent === 'Ülkeme Dön')!.click();
+    expect(focused).toBe(1);
   });
 
-  it('günlük en yeni kaydı üstte gösterir', () => {
-    const p = createLogPanel();
-    p.update([{ day: 0, countryId: 'A', text: 'eski' }, { day: 5, countryId: 'A', text: 'yeni' }]);
-    expect(p.el.querySelector('li')!.textContent).toContain('yeni');
+  it('günlük en yeni kaydı üstte gösterir, süzgeç ve tıklama çalışır', () => {
+    const selected: string[] = [];
+    const p = createLogPanel({ onSelectCountry: (id) => selected.push(id), onToggleCollapse: () => {} });
+    p.update([
+      { day: 0, countryId: 'A', text: 'eski anlaşma' },
+      { day: 5, countryId: 'B', text: 'yeni savaş ilanı' },
+    ]);
+    const first = p.el.querySelector<HTMLLIElement>('.log-list li')!;
+    expect(first.textContent).toContain('yeni');
+    first.click();
+    expect(selected).toEqual(['B']);
+    [...p.el.querySelectorAll('button')].find((b) => b.textContent === 'Diplomasi')!.click();
+    expect([...p.el.querySelectorAll('.log-list li')].map((li) => li.textContent)).toEqual([expect.stringContaining('eski anlaşma')]);
   });
 
   it('kaynaklar ekranı atıfları içerir', () => {
