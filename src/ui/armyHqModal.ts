@@ -25,7 +25,7 @@ import {
   type UnitType,
 } from '../sim/types';
 import { h } from './dom';
-import { modelEntries } from './modelList';
+import { modelEntries, modelOptionLabel } from './modelList';
 import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createUnitVisual, dominantUnitOfForces } from './unitVisuals';
 
@@ -190,9 +190,7 @@ export function createArmyHqModal(
             entries.map((e) => {
               const opt = h('option', {
                 value: e.def.id,
-                text: e.ok
-                  ? `${e.def.name} · ${e.def.generation}. nesil · ${formatMoney(modelUnitCost(me, e.def.id))}`
-                  : `${e.def.name} · ${e.def.generation}. nesil (${e.reason})`,
+                text: modelOptionLabel(me, e),
               });
               opt.disabled = !e.ok;
               return opt;

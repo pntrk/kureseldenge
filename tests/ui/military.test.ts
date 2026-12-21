@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { ownerOf } from '../../src/map/renderer';
+import { MODELS } from '../../src/data/models';
 import { createGame } from '../../src/sim/game';
+import { formatInt } from '../../src/ui/format';
 import { declareWar, warKey } from '../../src/sim/military/war';
 import { createGameOver, showGameOver } from '../../src/ui/gameOver';
 import { createMilitaryPanel, type MilitaryHandlers } from '../../src/ui/militaryPanel';
@@ -222,5 +224,34 @@ describe('askeri panel: model seçimi', () => {
     const { g, panel } = turSetup();
     panel.update(g, null);
     expect(panel.el.querySelector('.branch-models')).not.toBeNull();
+  });
+
+  it('yalnız envanter adedi değişince panel yeniden kurulmaz; adet metni güncellenir', () => {
+    const { g, panel, button } = turSetup();
+    panel.update(g, null);
+    button('Zırhlı')!.click();
+    const list = panel.el.querySelector('.model-list');
+    const tur = g.countries.TUR;
+    const [topId, topCount] = Object.entries(tur.inventory).filter(([id]) => id in MODELS && MODELS[id].branch === 'armor').sort((a, b) => b[1] - a[1])[0];
+    const fewer = Math.floor(topCount) - 7;
+    const next = { ...g, day: g.day + 1, countries: { ...g.countries, TUR: { ...tur, inventory: { ...tur.inventory, [topId]: fewer + 0.4 }, forces: { ...tur.forces, armor: tur.forces.armor - 6.6 } } } };
+    panel.update(next, null);
+    expect(panel.el.querySelector('.model-list')).toBe(list);
+    expect(panel.el.querySelector('.branch-models')!.textContent).toContain(`${MODELS[topId].name} ×${formatInt(fewer)}`);
+  });
+
+  it('model satırı üreticiyi ve gücü gösterir (Genel / Güç ×1,35)', () => {
+    const { g, panel, button } = turSetup();
+    panel.update(g, null);
+    button('Zırhlı')!.click();
+    const altay = rowOf(panel.el, 'Altay')!;
+    expect(altay.textContent).toContain('TUR');
+    expect(altay.textContent).toContain('Güç ×1,35');
+    const generic = rowOf(panel.el, MODELS['generic-armor'].name)!;
+    expect(generic.textContent).toContain('Genel');
+    expect(generic.textContent).toContain('Güç ×0,63');
+    button('Hava')!.click();
+    expect(rowOf(panel.el, 'F-35')!.textContent).toContain('USA');
+    expect(rowOf(panel.el, 'F-35')!.textContent).toContain('Güç ×1,8');
   });
 });

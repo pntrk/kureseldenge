@@ -11,7 +11,7 @@ import type { HqTab } from './armyHqModal';
 import { reasonItems } from './diplomacyPanel';
 import { h } from './dom';
 import { formatDate, formatDecimal, formatInt, formatMoney, formatScore } from './format';
-import { modelEntries } from './modelList';
+import { modelEntries, modelPowerLabel, modelProducer } from './modelList';
 import { createUnitVisual, dominantUnitOfForces } from './unitVisuals';
 
 export interface MilitaryHandlers {
@@ -140,6 +140,18 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     return best;
   }
 
+  /** Envanterde en çok tutulan modeller; yapı yalnız model kimliklerine bağlı, adetler her gün canlı güncellenir. */
+  function topModelsBox(me: string, top: { id: ModelId; name: string }[]): HTMLElement {
+    const label = (s: GameState, m: { id: ModelId; name: string }) => `${m.name} ×${formatInt(Math.floor(s.countries[me]?.inventory?.[m.id] ?? 0))}`;
+    const lines = top.map(() => h('div', {}));
+    const box = h('div', { className: 'branch-models hint' }, lines);
+    refreshers.push((s) => {
+      top.forEach((m, i) => (lines[i].textContent = label(s, m)));
+      box.title = top.map((m) => label(s, m)).join(' · ');
+    });
+    return box;
+  }
+
   function renderPlayer(state: GameState, me: string): void {
     const c = state.countries[me];
     const name = (id: string) => state.countries[id]?.name ?? id;
@@ -185,15 +197,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
               valEl,
             ]),
           ]),
-          ...(top.length > 0
-            ? [
-                h(
-                  'div',
-                  { className: 'branch-models hint', title: top.map((m) => `${m.name} ×${formatInt(Math.floor(m.count))}`).join(' · ') },
-                  top.map((m) => h('div', { text: `${m.name} ×${formatInt(Math.floor(m.count))}` })),
-                ),
-              ]
-            : []),
+          ...(top.length > 0 ? [topModelsBox(me, top)] : []),
         ]);
       }),
     );
@@ -272,7 +276,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
             const row = h('div', { className: `model-row list-row ${locked ? 'is-locked' : ''} ${e.def.id === chosen ? 'active' : ''}`, title: e.reason ?? '' }, [
               h('div', { className: 'model-main' }, [
                 h('span', { className: 'model-name', text: e.def.name }),
-                h('span', { className: 'hint', text: `${e.def.generation}. nesil` }),
+                h('span', { className: 'hint', text: `${modelProducer(e.def)} · ${e.def.generation}. nesil · ${modelPowerLabel(e.def)}` }),
               ]),
               h(
                 'div',
@@ -487,7 +491,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const wars = Object.keys(state.wars).filter((k) => k.split('|').includes(me)).sort();
     const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.modelId ?? r.unitType}:${r.count}@${r.arrives}`);
     const groups = groupsOf(state, me).map((g) => `${g.id}:${g.assignedTo ?? ''}:${g.name}:${g.role}`);
-    const stock = c ? UNIT_TYPES.filter((u) => u !== 'infantry').map((u) => topModels(c, u as ModelBranch, 2).map((m) => `${m.id}${Math.floor(m.count)}`).join('+')) : [];
+    const stock = c ? UNIT_TYPES.filter((u) => u !== 'infantry').map((u) => topModels(c, u as ModelBranch, 2).map((m) => m.id).join('+')) : [];
     const pact = selectedId ? hasTreaty(state, me, selectedId, 'nonAggression') : false;
     const canWar = selectedId ? (canDeclareWar(state, me, selectedId) ?? 'ok') : '';
     return [selectedId, me, confirming, selectedUnit, ...Object.values(selectedModels), resultVersion, pact, canWar, c?.doctrine, ...stock, ...groups, ...wars, ...orders].join(';');
@@ -509,10 +513,11 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     if (selectedUnit === 'navy' && !state.countries[me].coastal) selectedUnit = 'infantry';
     const sig = signature(state, me, selectedId);
     if (sig !== structure) {
-      structure = sig;
       refreshers = [];
       if (selectedId && selectedId !== me && state.countries[selectedId]) renderOther(state, me, selectedId);
       else renderPlayer(state, me);
+      // çizim sırasında seçilen model imzaya girsin (aksi halde bir sonraki günde gereksiz yeniden kurulum)
+      structure = signature(state, me, selectedId);
     }
     for (const refresh of refreshers) refresh(state);
   }
