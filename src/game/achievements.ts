@@ -1,4 +1,4 @@
-import { getStore, type KeyValueStore } from '../platform/desktop';
+import { getStore, type DesktopBridge, type KeyValueStore } from '../platform/desktop';
 import type { GameState } from '../sim/types';
 
 /** Steam başarımları; kimlikler Steamworks'teki API adlarıyla aynıdır (docs/steam.md). */
@@ -12,16 +12,23 @@ export const ACHIEVEMENTS: readonly { id: string; name: string; description: str
 ];
 
 /** prev → next geçişinde yeni koşulu sağlanan, henüz açılmamış başarımlar (ACHIEVEMENTS sırasıyla). */
+/** GSYİH sıralaması (1 = en büyük); ülke yoksa sonsuz. */
+function gdpRank(state: GameState, id: string): number {
+  const me = state.countries[id];
+  if (!me) return Infinity;
+  return 1 + Object.values(state.countries).filter((c) => c.gdp > me.gdp).length;
+}
+
 export function newAchievements(prev: GameState, next: GameState, unlocked: ReadonlySet<string>): string[] {
   const player = next.playerId;
   if (!player || !next.countries[player]) return [];
-  const me = next.countries[player];
   const met: Record<string, boolean> = {
     FIRST_TREATY: Object.values(next.treaties).some((t) => t.a === player || t.b === player),
     FIRST_ANNEX: Object.entries(next.annexed).some(([victim, owner]) => owner === player && prev.annexed[victim] !== player),
-    DEFENSE_INDUSTRY: Object.values(next.customModels).some((m) => m.origins.includes(player)),
+    DEFENSE_INDUSTRY: Object.values(next.customModels ?? {}).some((m) => Array.isArray(m?.origins) && m.origins.includes(player)),
     DECADE: next.day >= 3650,
-    TOP_TEN_ECONOMY: Object.values(next.countries).filter((c) => c.gdp > me.gdp).length < 10,
+    // "Arasına gir": ilk 10 içinde başlayan ülke hemen almaz; dışarıdan giriş gerekir.
+    TOP_TEN_ECONOMY: gdpRank(next, player) <= 10 && gdpRank(prev, player) > 10,
     PEACEMAKER: Object.entries(prev.wars).some(([key, w]) => {
       if (w.attacker !== player && w.defender !== player) return false;
       const enemy = w.attacker === player ? w.defender : w.attacker;
@@ -29,6 +36,19 @@ export function newAchievements(prev: GameState, next: GameState, unlocked: Read
     }),
   };
   return ACHIEVEMENTS.map((a) => a.id).filter((id) => met[id] && !unlocked.has(id));
+}
+
+/**
+ * Kazanılmış başarımları Steam'e yeniden bildirir (oturum başında): Steam kapalıyken kazanılanlar
+ * böylece kaybolmaz. Steam tekrarları yok sayar; Steam yoksa ya da hata verirse sessizce geçilir.
+ */
+export function syncUnlocked(unlocked: ReadonlySet<string>, steam: DesktopBridge['steam'] | null | undefined): void {
+  try {
+    if (!steam?.available()) return;
+    for (const a of ACHIEVEMENTS) if (unlocked.has(a.id)) steam.unlock(a.id);
+  } catch {
+    // Steam'e ulaşılamazsa oyun etkilenmez.
+  }
 }
 
 const UNLOCKED_KEY = 'kuresel-denge:achievements';

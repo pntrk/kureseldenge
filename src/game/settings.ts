@@ -51,3 +51,8 @@ export function applySettings(settings: Settings, desktop: DesktopBridge | null 
     // Pencere işlemleri başarısız olursa oyun devam eder
   }
 }
+
+/** F11 yalnızca masaüstünde oyuna aittir; tarayıcıda tarayıcının kendi tam ekranı çalışsın. */
+export function isFullscreenKey(e: KeyboardEvent, desktop: DesktopBridge | null = getDesktop()): boolean {
+  return desktop !== null && e.key === 'F11' && !e.repeat;
+}

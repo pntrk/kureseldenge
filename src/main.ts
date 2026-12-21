@@ -60,10 +60,10 @@ import { createWarBanner } from './ui/warBanner';
 import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
-import { createSettingsModal } from './ui/settingsModal';
-import { applySettings, loadSettings, saveSettings, type Settings } from './game/settings';
+import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
+import { applySettings, isFullscreenKey, loadSettings, saveSettings, type Settings } from './game/settings';
 import { getDesktop } from './platform/desktop';
-import { loadUnlocked, newAchievements, saveUnlocked } from './game/achievements';
+import { loadUnlocked, newAchievements, saveUnlocked, syncUnlocked } from './game/achievements';
 
 type GameData = Awaited<ReturnType<typeof loadGameData>>;
 
@@ -76,14 +76,17 @@ const updateSettings = (next: Settings) => {
   applySettings(settings);
 };
 const toggleFullscreen = () => {
-  if (getDesktop()) updateSettings({ ...settings, fullscreen: !settings.fullscreen });
+  if (!getDesktop()) return;
+  updateSettings({ ...settings, fullscreen: !settings.fullscreen });
+  syncSettingsDialog(document, settings);
 };
-const settingsModal = (onClose: () => void, onChanged?: (s: Settings) => void) =>
+const settingsModal = (onClose: () => void, extra: { onChanged?: (s: Settings) => void; confirmQuit?: boolean } = {}) =>
   createSettingsModal(settings, {
     desktop: getDesktop() !== null,
-    onChange: (s) => {
-      updateSettings(s);
-      onChanged?.(s);
+    confirmQuit: extra.confirmQuit,
+    onChange: (patch) => {
+      updateSettings({ ...settings, ...patch });
+      extra.onChanged?.(settings);
     },
     onClose,
     onQuit: () => getDesktop()?.quit(),
@@ -135,7 +138,7 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'F11') {
+    if (isFullscreenKey(e)) {
       e.preventDefault();
       toggleFullscreen();
       return;
@@ -463,7 +466,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       return settings.muted;
     },
     onSources: () => openModal(createSourcesScreen(closeModal)),
-    onSettings: () => openModal(settingsModal(closeModal, (s) => hud.setMuted(s.muted))),
+    onSettings: () => openModal(settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true })),
     initialMuted: settings.muted,
   });
 
@@ -792,17 +795,25 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   }
 
   // Başarımlar: durum her değiştiğinde yeni koşullar denetlenir, Steam'e bildirilir ve kalıcı tutulur.
+  // Başarım denetimi oyunu asla durdurmaz: beklenmedik bir hata (ör. elle bozulmuş kayıt) bir kez uyarılır.
   let achievementBase = state;
+  let achievementWarned = false;
   const checkAchievements = () => {
     if (state === achievementBase) return;
-    const fresh = newAchievements(achievementBase, state, unlockedAchievements);
-    achievementBase = state;
-    if (fresh.length === 0) return;
-    for (const id of fresh) {
-      unlockedAchievements.add(id);
-      getDesktop()?.steam.unlock(id);
+    try {
+      const fresh = newAchievements(achievementBase, state, unlockedAchievements);
+      if (fresh.length > 0) {
+        for (const id of fresh) {
+          unlockedAchievements.add(id);
+          getDesktop()?.steam.unlock(id);
+        }
+        saveUnlocked(unlockedAchievements);
+      }
+    } catch (err) {
+      if (!achievementWarned) console.warn('Başarım denetimi atlandı:', err);
+      achievementWarned = true;
     }
-    saveUnlocked(unlockedAchievements);
+    achievementBase = state;
   };
 
   function render(): void {
@@ -881,7 +892,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'F11') {
+    if (isFullscreenKey(event)) {
       event.preventDefault();
       toggleFullscreen();
       return;
@@ -895,7 +906,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      openModal(settingsModal(closeModal, (s) => hud.setMuted(s.muted)));
+      openModal(settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true }));
       return;
     }
 
@@ -965,6 +976,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
 async function boot(): Promise<void> {
   applySettings(settings);
+  syncUnlocked(unlockedAchievements, getDesktop()?.steam);
   app.replaceChildren(
     h('div', { className: 'boot-screen' }, [
       h('h1', { text: 'Küresel Denge' }),

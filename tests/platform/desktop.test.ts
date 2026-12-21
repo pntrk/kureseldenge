@@ -64,4 +64,10 @@ describe('platform köprüsü', () => {
     expect(saveGame('slot-3', game(), [])).not.toBeNull();
     expect(localStorage.getItem('kuresel-denge:save:slot-3')).not.toBeNull();
   });
+
+  it('kayıt dosya adları Steam Bulut desenine uyar (docs/steam.md: kuresel-denge_save_*.json)', () => {
+    expect(fileNameForKey('kuresel-denge:save:slot-1')).toBe('kuresel-denge_save_slot-1.json');
+    expect(fileNameForKey('kuresel-denge:save:autosave')).toBe('kuresel-denge_save_autosave.json');
+    expect(fileNameForKey('kuresel-denge:settings')).toBe('kuresel-denge_settings.json');
+  });
 });

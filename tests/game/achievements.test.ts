@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACHIEVEMENTS, newAchievements } from '../../src/game/achievements';
+import { ACHIEVEMENTS, newAchievements, syncUnlocked } from '../../src/game/achievements';
 import { proposeTreaty } from '../../src/sim/diplomacy/treaties';
 import { adjustRelation } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
@@ -45,9 +45,15 @@ describe('başarımlar', () => {
     const g = world();
     expect(newAchievements(g, { ...g, day: 3649 }, none)).not.toContain('DECADE');
     expect(newAchievements(g, { ...g, day: 3650 }, none)).toContain('DECADE');
-    expect(newAchievements(g, g, none)).toContain('TOP_TEN_ECONOMY'); // 3 ülkeli dünyada 3.
+  });
+
+  it('ilk 10 ekonomi yalnızca dışarıdan girişte açılır; ilk 10 içinde başlayan hemen almaz', () => {
+    const g = world();
+    expect(newAchievements(g, { ...g, day: 1 }, none)).not.toContain('TOP_TEN_ECONOMY'); // 3 ülkeli dünyada baştan 3.
     const many = createGame(Array.from({ length: 12 }, (_, i) => makeCountry({ id: `C${i}`, gdp: (i + 1) * 1e12 })), 'C0');
-    expect(newAchievements(many, many, none)).not.toContain('TOP_TEN_ECONOMY');
+    expect(newAchievements(many, { ...many, day: 1 }, none)).not.toContain('TOP_TEN_ECONOMY');
+    const climbed: GameState = { ...many, countries: { ...many.countries, C0: { ...many.countries.C0, gdp: 3.5e12 } } };
+    expect(newAchievements(many, climbed, none)).toContain('TOP_TEN_ECONOMY');
   });
 
   it('barışçı: savaş iki taraf hayattayken biter; ilhakla biten sayılmaz', () => {
@@ -62,5 +68,27 @@ describe('başarımlar', () => {
     const g = world();
     const { TUR: _gone, ...rest } = g.countries;
     expect(newAchievements(g, { ...g, countries: rest, day: 4000 }, none)).toEqual([]);
+  });
+
+  it('elle bozulmuş kayıttaki eksik alanlar başarım denetimini düşürmez', () => {
+    const g = world();
+    const broken = { ...g, customModels: { x: { id: 'x', name: 'X' } } } as unknown as GameState;
+    expect(() => newAchievements(g, broken, none)).not.toThrow();
+    expect(newAchievements(g, broken, none)).not.toContain('DEFENSE_INDUSTRY');
+    const missing = { ...g, customModels: undefined } as unknown as GameState;
+    expect(() => newAchievements(g, missing, none)).not.toThrow();
+  });
+
+  it('kazanılmış başarımlar Steam açıkken yeniden bildirilir; Steam yoksa sessizce atlanır', () => {
+    const sent: string[] = [];
+    const steam = (available: boolean) => ({ available: () => available, unlock: (id: string) => void sent.push(id) });
+    syncUnlocked(new Set(['DECADE', 'FIRST_TREATY', 'bilinmeyen']), steam(true));
+    expect(sent).toEqual(['FIRST_TREATY', 'DECADE']);
+    sent.length = 0;
+    syncUnlocked(new Set(['DECADE']), steam(false));
+    expect(sent).toEqual([]);
+    expect(() => syncUnlocked(new Set(['DECADE']), null)).not.toThrow();
+    const broken = { available: (): boolean => { throw new Error('Steam'); }, unlock: () => {} };
+    expect(() => syncUnlocked(new Set(['DECADE']), broken)).not.toThrow();
   });
 });

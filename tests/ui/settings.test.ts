@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/game/settings';
-import { createSettingsModal } from '../../src/ui/settingsModal';
+import { createSettingsModal, syncSettingsDialog } from '../../src/ui/settingsModal';
 
 const open = (desktop: boolean) => {
-  const changes: Settings[] = [];
+  const changes: Partial<Settings>[] = [];
   const calls: string[] = [];
   const el = createSettingsModal(DEFAULT_SETTINGS, {
     desktop,
@@ -23,7 +23,7 @@ describe('ayarlar penceresi', () => {
     const volume = byName<HTMLInputElement>('volume');
     volume.value = '40';
     volume.dispatchEvent(new Event('input'));
-    expect(changes.at(-1)).toEqual({ ...DEFAULT_SETTINGS, volume: 0.4 });
+    expect(changes).toEqual([{ volume: 0.4 }]); // yalnızca değişen alan: açıkken F11 ile değişen tam ekran geri alınmaz
   });
 
   it('web sürümünde tam ekran ve ölçek kapalı, çıkış düğmesi yok', () => {
@@ -39,11 +39,11 @@ describe('ayarlar penceresi', () => {
     const scale = byName<HTMLSelectElement>('uiScale');
     scale.value = '1.25';
     scale.dispatchEvent(new Event('change'));
-    expect(changes.at(-1)?.uiScale).toBe(1.25);
+    expect(changes.at(-1)).toEqual({ uiScale: 1.25 });
     const fs = byName<HTMLInputElement>('fullscreen');
     fs.checked = true;
     fs.dispatchEvent(new Event('change'));
-    expect(changes.at(-1)).toMatchObject({ fullscreen: true, uiScale: 1.25 });
+    expect(changes.at(-1)).toEqual({ fullscreen: true });
     button('Kapat')!.click();
     button('Oyundan çık')!.click();
     expect(calls).toEqual(['close', 'quit']);
@@ -55,5 +55,27 @@ describe('ayarlar penceresi', () => {
     m.checked = true;
     m.dispatchEvent(new Event('change'));
     expect(changes.at(-1)?.muted).toBe(true);
+  });
+
+  it('oyun içinde çıkış iki adımlıdır ve kaydedilmemiş ilerleme uyarısı gösterir', () => {
+    const calls: string[] = [];
+    const el = createSettingsModal(DEFAULT_SETTINGS, { desktop: true, confirmQuit: true, onChange() {}, onClose() {}, onQuit: () => calls.push('quit') });
+    const button = (text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === text);
+    button('Oyundan çık')!.click();
+    expect(calls).toEqual([]);
+    expect(el.textContent).toContain('Kaydedilmemiş ilerleme kaybolabilir');
+    button('Vazgeç')!.click();
+    expect(el.textContent).not.toContain('Kaydedilmemiş ilerleme kaybolabilir');
+    button('Oyundan çık')!.click();
+    button('Oyundan çık')!.click();
+    expect(calls).toEqual(['quit']);
+  });
+
+  it('dışarıdan (F11) değişen tam ekran açık pencereye yansır', () => {
+    const { el, byName } = open(true);
+    document.body.append(el);
+    syncSettingsDialog(document, { ...DEFAULT_SETTINGS, fullscreen: true });
+    expect(byName<HTMLInputElement>('fullscreen').checked).toBe(true);
+    el.remove();
   });
 });

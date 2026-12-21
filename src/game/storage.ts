@@ -98,39 +98,72 @@ function migrateState(raw: GameState): GameState {
   return migrated;
 }
 
+const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const MAX_TIME = 8.64e15; // Date'in geçerli aralığı
+
+function isValidSummary(s: unknown): s is SaveSummary {
+  if (!s || typeof s !== 'object') return false;
+  const x = s as Record<string, unknown>;
+  return (
+    typeof x.playerId === 'string' &&
+    typeof x.playerName === 'string' &&
+    isFiniteNumber(x.day) &&
+    isFiniteNumber(x.gdp) &&
+    isFiniteNumber(x.stability) &&
+    isFiniteNumber(x.militaryStrength)
+  );
+}
+
+/** Kayıt listesinde gösterilen özet; oyuncu yoksa null. */
+function summarize(state: GameState): SaveSummary | null {
+  const player = state.playerId ? state.countries[state.playerId] : undefined;
+  if (!player) return null;
+  return {
+    playerId: player.id,
+    playerName: player.name,
+    day: state.day,
+    gdp: player.gdp,
+    stability: player.stability,
+    militaryStrength: strength(player, state.customModels),
+  };
+}
+
 function parseRecord(raw: unknown): SaveRecord | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<Omit<SaveRecord, 'version'>> & { version?: number };
   if (r.version !== 1 && r.version !== 2 && r.version !== 3 && r.version !== 4 && r.version !== 5) return null;
-  if (typeof r.savedAt !== 'number' || !r.summary || typeof r.summary.playerId !== 'string') return null;
   if (!r.state || typeof r.state !== 'object' || typeof r.state.day !== 'number' || !r.state.countries) return null;
   if (!Array.isArray(r.history)) return null;
+  const state = migrateState(r.state);
+  // Özet ve tarih yalnızca gösterim içindir: elle bozulmuşsa durumdan yeniden çıkarılır,
+  // çıkarılamıyorsa yuva boş sayılır (açılış ekranı bozuk bir dosya yüzünden çökmesin).
+  let summary: SaveSummary | null = isValidSummary(r.summary) ? r.summary : null;
+  if (!summary) {
+    try {
+      summary = summarize(state);
+    } catch {
+      summary = null;
+    }
+    if (!isValidSummary(summary)) return null;
+  }
   return {
     version: 5,
     slotId: (r.slotId ?? 'slot-1') as SaveSlotId,
-    savedAt: r.savedAt,
-    summary: r.summary,
-    state: migrateState(r.state),
+    savedAt: isFiniteNumber(r.savedAt) && Math.abs(r.savedAt) <= MAX_TIME ? r.savedAt : 0,
+    summary,
+    state,
     history: r.history,
   };
 }
 
 export function saveGame(slotId: SaveSlotId, state: GameState, history: HistorySample[]): SaveRecord | null {
-  if (!state.playerId) return null;
-  const player = state.countries[state.playerId];
-  if (!player) return null;
+  const summary = summarize(state);
+  if (!summary) return null;
   const record: SaveRecord = {
     version: 5,
     slotId,
     savedAt: Date.now(),
-    summary: {
-      playerId: player.id,
-      playerName: player.name,
-      day: state.day,
-      gdp: player.gdp,
-      stability: player.stability,
-      militaryStrength: strength(player, state.customModels),
-    },
+    summary,
     state,
     history,
   };

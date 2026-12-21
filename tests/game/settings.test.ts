@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { sound } from '../../src/game/audio';
-import { applySettings, DEFAULT_SETTINGS, loadSettings, saveSettings } from '../../src/game/settings';
+import { applySettings, DEFAULT_SETTINGS, isFullscreenKey, loadSettings, saveSettings } from '../../src/game/settings';
 import { createStore, type DesktopBridge, type KeyValueStore } from '../../src/platform/desktop';
 
 const memory = (): KeyValueStore & { data: Map<string, string> } => {
@@ -56,5 +56,14 @@ describe('ayarlar', () => {
     expect(sound.volume).toBe(0.3);
     expect(sound.isMuted).toBe(true);
     expect(() => applySettings(DEFAULT_SETTINGS, null)).not.toThrow();
+  });
+
+  it('F11 yalnızca masaüstünde oyuna ait; tarayıcıda tarayıcının tam ekranına dokunulmaz', () => {
+    const desktop = {} as DesktopBridge;
+    const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init);
+    expect(isFullscreenKey(key({ key: 'F11' }), null)).toBe(false);
+    expect(isFullscreenKey(key({ key: 'F11' }), desktop)).toBe(true);
+    expect(isFullscreenKey(key({ key: 'F11', repeat: true }), desktop)).toBe(false);
+    expect(isFullscreenKey(key({ key: 'Escape' }), desktop)).toBe(false);
   });
 });

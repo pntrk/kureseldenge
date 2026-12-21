@@ -3,18 +3,19 @@ import { h } from './dom';
 
 export interface SettingsModalOptions {
   desktop: boolean; // masaüstü sürümünde pencere ayarları ve çıkış etkin
-  onChange(next: Settings): void;
+  confirmQuit?: boolean; // oyun içinde: çıkış onay ister (kaydedilmemiş ilerleme uyarısı)
+  onChange(patch: Partial<Settings>): void; // yalnızca değişen alan
   onClose(): void;
   onQuit(): void;
 }
 
-/** Ayarlar penceresi: değişiklikler anında bildirilir (kaydetme ve uygulama çağıranın işidir). */
+/**
+ * Ayarlar penceresi: değişiklikler anında bildirilir (kaydetme ve uygulama çağıranın işidir).
+ * Yalnızca değişen alan bildirilir; pencere açıkken başka yoldan (F11) değişen ayar geri alınmaz.
+ */
 export function createSettingsModal(initial: Settings, opts: SettingsModalOptions): HTMLElement {
-  let current = { ...initial };
-  const emit = (patch: Partial<Settings>) => {
-    current = { ...current, ...patch };
-    opts.onChange(current);
-  };
+  const current = initial;
+  const emit = (patch: Partial<Settings>) => opts.onChange(patch);
 
   const fullscreen = h('input', { type: 'checkbox', name: 'fullscreen' });
   fullscreen.checked = current.fullscreen;
@@ -48,12 +49,29 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', () => opts.onClose());
 
-  const footer: HTMLElement[] = [];
-  if (opts.desktop) {
+  const footer = h('div', { className: 'settings-footer' });
+  let confirming = false;
+  const renderFooter = () => {
+    if (confirming) {
+      const cancel = h('button', { className: 'btn-subtle', text: 'Vazgeç' });
+      cancel.addEventListener('click', () => {
+        confirming = false;
+        renderFooter();
+      });
+      const go = h('button', { className: 'btn-danger', text: 'Oyundan çık' });
+      go.addEventListener('click', () => opts.onQuit());
+      footer.replaceChildren(h('span', { className: 'hint', text: 'Kaydedilmemiş ilerleme kaybolabilir: ' }), cancel, go);
+      return;
+    }
     const quit = h('button', { className: 'btn-danger', text: 'Oyundan çık' });
-    quit.addEventListener('click', () => opts.onQuit());
-    footer.push(quit);
-  }
+    quit.addEventListener('click', () => {
+      if (!opts.confirmQuit) return opts.onQuit();
+      confirming = true;
+      renderFooter();
+    });
+    footer.replaceChildren(quit);
+  };
+  if (opts.desktop) renderFooter();
 
   const overlay = h('div', { className: 'overlay settings-overlay' }, [
     h('div', { className: 'dialog settings-dialog', role: 'dialog', 'aria-label': 'Ayarlar' }, [
@@ -65,11 +83,17 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       h('h3', { text: 'Ses' }),
       row('Ses seviyesi', volume, volumeValue),
       row('Sessiz', muted),
-      ...(footer.length > 0 ? [h('div', { className: 'settings-footer' }, footer)] : []),
+      ...(opts.desktop ? [footer] : []),
     ]),
   ]);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) opts.onClose();
   });
   return overlay;
+}
+
+/** Pencere açıkken başka yoldan (F11) değişen tam ekranı açık ayarlar penceresine yansıtır. */
+export function syncSettingsDialog(root: ParentNode, settings: Settings): void {
+  const box = root.querySelector<HTMLInputElement>('.settings-dialog input[name="fullscreen"]');
+  if (box) box.checked = settings.fullscreen;
 }

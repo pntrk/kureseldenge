@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createFileStore } = require('./files.cjs');
 const { mimeType, resolveAppPath } = require('./protocol.cjs');
+const { fitBounds } = require('./windowBounds.cjs');
 const { runSmokeChecks } = require('./smoke.cjs');
 const { createSteam, resolveAppId } = require('./steam.cjs');
 
@@ -46,8 +47,8 @@ function loadWindowState(file) {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     const ok = (n, min) => Number.isFinite(n) && n >= min;
     return {
-      width: ok(s.width, 1280) ? Math.round(s.width) : 1440,
-      height: ok(s.height, 720) ? Math.round(s.height) : 900,
+      width: ok(s.width, 400) ? Math.round(s.width) : 1440,
+      height: ok(s.height, 300) ? Math.round(s.height) : 900,
       x: Number.isFinite(s.x) ? Math.round(s.x) : undefined,
       y: Number.isFinite(s.y) ? Math.round(s.y) : undefined,
       maximized: s.maximized === true,
@@ -95,13 +96,14 @@ function registerIpc() {
 function createWindow() {
   const stateFile = path.join(app.getPath('userData'), 'window-state.json');
   windowState = loadWindowState(stateFile);
+  // Kayıtlı konum bağlı bir ekrana sığdırılır (screen modülü yalnızca hazır olduktan sonra kullanılır).
+  const { screen } = require('electron');
+  const hasPosition = windowState.x !== undefined && windowState.y !== undefined;
+  const display = hasPosition
+    ? screen.getDisplayMatching({ x: windowState.x, y: windowState.y, width: windowState.width, height: windowState.height })
+    : screen.getPrimaryDisplay();
   win = new BrowserWindow({
-    width: windowState.width,
-    height: windowState.height,
-    x: windowState.x,
-    y: windowState.y,
-    minWidth: 1280,
-    minHeight: 720,
+    ...fitBounds(windowState, display.workArea),
     show: !SMOKE,
     backgroundColor: '#0b1622',
     title: 'Küresel Denge',

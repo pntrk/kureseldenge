@@ -5,10 +5,10 @@ Bu belge, Küresel Denge'yi Steamworks'e bağlamak için sitede yapılması gere
 ## 1. Uygulama kimliği
 
 - Steamworks ortak hesabında uygulamayı oluştur (uygulama başına kayıt ücreti). Sana bir **App ID** verilir.
-- Geliştirmede `steam_appid.txt` dosyası Valve'ın test kimliğini (`480`, Spacewar) içerir.
-- Kendi App ID'ni aldığında `steam_appid.txt` içeriğini onunla değiştir.
-- Oyun Steam üzerinden başlatıldığında Steam `SteamAppId` ortam değişkenini verir; kod önce onu, sonra dosyayı, en son 480'i kullanır (`electron/steam.cjs` → `resolveAppId`).
-- **Yayın deposuna `steam_appid.txt` koyma** (Steam'in kendi başlatma akışı kimliği sağlar).
+- Kod kimliği şu sırayla seçer (`electron/steam.cjs` → `resolveAppId`): Steam'in verdiği `SteamAppId` ortam değişkeni → `steam_appid.txt` → `DEFAULT_APP_ID` (şimdilik `480`, Valve'ın test uygulaması Spacewar).
+- Oyun Steam üzerinden başlatıldığında kimliği Steam verir; yayında başka bir şey gerekmez.
+- `steam_appid.txt` yalnızca geliştirmede (`npm run desktop`) okunur ve pakete girmez. **Yayın deposuna da koyma.**
+- Kendi App ID'ni aldığında `electron/steam.cjs` içindeki `DEFAULT_APP_ID` değerini ve `steam_appid.txt` içeriğini onunla değiştir. Aksi halde Steam açıkken oyunu doğrudan exe'den başlatan birinin profilinde "Spacewar" görünür.
 
 ## 2. Başarımlar
 
@@ -30,11 +30,13 @@ Kaynak: `src/game/achievements.ts` (`ACHIEVEMENTS`). Yeni başarım eklenirse bu
 Kod tarafında ek bir şey gerekmez; kayıtlar diskte JSON dosyalarıdır. Steamworks → Steam Cloud bölümünde:
 
 - Bayt ve dosya kotası: örneğin 50 MB / 100 dosya.
-- **Auto-Cloud kök geçersiz kılması:** Windows için
+- **Auto-Cloud yapılandırması → Kök yolları (Root Paths)** bölümüne yeni bir yol ekle. "Kök geçersiz kılmaları" (Root Overrides) bölümünü kullanma; o yalnızca işletim sistemleri arası eşleme içindir.
   - Kök: `WinAppDataRoaming`
   - Alt klasör: `KureselDenge/saves`
-  - Desen: `*.json`
-- Kayıt klasörü kodda sabittir: `%APPDATA%\KureselDenge\saves` (`electron/main.cjs`).
+  - Desen: `kuresel-denge_save_*.json`
+  - İşletim sistemi: Windows
+- Desen yalnızca oyun kayıtlarını eşitler. Aynı klasördeki ayarlar (tam ekran, arayüz ölçeği gibi ekrana özgü değerler) ve başarım önbelleği her bilgisayarda yerel kalır. Başarımların kendisini Steam saklar; oyun açılışta yerelde kazanılmış olanları Steam'e yeniden bildirir.
+- Kayıt klasörü kodda sabittir: `%APPDATA%\KureselDenge\saves` (`electron/main.cjs`). Dosya adları `kuresel-denge_save_autosave.json`, `kuresel-denge_save_slot-1.json` … biçimindedir; `tests/platform/desktop.test.ts` bu adları sabitler.
 
 ## 4. Derleme ve depo
 
@@ -56,3 +58,4 @@ npm run desktop:dist
 - **Gerçek silah model adları:** ticari marka açısından bir hukukçuya danış.
 - **Kod imzalama:** Windows SmartScreen uyarısını azaltmak için bir kod imzalama sertifikası önerilir (Steam için zorunlu değil).
 - Steam'in arayüzü (overlay) yalnızca oyun Steam üzerinden başlatıldığında görünür.
+- Gerçek App ID ile bir başarımı Steam istemcisi açıkken bir kez dene (profilde açıldığını gör); test ortamında Steam olmadığı için bu adım otomatik doğrulanmadı.
