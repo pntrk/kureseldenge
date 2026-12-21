@@ -15,6 +15,8 @@ import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
 import { createEconomyPanel } from './ui/economyPanel';
 import { showGameOver } from './ui/gameOver';
+import { createDecisionDialog } from './ui/decisionDialog';
+import { resolveDecision } from './sim/events/engine';
 import { createHud } from './ui/hud';
 import { createLogPanel } from './ui/logPanel';
 import { createMilitaryPanel } from './ui/militaryPanel';
@@ -27,7 +29,9 @@ type GameData = Awaited<ReturnType<typeof loadGameData>>;
 const app = document.getElementById('app')!;
 
 function startGame(data: GameData, playerId: string): void {
-  let state = createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies);
+  // Her oyun farklı olaylarla başlasın: tohum saatten (aynı tohum aynı olayları verir).
+  const seed = Date.now() % 2147483647 || 1;
+  let state = createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed);
   let mapMode: MapMode = 'political';
   let selectedId: string | null = playerId;
   let resumeSpeed: Speed = 1;
@@ -115,6 +119,7 @@ function startGame(data: GameData, playerId: string): void {
   });
 
   let gameOver = false;
+  let dialog: HTMLElement | null = null;
   function render(): void {
     if (selectedId && !state.countries[selectedId]) selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
     hud.update(state, loop.speed);
@@ -125,6 +130,18 @@ function startGame(data: GameData, playerId: string): void {
     log.update(state.log);
     diplomacy.update(state, selectedId);
     military.update(state, selectedId);
+    if (state.pendingDecision && !dialog && me) {
+      // Karar bekleyen olay: oyun durur, pencere bir kez gösterilir.
+      loop.setSpeed(0);
+      hud.update(state, loop.speed);
+      dialog = createDecisionDialog(state, (option) => {
+        state = resolveDecision(state, option);
+        dialog?.remove();
+        dialog = null;
+        render();
+      });
+      app.append(dialog);
+    }
     if (!me && !gameOver) {
       gameOver = true;
       loop.setSpeed(0);
@@ -135,7 +152,7 @@ function startGame(data: GameData, playerId: string): void {
   }
 
   window.addEventListener('keydown', (event) => {
-    if (gameOver || event.code !== 'Space' || isTextEntry(event.target)) return;
+    if (gameOver || dialog || event.code !== 'Space' || isTextEntry(event.target)) return;
     event.preventDefault();
     // Odaktaki düğme/kaydırıcı boşluğu kendisi de işlemesin (ör. "2x" düğmesine yeniden basılması).
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

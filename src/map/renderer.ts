@@ -15,6 +15,7 @@ const COLORS = {
   border: '#0b1622',
   selected: '#f4f1ea',
   war: '#e05a4a',
+  event: '#e3c33b',
 };
 
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
@@ -106,6 +107,15 @@ export function createMapView(
       ctx.strokeStyle = COLORS.war;
       map.forEach((m, i) => {
         if (m.countryId !== null && isAtWar(state, player, ownerOf(state, m.countryId))) ctx.stroke(paths[i]);
+      });
+    }
+
+    const recent = new Set(state.activeEvents.filter((e) => state.day - e.start < 30).map((e) => e.countryId));
+    if (recent.size > 0) {
+      ctx.lineWidth = 1.5 / transform.k;
+      ctx.strokeStyle = COLORS.event;
+      map.forEach((m, i) => {
+        if (m.countryId !== null && recent.has(ownerOf(state, m.countryId))) ctx.stroke(paths[i]);
       });
     }
 
