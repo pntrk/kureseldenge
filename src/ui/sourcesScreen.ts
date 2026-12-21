@@ -1,18 +1,24 @@
 import { h } from './dom';
 
 export function createSourcesScreen(onClose: () => void): HTMLElement {
-  const close = h('button', { text: 'Kapat' });
+  const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', onClose);
-  return h('div', { className: 'overlay' }, [
+  const overlay = h('div', { className: 'overlay' }, [
     h('div', { className: 'dialog' }, [
-      h('h2', { text: 'Kaynaklar' }),
-      h('ul', {}, [
+      h('div', { className: 'dialog-head' }, [
+        h('div', {}, [h('h2', { text: 'Veri Kaynakları' }), h('p', { className: 'hint', text: 'Küresel Denge açık veri altyapısı' })]),
+        close,
+      ]),
+      h('ul', { className: 'clean-list' }, [
         h('li', { text: 'Nüfus, GSYİH, işsizlik, askeri harcama, silahlı kuvvetler ve borç verileri: Dünya Bankası Açık Verisi (CC BY 4.0).' }),
         h('li', { text: 'Ülke sınırları: Natural Earth (kamu malı), world-atlas paketi aracılığıyla.' }),
         h('li', { text: 'Türkçe ülke adları: i18n-iso-countries (MIT).' }),
       ]),
       h('p', { className: 'hint', text: 'Başlangıç verileri en son yayımlanan yıllardandır; oyun içindeki değerler simülasyonla değişir. Haritadaki sınırlar siyasi bir görüş bildirmez.' }),
-      close,
     ]),
   ]);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) onClose();
+  });
+  return overlay;
 }

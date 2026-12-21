@@ -1,14 +1,33 @@
 import type { Topology } from 'topojson-specification';
-import world from 'world-atlas/countries-50m.json';
+import type { Country } from '../sim/types';
+import { COUNTRY_FILE } from './countries-data';
 import { historicalRelations } from './history';
 import { computeNeighbors, mergeDependencies } from './neighbors';
-import type { CountryFile } from './normalize';
+import { hydrateCountry } from './normalize';
 
-export async function loadGameData(): Promise<CountryFile & { topology: Topology; neighbors: Record<string, string[]>; history: Record<string, number> }> {
-  const res = await fetch(`${import.meta.env.BASE_URL}data/countries.json`);
-  if (!res.ok) throw new Error(`Ülke verisi yüklenemedi: HTTP ${res.status}`);
-  const file = (await res.json()) as CountryFile;
-  const topology = world as unknown as Topology;
+// Natural Earth 1:50m sınırları (kamu malı), world-atlas paketi üzerinden CDN'den.
+const WORLD_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json';
+
+export async function loadGameData(): Promise<{
+  countries: Country[];
+  numericToId: Record<string, string>;
+  dependencies: Record<string, string>;
+  topology: Topology;
+  neighbors: Record<string, string[]>;
+  history: Record<string, number>;
+}> {
+  const res = await fetch(WORLD_URL);
+  if (!res.ok) throw new Error(`Dünya haritası yüklenemedi: HTTP ${res.status}`);
+  const topology = (await res.json()) as Topology;
+  const file = COUNTRY_FILE;
   const neighbors = mergeDependencies(computeNeighbors(topology, file.numericToId), file.dependencies ?? {});
-  return { ...file, dependencies: file.dependencies ?? {}, topology, neighbors, history: historicalRelations(neighbors) };
+  const countries = file.countries.map((raw) => hydrateCountry(raw, (neighbors[raw.id] ?? []).length));
+  return {
+    countries,
+    numericToId: file.numericToId,
+    dependencies: file.dependencies ?? {},
+    topology,
+    neighbors,
+    history: historicalRelations(neighbors),
+  };
 }

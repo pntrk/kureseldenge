@@ -1,26 +1,33 @@
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { hasTreaty } from '../sim/diplomacy/relations';
-import { deployedTotal, frontKey, isNeighbor, quality, reserve, strength } from '../sim/military/forces';
-import { recruitableCount, recruitCost } from '../sim/military/recruit';
+import { deployedTotal, frontTargets, isNeighbor, quality, reserve, strength } from '../sim/military/forces';
+import { ARMY_ROLES, groupPower, groupsOf } from '../sim/military/groups';
+import { recruitableCount, recruitCost, unitBuildDays } from '../sim/military/recruit';
+import { DOCTRINES, STANCE_DEFS, UNITS } from '../sim/military/units';
+import { canDeclareWar, isAtWar, PLAYER_GRACE_DAYS, warKey, warKindBetween, warsOf } from '../sim/military/war';
+import { UNIT_TYPES, type FrontStance, type GameState, type UnitType, type War } from '../sim/types';
+import type { HqTab } from './armyHqModal';
 import { reasonItems } from './diplomacyPanel';
-import { isAtWar, PLAYER_GRACE_DAYS, warKey, warsOf } from '../sim/military/war';
-import type { GameState, War } from '../sim/types';
 import { h } from './dom';
 import { formatDate, formatDecimal, formatInt, formatMoney, formatScore } from './format';
+import { createUnitVisual, dominantUnitOfForces } from './unitVisuals';
 
 export interface MilitaryHandlers {
-  onRecruit(count: number): void;
-  onDeploy(target: string, delta: number): void;
+  onOrderUnits(unitType: UnitType, count: number): void;
+  onAssignGroup(groupId: string, targetId: string | null): void;
+  onOpenHq(tab?: HqTab): void;
+  onOpenWarRoom(enemyId: string): void;
   onDeclareWar(target: string): void;
   onPeace(target: string): ProposalResult;
+  onSetStance(enemy: string, stance: FrontStance): void;
+  onJumpCountry?(id: string): void;
 }
 
-const RECRUIT_OPTIONS = [10_000, 50_000, 100_000];
-const DEPLOY_STEP = 0.1;
+const STANCES: readonly FrontStance[] = ['assault', 'balanced', 'defense'];
 
 function frontText(war: War, me: string): string {
   const advantage = war.attacker === me ? war.control : -war.control;
-  if (Math.abs(advantage) < 0.5) return 'dengede';
+  if (Math.abs(advantage) < 0.5) return 'Dengede';
   return `%${Math.round(Math.abs(advantage))} ${advantage > 0 ? 'lehine' : 'aleyhine'}`;
 }
 
@@ -32,17 +39,18 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   let last: { state: GameState; selectedId: string | null } | null = null;
   let structure = '';
   let confirming = false;
+  let selectedUnit: UnitType = 'infantry';
   let result: { target: string; value: ProposalResult } | null = null;
   let resultVersion = 0;
   let refreshers: ((state: GameState) => void)[] = [];
 
-  const live = (make: (state: GameState) => string, tag: 'p' | 'span' = 'span'): HTMLElement => {
-    const node = h(tag);
+  const live = (make: (state: GameState) => string, tag: 'p' | 'span' = 'span', cls = ''): HTMLElement => {
+    const node = h(tag, { className: cls });
     refreshers.push((state) => (node.textContent = make(state)));
     return node;
   };
-  const button = (text: string, onClick: () => void) => {
-    const b = h('button', { text });
+  const button = (text: string, onClick: () => void, cls = '') => {
+    const b = h('button', { text, className: cls });
     b.addEventListener('click', onClick);
     return b;
   };
@@ -53,138 +61,369 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     }
   };
 
+  function jumpButton(label: string, id: string): HTMLElement {
+    if (!handlers.onJumpCountry) return h('span', { text: label });
+    const b = h('button', { className: 'link-inline', text: label });
+    b.addEventListener('click', () => handlers.onJumpCountry?.(id));
+    return b;
+  }
+
   function resultBox(target: string): HTMLElement | null {
     if (result?.target !== target) return null;
     const r = result.value;
     return h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
-      h('strong', { text: `Barış: ${r.accepted ? 'Kabul edildi' : `Reddedildi (puan ${formatScore(r.score)} / gereken ${r.threshold})`}` }),
-      h('ul', {}, reasonItems(r.reasons)),
+      h('strong', { text: `Barış: ${r.accepted ? 'Kabul edildi' : `Reddedildi (${formatScore(r.score)} / ${r.threshold})`}` }),
+      h('ul', { className: 'clean-list' }, reasonItems(r.reasons)),
     ]);
   }
 
   function peaceBlock(target: string): HTMLElement[] {
     const box = resultBox(target);
-    const propose = button('Barış öner', () => {
-      result = { target, value: handlers.onPeace(target) };
-      resultVersion++;
-      rerender();
-    });
+    const propose = button(
+      'Barış öner',
+      () => {
+        result = { target, value: handlers.onPeace(target) };
+        resultVersion++;
+        rerender();
+      },
+      'btn-xs',
+    );
     return box ? [propose, box] : [propose];
   }
 
+  function warBlock(me: string, enemy: string): HTMLElement {
+    const label = h('span', { className: 'mono' });
+    const fill = h('div', { className: 'war-bar-fill' });
+    const stanceBtns = STANCES.map((st) => {
+      const b = button(STANCE_DEFS[st].label, () => handlers.onSetStance(enemy, st), 'seg-btn');
+      return { st, b };
+    });
+
+    const roomBtn = button('Harekât Odasını Aç', () => handlers.onOpenWarRoom(enemy), 'btn-xs btn-primary');
+
+    refreshers.push((s) => {
+      const w = s.wars[warKey(me, enemy)];
+      if (!w) return;
+      const isAtt = w.attacker === me;
+      const adv = isAtt ? w.control : -w.control;
+      label.textContent = `${w.kind === 'naval' ? 'Denizaşırı · ' : ''}${frontText(w, me)}`;
+      label.className = `mono ${adv > 0.5 ? 'pos' : adv < -0.5 ? 'neg' : ''}`;
+      const pct = ((adv + 100) / 200) * 100;
+      const start = Math.min(50, pct);
+      fill.style.left = `${start}%`;
+      fill.style.width = `${Math.abs(pct - 50)}%`;
+      fill.className = `war-bar-fill ${adv >= 0 ? 'pos' : 'neg'}`;
+
+      const myStance = isAtt ? w.attackerStance : w.defenderStance;
+      for (const { st, b } of stanceBtns) b.classList.toggle('active', st === myStance);
+    });
+
+    return h('div', { className: 'war-meter' }, [
+      h('div', { className: 'war-meter-head' }, [h('span', { text: 'Cephe durumu' }), label]),
+      h('div', { className: 'war-track' }, [h('div', { className: 'war-zero' }), fill]),
+      h('div', { className: 'stance-row' }, [
+        h('span', { className: 'hint', text: 'Duruş:' }),
+        h('div', { className: 'seg-group' }, stanceBtns.map((x) => x.b)),
+      ]),
+      h('div', { className: 'war-card-actions' }, [roomBtn]),
+    ]);
+  }
+
   function renderPlayer(state: GameState, me: string): void {
+    const c = state.countries[me];
     const name = (id: string) => state.countries[id]?.name ?? id;
-    const neighbors = (state.neighbors[me] ?? []).filter((n) => state.countries[n]);
+    const targets = frontTargets(state, me);
     const orders = state.recruitment.filter((r) => r.countryId === me);
     const wars = warsOf(state, me);
-    el.replaceChildren(
-      h('h2', { text: 'Ordu' }),
-      live((s) => (s.day < PLAYER_GRACE_DAYS ? `Barış koruması: yapay zekâ ülkeler sana ${formatDate(PLAYER_GRACE_DAYS)} tarihine kadar savaş ilan edemez.` : ''), 'p'),
-      live((s) => {
-        const c = s.countries[me];
-        return c ? `Asker: ${formatInt(c.troops)} · Kalite: ${formatDecimal(quality(c))} · Güç: ${formatInt(strength(c))}` : '';
-      }, 'p'),
-      live((s) => `Yedek: ${formatInt(reserve(s, me))} · Cephelerde: ${formatInt(deployedTotal(s, me))}`, 'p'),
-      h('h3', { text: 'Asker topla (90 günde gelir)' }),
-      h(
-        'div',
-        { className: 'recruit' },
-        RECRUIT_OPTIONS.map((n) =>
-          h('div', {}, [button(`+${formatInt(n)}`, () => handlers.onRecruit(n)), live((s) => {
-            const c = s.countries[me];
-            if (!c) return '';
-            const count = recruitableCount(s, me, n);
-            if (count === 0) return ' Şu an toplanamaz (nüfus sınırı ya da hazine)';
-            const cost = ` Maliyet: ${formatMoney(recruitCost(c, count))}`;
-            return count < n ? `${cost} (en fazla ${formatInt(count)} asker)` : cost;
-          })]),
-        ),
-      ),
-      orders.length > 0 ? h('ul', {}, orders.map((o) => h('li', { text: `${formatInt(o.count)} asker — varış: ${formatDate(o.arrives)}` }))) : h('p', { className: 'hint', text: 'Bekleyen sipariş yok' }),
-      h('h3', { text: 'Cepheler' }),
-      neighbors.length > 0
+    const myGroups = groupsOf(state, me);
+
+    const graceEl = live(
+      (s) => (s.day < PLAYER_GRACE_DAYS ? `İlk yıl barış koruması: ${formatDate(PLAYER_GRACE_DAYS)} tarihine kadar yapay zekâ savaş ilan edemez.` : ''),
+      'p',
+      'hint',
+    );
+    refreshers.push((s) => {
+      graceEl.hidden = s.day >= PLAYER_GRACE_DAYS;
+    });
+
+    const hqBtn = button('Ordu Karargâhını Aç (O)', () => handlers.onOpenHq('groups'), 'btn-primary tech-open-btn');
+
+    // 5 birlik kolu envanteri (görsel kartlı)
+    const inventoryGrid = h(
+      'div',
+      { className: 'branch-grid' },
+      UNIT_TYPES.map((u) => {
+        const spec = UNITS[u];
+        const disabledNavy = u === 'navy' && !c.coastal;
+        const valEl = live(
+          (s) => {
+            const cur = s.countries[me];
+            if (!cur) return '—';
+            if (u === 'navy' && !cur.coastal) return 'Kıyı yok';
+            return formatInt(Math.floor(cur.forces[u] ?? 0));
+          },
+          'span',
+          'branch-val mono',
+        );
+        return h('div', { className: `branch-cell branch-cell-visual ${disabledNavy ? 'is-muted' : ''}` }, [
+          createUnitVisual(u, { variant: 'thumb', muted: disabledNavy }),
+          h('div', { className: 'branch-cell-overlay' }, [
+            h('span', { className: 'branch-name', text: spec.short }),
+            valEl,
+          ]),
+        ]);
+      }),
+    );
+
+    // Ordu ve Filo Grupları hızlı atama listesi
+    const newGrpBtn = button('+ Yeni Grup', () => handlers.onOpenHq('groups'), 'btn-xs btn-subtle');
+    const groupRows =
+      myGroups.length > 0
         ? h(
             'ul',
-            {},
-            neighbors.map((n) => {
-              const step = () => Math.round((last?.state.countries[me]?.troops ?? 0) * DEPLOY_STEP);
-              return h('li', { className: 'front' }, [
-                h('span', { text: `${name(n)}: ` }),
-                live((s) => `${formatInt(s.deployments[frontKey(me, n)] ?? 0)} asker`),
-                button('+', () => handlers.onDeploy(n, step())),
-                button('−', () => handlers.onDeploy(n, -step())),
+            { className: 'clean-list quick-group-list' },
+            myGroups.map((g) => {
+              const selectEl = h('select', { className: 'quick-select', 'aria-label': `${g.name} cephesi` }, [
+                h('option', { value: '', text: 'Merkez Yedek' }),
+                ...targets.map((tid) => {
+                  const sea = !isNeighbor(state, me, tid) ? ' (Deniz)' : '';
+                  return h('option', { value: tid, text: `${name(tid)}${sea}` });
+                }),
+              ]);
+              selectEl.value = g.assignedTo ?? '';
+              selectEl.addEventListener('change', () => handlers.onAssignGroup(g.id, selectEl.value || null));
+              const leadUnit = dominantUnitOfForces(g.forces, g.role);
+
+              return h('li', { className: 'quick-group-row' }, [
+                h('div', { className: 'quick-group-top' }, [
+                  h('span', { className: 'unit-inline-label' }, [
+                    createUnitVisual(leadUnit, { variant: 'mini' }),
+                    h('span', {}, [h('strong', { text: g.name }), h('span', { className: 'hint', text: ` · ${ARMY_ROLES[g.role].short}` })]),
+                  ]),
+                  h('span', { className: 'mono hint', text: formatInt(groupPower(c, g)) }),
+                ]),
+                selectEl,
               ]);
             }),
           )
-        : h('p', { className: 'hint', text: 'Kara komşun yok.' }),
-      h('h3', { text: 'Savaşlar' }),
-      // Savaşı bitiren (kabul edilen) barışın sonucu, savaş listeden çıktıktan sonra da gösterilir.
+        : h('p', { className: 'hint', text: 'Kurulu ordu grubu yok. Karargâhtan yeni birlik oluştur.' });
+
+    // Hızlı birlik üretimi
+    const unitTabs = UNIT_TYPES.map((u) => {
+      const b = button(
+        UNITS[u].short,
+        () => {
+          selectedUnit = u;
+          rerender();
+        },
+        `seg-btn ${selectedUnit === u ? 'active' : ''}`,
+      );
+      if (u === 'navy' && !c.coastal) {
+        b.disabled = true;
+        b.title = 'Denize kıyısı olmayan ülkeler donanma kuramaz.';
+      }
+      return b;
+    });
+
+    const spec = UNITS[selectedUnit];
+    const buildDays = unitBuildDays(c, selectedUnit);
+    const recruitRows = spec.orderSizes.map((n) =>
+      h('div', { className: 'recruit-row' }, [
+        button(`+${formatInt(n)} ${spec.unitLabel}`, () => handlers.onOrderUnits(selectedUnit, n), 'btn-xs'),
+        live(
+          (s) => {
+            const cur = s.countries[me];
+            if (!cur) return '';
+            const count = recruitableCount(s, me, n, selectedUnit);
+            if (count === 0) return spec.coastalOnly && !cur.coastal ? 'Kıyı gerekli' : 'Yetersiz hazine/nüfus';
+            const cost = formatMoney(recruitCost(cur, count, selectedUnit));
+            return count < n ? `${cost} (maks ${formatInt(count)})` : cost;
+          },
+          'span',
+          'hint mono',
+        ),
+      ]),
+    );
+
+    el.replaceChildren(
+      graceEl,
+      h('div', { className: 'mil-summary' }, [
+        h('div', {}, [
+          h('span', { className: 'hint', text: 'Toplam Güç / Doktrin' }),
+          live(
+            (s) =>
+              s.countries[me]
+                ? `${formatInt(strength(s.countries[me]))} (×${formatDecimal(quality(s.countries[me]))}) · ${DOCTRINES[s.countries[me].doctrine].short}`
+                : '',
+            'span',
+            'mono',
+          ),
+        ]),
+        h('div', {}, [
+          h('span', { className: 'hint', text: 'Yedek / Cephede' }),
+          live((s) => `${formatInt(reserve(s, me))} / ${formatInt(deployedTotal(s, me))}`, 'span', 'mono'),
+        ]),
+      ]),
+      hqBtn,
+      h('h3', { text: 'Kuvvet Envanteri (5 Kol)' }),
+      inventoryGrid,
+      h('div', { className: 'panel-subhead' }, [h('h3', { text: `Ordu ve Filo Grupları (${myGroups.length})` }), newGrpBtn]),
+      groupRows,
+      h('div', { className: 'panel-subhead' }, [
+        h('h3', { text: `Hızlı Üretim (${buildDays} gün)` }),
+        button('Detaylı Üretim', () => handlers.onOpenHq('production'), 'btn-xs btn-subtle'),
+      ]),
+      h('div', { className: 'seg-group unit-seg' }, unitTabs),
+      createUnitVisual(selectedUnit, {
+        variant: 'preview',
+        title: spec.label,
+        subtitle: `${buildDays} gün · ${spec.role}`,
+      }),
+      h('div', { className: 'recruit-list' }, recruitRows),
+      ...(orders.length > 0
+        ? [
+            h(
+              'ul',
+              { className: 'clean-list' },
+              orders.slice(0, 4).map((o) =>
+                h('li', { className: 'list-row' }, [
+                  h('span', {
+                    className: 'mono',
+                    text: `+${formatInt(o.count)} ${UNITS[o.unitType].short}${o.source === 'import' ? ' (İthalat)' : ''}`,
+                  }),
+                  h('span', { className: 'hint mono', text: formatDate(o.arrives) }),
+                ]),
+              ),
+            ),
+          ]
+        : []),
+      h('h3', { text: `Aktif Savaşlar (${wars.length})` }),
       ...(result && !isAtWar(state, me, result.target) ? [h('p', { text: `${name(result.target)} ile:` }), resultBox(result.target)!] : []),
       wars.length > 0
         ? h(
             'ul',
-            {},
+            { className: 'clean-list war-list' },
             wars.map((w) => {
               const enemy = w.attacker === me ? w.defender : w.attacker;
-              return h('li', {}, [live((s) => `${name(enemy)} — cephe: ${s.wars[warKey(me, enemy)] ? frontText(s.wars[warKey(me, enemy)], me) : '—'} `), ...peaceBlock(enemy)]);
+              return h('li', { className: 'war-card' }, [
+                h('div', { className: 'war-card-head' }, [jumpButton(name(enemy), enemy), ...peaceBlock(enemy)]),
+                warBlock(me, enemy),
+              ]);
             }),
           )
-        : h('p', { className: 'hint', text: 'Yok' }),
+        : h('p', { className: 'hint', text: 'Aktif savaş yok.' }),
     );
   }
 
   function renderOther(state: GameState, me: string, target: string): void {
-    const country = state.countries[target];
+    const compareFill = h('div', { className: 'compare-bar-me' });
+    const compareText = h('span', { className: 'mono' });
+    refreshers.push((s) => {
+      const them = s.countries[target];
+      const mine = s.countries[me];
+      if (!them || !mine) return;
+      const myStr = strength(mine);
+      const theirStr = strength(them);
+      const ratio = myStr / Math.max(myStr + theirStr, 1);
+      compareFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+      compareText.textContent = `${formatInt(myStr)} vs ${formatInt(theirStr)}`;
+    });
+
+    const compareTable = h(
+      'ul',
+      { className: 'clean-list' },
+      UNIT_TYPES.map((u) =>
+        h('li', { className: 'reason-row unit-compare-row' }, [
+          h('span', { className: 'unit-inline-label' }, [
+            createUnitVisual(u, { variant: 'mini' }),
+            h('span', { text: UNITS[u].short }),
+          ]),
+          live(
+            (s) => {
+              const mine = s.countries[me];
+              const them = s.countries[target];
+              if (!mine || !them) return '';
+              return `${formatInt(Math.floor(mine.forces[u]))} vs ${formatInt(Math.floor(them.forces[u]))}`;
+            },
+            'span',
+            'mono',
+          ),
+        ]),
+      ),
+    );
+
     const parts: HTMLElement[] = [
-      h('h2', { text: country.name }),
-      live((s) => {
-        const them = s.countries[target];
-        const mine = s.countries[me];
-        return them && mine ? `Tahmini güç: ${formatInt(strength(them))} (senin: ${formatInt(strength(mine))})` : '';
-      }, 'p'),
+      h('div', { className: 'compare-box' }, [
+        h('div', { className: 'compare-head' }, [h('span', { text: 'Güç Dengesi (Sen vs Hedef)' }), compareText]),
+        h('div', { className: 'compare-track' }, [compareFill]),
+      ]),
+      h('h3', { text: 'Birlik Karşılaştırması (Sen vs Hedef)' }),
+      compareTable,
     ];
+
     const settled = !isAtWar(state, me, target) ? resultBox(target) : null;
     if (settled) parts.push(settled);
+
     if (isAtWar(state, me, target)) {
-      parts.push(live((s) => (s.wars[warKey(me, target)] ? `Cephe: ${frontText(s.wars[warKey(me, target)], me)}` : ''), 'p'), ...peaceBlock(target));
-    } else if (isNeighbor(state, me, target)) {
-      if (hasTreaty(state, me, target, 'nonAggression')) {
-        parts.push(h('p', { className: 'hint', text: 'Saldırmazlık paktınız var: bozarsan istikrar −10, herkesle ilişki −10.' }));
-      }
-      if (confirming) {
-        parts.push(
-          // "Vazgeç" ilk sırada: savaş düğmesinin yerine gelir, çift tıklama yanlışlıkla savaş ilan ettirmez.
-          h('div', { className: 'actions' }, [
-            button('Vazgeç', () => {
-              confirming = false;
-              rerender();
-            }),
-            button('Emin misin? Evet, savaş ilan et', () => {
-              confirming = false;
-              handlers.onDeclareWar(target);
-              rerender();
-            }),
-          ]),
-        );
-      } else {
-        parts.push(
-          button('Savaş ilan et', () => {
-            confirming = true;
-            rerender();
-          }),
-        );
-      }
+      parts.push(warBlock(me, target), h('div', { className: 'actions' }, peaceBlock(target)));
     } else {
-      parts.push(h('p', { className: 'hint', text: 'Ortak sınırınız yok; savaş ilan edilemez.' }));
+      const blockReason = canDeclareWar(state, me, target);
+      if (!blockReason) {
+        const kind = warKindBetween(state, me, target);
+        if (kind === 'naval') {
+          parts.push(h('p', { className: 'hint', text: 'Denizaşırı çıkarma harekâtı: deniz üstünlüğü cephe ikmalini belirler.' }));
+        }
+        if (hasTreaty(state, me, target, 'nonAggression')) {
+          parts.push(h('p', { className: 'status-note neg', text: 'Saldırmazlık paktınız var: bozarsan istikrar −10, tüm ilişkiler −10.' }));
+        }
+        const label = kind === 'naval' ? 'Denizaşırı savaş ilan et' : 'Savaş ilan et';
+        if (confirming) {
+          parts.push(
+            h('div', { className: 'actions' }, [
+              button('Vazgeç', () => {
+                confirming = false;
+                rerender();
+              }),
+              button(
+                `Evet, ${label.toLocaleLowerCase('tr')}`,
+                () => {
+                  confirming = false;
+                  handlers.onDeclareWar(target);
+                  rerender();
+                },
+                'btn-danger',
+              ),
+            ]),
+          );
+        } else {
+          parts.push(
+            h('div', { className: 'actions' }, [
+              button(
+                label,
+                () => {
+                  confirming = true;
+                  rerender();
+                },
+                'btn-danger-subtle',
+              ),
+            ]),
+          );
+        }
+      } else {
+        parts.push(h('p', { className: 'hint', text: blockReason }));
+      }
     }
     el.replaceChildren(...parts);
   }
 
   function signature(state: GameState, me: string, selectedId: string | null): string {
+    const c = state.countries[me];
     const wars = Object.keys(state.wars).filter((k) => k.split('|').includes(me)).sort();
-    const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.count}@${r.arrives}`);
+    const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.unitType}:${r.count}@${r.arrives}`);
+    const groups = groupsOf(state, me).map((g) => `${g.id}:${g.assignedTo ?? ''}:${Math.round(groupPower(c, g))}`);
     const pact = selectedId ? hasTreaty(state, me, selectedId, 'nonAggression') : false;
-    return [selectedId, me, confirming, resultVersion, pact, ...(state.neighbors[me] ?? []), ...wars, ...orders].join(';');
+    const canWar = selectedId ? (canDeclareWar(state, me, selectedId) ?? 'ok') : '';
+    return [selectedId, me, confirming, selectedUnit, resultVersion, pact, canWar, c?.doctrine, ...groups, ...wars, ...orders].join(';');
   }
 
   function update(state: GameState, selectedId: string | null): void {
@@ -200,6 +439,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       refreshers = [];
       return;
     }
+    if (selectedUnit === 'navy' && !state.countries[me].coastal) selectedUnit = 'infantry';
     const sig = signature(state, me, selectedId);
     if (sig !== structure) {
       structure = sig;

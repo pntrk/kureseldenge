@@ -1,8 +1,10 @@
 import type { Speed } from '../game/loop';
-import type { MapMode } from '../map/renderer';
-import type { GameState } from '../sim/types';
+import { strength } from '../sim/military/forces';
+import { warsOf } from '../sim/military/war';
+import { TECH_IDS, TECHS } from '../sim/tech/catalog';
+import type { GameState, StatKey } from '../sim/types';
 import { h } from './dom';
-import { formatDate, formatDecimal, formatMoney } from './format';
+import { formatDate, formatDecimal, formatInt, formatMoney, normalizeSearch } from './format';
 
 const SPEEDS: [Speed, string][] = [
   [0, '⏸'],
@@ -11,37 +13,231 @@ const SPEEDS: [Speed, string][] = [
   [4, '4x'],
 ];
 
-export function createHud(handlers: { onSpeed(s: Speed): void; onSources(): void; onMapMode(mode: MapMode): void }): {
+export interface HudHandlers {
+  onSpeed(s: Speed): void;
+  onFocusPlayer(): void;
+  onJumpCountry(id: string): void;
+  onOpenHq(): void;
+  onOpenTech(): void;
+  onRankings(): void;
+  onSaves(): void;
+  onToggleSound(): boolean;
+  onSources(): void;
+  initialMuted: boolean;
+}
+
+function deltaArrow(state: GameState, stat: StatKey): { text: string; cls: string } {
+  const ch = state.lastChanges.find((c) => c.stat === stat);
+  if (!ch) return { text: '', cls: '' };
+  const eps = stat === 'gdp' || stat === 'treasury' || stat === 'debt' ? 0.5 : 0.005;
+  if (Math.abs(ch.delta) < eps) return { text: '', cls: '' };
+  const up = ch.delta > 0;
+  const good = stat === 'debt' ? !up : up;
+  return { text: up ? '▲' : '▼', cls: good ? 'pos' : 'neg' };
+}
+
+export function createHud(handlers: HudHandlers): {
   el: HTMLElement;
   update(state: GameState, speed: Speed): void;
+  focusSearch(): void;
 } {
   const date = h('span', { className: 'hud-date' });
   const buttons = SPEEDS.map(([speed, label]) => {
-    const b = h('button', { text: label, title: speed === 0 ? 'Duraklat (Boşluk)' : `${label} hız` });
+    const b = h('button', { className: 'hud-speed-btn', text: label, title: speed === 0 ? 'Duraklat (Boşluk)' : `${label} hız` });
     b.addEventListener('click', () => handlers.onSpeed(speed));
     return { b, speed };
   });
-  const stats = h('span', { className: 'hud-stats' });
-  const sources = h('button', { text: 'Kaynaklar', className: 'hud-sources' });
-  sources.addEventListener('click', () => handlers.onSources());
-  let mode: MapMode = 'political';
-  const mapMode = h('button', { text: 'Harita: Siyasi', className: 'hud-map-mode' });
-  mapMode.addEventListener('click', () => {
-    mode = mode === 'political' ? 'relations' : 'political';
-    mapMode.textContent = mode === 'political' ? 'Harita: Siyasi' : 'Harita: İlişkiler';
-    handlers.onMapMode(mode);
+
+  const playerBtn = h('button', { className: 'hud-player-btn', title: 'Ülkene odaklan (Home)' });
+  playerBtn.addEventListener('click', () => handlers.onFocusPlayer());
+
+  const makeMetric = (label: string) => {
+    const val = h('span', { className: 'hud-metric-val' });
+    const dir = h('span', { className: 'hud-metric-dir' });
+    const wrap = h('div', { className: 'hud-metric' }, [
+      h('span', { className: 'hud-metric-label', text: label }),
+      h('span', { className: 'hud-metric-num' }, [val, dir]),
+    ]);
+    return { wrap, val, dir };
+  };
+
+  const mGdp = makeMetric('GSYİH');
+  const mTreasury = makeMetric('Hazine');
+  const mDebt = makeMetric('Borç');
+  const mStability = makeMetric('İstikrar');
+  const mPower = makeMetric('Güç');
+  const metrics = h('div', { className: 'hud-metrics' }, [playerBtn, mGdp.wrap, mTreasury.wrap, mDebt.wrap, mStability.wrap, mPower.wrap]);
+
+  // Oyun içi hızlı ülke arama
+  const searchInput = h('input', {
+    type: 'search',
+    className: 'hud-search-input',
+    placeholder: 'Ülke bul (/)',
+    'aria-label': 'Haritada ülke bul',
   });
-  const el = h('header', { className: 'hud' }, [date, h('span', { className: 'hud-speed' }, buttons.map((x) => x.b)), stats, mapMode, sources]);
+  const searchResults = h('ul', { className: 'hud-search-results' });
+  searchResults.hidden = true;
+  const searchBox = h('div', { className: 'hud-search' }, [searchInput, searchResults]);
+
+  let currentState: GameState | null = null;
+  let matches: { id: string; name: string; gdp: number }[] = [];
+
+  function closeSearch(): void {
+    searchResults.hidden = true;
+    searchInput.value = '';
+    matches = [];
+  }
+
+  function pickMatch(id: string): void {
+    closeSearch();
+    searchInput.blur();
+    handlers.onJumpCountry(id);
+  }
+
+  function updateSearchList(): void {
+    if (!currentState) return;
+    const q = normalizeSearch(searchInput.value.trim());
+    if (!q) {
+      searchResults.hidden = true;
+      matches = [];
+      return;
+    }
+    matches = Object.values(currentState.countries)
+      .filter((c) => normalizeSearch(c.name).includes(q))
+      .sort((a, b) => b.gdp - a.gdp)
+      .slice(0, 8)
+      .map((c) => ({ id: c.id, name: c.name, gdp: c.gdp }));
+    if (matches.length === 0) {
+      searchResults.replaceChildren(h('li', { className: 'hud-search-empty', text: 'Eşleşen ülke yok' }));
+    } else {
+      searchResults.replaceChildren(
+        ...matches.map((m) => {
+          const li = h('li', {}, [h('span', { text: m.name }), h('span', { className: 'hud-search-sub', text: formatMoney(m.gdp) })]);
+          li.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            pickMatch(m.id);
+          });
+          return li;
+        }),
+      );
+    }
+    searchResults.hidden = false;
+  }
+
+  searchInput.addEventListener('input', updateSearchList);
+  searchInput.addEventListener('focus', updateSearchList);
+  searchInput.addEventListener('blur', () => {
+    setTimeout(() => {
+      searchResults.hidden = true;
+    }, 120);
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && matches.length > 0) {
+      e.preventDefault();
+      pickMatch(matches[0].id);
+    } else if (e.key === 'Escape') {
+      closeSearch();
+      searchInput.blur();
+    }
+  });
+
+  const hqBtn = h('button', {
+    className: 'hud-action-btn hud-hq-btn',
+    text: 'Ordu',
+    title: 'Ordu Karargâhı ve birlik yönetimi (O)',
+  });
+  hqBtn.addEventListener('click', () => handlers.onOpenHq());
+
+  const techBtn = h('button', {
+    className: 'hud-action-btn hud-tech-btn mono',
+    text: 'Ar-Ge',
+    title: 'Teknoloji ve Ar-Ge ağacını aç (T)',
+  });
+  techBtn.addEventListener('click', () => handlers.onOpenTech());
+
+  const rankingsBtn = h('button', { className: 'hud-action-btn', text: 'Sıralama', title: 'Küresel güç sıralaması' });
+  rankingsBtn.addEventListener('click', () => handlers.onRankings());
+
+  const savesBtn = h('button', { className: 'hud-action-btn', text: 'Kayıt', title: 'Oyunu kaydet veya yükle' });
+  savesBtn.addEventListener('click', () => handlers.onSaves());
+
+  const soundBtn = h('button', {
+    className: 'hud-action-btn',
+    text: handlers.initialMuted ? 'Ses: Kapalı' : 'Ses: Açık',
+    title: 'Arayüz seslerini aç/kapat',
+  });
+  soundBtn.addEventListener('click', () => {
+    const muted = handlers.onToggleSound();
+    soundBtn.textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
+  });
+
+  const sourcesBtn = h('button', { className: 'hud-action-btn hud-sources-btn', text: 'Kaynaklar' });
+  sourcesBtn.addEventListener('click', () => handlers.onSources());
+
+  const leftZone = h('div', { className: 'hud-zone-left' }, [
+    date,
+    h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, buttons.map((x) => x.b)),
+  ]);
+  const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, sourcesBtn]);
+
+  const el = h('header', { className: 'hud' }, [leftZone, metrics, rightZone]);
+
+  function setDir(node: HTMLElement, arrow: { text: string; cls: string }): void {
+    node.textContent = arrow.text;
+    node.className = `hud-metric-dir ${arrow.cls}`;
+  }
 
   return {
     el,
+    focusSearch() {
+      searchInput.focus();
+      searchInput.select();
+    },
     update(state, speed) {
+      currentState = state;
       date.textContent = formatDate(state.day);
       for (const { b, speed: s } of buttons) b.classList.toggle('active', s === speed);
       const p = state.playerId ? state.countries[state.playerId] : undefined;
-      stats.textContent = p
-        ? `${p.name} · GSYİH ${formatMoney(p.gdp)} · Hazine ${formatMoney(p.treasury)} · İstikrar ${formatDecimal(p.stability)}`
-        : '';
+      if (!p) {
+        metrics.hidden = true;
+        return;
+      }
+      metrics.hidden = false;
+      playerBtn.textContent = p.name;
+      mGdp.val.textContent = formatMoney(p.gdp);
+      setDir(mGdp.dir, deltaArrow(state, 'gdp'));
+
+      mTreasury.val.textContent = formatMoney(p.treasury);
+      mTreasury.val.classList.toggle('neg', p.treasury <= 0);
+      setDir(mTreasury.dir, deltaArrow(state, 'treasury'));
+
+      mDebt.val.textContent = formatMoney(p.debt);
+      setDir(mDebt.dir, deltaArrow(state, 'debt'));
+
+      mStability.val.textContent = formatDecimal(p.stability);
+      mStability.val.classList.toggle('neg', p.stability < 35);
+      mStability.val.classList.toggle('pos', p.stability >= 70);
+      setDir(mStability.dir, deltaArrow(state, 'stability'));
+
+      mPower.val.textContent = formatInt(strength(p));
+
+      const activeWars = warsOf(state, p.id).length;
+      hqBtn.textContent = activeWars > 0 ? `Ordu (${activeWars} Savaş)` : 'Ordu';
+      hqBtn.classList.toggle('is-at-war', activeWars > 0);
+
+      const activeRes = p.research[0];
+      if (activeRes) {
+        const pct = Math.min(99, Math.round((activeRes.progress / Math.max(activeRes.cost, 1)) * 100));
+        const extra = p.research.length > 1 ? ` +${p.research.length - 1}` : '';
+        techBtn.textContent = `Ar-Ge: ${TECHS[activeRes.techId].short} %${pct}${extra}`;
+        techBtn.classList.remove('is-idle');
+      } else if (p.techs.length >= TECH_IDS.length) {
+        techBtn.textContent = `Ar-Ge: ${TECH_IDS.length}/${TECH_IDS.length}`;
+        techBtn.classList.remove('is-idle');
+      } else {
+        techBtn.textContent = 'Ar-Ge: Boşta';
+        techBtn.classList.add('is-idle');
+      }
     },
   };
 }

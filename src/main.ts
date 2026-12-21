@@ -1,88 +1,451 @@
-import './style.css';
 import { loadGameData } from './data/load';
+import { sound } from './game/audio';
+import { recordHistory, samplePlayer, type HistorySample } from './game/history';
 import { isTextEntry } from './game/keys';
 import { GameLoop, type Speed } from './game/loop';
-import { joinFeatures } from './map/geo';
-import { createMapView, ownerOf, type MapMode } from './map/renderer';
-import { frontKey, setDeployment } from './sim/military/forces';
-import { orderTroops } from './sim/military/recruit';
-import { declareWar, proposePeace } from './sim/military/war';
-import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from './sim/diplomacy/treaties';
+import { getLatestSave, saveGame, type SaveRecord } from './game/storage';
+import { joinFeatures, type MapCountry } from './map/geo';
+import { createMapView, MAP_MODES, ownerOf, type HoverInfo, type MapMode } from './map/renderer';
 import { setSpending, setTaxRate } from './sim/actions';
+import { buyArms, exportArms } from './sim/diplomacy/arms';
+import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from './sim/diplomacy/treaties';
+import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
+import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } from './sim/military/groups';
+import { orderUnits } from './sim/military/recruit';
+import { declareWar, proposePeace, setDoctrine, setWarStance, warsOf } from './sim/military/war';
+import { cancelResearch, startResearch } from './sim/tech/engine';
+import type { GameState } from './sim/types';
+import { createArmyHqModal, type HqTab } from './ui/armyHqModal';
 import { createCountryPanel } from './ui/countryPanel';
+import { createDecisionDialog } from './ui/decisionDialog';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
 import { createEconomyPanel } from './ui/economyPanel';
 import { showGameOver } from './ui/gameOver';
-import { createDecisionDialog } from './ui/decisionDialog';
-import { resolveDecision } from './sim/events/engine';
 import { createHud } from './ui/hud';
 import { createLogPanel } from './ui/logPanel';
+import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
+import { createRankingsModal } from './ui/rankingsModal';
+import { createSaveModal } from './ui/saveModal';
 import { createSourcesScreen } from './ui/sourcesScreen';
 import { createStartScreen } from './ui/startScreen';
 import { createTabs } from './ui/tabs';
+import { createTechModal } from './ui/techModal';
+import { createTechPanel } from './ui/techPanel';
+import { createWarBanner } from './ui/warBanner';
+import { createWarRoomModal } from './ui/warRoomModal';
+import { createWarStrip } from './ui/warStrip';
 
 type GameData = Awaited<ReturnType<typeof loadGameData>>;
 
+const AUTOSAVE_INTERVAL_DAYS = 30;
 const app = document.getElementById('app')!;
 
-function startGame(data: GameData, playerId: string): void {
-  // Her oyun farklı olaylarla başlasın: tohum saatten (aynı tohum aynı olayları verir).
+let activeCleanup: (() => void) | null = null;
+
+function teardownSession(): void {
+  if (activeCleanup) {
+    activeCleanup();
+    activeCleanup = null;
+  }
+}
+
+function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
+  teardownSession();
+  let activeModal: HTMLElement | null = null;
+  const closeModal = () => {
+    activeModal?.remove();
+    activeModal = null;
+  };
+
+  const openSaves = () => {
+    closeModal();
+    activeModal = createSaveModal({
+      canSave: false,
+      onLoad: (rec) => {
+        sound.select();
+        startGame(data, mapFeatures, rec.summary.playerId, rec);
+      },
+      onClose: closeModal,
+    });
+    app.append(activeModal);
+  };
+
+  const openSources = () => {
+    closeModal();
+    activeModal = createSourcesScreen(closeModal);
+    app.append(activeModal);
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && activeModal) {
+      e.preventDefault();
+      closeModal();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+  activeCleanup = () => {
+    closeModal();
+    window.removeEventListener('keydown', onKeyDown);
+  };
+
+  app.replaceChildren(
+    createStartScreen({
+      countries: data.countries,
+      neighbors: data.neighbors,
+      mapFeatures,
+      latestSave: getLatestSave(),
+      onStart: (id) => {
+        sound.select();
+        startGame(data, mapFeatures, id);
+      },
+      onResumeSave: (rec) => {
+        sound.select();
+        startGame(data, mapFeatures, rec.summary.playerId, rec);
+      },
+      onOpenSaves: openSaves,
+      onSources: openSources,
+    }),
+  );
+}
+
+function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, loaded?: SaveRecord): void {
+  teardownSession();
+
   const seed = Date.now() % 2147483647 || 1;
-  let state = createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed);
+  let state: GameState = loaded
+    ? loaded.state
+    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed);
+  let history: HistorySample[] = loaded ? loaded.history : [];
+  if (history.length === 0) {
+    const initial = samplePlayer(state);
+    if (initial) history = [initial];
+  }
+
   let mapMode: MapMode = 'political';
   let selectedId: string | null = playerId;
   let resumeSpeed: Speed = 1;
+  let lastAutoSaveDay = state.day;
+  let lastHover: HoverInfo | null = null;
+  let rafId = 0;
+  let disposed = false;
 
   const loop = new GameLoop({
     onDays: (days) => {
-      state = advanceDays(state, days); // karar çıkarsa o gün durur
+      state = advanceDays(state, days);
+      history = recordHistory(history, state);
+      if (state.day - lastAutoSaveDay >= AUTOSAVE_INTERVAL_DAYS && state.playerId && state.countries[state.playerId]) {
+        lastAutoSaveDay = state.day;
+        saveGame('autosave', state, history);
+      }
       render();
     },
   });
+
+  let fxEnabled = !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
   const setSpeed = (s: Speed) => {
     loop.setSpeed(s);
+    mapView.setSimRunning(s !== 0);
     render();
   };
 
-  const sources = createSourcesScreen(() => sources.remove());
-  const hud = createHud({
-    onSpeed: setSpeed,
-    onSources: () => app.append(sources),
-    onMapMode: (mode) => {
-      mapMode = mode;
-      render();
-    },
-  });
-  const act = (change: (s: typeof state) => typeof state) => {
+  let modal: HTMLElement | null = null;
+  let activeModalRefresh: (() => void) | null = null;
+  let activeModalCleanup: (() => void) | null = null;
+  const closeModal = () => {
+    activeModalCleanup?.();
+    activeModalCleanup = null;
+    modal?.remove();
+    modal = null;
+    activeModalRefresh = null;
+  };
+  const openModal = (el: HTMLElement, refresh?: () => void, cleanup?: () => void) => {
+    closeModal();
+    modal = el;
+    activeModalRefresh = refresh ?? null;
+    activeModalCleanup = cleanup ?? null;
+    app.append(modal);
+  };
+
+  const act = (change: (s: GameState) => GameState) => {
     state = change(state);
     render();
   };
+
+  const openTechTree = () => {
+    sound.click();
+    const ctrl = createTechModal(() => state, {
+      onStartResearch: (techId) => {
+        sound.select();
+        act((s) => startResearch(s, playerId, techId));
+      },
+      onCancelResearch: (techId) => {
+        sound.click();
+        act((s) => cancelResearch(s, playerId, techId));
+      },
+      onClose: closeModal,
+    });
+    openModal(ctrl.el, ctrl.refresh);
+  };
+
+  const openArmyHq = (initialTab: HqTab = 'groups') => {
+    sound.click();
+    const ctrl = createArmyHqModal(
+      () => state,
+      {
+        onOrderUnits: (unitType, count) => {
+          sound.click();
+          act((s) => orderUnits(s, playerId, unitType, count));
+        },
+        onCreateGroup: (opts) => {
+          sound.select();
+          act((s) => createArmyGroup(s, playerId, opts));
+        },
+        onUpdateGroup: (groupId, patch) => {
+          sound.select();
+          act((s) => updateArmyGroup(s, playerId, groupId, patch));
+        },
+        onAssignGroup: (groupId, targetId) => {
+          sound.click();
+          act((s) => assignArmyGroup(s, playerId, groupId, targetId));
+        },
+        onDissolveGroup: (groupId) => {
+          sound.click();
+          act((s) => dissolveArmyGroup(s, playerId, groupId));
+        },
+        onSetDoctrine: (doctrine) => {
+          sound.select();
+          act((s) => setDoctrine(s, playerId, doctrine));
+        },
+        onClose: closeModal,
+      },
+      initialTab,
+    );
+    openModal(ctrl.el, ctrl.refresh);
+  };
+
+  const openWarRoom = (enemyId: string) => {
+    sound.click();
+    if (state.playerId) mapView.focusFront(state.playerId, enemyId);
+    const ctrl = createWarRoomModal(() => state, enemyId, {
+      onSetStance: (target, stance) => {
+        sound.click();
+        act((s) => setWarStance(s, playerId, target, stance));
+      },
+      onAssignGroup: (groupId, targetId) => {
+        sound.select();
+        act((s) => assignArmyGroup(s, playerId, groupId, targetId));
+      },
+      onPeace: (target) => {
+        const { state: next, result } = proposePeace(state, playerId, target);
+        state = next;
+        if (result.accepted) sound.treaty();
+        else sound.click();
+        render();
+        return result;
+      },
+      onOpenHq: () => openArmyHq('groups'),
+      onFocusFront: (target) => {
+        if (state.playerId) mapView.focusFront(state.playerId, target);
+      },
+      onClose: closeModal,
+    });
+    openModal(ctrl.el, ctrl.refresh, ctrl.destroy);
+  };
+
+  const mapArea = h('main', { className: 'map-area' });
+  const canvas = h('canvas', { className: 'map' });
+
+  const mapView = createMapView(canvas, mapFeatures, {
+    onSelect: (id) => {
+      const owner = ownerOf(state, id);
+      if (!state.countries[owner]) return;
+      selectedId = owner;
+      sound.click();
+      render();
+    },
+    onHover: (info) => {
+      lastHover = info;
+      mapControls.updateTooltip(state, info, mapArea.clientWidth, mapArea.clientHeight);
+    },
+    onWarClick: (enemyId) => {
+      openWarRoom(enemyId);
+    },
+  });
+  mapView.setFxEnabled(fxEnabled);
+  mapView.setSimRunning(loop.speed !== 0);
+
+  const selectAndFocus = (id: string) => {
+    const owner = ownerOf(state, id);
+    if (!state.countries[owner]) return;
+    selectedId = owner;
+    sound.select();
+    mapView.focusCountry(owner);
+    render();
+  };
+
+  const setMapMode = (mode: MapMode) => {
+    if (mapMode === mode) return;
+    mapMode = mode;
+    mapControls.setMode(mode);
+    sound.click();
+    render();
+  };
+
+  const mapControls = createMapControls({
+    onMode: setMapMode,
+    onZoomIn: () => mapView.zoomBy(1.5),
+    onZoomOut: () => mapView.zoomBy(1 / 1.5),
+    onResetView: () => mapView.resetView(),
+    onFocusPlayer: () => {
+      if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
+    },
+    onToggleFx: () => {
+      fxEnabled = !fxEnabled;
+      mapView.setFxEnabled(fxEnabled);
+      sound.click();
+      return fxEnabled;
+    },
+    initialFxEnabled: fxEnabled,
+  });
+
+  const warStrip = createWarStrip({
+    onOpenWarRoom: openWarRoom,
+  });
+  const warBanner = createWarBanner();
+
+  mapArea.append(canvas, warStrip.el, warBanner.el, ...mapControls.elements);
+
+  const hud = createHud({
+    onSpeed: (s) => {
+      sound.click();
+      setSpeed(s);
+    },
+    onFocusPlayer: () => {
+      if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
+    },
+    onJumpCountry: selectAndFocus,
+    onOpenHq: () => openArmyHq('groups'),
+    onOpenTech: openTechTree,
+    onRankings: () => {
+      sound.click();
+      openModal(createRankingsModal(state, { onSelectCountry: selectAndFocus, onClose: closeModal }));
+    },
+    onSaves: () => {
+      sound.click();
+      openModal(
+        createSaveModal({
+          canSave: Boolean(state.playerId && state.countries[state.playerId]),
+          onSave: (slotId) => {
+            const rec = saveGame(slotId, state, history);
+            if (rec) sound.save();
+            return rec;
+          },
+          onLoad: (rec) => {
+            sound.select();
+            startGame(data, mapFeatures, rec.summary.playerId, rec);
+          },
+          onReturnToMenu: () => showStartScreen(data, mapFeatures),
+          onClose: closeModal,
+        }),
+      );
+    },
+    onToggleSound: () => sound.toggleMute(),
+    onSources: () => openModal(createSourcesScreen(closeModal)),
+    initialMuted: sound.isMuted,
+  });
+
   const diplomacy = createDiplomacyPanel({
     onPropose: (target, type) => {
       const { state: next, result } = proposeTreaty(state, playerId, target, type);
       state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
       render();
       return result;
     },
-    onCancel: (target, type) => act((s) => cancelTreaty(s, playerId, target, type)),
-    onSanction: (target, on) => act((s) => (on ? imposeSanction(s, playerId, target) : liftSanction(s, playerId, target))),
-    onAid: (target) => act((s) => (s.countries[playerId] ? sendAid(s, playerId, target, s.countries[playerId].gdp / 1000) : s)),
+    onCancel: (target, type) => {
+      sound.click();
+      act((s) => cancelTreaty(s, playerId, target, type));
+    },
+    onSanction: (target, on) => {
+      sound.click();
+      act((s) => (on ? imposeSanction(s, playerId, target) : liftSanction(s, playerId, target)));
+    },
+    onAid: (target) => {
+      sound.treaty();
+      act((s) => (s.countries[playerId] ? sendAid(s, playerId, target, s.countries[playerId].gdp / 1000) : s));
+    },
+    onBuyArms: (seller, unitType) => {
+      const { state: next, result } = buyArms(state, playerId, seller, unitType);
+      state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
+      render();
+      return result;
+    },
+    onExportArms: (buyer, unitType) => {
+      const { state: next, result } = exportArms(state, playerId, buyer, unitType);
+      state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
+      render();
+      return result;
+    },
+    onJumpCountry: selectAndFocus,
   });
+
   const military = createMilitaryPanel({
-    onRecruit: (count) => act((s) => orderTroops(s, playerId, count)),
-    onDeploy: (target, delta) => act((s) => setDeployment(s, playerId, target, (s.deployments[frontKey(playerId, target)] ?? 0) + delta)),
-    onDeclareWar: (target) => act((s) => declareWar(s, playerId, target)),
+    onOrderUnits: (unitType, count) => {
+      sound.click();
+      act((s) => orderUnits(s, playerId, unitType, count));
+    },
+    onAssignGroup: (groupId, targetId) => {
+      sound.click();
+      act((s) => assignArmyGroup(s, playerId, groupId, targetId));
+    },
+    onOpenHq: (tab) => openArmyHq(tab ?? 'groups'),
+    onOpenWarRoom: openWarRoom,
+    onDeclareWar: (target) => {
+      sound.war();
+      act((s) => declareWar(s, playerId, target));
+    },
     onPeace: (target) => {
       const { state: next, result } = proposePeace(state, playerId, target);
       state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
       render();
       return result;
     },
+    onSetStance: (enemy, stance) => {
+      sound.click();
+      act((s) => setWarStance(s, playerId, enemy, stance));
+    },
+    onJumpCountry: selectAndFocus,
   });
-  const countryPanel = createCountryPanel();
+
+  const techPanel = createTechPanel({
+    onStartResearch: (techId) => {
+      sound.select();
+      act((s) => startResearch(s, playerId, techId));
+    },
+    onCancelResearch: (techId) => {
+      sound.click();
+      act((s) => cancelResearch(s, playerId, techId));
+    },
+    onOpenTree: openTechTree,
+  });
+
+  const countryPanel = createCountryPanel({
+    onFocusPlayer: () => {
+      if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
+    },
+  });
+
   const economy = createEconomyPanel({
     onTax: (rate) => {
       state = setTaxRate(state, playerId, rate);
@@ -93,49 +456,150 @@ function startGame(data: GameData, playerId: string): void {
       render();
     },
   });
-  const log = createLogPanel();
-  const canvas = h('canvas', { className: 'map' });
 
-  const gameEl = h('div', { className: 'game' }, [
-    hud.el,
-    h('main', { className: 'map-area' }, [canvas]),
-    h('aside', { className: 'side' }, [
-      countryPanel.el,
-      createTabs([
-        { id: 'economy', label: 'Ekonomi', el: economy.el },
-        { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
-        { id: 'military', label: 'Askeri', el: military.el },
-      ]).el,
-    ]),
-    h('footer', { className: 'log' }, [log.el]),
-  ]);
-  app.replaceChildren(gameEl);
-
-  const mapView = createMapView(canvas, joinFeatures(data.topology, data.numericToId), {
-    onSelect: (id) => {
-      selectedId = ownerOf(state, id);
-      render();
+  const gameEl = h('div', { className: 'game' });
+  const log = createLogPanel({
+    onSelectCountry: selectAndFocus,
+    onToggleCollapse: (collapsed) => {
+      gameEl.classList.toggle('log-collapsed', collapsed);
     },
   });
 
+  const tabs = createTabs([
+    { id: 'economy', label: 'Ekonomi', el: economy.el },
+    { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
+    { id: 'military', label: 'Askeri', el: military.el },
+    { id: 'tech', label: 'Teknoloji', el: techPanel.el },
+  ]);
+
+  gameEl.append(
+    hud.el,
+    mapArea,
+    h('aside', { className: 'side' }, [countryPanel.el, tabs.el]),
+    h('footer', { className: 'log' }, [log.el]),
+  );
+  app.replaceChildren(gameEl);
+
   let gameOver = false;
   let dialog: HTMLElement | null = null;
+  type TrackedWar = { enemyId: string; enemyName: string; kind: 'land' | 'naval'; adv: number; alertedPos: boolean; alertedNeg: boolean };
+  const trackedWars = new Map<string, TrackedWar>();
+  for (const w of warsOf(state, playerId)) {
+    const enemyId = w.attacker === playerId ? w.defender : w.attacker;
+    const adv = w.attacker === playerId ? w.control : -w.control;
+    trackedWars.set(enemyId, {
+      enemyId,
+      enemyName: state.countries[enemyId]?.name ?? enemyId,
+      kind: w.kind,
+      adv,
+      alertedPos: adv >= 50,
+      alertedNeg: adv <= -50,
+    });
+  }
+
+  function syncWarNotifications(): void {
+    const me = state.countries[playerId];
+    if (!me) return;
+    const currentWars = warsOf(state, playerId);
+    const activeIds = new Set<string>();
+
+    for (const w of currentWars) {
+      const enemyId = w.attacker === playerId ? w.defender : w.attacker;
+      const enemyName = state.countries[enemyId]?.name ?? enemyId;
+      const adv = w.attacker === playerId ? w.control : -w.control;
+      activeIds.add(enemyId);
+
+      const prev = trackedWars.get(enemyId);
+      if (!prev) {
+        const iAttacked = w.attacker === playerId;
+        trackedWars.set(enemyId, {
+          enemyId,
+          enemyName,
+          kind: w.kind,
+          adv,
+          alertedPos: adv >= 50,
+          alertedNeg: adv <= -50,
+        });
+        if (!iAttacked) sound.war();
+        warBanner.show({
+          tone: 'alert',
+          kicker: w.kind === 'naval' ? 'Denizaşırı Savaş Başladı' : 'Kara Cephesi Açıldı',
+          title: iAttacked ? `${enemyName} Üzerine Harekât Başlatıldı` : `${enemyName} Savaş İlan Etti`,
+          detail: 'Ordu gruplarını cepheye sevk edip Harekât Odası üzerinden çatışmayı yönetebilirsin.',
+          actionLabel: 'Harekât Odasını Aç',
+          onAction: () => openWarRoom(enemyId),
+        });
+      } else {
+        if (!prev.alertedPos && adv >= 50) {
+          prev.alertedPos = true;
+          sound.breakthrough();
+          warBanner.show({
+            tone: 'breakthrough',
+            kicker: 'Cephe Yarıldı',
+            title: `${enemyName} Cephesinde Büyük İlerleme (+%${Math.round(adv)})`,
+            detail: 'Taarruz üstünlüğü sende; barış masasında elin güçlendi.',
+            actionLabel: 'Cepheyi İzle',
+            onAction: () => openWarRoom(enemyId),
+          });
+        } else if (!prev.alertedNeg && adv <= -50) {
+          prev.alertedNeg = true;
+          sound.war();
+          warBanner.show({
+            tone: 'alert',
+            kicker: 'Kritik Cephe Uyarısı',
+            title: `${enemyName} Cephesinde Savunma Çöküyor (−%${Math.round(Math.abs(adv))})`,
+            detail: 'Acil takviye birlik sevk et veya taktik duruşu Savunma konumuna al.',
+            actionLabel: 'Harekât Odasını Aç',
+            onAction: () => openWarRoom(enemyId),
+          });
+        }
+        prev.adv = adv;
+      }
+    }
+
+    for (const [enemyId, prev] of [...trackedWars.entries()]) {
+      if (!activeIds.has(enemyId)) {
+        trackedWars.delete(enemyId);
+        const conquered = state.annexed[enemyId] === playerId;
+        sound.victory();
+        warBanner.show({
+          tone: 'victory',
+          kicker: conquered ? 'Cephe Zaferi' : 'Çatışma Sona Erdi',
+          title: conquered ? `${prev.enemyName} Cephesinde Kesin Zafer` : `${prev.enemyName} ile Savaş Sonlandı`,
+          detail: conquered ? 'Bölge kontrol altına alındı; cephedeki ordu grupları merkeze döndü.' : 'Silahlar sustu; ordu grupları yeniden konuşlandırmaya hazır.',
+        });
+      }
+    }
+  }
+
   function render(): void {
-    if (selectedId && !state.countries[selectedId]) selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
+    if (disposed) return;
+    if (selectedId && !state.countries[selectedId]) {
+      selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
+    }
+    syncWarNotifications();
     hud.update(state, loop.speed);
+    mapView.setSimRunning(loop.speed !== 0);
     mapView.render(state, selectedId, mapMode);
-    countryPanel.update(selectedId ? (state.countries[selectedId] ?? null) : null);
+    warStrip.update(state);
+    if (lastHover) mapControls.updateTooltip(state, lastHover, mapArea.clientWidth, mapArea.clientHeight);
+    countryPanel.update(state, selectedId, history);
     const me = state.countries[playerId];
     if (me) economy.update(me, state.lastChanges);
     log.update(state.log);
     diplomacy.update(state, selectedId);
     military.update(state, selectedId);
+    techPanel.update(state);
+    activeModalRefresh?.();
+
     if (state.pendingDecision && !dialog && me) {
-      // Karar bekleyen olay: oyun durur, pencere bir kez gösterilir; boşlukla önceki hıza dönülür.
       if (loop.speed !== 0) resumeSpeed = loop.speed;
       loop.setSpeed(0);
       hud.update(state, loop.speed);
+      sound.decision();
+      saveGame('autosave', state, history);
       dialog = createDecisionDialog(state, (option) => {
+        sound.click();
         state = resolveDecision(state, option);
         dialog?.remove();
         dialog = null;
@@ -143,43 +607,108 @@ function startGame(data: GameData, playerId: string): void {
       });
       app.append(dialog);
     }
+
     if (!me && !gameOver) {
       gameOver = true;
       loop.setSpeed(0);
-      hud.update(state, loop.speed); // duraklatma HUD'da da görünsün
+      hud.update(state, loop.speed);
+      sound.war();
       const text = [...state.log].reverse().find((e) => e.text.startsWith('Ülken'))?.text ?? 'Ülken artık haritada yok.';
-      showGameOver(app, gameEl, text, () => location.reload());
+      showGameOver(app, gameEl, text, () => showStartScreen(data, mapFeatures));
     }
   }
 
-  window.addEventListener('keydown', (event) => {
-    if (gameOver || dialog || event.code !== 'Space' || isTextEntry(event.target)) return;
-    event.preventDefault();
-    // Odaktaki düğme/kaydırıcı boşluğu kendisi de işlemesin (ör. "2x" düğmesine yeniden basılması).
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    if (loop.speed === 0) setSpeed(resumeSpeed);
-    else {
-      resumeSpeed = loop.speed;
-      setSpeed(0);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (gameOver) return;
+    if (event.key === 'Escape' && modal) {
+      event.preventDefault();
+      closeModal();
+      return;
     }
-  });
+    if (dialog || modal || isTextEntry(event.target)) return;
+
+    if (event.code === 'Space') {
+      event.preventDefault();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      if (loop.speed === 0) setSpeed(resumeSpeed);
+      else {
+        resumeSpeed = loop.speed;
+        setSpeed(0);
+      }
+      return;
+    }
+    if (event.key === '/') {
+      event.preventDefault();
+      hud.focusSearch();
+      return;
+    }
+    if (event.key === 'Home' && state.playerId && state.countries[state.playerId]) {
+      event.preventDefault();
+      selectAndFocus(state.playerId);
+      return;
+    }
+    if (event.key === 'o' || event.key === 'O') {
+      event.preventDefault();
+      openArmyHq('groups');
+      return;
+    }
+    if (event.key === 't' || event.key === 'T') {
+      event.preventDefault();
+      openTechTree();
+      return;
+    }
+    const modeMatch = MAP_MODES.find((m) => m.key === event.key);
+    if (modeMatch) {
+      event.preventDefault();
+      setMapMode(modeMatch.id);
+    }
+  };
+
+  window.addEventListener('keydown', onKeyDown);
 
   const frame = (now: number) => {
+    if (disposed) return;
     loop.frame(now);
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
+
+  activeCleanup = () => {
+    disposed = true;
+    cancelAnimationFrame(rafId);
+    window.removeEventListener('keydown', onKeyDown);
+    warBanner.destroy();
+    closeModal();
+    dialog?.remove();
+    mapView.destroy();
+  };
+
   render();
+  // İlk açılışta oyuncunun ülkesine akıcı biçimde odaklan
+  requestAnimationFrame(() => {
+    if (!disposed && state.playerId) mapView.focusCountry(state.playerId);
+  });
 }
 
 async function boot(): Promise<void> {
-  app.replaceChildren(h('p', { className: 'loading', text: 'Yükleniyor…' }));
+  app.replaceChildren(
+    h('div', { className: 'boot-screen' }, [
+      h('h1', { text: 'Küresel Denge' }),
+      h('p', { className: 'loading', text: 'Dünya haritası ve ekonomik veriler yükleniyor…' }),
+    ]),
+  );
   try {
     const data = await loadGameData();
-    app.replaceChildren(createStartScreen(data.countries, (id) => startGame(data, id)));
+    const mapFeatures = joinFeatures(data.topology, data.numericToId);
+    showStartScreen(data, mapFeatures);
   } catch (err) {
     console.error(err);
-    app.replaceChildren(h('p', { className: 'error', text: 'Oyun verisi yüklenemedi. Sayfayı yenilemeyi dene.' }));
+    app.replaceChildren(
+      h('div', { className: 'boot-screen' }, [
+        h('h1', { text: 'Küresel Denge' }),
+        h('p', { className: 'error', text: 'Oyun verisi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.' }),
+      ]),
+    );
   }
 }
 

@@ -1,0 +1,148 @@
+import { strength } from '../sim/military/forces';
+import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
+import { ensureCountryFields } from '../sim/military/units';
+import type { ArmyGroup, Country, GameState, Recruitment, War } from '../sim/types';
+import type { HistorySample } from './history';
+
+export type SaveSlotId = 'autosave' | 'slot-1' | 'slot-2' | 'slot-3';
+
+export const SAVE_SLOTS: readonly { id: SaveSlotId; label: string }[] = [
+  { id: 'autosave', label: 'Otomatik Kayıt' },
+  { id: 'slot-1', label: 'Kayıt Yuvası 1' },
+  { id: 'slot-2', label: 'Kayıt Yuvası 2' },
+  { id: 'slot-3', label: 'Kayıt Yuvası 3' },
+];
+
+export interface SaveSummary {
+  playerId: string;
+  playerName: string;
+  day: number;
+  gdp: number;
+  stability: number;
+  militaryStrength: number;
+}
+
+export interface SaveRecord {
+  version: 3;
+  slotId: SaveSlotId;
+  savedAt: number;
+  summary: SaveSummary;
+  state: GameState;
+  history: HistorySample[];
+}
+
+const KEY_PREFIX = 'kuresel-denge:save:';
+
+function storageKey(slotId: SaveSlotId): string {
+  return `${KEY_PREFIX}${slotId}`;
+}
+
+/** v1, v2 veya v3 kayıtlarını güncel GameState yapısına güvenle dönüştürür. */
+function migrateState(raw: GameState): GameState {
+  const countries: Record<string, Country> = {};
+  for (const [id, c] of Object.entries(raw.countries ?? {})) {
+    countries[id] = ensureCountryFields(c, (raw.neighbors?.[id] ?? []).length);
+  }
+  const recruitment: Recruitment[] = (raw.recruitment ?? []).map((r) => ({
+    ...r,
+    unitType: r.unitType ?? 'infantry',
+    source: r.source ?? 'domestic',
+  }));
+  const wars: Record<string, War> = {};
+  for (const [key, w] of Object.entries(raw.wars ?? {})) {
+    wars[key] = {
+      ...w,
+      kind: w.kind ?? 'land',
+      attackerStance: w.attackerStance ?? 'balanced',
+      defenderStance: w.defenderStance ?? 'defense',
+      attackerCasualties: typeof w.attackerCasualties === 'number' ? w.attackerCasualties : 0,
+      defenderCasualties: typeof w.defenderCasualties === 'number' ? w.defenderCasualties : 0,
+    };
+  }
+  let armyGroups: ArmyGroup[] = Array.isArray(raw.armyGroups) ? raw.armyGroups : [];
+  if (armyGroups.length === 0 && raw.playerId && countries[raw.playerId]) {
+    armyGroups = initialPlayerGroups(countries[raw.playerId]);
+  }
+  let migrated: GameState = { ...raw, countries, recruitment, wars, armyGroups };
+  if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
+    migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
+  }
+  return migrated;
+}
+
+function parseRecord(raw: unknown): SaveRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<Omit<SaveRecord, 'version'>> & { version?: number };
+  if (r.version !== 1 && r.version !== 2 && r.version !== 3) return null;
+  if (typeof r.savedAt !== 'number' || !r.summary || typeof r.summary.playerId !== 'string') return null;
+  if (!r.state || typeof r.state !== 'object' || typeof r.state.day !== 'number' || !r.state.countries) return null;
+  if (!Array.isArray(r.history)) return null;
+  return {
+    version: 3,
+    slotId: (r.slotId ?? 'slot-1') as SaveSlotId,
+    savedAt: r.savedAt,
+    summary: r.summary,
+    state: migrateState(r.state),
+    history: r.history,
+  };
+}
+
+export function saveGame(slotId: SaveSlotId, state: GameState, history: HistorySample[]): SaveRecord | null {
+  if (!state.playerId) return null;
+  const player = state.countries[state.playerId];
+  if (!player) return null;
+  const record: SaveRecord = {
+    version: 3,
+    slotId,
+    savedAt: Date.now(),
+    summary: {
+      playerId: player.id,
+      playerName: player.name,
+      day: state.day,
+      gdp: player.gdp,
+      stability: player.stability,
+      militaryStrength: strength(player),
+    },
+    state,
+    history,
+  };
+  try {
+    localStorage.setItem(storageKey(slotId), JSON.stringify(record));
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+export function loadSave(slotId: SaveSlotId): SaveRecord | null {
+  try {
+    const raw = localStorage.getItem(storageKey(slotId));
+    if (!raw) return null;
+    return parseRecord(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function deleteSave(slotId: SaveSlotId): void {
+  try {
+    localStorage.removeItem(storageKey(slotId));
+  } catch {
+    // Sessizce yoksay
+  }
+}
+
+export function listSaves(): Record<SaveSlotId, SaveRecord | null> {
+  return {
+    autosave: loadSave('autosave'),
+    'slot-1': loadSave('slot-1'),
+    'slot-2': loadSave('slot-2'),
+    'slot-3': loadSave('slot-3'),
+  };
+}
+
+export function getLatestSave(): SaveRecord | null {
+  const all = Object.values(listSaves()).filter((r): r is SaveRecord => r !== null);
+  if (all.length === 0) return null;
+  return all.sort((a, b) => b.savedAt - a.savedAt)[0];
+}

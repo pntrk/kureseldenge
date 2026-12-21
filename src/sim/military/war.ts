@@ -1,8 +1,10 @@
 import { adjustRelation, getRelation, hasTreaty, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
 import type { ProposalResult } from '../diplomacy/treaties';
 import { logForPlayer } from '../log';
-import { clamp, type GameState, type War } from '../types';
-import { isNeighbor } from './forces';
+import { clamp, type DoctrineId, type FrontStance, type GameState, type War } from '../types';
+import { isNeighbor, MIN_NAVY_FOR_OVERSEAS } from './forces';
+import { recallInvalidGroups } from './groups';
+import { DOCTRINE_COOLDOWN_DAYS, DOCTRINES } from './units';
 
 const RELATION_ON_WAR = -50;
 const PACT_BREAK_STABILITY = -10;
@@ -25,12 +27,23 @@ export function warsOf(state: GameState, id: string): War[] {
   return Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id);
 }
 
+/** Kara veya denizaşırı savaş ilanının mümkün olup olmadığını kontrol eder. */
 export function canDeclareWar(state: GameState, attacker: string, defender: string): string | null {
   if (attacker === defender) return 'Kendine savaş ilan edilemez';
-  if (!state.countries[attacker] || !state.countries[defender]) return 'Bilinmeyen ülke';
+  const att = state.countries[attacker];
+  const def = state.countries[defender];
+  if (!att || !def) return 'Bilinmeyen ülke';
   if (isAtWar(state, attacker, defender)) return 'Zaten savaştasınız';
-  if (!isNeighbor(state, attacker, defender)) return 'Ortak sınırınız yok';
+  if (isNeighbor(state, attacker, defender)) return null;
+  if (!att.coastal || !def.coastal) return 'Ortak kara sınırı yok ve denizaşırı erişim mümkün değil';
+  if ((att.forces.navy ?? 0) < MIN_NAVY_FOR_OVERSEAS) {
+    return `Denizaşırı harekât için en az ${MIN_NAVY_FOR_OVERSEAS} savaş gemisi gerekir`;
+  }
   return null;
+}
+
+export function warKindBetween(state: GameState, a: string, b: string): 'land' | 'naval' {
+  return isNeighbor(state, a, b) ? 'land' : 'naval';
 }
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
@@ -53,15 +66,33 @@ function breakPact(state: GameState, attacker: string, defender: string): GameSt
 export function declareWar(state: GameState, attacker: string, defender: string): GameState {
   if (canDeclareWar(state, attacker, defender)) return state;
   const hadPact = hasTreaty(state, attacker, defender, 'nonAggression');
+  const kind = warKindBetween(state, attacker, defender);
   const treaties = { ...state.treaties };
   for (const type of ['trade', 'nonAggression', 'alliance'] as const) delete treaties[treatyKey(type, attacker, defender)];
 
   let next: GameState = { ...state, treaties };
   next = adjustRelation(next, attacker, defender, RELATION_ON_WAR);
   if (hadPact) next = breakPact(next, attacker, defender);
-  const wars: Record<string, War> = { ...next.wars, [warKey(attacker, defender)]: { attacker, defender, since: state.day, control: 0 } };
+  const wars: Record<string, War> = {
+    ...next.wars,
+    [warKey(attacker, defender)]: {
+      attacker,
+      defender,
+      since: state.day,
+      control: 0,
+      kind,
+      attackerStance: 'balanced',
+      defenderStance: 'defense',
+      attackerCasualties: 0,
+      defenderCasualties: 0,
+    },
+  };
   next = { ...next, wars };
-  const declared = attacker === state.playerId ? `${nameOf(state, defender)} ülkesine savaş ilan ettin` : `${nameOf(state, attacker)} sana savaş ilan etti`;
+  const label = kind === 'naval' ? 'denizaşırı savaş' : 'savaş';
+  const declared =
+    attacker === state.playerId
+      ? `${nameOf(state, defender)} ülkesine ${label} ilan ettin`
+      : `${nameOf(state, attacker)} sana ${label} ilan etti`;
   next = logForPlayer(next, [attacker, defender], declared);
 
   // Savunanın müttefikleri (saldıranla müttefik olmayanlar) savaşa girer.
@@ -73,7 +104,25 @@ export function declareWar(state: GameState, attacker: string, defender: string)
   for (const ally of allies) {
     const remaining = { ...next.treaties };
     for (const type of ['trade', 'nonAggression', 'alliance'] as const) delete remaining[treatyKey(type, attacker, ally)];
-    next = { ...next, treaties: remaining, wars: { ...next.wars, [warKey(attacker, ally)]: { attacker, defender: ally, since: state.day, control: 0 } } };
+    const allyKind = warKindBetween(next, attacker, ally);
+    next = {
+      ...next,
+      treaties: remaining,
+      wars: {
+        ...next.wars,
+        [warKey(attacker, ally)]: {
+          attacker,
+          defender: ally,
+          since: state.day,
+          control: 0,
+          kind: allyKind,
+          attackerStance: 'balanced',
+          defenderStance: 'defense',
+          attackerCasualties: 0,
+          defenderCasualties: 0,
+        },
+      },
+    };
     next = adjustRelation(next, attacker, ally, RELATION_ON_WAR);
     const text =
       ally === state.playerId
@@ -82,6 +131,35 @@ export function declareWar(state: GameState, attacker: string, defender: string)
     next = logForPlayer(next, [attacker, defender, ally], text);
   }
   return next;
+}
+
+export function setWarStance(state: GameState, actor: string, enemy: string, stance: FrontStance): GameState {
+  const key = warKey(actor, enemy);
+  const war = state.wars[key];
+  if (!war) return state;
+  const updated: War =
+    war.attacker === actor ? { ...war, attackerStance: stance } : war.defender === actor ? { ...war, defenderStance: stance } : war;
+  return { ...state, wars: { ...state.wars, [key]: updated } };
+}
+
+export function canChangeDoctrine(state: GameState, countryId: string): number {
+  const c = state.countries[countryId];
+  if (!c) return 999;
+  return Math.max(0, c.doctrineChangedDay + DOCTRINE_COOLDOWN_DAYS - state.day);
+}
+
+export function setDoctrine(state: GameState, countryId: string, doctrine: DoctrineId): GameState {
+  const c = state.countries[countryId];
+  if (!c || c.doctrine === doctrine) return state;
+  if (canChangeDoctrine(state, countryId) > 0) return state;
+  const next: GameState = {
+    ...state,
+    countries: {
+      ...state.countries,
+      [countryId]: { ...c, doctrine, doctrineChangedDay: state.day },
+    },
+  };
+  return logForPlayer(next, [countryId], `Savaş doktrini güncellendi: ${DOCTRINES[doctrine].label}`);
 }
 
 /** Barış kararı `to`'nundur. */
@@ -104,7 +182,14 @@ export function proposePeace(state: GameState, from: string, to: string): { stat
   if (!result.accepted) return { state, result };
   const wars = { ...state.wars };
   delete wars[warKey(from, to)];
-  let next = adjustRelation({ ...state, wars }, from, to, RELATION_ON_PEACE);
+  // Denizaşırı cephe konuşlandırmalarını temizle
+  const deployments = { ...state.deployments };
+  if (!isNeighbor(state, from, to)) {
+    delete deployments[`${from}>${to}`];
+    delete deployments[`${to}>${from}`];
+  }
+  let next = adjustRelation({ ...state, wars, deployments }, from, to, RELATION_ON_PEACE);
+  next = recallInvalidGroups(next);
   const other = from === state.playerId ? to : from;
   next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı`);
   return { state: next, result };

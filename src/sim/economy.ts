@@ -1,11 +1,11 @@
+import { aggregateTechEffects } from './tech/engine';
 import { clamp, LIMITS, SPENDING_KEYS, type Change, type Country, type Reason, type StatKey } from './types';
 
 const DAYS_PER_YEAR = 365;
-const DEBT_INTEREST = 0.03; // yıllık
+const DEBT_INTEREST = 0.03; // yıllık temel faiz
 const UNEMPLOYMENT_ADJUST = 0.01; // günlük, hedefe yaklaşma oranı
 const STABILITY_ADJUST = 0.02; // günlük, hedefe yaklaşma oranı
 const DEBT_REPAY_SHARE = 0.5; // bütçe fazlasının borca giden payı
-// Harcamaların getirisi doygunlaşır: belli bir düzeyden sonra daha fazla harcama ek fayda getirmez.
 const MAX_INFRA_GROWTH = 0.02;
 const MAX_EDUCATION_GROWTH = 0.015;
 const MAX_HEALTH_STABILITY = 15;
@@ -15,7 +15,6 @@ function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, h
   const sum = reasons.reduce((s, r) => s + r.amount, 0);
   const unclamped = current + sum;
   const value = clamp(unclamped, lo, hi);
-  // Kırpma yoksa delta nedenlerin toplamıdır (value − current büyük sayılarda yuvarlama kaybı yaratır).
   const delta = value === unclamped ? sum : value - current;
   const limit = value !== unclamped ? [{ label: 'Sınır', amount: delta - sum }] : [];
   const all = [...reasons, ...limit].filter((r) => r.amount !== 0);
@@ -29,12 +28,14 @@ export function stepEconomy(c: Country, extraGrowth: Reason[] = [], extraStabili
   const totalSpending = SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0);
   const perDay = (annual: number) => annual / DAYS_PER_YEAR;
   const debtRatio = c.debt / c.gdp;
+  const tech = aggregateTechEffects(c.techs);
 
   // GSYİH: yıllık büyüme oranının bileşenleri
   const growth: Reason[] = [
     { label: 'Temel büyüme', amount: 0.02 },
     { label: 'Altyapı yatırımı', amount: Math.min(MAX_INFRA_GROWTH, 0.4 * (c.spending.infrastructure - 0.04)) },
     { label: 'Eğitim', amount: Math.min(MAX_EDUCATION_GROWTH, 0.3 * (c.spending.education - 0.05)) },
+    ...(tech.gdpGrowth > 0 ? [{ label: 'Teknoloji verimliliği', amount: tech.gdpGrowth }] : []),
     { label: 'Vergi yükü', amount: -0.15 * Math.max(0, c.taxRate - 0.3) },
     { label: 'Siyasi istikrarsızlık', amount: -0.03 * Math.max(0, (50 - c.stability) / 50) },
     { label: 'Borç yükü', amount: -0.05 * Math.max(0, debtRatio - 0.9) },
@@ -43,10 +44,11 @@ export function stepEconomy(c: Country, extraGrowth: Reason[] = [], extraStabili
   const gdp = settle('gdp', c.gdp, growth, Number.MIN_VALUE, Number.MAX_VALUE);
 
   // Hazine ve borç
+  const effInterest = Math.max(0.01, DEBT_INTEREST - tech.debtInterestCut);
   const budget: Reason[] = [
-    { label: 'Vergi geliri', amount: perDay(c.gdp * c.taxRate) },
+    { label: 'Vergi geliri', amount: perDay(c.gdp * c.taxRate * (1 + tech.taxEfficiency)) },
     { label: 'Kamu harcamaları', amount: -perDay(c.gdp * totalSpending) },
-    { label: 'Borç faizi', amount: -perDay(c.debt * DEBT_INTEREST) },
+    { label: 'Borç faizi', amount: -perDay(c.debt * effInterest) },
   ];
   const flow = budget.reduce((s, r) => s + r.amount, 0);
   const raw = c.treasury + flow;
@@ -86,7 +88,7 @@ export function stepEconomy(c: Country, extraGrowth: Reason[] = [], extraStabili
     'stability',
     c.stability,
     [
-      { label: 'Denge eğilimi', amount: s * (60 - c.stability) },
+      { label: 'Denge eğilimi', amount: s * (60 + tech.stabilityBonus - c.stability) },
       { label: 'Sağlık hizmetleri', amount: s * Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) },
       { label: 'İşsizlik', amount: s * -1.5 * (c.unemployment - 5) },
       { label: 'Vergi yükü', amount: s * -80 * Math.max(0, c.taxRate - 0.3) },

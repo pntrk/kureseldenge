@@ -1,5 +1,53 @@
 export type SpendingKey = 'health' | 'education' | 'infrastructure' | 'military';
 
+export type UnitType = 'infantry' | 'armor' | 'air' | 'navy' | 'drones';
+
+export const UNIT_TYPES: readonly UnitType[] = ['infantry', 'armor', 'air', 'navy', 'drones'];
+
+export type Forces = Record<UnitType, number>;
+
+export type DoctrineId = 'maneuver' | 'defense' | 'asymmetric' | 'maritime';
+
+export type FrontStance = 'assault' | 'balanced' | 'defense';
+
+export type ArmyRole = 'assault' | 'defense' | 'airWing' | 'fleet' | 'mixed';
+
+export interface ArmyGroup {
+  id: string;
+  ownerId: string;
+  name: string;
+  role: ArmyRole;
+  forces: Forces;
+  assignedTo: string | null; // hedef ülke ID veya null (merkez yedek)
+  stance: FrontStance;
+}
+
+export type TechBranch = 'military' | 'economy' | 'industry' | 'cyber';
+
+export type TechId =
+  | 'mil_infantry'
+  | 'mil_armor'
+  | 'mil_air'
+  | 'mil_hypersonic'
+  | 'eco_digital'
+  | 'eco_finance'
+  | 'eco_green'
+  | 'eco_ai'
+  | 'ind_ports'
+  | 'ind_modular'
+  | 'ind_automation'
+  | 'ind_logistics'
+  | 'cyb_shield'
+  | 'cyb_satellites'
+  | 'cyb_ew'
+  | 'cyb_quantum';
+
+export interface ActiveResearch {
+  techId: TechId;
+  progress: number;
+  cost: number;
+}
+
 export interface Country {
   id: string; // ISO3, ör. 'TUR'
   name: string; // Türkçe ad
@@ -11,7 +59,13 @@ export interface Country {
   spending: Record<SpendingKey, number>; // her biri GSYİH oranı, 0–0.3
   treasury: number; // USD, ≥ 0
   debt: number; // USD, ≥ 0
-  troops: number;
+  troops: number; // tüm birlik kollarının personel eşdeğeri toplamı
+  forces: Forces; // 5 askeri birlik kolu
+  doctrine: DoctrineId;
+  doctrineChangedDay: number;
+  coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)
+  techs: TechId[];
+  research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
 }
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
@@ -50,8 +104,27 @@ export interface Sanction {
 
 export interface Recruitment {
   countryId: string;
+  unitType: UnitType;
   count: number;
   arrives: number; // gün
+  startedDay?: number;
+  source?: 'domestic' | 'import';
+}
+
+export interface CombatBreakdown {
+  attackerPower: number;
+  defenderPower: number;
+  airAdvantage: number; // -1..+1 (saldıran lehine pozitif)
+  counterBonus: number; // saldıran birlik karşılaştırma çarpanı farkı
+  synergyBonus: number; // saldıran müşterek harekât sinerji farkı
+  navalSupport: number; // -1..+1 (saldıran lehine deniz üstünlüğü)
+  attackerSupply: number; // 0.4..1.0
+  defenderSupply: number; // 0.4..1.0
+  dailyDelta: number; // cephe günlük kontrol değişimi
+  attackerLoss: number; // günlük saldıran kaybı (personel eşd.)
+  defenderLoss: number; // günlük savunan kaybı (personel eşd.)
+  attackerBranches: Forces; // cephede aktif saldıran 5 kol dağılımı
+  defenderBranches: Forces; // cephede aktif savunan 5 kol dağılımı
 }
 
 export interface War {
@@ -59,6 +132,12 @@ export interface War {
   defender: string;
   since: number;
   control: number; // −100…100; artı = saldıran ilerliyor
+  kind: 'land' | 'naval';
+  attackerStance: FrontStance;
+  defenderStance: FrontStance;
+  attackerCasualties: number;
+  defenderCasualties: number;
+  lastBreakdown?: CombatBreakdown;
 }
 
 export type EventKind = 'earthquake' | 'crisis' | 'boom' | 'govCrisis' | 'coup' | 'border' | 'discovery' | 'refugees' | 'pandemic' | 'tech' | 'rapprochement';
@@ -91,10 +170,11 @@ export interface GameState {
   neighbors: Record<string, string[]>; // değişmez, haritadan
   history: Record<string, number>; // değişmez; pairKey → tarihsel ilişki (kayıt yoksa ilişki budur)
   recruitment: Recruitment[];
-  deployments: Record<string, number>; // anahtar frontKey(from, to): from'un to sınırındaki askeri
+  deployments: Record<string, number>; // anahtar frontKey(from, to): from'un to sınırındaki toplam konuşlandırılmış eşdeğer gücü
+  armyGroups: ArmyGroup[]; // oyuncunun kurduğu bağımsız ordu/filo grupları
   wars: Record<string, War>; // anahtar warKey(a, b)
   annexed: Record<string, string>; // ilhak edilen → ilhak eden
-  cooldowns: Record<string, number>; // sanctionKey → yapay zekânın bu yaptırımı yeniden uygulayabileceği gün
+  cooldowns: Record<string, number>; // yaptırım / silah ticareti soğuma günleri
   rng: number; // tohumlu rastgelelik durumu
   activeEvents: ActiveEvent[];
   pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay

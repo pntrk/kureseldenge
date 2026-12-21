@@ -5,7 +5,9 @@
     "test": "vitest run",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "data": "tsx scripts/build-data.ts"
+    "data": "tsx scripts/build-data.ts",
+    "lint": "tsc --noEmit",
+    "preview": "vite preview"
   },
   "type": "module",
   "private": true,

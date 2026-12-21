@@ -6,7 +6,10 @@ import { rollEvents } from './events/engine';
 import { appendLog } from './log';
 import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
+import { initialPlayerGroups } from './military/groups';
 import { processRecruitment } from './military/recruit';
+import { ensureCountryFields } from './military/units';
+import { stepResearch } from './tech/engine';
 import type { Change, Country, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
@@ -33,8 +36,31 @@ export function createGame(
   seed = 1, // olayların tohumu
 ): GameState {
   const byId: Record<string, Country> = {};
-  for (const c of countries) byId[c.id] = c;
-  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: { ...owners }, cooldowns: {}, rng: seed >>> 0 || 1, activeEvents: [], pendingDecision: null, lastDecisionDay: -1000, recentEvents: [] };
+  for (const c of countries) byId[c.id] = ensureCountryFields(c, (neighbors[c.id] ?? []).length);
+  const armyGroups = playerId && byId[playerId] ? initialPlayerGroups(byId[playerId]) : [];
+  return {
+    day: 0,
+    countries: byId,
+    playerId,
+    lastChanges: [],
+    log: [],
+    relations: {},
+    treaties: {},
+    sanctions: {},
+    neighbors,
+    history,
+    recruitment: [],
+    deployments: {},
+    armyGroups,
+    wars: {},
+    annexed: { ...owners },
+    cooldowns: {},
+    rng: seed >>> 0 || 1,
+    activeEvents: [],
+    pendingDecision: null,
+    lastDecisionDay: -1000,
+    recentEvents: [],
+  };
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
@@ -65,9 +91,8 @@ export function tick(state: GameState): GameState {
       events = playerEvents(day, country, next);
     }
   }
-  let next = resolveCombat(processRecruitment(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events))));
+  let next = resolveCombat(processRecruitment(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events)))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
-  // İlişki kayması haftada bir, 7 günlük bileşik oranla uygulanır (günlükle eşdeğer, 7 kat ucuz).
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);
   if (actors.length > 0) {

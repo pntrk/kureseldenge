@@ -1,3 +1,4 @@
+import { ensureCountryFields } from '../sim/military/units';
 import { clamp, LIMITS, type Country } from '../sim/types';
 
 export interface WbValues {
@@ -9,8 +10,10 @@ export interface WbValues {
   debtPctGdp?: number;
 }
 
+export type RawCountry = Omit<Country, 'forces' | 'doctrine' | 'doctrineChangedDay' | 'coastal' | 'techs' | 'research'>;
+
 export interface CountryFile {
-  countries: Country[];
+  countries: (RawCountry | Country)[];
   numericToId: Record<string, string>; // harita anahtarı → ISO3 ('792' → 'TUR', 'name:Kosovo' → 'XKX')
   dependencies: Record<string, string>; // bağımlı toprak → bağlı olduğu ülke (haritada ve sınırlarda o ülkeye ait)
 }
@@ -45,12 +48,16 @@ const DEFAULTS = {
 
 const valid = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
 
+export function hydrateCountry(raw: RawCountry | Country, neighborCount = 2): Country {
+  return ensureCountryFields(raw, neighborCount);
+}
+
 export function toCountry(id: string, name: string, wb: WbValues): Country | null {
   const { population, gdp } = wb;
   if (!valid(population) || !valid(gdp) || population <= 0 || gdp <= 0) return null;
 
   const military = valid(wb.militaryPctGdp) ? clamp(wb.militaryPctGdp / 100, ...LIMITS.spending) : DEFAULTS.spending.military;
-  return {
+  return ensureCountryFields({
     id,
     name,
     population,
@@ -65,5 +72,5 @@ export function toCountry(id: string, name: string, wb: WbValues): Country | nul
         ? (gdp * wb.debtPctGdp) / 100
         : gdp * DEFAULTS.debtShareOfGdp,
     troops: valid(wb.armedForces) && wb.armedForces >= 0 ? Math.round(wb.armedForces) : Math.round(population * DEFAULTS.troopsShareOfPopulation),
-  };
+  });
 }
