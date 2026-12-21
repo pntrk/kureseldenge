@@ -1,5 +1,5 @@
 import { PERSONALITIES, personalityOf } from '../sim/personality';
-import { computeRankings, type HistorySample } from '../game/history';
+import { RECENT_HISTORY_SAMPLES, computeRankings, type HistorySample } from '../game/history';
 import { blocsOf } from '../sim/diplomacy/actions';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { quality, strength } from '../sim/military/forces';
@@ -105,9 +105,10 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
 
       const trendsBlock: HTMLElement[] = [];
       if (isPlayer && history.length > 0) {
-        const gdpVals = [...history.map((s) => s.gdp), country.gdp];
-        const treasuryVals = [...history.map((s) => s.treasury), country.treasury];
-        const stabVals = [...history.map((s) => s.stability), country.stability];
+        const lastYear = history.slice(-RECENT_HISTORY_SAMPLES); // kıvılcım grafikleri son yılı gösterir; uzun dönem Hedefler penceresinde
+        const gdpVals = [...lastYear.map((s) => s.gdp), country.gdp];
+        const treasuryVals = [...lastYear.map((s) => s.treasury), country.treasury];
+        const stabVals = [...lastYear.map((s) => s.stability), country.stability];
         trendsBlock.push(
           h('div', { className: 'spark-row' }, [
             createSparkline({ label: 'GSYİH', values: gdpVals, formattedCurrent: formatMoney(country.gdp), strokeColor: '#e5a93c' }),

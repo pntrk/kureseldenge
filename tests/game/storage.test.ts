@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HISTORY_INTERVAL_DAYS, MAX_HISTORY_SAMPLES, computeRankings, recordHistory } from '../../src/game/history';
+import { HISTORY_INTERVAL_DAYS, MAX_HISTORY_SAMPLES, RECENT_HISTORY_SAMPLES, computeRankings, recordHistory } from '../../src/game/history';
 import { deleteSave, getLatestSave, listSaves, loadSave, saveGame } from '../../src/game/storage';
 import { modelDef } from '../../src/sim/military/models';
 import { createGame } from '../../src/sim/game';
@@ -162,13 +162,21 @@ describe('kayıt sistemi', () => {
 });
 
 describe('geçmiş ve sıralama', () => {
-  it('örnekler haftada bir alınır ve sınırlıdır', () => {
+  it('örnekler haftada bir alınır; son yıl tam kalır, eskiler seyreltilir, toplam sınırlıdır', () => {
     let h = recordHistory([], game());
     expect(h).toHaveLength(1);
     h = recordHistory(h, { ...game(), day: HISTORY_INTERVAL_DAYS - 1 });
     expect(h).toHaveLength(1);
-    for (let d = 1; d <= MAX_HISTORY_SAMPLES + 10; d++) h = recordHistory(h, { ...game(), day: d * HISTORY_INTERVAL_DAYS });
-    expect(h).toHaveLength(MAX_HISTORY_SAMPLES);
+    for (let d = 1; d <= 600; d++) h = recordHistory(h, { ...game(), day: d * HISTORY_INTERVAL_DAYS });
+    expect(MAX_HISTORY_SAMPLES).toBe(200);
+    expect(h.length).toBeLessThanOrEqual(MAX_HISTORY_SAMPLES);
+    expect(h.length).toBeGreaterThan(RECENT_HISTORY_SAMPLES);
+    expect(h[0].day).toBe(0);
+    expect(h.at(-1)!.day).toBe(600 * HISTORY_INTERVAL_DAYS);
+    const recent = h.slice(-RECENT_HISTORY_SAMPLES);
+    for (let i = 1; i < recent.length; i++) expect(recent[i].day - recent[i - 1].day).toBe(HISTORY_INTERVAL_DAYS);
+    for (let i = 1; i < h.length; i++) expect(h[i].day).toBeGreaterThan(h[i - 1].day);
+    expect(h.at(-1)!.worldShare).toBeCloseTo(1e12 / 1.3e12, 6);
     expect(recordHistory(h, { ...game(), playerId: null, day: 10_000 })).toBe(h);
   });
 

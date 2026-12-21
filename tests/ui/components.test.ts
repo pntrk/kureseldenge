@@ -213,6 +213,15 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.textContent).not.toContain('Tutum');
   });
 
+  it('oyuncu kıvılcım grafikleri yalnız son bir yılı (52 örnek + bugün) çizer', () => {
+    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' })], 'TUR');
+    const history = Array.from({ length: 120 }, (_, i) => ({ day: i * 7, gdp: 1e12, treasury: 1e10, debt: 1e11, stability: 60, strength: 1e5 }));
+    p.update({ ...g, day: 900 }, 'TUR', history);
+    const line = [...p.el.querySelectorAll('.spark-row path')].find((x) => x.getAttribute('fill') === 'none')!;
+    expect(line.getAttribute('d')!.match(/[ML]/g)).toHaveLength(53);
+  });
+
   it('ülke paneli boşken yönlendirme gösterir', () => {
     const p = createCountryPanel({ onFocusPlayer: () => {} });
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' })], 'TUR');

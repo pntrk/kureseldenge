@@ -33,4 +33,13 @@ describe('hedefler penceresi', () => {
     m.el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(closed).toBe(2);
   });
+
+  it('gidişat bölümü altı grafik gösterir; geçmiş boşken de çökmez', () => {
+    const g = world();
+    const sample = (day: number, k: number) => ({ day, gdp: 1e12 * k, treasury: 1e10 * k, debt: 5e11, stability: 60 + k, strength: 4e5, worldShare: 0.01 * k });
+    const m = createGoalsModal(g, [sample(0, 1), sample(7, 2), sample(14, 3)], { onClose() {} });
+    for (const title of ['GSYİH', 'Dünya payı', 'İstikrar', 'Askerî güç', 'Borç', 'Hazine']) expect(m.el.textContent).toContain(title);
+    expect(m.el.querySelectorAll('svg.line-chart')).toHaveLength(6);
+    expect(() => createGoalsModal(g, [], { onClose() {} })).not.toThrow();
+  });
 });

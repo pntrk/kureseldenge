@@ -8,15 +8,21 @@ export interface HistorySample {
   debt: number;
   stability: number;
   strength: number;
+  worldShare?: number; // dünya GSYİH payı (eski kayıtlarda yok)
 }
 
 export const HISTORY_INTERVAL_DAYS = 7;
-export const MAX_HISTORY_SAMPLES = 52;
+/** Son yıl (52 hafta) her zaman tam tutulur; daha eskiler seyreltilir. */
+export const RECENT_HISTORY_SAMPLES = 52;
+/** Kayıtta tutulan en fazla örnek. Aşılınca eski kısımda her ikinci örnek atılır. */
+export const MAX_HISTORY_SAMPLES = 200;
 
 export function samplePlayer(state: GameState): HistorySample | null {
   if (!state.playerId) return null;
   const c = state.countries[state.playerId];
   if (!c) return null;
+  let world = 0;
+  for (const id in state.countries) world += state.countries[id].gdp;
   return {
     day: state.day,
     gdp: c.gdp,
@@ -24,7 +30,15 @@ export function samplePlayer(state: GameState): HistorySample | null {
     debt: c.debt,
     stability: c.stability,
     strength: strength(c, state.customModels),
+    worldShare: world > 0 ? c.gdp / world : 0,
   };
+}
+
+/** Son yılı tam bırakıp eski kısımda her ikinci örneği atar (ilk örnek, yani oyun başı, korunur). */
+function thin(history: HistorySample[]): HistorySample[] {
+  const cut = Math.max(0, history.length - RECENT_HISTORY_SAMPLES);
+  const older = history.slice(0, cut).filter((_, i) => i % 2 === 0);
+  return [...older, ...history.slice(cut)];
 }
 
 export function recordHistory(history: HistorySample[], state: GameState): HistorySample[] {
@@ -33,7 +47,12 @@ export function recordHistory(history: HistorySample[], state: GameState): Histo
   const last = history[history.length - 1];
   if (last && state.day - last.day < HISTORY_INTERVAL_DAYS) return history;
   if (last && last.day === state.day) return history;
-  const next = [...history, sample];
+  let next = [...history, sample];
+  while (next.length > MAX_HISTORY_SAMPLES) {
+    const thinned = thin(next);
+    if (thinned.length === next.length) break;
+    next = thinned;
+  }
   return next.length > MAX_HISTORY_SAMPLES ? next.slice(next.length - MAX_HISTORY_SAMPLES) : next;
 }
 

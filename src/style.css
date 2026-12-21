@@ -5526,3 +5526,22 @@ button.active {
 .toast-text { font-size: 0.76rem; color: var(--muted, #8fa1b3); line-height: 1.35; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+/* Gidişat grafikleri (Hedefler penceresi) */
+.goals-section-title { margin: 18px 0 8px; font-size: 0.85rem; color: var(--muted, #8fa1b3); text-transform: uppercase; letter-spacing: 0.04em; }
+.goal-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.goal-trend { margin: 0; padding: 8px 10px 6px; border: 1px solid var(--border, #2a3a4c); border-radius: 10px; background: var(--surface-elevated, #13202e); }
+.goal-trend figcaption { font-size: 0.78rem; font-weight: 700; margin-bottom: 2px; }
+.line-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.line-chart-line { stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.line-chart-area { opacity: 0.12; }
+.line-chart-grid { stroke: var(--border, #2a3a4c); stroke-width: 1; stroke-dasharray: 3 4; }
+.line-chart-label, .line-chart-readout, .line-chart-empty { font-family: var(--font-mono, monospace); font-size: 11px; fill: var(--muted, #8fa1b3); paint-order: stroke; stroke: var(--surface-elevated, #13202e); stroke-width: 3px; stroke-linejoin: round; }
+.line-chart-readout { fill: var(--text, #e6edf3); }
+.line-chart-cursor { stroke: var(--muted, #8fa1b3); stroke-width: 1; }
+
+/* Kısayollar (Ayarlar penceresi) */
+.settings-dialog { max-height: 90vh; overflow-y: auto; }
+.shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 4px 0 0; font-size: 0.85rem; }
+.shortcut-list dd { margin: 0; color: var(--muted, #8fa1b3); align-self: center; }
+.shortcut-key { justify-self: start; min-width: 28px; padding: 2px 8px; border: 1px solid var(--border-strong, #3a4d63); border-bottom-width: 2px; border-radius: 6px; font-family: var(--font-mono, monospace); font-size: 0.78rem; text-align: center; background: var(--surface, #0f1924); }

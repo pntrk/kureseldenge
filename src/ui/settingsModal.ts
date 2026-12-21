@@ -1,6 +1,19 @@
 import { UI_SCALES, type Settings } from '../game/settings';
 import { h } from './dom';
 
+/** Oyun içi klavye kısayolları (Ayarlar penceresinde listelenir). */
+const SHORTCUTS: [string, string][] = [
+  ['Boşluk', 'Duraklat / devam et'],
+  ['1–8', 'Harita modları'],
+  ['H', 'Hedefler'],
+  ['O', 'Ordu karargâhı'],
+  ['T', 'Teknoloji ağacı'],
+  ['/', 'Ülke ara'],
+  ['Home', 'Kendi ülkene odaklan'],
+  ['Esc', 'Ayarlar / pencereyi kapat'],
+  ['F11', 'Tam ekran (masaüstü)'],
+];
+
 export interface SettingsModalOptions {
   desktop: boolean; // masaüstü sürümünde pencere ayarları ve çıkış etkin
   confirmQuit?: boolean; // oyun içinde: çıkış onay ister (kaydedilmemiş ilerleme uyarısı)
@@ -83,6 +96,12 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       h('h3', { text: 'Ses' }),
       row('Ses seviyesi', volume, volumeValue),
       row('Sessiz', muted),
+      h('h3', { text: 'Kısayollar' }),
+      h(
+        'dl',
+        { className: 'shortcut-list' },
+        SHORTCUTS.flatMap(([key, what]) => [h('dt', { className: 'shortcut-key', text: key }), h('dd', { text: what })]),
+      ),
       ...(opts.desktop ? [footer] : []),
     ]),
   ]);

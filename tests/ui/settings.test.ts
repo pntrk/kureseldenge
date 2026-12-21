@@ -78,4 +78,11 @@ describe('ayarlar penceresi', () => {
     expect(byName<HTMLInputElement>('fullscreen').checked).toBe(true);
     el.remove();
   });
+
+  it('kısayollar listelenir', () => {
+    const { el } = open(false);
+    expect(el.textContent).toContain('Kısayollar');
+    for (const key of ['Boşluk', '1–8', 'H', 'O', 'T', '/', 'Home', 'Esc', 'F11']) expect([...el.querySelectorAll('.shortcut-key')].map((k) => k.textContent)).toContain(key);
+    expect(el.textContent).toContain('Hedefler');
+  });
 });
