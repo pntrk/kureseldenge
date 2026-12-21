@@ -1,3 +1,4 @@
+import { hasResource, isEnergyExporter } from '../identity';
 import { clamp, type GameState, type Reason } from '../types';
 import { pairKey, RELATION_LIMITS } from './relations';
 
@@ -7,6 +8,8 @@ export const MAX_TRADE_PARTNERS = 10;
 const SANCTION_IMPACT = 0.02 * 10; // yaptırım uygulayanların dünya GSYİH payı başına büyüme kaybı
 const MAX_SANCTION_LOSS = 0.03;
 const SANCTION_COST_PER_SANCTION = 0.001;
+const INDUSTRY_TRADE_MULT = 1.5; // sanayi ülkesi ticaretten daha çok kazanır
+const ENERGY_SANCTION_MULT = 1.5; // enerji ithalatçısına enerji ihracatçısının yaptırımı daha çok acıtır
 const DRIFT_RATE = 0.01;
 const DRIFT_EPSILON = 0.01;
 const TARGETS = { trade: 20, nonAggression: 15, alliance: 30, sanction: -40, war: -50 } as const;
@@ -61,17 +64,21 @@ export function alliesIndex(state: GameState): Record<string, string[]> {
 /** Diplomasiden gelen yıllık büyüme oranı nedenleri (stepEconomy'ye verilir). */
 export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: number, index = buildDiplomacyIndex(state)): Reason[] {
   const reasons: Reason[] = [];
+  const me = state.countries[countryId];
   const partners = index.tradePartners[countryId] ?? [];
   if (partners.length > 0 && worldGdp > 0) {
     // Büyük ekonomilerle ticaret daha değerlidir: bonus ortakların dünya GSYİH payına bağlı.
     const share = partners.reduce((s, id) => s + (state.countries[id]?.gdp ?? 0), 0) / worldGdp;
-    reasons.push({ label: 'Ticaret anlaşmaları', amount: Math.min(MAX_TRADE_GROWTH, TRADE_GROWTH_PER_WORLD_SHARE * share) });
+    const mult = me && hasResource(me, 'industry') ? INDUSTRY_TRADE_MULT : 1;
+    reasons.push({ label: 'Ticaret anlaşmaları', amount: mult * Math.min(MAX_TRADE_GROWTH, TRADE_GROWTH_PER_WORLD_SHARE * share) });
   }
 
   const sanctioners = index.sanctionedBy[countryId] ?? [];
   if (sanctioners.length > 0 && worldGdp > 0) {
     const share = sanctioners.reduce((s, id) => s + (state.countries[id]?.gdp ?? 0), 0) / worldGdp;
-    reasons.push({ label: 'Maruz kalınan yaptırımlar', amount: -Math.min(MAX_SANCTION_LOSS, SANCTION_IMPACT * share) });
+    const energyBite = me && !isEnergyExporter(me) && sanctioners.some((id) => state.countries[id] && isEnergyExporter(state.countries[id]));
+    const mult = energyBite ? ENERGY_SANCTION_MULT : 1;
+    reasons.push({ label: 'Maruz kalınan yaptırımlar', amount: -mult * Math.min(MAX_SANCTION_LOSS, SANCTION_IMPACT * share) });
   }
 
   const imposed = index.sanctionsImposed[countryId] ?? 0;

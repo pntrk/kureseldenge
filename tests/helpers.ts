@@ -1,7 +1,7 @@
 import { ensureCountryFields } from '../src/sim/military/units';
 import type { Country } from '../src/sim/types';
 
-/** Deneme ülkesi: teknoloji yok (etkisiz), birlik kolları asker sayısından türetilir. */
+/** Deneme ülkesi: teknoloji yok (etkisiz), ihracat tarım (sürekli etkisiz), birlik kolları asker sayısından türetilir. */
 export function makeCountry(overrides: Partial<Country> = {}): Country {
   return ensureCountryFields({
     id: 'AAA',
@@ -18,6 +18,7 @@ export function makeCountry(overrides: Partial<Country> = {}): Country {
     coastal: false,
     techs: [],
     research: [],
+    exports: ['agriculture'], // sürekli etkisi olmayan kaynak: eski testler kaynak etkilerinden bağımsız kalır
     ...overrides,
   });
 }

@@ -19,6 +19,22 @@ describe('diplomasinin etkileri', () => {
     expect(diplomaticGrowth(g, 'A', 7e12)[0].amount).toBeCloseTo(0.015);
   });
 
+  it('sanayi ülkesi ticaretten 1,5 kat kazanır (üst sınır da 1,5 kat)', () => {
+    let g = createGame([makeCountry({ id: 'A', exports: ['industry'] }), makeCountry({ id: 'B' }), ...['C', 'D', 'E', 'F', 'G'].map((id) => makeCountry({ id }))], 'A');
+    g = proposeTreaty(g, 'A', 'B', 'trade').state;
+    expect(diplomaticGrowth(g, 'A', 7e12)[0].amount).toBeCloseTo((0.06 / 7) * 1.5);
+    for (const id of ['C', 'D', 'E', 'F', 'G']) g = proposeTreaty(g, 'A', id, 'trade').state;
+    expect(diplomaticGrowth(g, 'A', 7e12)[0].amount).toBeCloseTo(0.0225);
+  });
+
+  it('enerji ithalatçısına petrolcü yaptırımı 1,5 kat acıtır', () => {
+    const base = [makeCountry({ id: 'B' }), makeCountry({ id: 'C' })];
+    const byOil = imposeSanction(createGame([makeCountry({ id: 'A', gdp: 5e12, exports: ['oil'] }), ...base], 'A'), 'A', 'B');
+    const byOther = imposeSanction(createGame([makeCountry({ id: 'A', gdp: 5e12 }), ...base], 'A'), 'A', 'B');
+    const loss = (g: typeof byOil) => diplomaticGrowth(g, 'B', 1e14).find((r) => r.label === 'Maruz kalınan yaptırımlar')!.amount;
+    expect(loss(byOil)).toBeCloseTo(loss(byOther) * 1.5);
+  });
+
   it('büyük ekonomiyle ticaret küçük ekonomiyle ticaretten değerlidir', () => {
     let g = createGame([makeCountry({ id: 'BIG', gdp: 5e12 }), makeCountry({ id: 'SML', gdp: 1e10 }), makeCountry({ id: 'X' }), makeCountry({ id: 'Y' })], null);
     g = proposeTreaty(proposeTreaty(g, 'X', 'BIG', 'trade').state, 'Y', 'SML', 'trade').state;

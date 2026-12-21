@@ -78,6 +78,8 @@ export function maxResearchSlots(c: Country): number {
  * Eğitim bütçesi payı, kişi başı GSYİH ve GSYİH ölçeğine bağlıdır.
  * Ortalama bir ülke ~1.0–2.4 puan/gün üretir (Tier 1: 120 puan ≈ 50–120 gün).
  */
+const TECH_EXPORTER_RESEARCH = 1.15; // teknoloji ihracatçısı Ar-Ge'yi %15 hızlı yapar
+
 export function dailyResearchPoints(c: Country): number {
   const effects = aggregateTechEffects(c.techs);
   const eduFactor = 0.55 + c.spending.education * 14; // %5 eğitim → 1.25; %10 → 1.95
@@ -85,7 +87,8 @@ export function dailyResearchPoints(c: Country): number {
   const devFactor = Math.min(1.65, Math.max(0.6, Math.log10(Math.max(gdpPerCap, 500)) / 3.2));
   const scaleFactor = Math.min(1.5, Math.max(0.75, Math.log10(Math.max(c.gdp, 1e8)) / 9.2));
   const stabPenalty = c.stability < 30 ? 0.75 : 1;
-  return eduFactor * devFactor * scaleFactor * stabPenalty * (1 + effects.researchSpeed);
+  const techExporter = c.exports?.includes('tech') ? TECH_EXPORTER_RESEARCH : 1;
+  return eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed);
 }
 
 /** 0–100 arası teknoloji seviyesi puanı (harita katmanı ve sıralama için). */

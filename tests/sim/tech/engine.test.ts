@@ -95,4 +95,10 @@ describe('Ar-Ge', () => {
     const s = tick(startResearch(g(), 'A', 'mil_infantry'));
     expect(s.countries.A.research[0].progress).toBeGreaterThan(0);
   });
+
+  it("teknoloji ihracatçısı Ar-Ge'yi %15 hızlı yapar", () => {
+    const base = makeCountry({ id: 'A' });
+    const tech = makeCountry({ id: 'A', exports: ['tech'] });
+    expect(dailyResearchPoints(tech) / dailyResearchPoints(base)).toBeCloseTo(1.15);
+  });
 });
