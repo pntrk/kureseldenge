@@ -102,6 +102,11 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   let focusedId = byId.has('TUR') ? 'TUR' : [...countries].sort((a, b) => b.gdp - a.gdp)[0]?.id ?? '';
 
   const previewMap = createPreviewMap(mapFeatures);
+  // Telefonda seçim özeti alttan açılan bir sayfadır: listeden seçim açar, "Kapat" kapatır. Masaüstünde etkisi yok.
+  const shell = h('section', { className: 'start-shell' });
+  const openBriefing = () => shell.classList.add('briefing-open');
+  const closeBtn = h('button', { className: 'briefing-close btn-subtle', text: 'Kapat', 'aria-label': 'Ülke özetini kapat' });
+  closeBtn.addEventListener('click', () => shell.classList.remove('briefing-open'));
   const briefingEl = h('div', { className: 'start-briefing-body' });
 
   const searchInput = h('input', {
@@ -214,6 +219,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
           focusedId = c.id;
           renderList();
           renderBriefing();
+          openBriefing();
         });
         li.addEventListener('dblclick', () => opts.onStart(c.id));
         li.addEventListener('keydown', (e) => {
@@ -225,6 +231,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
               focusedId = c.id;
               renderList();
               renderBriefing();
+              openBriefing();
             }
           }
         });
@@ -276,7 +283,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   renderList();
   renderBriefing();
 
-  return h('section', { className: 'start-shell' }, [
+  shell.append(
     h('header', { className: 'start-topbar' }, [
       h('div', { className: 'start-brand' }, [h('h1', { text: 'Küresel Denge' })]),
       h('div', { className: 'start-topbar-right' }, [
@@ -294,9 +301,11 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         listEl,
       ]),
       h('aside', { className: 'start-briefing' }, [
+        closeBtn,
         h('div', { className: 'start-map-frame' }, [previewMap.el]),
         briefingEl,
       ]),
     ]),
-  ]);
+  );
+  return shell;
 }

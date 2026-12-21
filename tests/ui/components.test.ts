@@ -37,6 +37,18 @@ describe('arayüz bileşenleri', () => {
     expect(picked).toEqual(['CHL']);
   });
 
+  it('başlangıç ekranı: seçim özeti açar, kapat düğmesi kapatır', () => {
+    const el = createStartScreen(startOpts(() => {}));
+    expect(el.classList.contains('briefing-open')).toBe(false);
+    expect(el.querySelector('.start-cta')).not.toBeNull();
+    const sili = [...el.querySelectorAll<HTMLLIElement>('.start-country-list li')].find((li) => li.textContent?.includes('Şili'))!;
+    sili.click();
+    expect(el.classList.contains('briefing-open')).toBe(true);
+    el.querySelector<HTMLButtonElement>('.briefing-close')!.click();
+    expect(el.classList.contains('briefing-open')).toBe(false);
+    expect(el.querySelector('.start-cta')).not.toBeNull();
+  });
+
   it('başlangıç ekranı klavyeyle kullanılabilir: ilk Enter inceler, ikincisi başlatır', () => {
     const picked: string[] = [];
     const el = createStartScreen(startOpts((id) => picked.push(id)));

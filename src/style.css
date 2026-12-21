@@ -3502,3 +3502,163 @@ button.active {
     overflow: visible;
   }
 }
+
+/* ───────────── Telefon: başlangıç ekranı ve tam ekran pencereler ───────────── */
+.briefing-close {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  /* Başlangıç: liste tam yükseklik, seçim özeti alttan açılan sayfa */
+  .start-shell {
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    padding-top: calc(12px + env(safe-area-inset-top));
+    gap: 10px;
+    min-height: 100dvh;
+    height: 100dvh;
+    box-sizing: border-box;
+  }
+  .start-topbar {
+    padding-bottom: 10px;
+    gap: 10px;
+  }
+  .start-brand h1 {
+    font-size: 1.3rem;
+    white-space: nowrap;
+  }
+  .start-topbar-right .hint {
+    display: none;
+  }
+  .start-topbar-right .text-link-btn {
+    min-height: 40px;
+  }
+  .start-resume {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+  .start-grid {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .start-roster {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+  }
+  .start-roster-controls .seg-group {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+  .start-search {
+    min-height: 40px;
+  }
+  .start-country-list li {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .start-briefing {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 70dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 14px 14px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.5);
+    z-index: 30;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .start-shell.briefing-open .start-briefing {
+    display: flex;
+  }
+  .briefing-close {
+    display: block;
+    align-self: flex-end;
+    min-height: 40px;
+    margin: 6px 8px 0;
+    flex: 0 0 auto;
+  }
+  .start-map-frame {
+    padding: 6px 12px;
+    flex: 0 0 auto;
+  }
+  .start-map-svg {
+    height: 140px;
+  }
+  .start-briefing .briefing-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    padding: 10px 0;
+    margin-bottom: 0;
+  }
+  .start-cta {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  /* Pencereler tam ekran; karar ve oyun sonu ortada kalır ama ekrana sığar */
+  .overlay {
+    padding: 0;
+  }
+  .overlay:not(.decision):not(.game-over) .dialog {
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+  .overlay.decision,
+  .overlay.game-over {
+    padding: 12px;
+  }
+  .overlay.decision .dialog,
+  .overlay.game-over .dialog {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .dialog-head {
+    gap: 10px;
+  }
+  .dialog-head button {
+    min-height: 40px;
+    flex: 0 0 auto;
+  }
+  .seg-group,
+  .hq-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .seg-group > *,
+  .hq-tabs > * {
+    flex: 0 0 auto;
+  }
+  .hq-dialog,
+  .war-room-dialog {
+    max-height: 100dvh;
+  }
+  .tech-tree-grid,
+  .hq-unit-grid,
+  .hq-queue-list,
+  .hq-doc-grid,
+  .war-kpi-grid,
+  .hq-groups-layout,
+  .war-room-grid,
+  .war-group-list {
+    grid-template-columns: 1fr;
+  }
+}
