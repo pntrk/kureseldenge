@@ -63,11 +63,13 @@ import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal } from './ui/settingsModal';
 import { applySettings, loadSettings, saveSettings, type Settings } from './game/settings';
 import { getDesktop } from './platform/desktop';
+import { loadUnlocked, newAchievements, saveUnlocked } from './game/achievements';
 
 type GameData = Awaited<ReturnType<typeof loadGameData>>;
 
 // Ayarlar oturumlar arasında ortak: açılışta okunur, her değişiklikte kaydedilip uygulanır.
 let settings: Settings = loadSettings();
+const unlockedAchievements = loadUnlocked();
 const updateSettings = (next: Settings) => {
   settings = next;
   saveSettings(settings);
@@ -789,8 +791,23 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     }
   }
 
+  // Başarımlar: durum her değiştiğinde yeni koşullar denetlenir, Steam'e bildirilir ve kalıcı tutulur.
+  let achievementBase = state;
+  const checkAchievements = () => {
+    if (state === achievementBase) return;
+    const fresh = newAchievements(achievementBase, state, unlockedAchievements);
+    achievementBase = state;
+    if (fresh.length === 0) return;
+    for (const id of fresh) {
+      unlockedAchievements.add(id);
+      getDesktop()?.steam.unlock(id);
+    }
+    saveUnlocked(unlockedAchievements);
+  };
+
   function render(): void {
     if (disposed) return;
+    checkAchievements();
     if (selectedId && !state.countries[selectedId]) {
       selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
     }

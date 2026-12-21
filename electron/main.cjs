@@ -7,6 +7,7 @@ const path = require('node:path');
 const { createFileStore } = require('./files.cjs');
 const { mimeType, resolveAppPath } = require('./protocol.cjs');
 const { runSmokeChecks } = require('./smoke.cjs');
+const { createSteam, resolveAppId } = require('./steam.cjs');
 
 const SMOKE = process.env.KD_SMOKE === '1';
 // Kullanıcı klasörü geliştirmede ve pakette aynı, ASCII ad (Steam Auto-Cloud yolu: WinAppDataRoaming/KureselDenge/saves).
@@ -25,8 +26,16 @@ const CSP = [
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
-// Steam (Task 6'da gerçek entegrasyonla değişir)
-let steam = { available: false, unlock() {}, enableOverlay() {} };
+// Steam: pencereden önce başlatılır (arayüz için komut satırı anahtarları gerekir). Duman testinde başlatılmaz.
+function readAppIdFile() {
+  try {
+    return fs.readFileSync(path.join(__dirname, '..', 'steam_appid.txt'), 'utf8');
+  } catch {
+    return null;
+  }
+}
+const steam = SMOKE ? { available: false, unlock() {}, enableOverlay() {} } : createSteam({ appId: resolveAppId(process.env, readAppIdFile()) });
+steam.enableOverlay();
 
 let win = null;
 let saves = null;
