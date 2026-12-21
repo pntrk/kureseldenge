@@ -1,5 +1,7 @@
 import { nextRandom, pick } from '../rng';
 import type { EventKind, GameState } from '../types';
+import { getRelation } from '../diplomacy/relations';
+import { strength } from '../military/forces';
 import { applyEvent, eventOther } from './apply';
 import { EVENTS } from './catalog';
 
@@ -16,9 +18,19 @@ function happen(state: GameState, id: string, rng: number): { state: GameState; 
   let roll = r.value * total;
   const kind = kinds.find((k) => (roll -= EVENTS[k].weight) < 0) ?? kinds[kinds.length - 1];
   const other = eventOther(state, kind, id, r.rng);
-  const asksPlayer = id === state.playerId && EVENTS[kind].options.length > 0 && state.day - state.lastDecisionDay >= DECISION_SPACING_DAYS;
-  if (asksPlayer) return { state: { ...state, pendingDecision: { kind, countryId: id, otherId: other.otherId, day: state.day } }, rng: other.rng };
-  return { state: applyEvent(state, kind, id, other.otherId, 0), rng: other.rng };
+  if (id === state.playerId && EVENTS[kind].options.length > 0) {
+    // Oyuncu adına asla seçilmez: aralık dolmadıysa olay atlanır.
+    if (state.day - state.lastDecisionDay < DECISION_SPACING_DAYS) return { state, rng: other.rng };
+    return { state: { ...state, pendingDecision: { kind, countryId: id, otherId: other.otherId, day: state.day } }, rng: other.rng };
+  }
+  return { state: applyEvent(state, kind, id, other.otherId, aiOption(state, kind, id, other.otherId)), rng: other.rng };
+}
+
+/** Yapay zekânın olay seçimi: sınır olayında yalnızca güçlüyse (1,2×) ve dargınsa sert karşılık, değilse özür. */
+export function aiOption(state: GameState, kind: EventKind, id: string, otherId: string | null): number {
+  if (kind !== 'border' || !otherId || !state.countries[otherId]) return 0;
+  const stronger = strength(state.countries[id]) >= 1.2 * strength(state.countries[otherId]);
+  return stronger && getRelation(state, id, otherId) < 0 ? 0 : 1;
 }
 
 /** Günlük olay çekimi. Oyuncunun kararı beklenirken hiçbir şey yapmaz. */

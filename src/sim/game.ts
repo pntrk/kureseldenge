@@ -34,7 +34,7 @@ export function createGame(
 ): GameState {
   const byId: Record<string, Country> = {};
   for (const c of countries) byId[c.id] = c;
-  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: { ...owners }, cooldowns: {}, rng: seed >>> 0 || 1, activeEvents: [], pendingDecision: null, lastDecisionDay: -1000 };
+  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: { ...owners }, cooldowns: {}, rng: seed >>> 0 || 1, activeEvents: [], pendingDecision: null, lastDecisionDay: -1000, recentEvents: [] };
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
@@ -75,4 +75,11 @@ export function tick(state: GameState): GameState {
     for (const id of actors) next = runAi(next, id, top);
   }
   return rollEvents(next);
+}
+
+/** n gün ilerletir; oyuncudan karar beklenirse o gün durur (pencere açıkken zaman akmaz). */
+export function advanceDays(state: GameState, days: number): GameState {
+  let next = state;
+  for (let i = 0; i < days && !next.pendingDecision; i++) next = tick(next);
+  return next;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relations';
-import { isAtWar } from '../../../src/sim/military/war';
+import { declareWar, isAtWar } from '../../../src/sim/military/war';
+import { proposeTreaty } from '../../../src/sim/diplomacy/treaties';
 import { stepEconomy } from '../../../src/sim/economy';
 import { applyEvent, eventGrowth, eventOther, eventStability, expireEvents } from '../../../src/sim/events/apply';
 import { EVENTS } from '../../../src/sim/events/catalog';
@@ -46,6 +47,31 @@ describe('olay etkileri', () => {
     const vsPlayer = adjustRelation(base, 'A', 'P', -30);
     expect(isAtWar(applyEvent(vsPlayer, 'border', 'A', 'P', 0), 'A', 'P')).toBe(false);
     expect(isAtWar(applyEvent({ ...vsPlayer, day: 400 }, 'border', 'A', 'P', 0), 'A', 'P')).toBe(true);
+  });
+
+  it('özür dileyen oyuncuya sınır olayından savaş çıkmaz; düğmeler net etkiyi söyler', () => {
+    let g = createGame([makeCountry({ id: 'P', troops: 100_000 }), makeCountry({ id: 'A', troops: 1_000_000 })], 'P', { A: ['P'], P: ['A'] });
+    g = { ...adjustRelation(g, 'A', 'P', -60), day: 400 };
+    expect(isAtWar(applyEvent(g, 'border', 'P', 'A', 1), 'A', 'P')).toBe(false);
+    expect(EVENTS.border.options.map((o) => o.label).join(' ')).toContain('−60');
+    expect(EVENTS.border.options[1].label).toContain('−15');
+  });
+
+  it('tırmanma: savaştaki, paktlı ya da gücü sıfır taraflar arasında savaş çıkmaz', () => {
+    const base = createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 }), makeCountry({ id: 'C' })], 'P', { A: ['B', 'C'], B: ['A'], C: ['A'] });
+    const hostile = adjustRelation(base, 'A', 'B', -30);
+    expect(isAtWar(applyEvent(declareWar(hostile, 'A', 'C'), 'border', 'A', 'B', 0), 'A', 'B')).toBe(false);
+    const pact = adjustRelation(proposeTreaty(adjustRelation(base, 'A', 'B', 20), 'A', 'B', 'nonAggression').state, 'A', 'B', -70);
+    expect(isAtWar(applyEvent(pact, 'border', 'A', 'B', 0), 'A', 'B')).toBe(false);
+    const zero = adjustRelation(createGame([makeCountry({ id: 'X', troops: 0, spending: { health: 0.06, education: 0.05, infrastructure: 0.04, military: 0 } }), makeCountry({ id: 'Y', troops: 0, spending: { health: 0.06, education: 0.05, infrastructure: 0.04, military: 0 } })], null, { X: ['Y'], Y: ['X'] }), 'X', 'Y', -30);
+    expect(isAtWar(applyEvent(zero, 'border', 'X', 'Y', 0), 'X', 'Y')).toBe(false);
+  });
+
+  it('anlık olaylar da 30 gün haritada işaretlenir', () => {
+    const g = applyEvent(pair(), 'border', 'A', 'B', 0);
+    expect(g.recentEvents).toEqual([{ kind: 'border', countryId: 'A', day: 0 }]);
+    expect(expireEvents({ ...g, day: 29 }).recentEvents).toHaveLength(1);
+    expect(expireEvents({ ...g, day: 30 }).recentEvents).toHaveLength(0);
   });
 
   it('süresi dolan etki silinir', () => {

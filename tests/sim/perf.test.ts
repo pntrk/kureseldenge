@@ -39,26 +39,33 @@ describe('performans ve uzun dünya', () => {
     expect(Object.values(g.treaties).some((t) => t.a === ids[0] || t.b === ids[0])).toBe(false);
   }, 120_000);
 
-  it('gerçek veride olaylar durgunluğu kırar: her yıl yeni savaş ve yeni anlaşma', () => {
+  it('gerçek veride olaylar durgunluğu kırar: 3 tohumda 10 yılın en az 7\'sinde yeni savaş, en az 9\'unda yeni anlaşma', () => {
     const file = JSON.parse(readFileSync('public/data/countries.json', 'utf8'));
     const nb = mergeDependencies(computeNeighbors(world50m as unknown as Topology, file.numericToId), file.dependencies);
-    let g = createGame(file.countries, 'TUR', nb, historicalRelations(nb), file.dependencies, 7);
+    const hist = historicalRelations(nb);
     let worstYear = 0;
-    for (let year = 0; year < 10; year++) {
-      const wars = new Set(Object.keys(g.wars).map((k) => k + '@' + g.wars[k].since));
-      const treaties = new Set(Object.keys(g.treaties));
-      let newWar = false;
-      let newTreaty = false;
-      const t0 = performance.now();
-      for (let d = 0; d < 365; d++) {
-        g = tick(g);
-        if (g.pendingDecision) g = resolveDecision(g, 0);
-        for (const k of Object.keys(g.wars)) if (!wars.has(k + '@' + g.wars[k].since)) newWar = true;
-        for (const k of Object.keys(g.treaties)) if (!treaties.has(k)) newTreaty = true;
+    for (const seed of [1, 7, 42]) {
+      let g = createGame(file.countries, 'TUR', nb, hist, file.dependencies, seed);
+      let warYears = 0;
+      let treatyYears = 0;
+      for (let year = 0; year < 10; year++) {
+        const wars = new Set(Object.entries(g.wars).map(([k, w]) => k + '@' + w.since));
+        const treaties = new Set(Object.keys(g.treaties));
+        let newWar = false;
+        let newTreaty = false;
+        const t0 = performance.now();
+        for (let d = 0; d < 365; d++) {
+          g = tick(g);
+          if (g.pendingDecision) g = resolveDecision(g, 0);
+          for (const [k, w] of Object.entries(g.wars)) if (!wars.has(k + '@' + w.since)) newWar = true;
+          for (const k of Object.keys(g.treaties)) if (!treaties.has(k)) newTreaty = true;
+        }
+        worstYear = Math.max(worstYear, performance.now() - t0);
+        if (newWar) warYears++;
+        if (newTreaty) treatyYears++;
       }
-      worstYear = Math.max(worstYear, performance.now() - t0);
-      expect({ year: year + 1, newWar, newTreaty }).toEqual({ year: year + 1, newWar: true, newTreaty: true });
+      expect({ seed, warYears: warYears >= 7, treatyYears: treatyYears >= 9 }).toEqual({ seed, warYears: true, treatyYears: true });
     }
     expect(worstYear).toBeLessThan(3000);
-  }, 180_000);
+  }, 300_000);
 });

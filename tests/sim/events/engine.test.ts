@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDecision, rollEvents } from '../../../src/sim/events/engine';
-import { createGame, tick } from '../../../src/sim/game';
+import { aiOption, resolveDecision, rollEvents } from '../../../src/sim/events/engine';
+import { EVENTS } from '../../../src/sim/events/catalog';
+import { adjustRelation } from '../../../src/sim/diplomacy/relations';
+import { advanceDays, createGame, tick } from '../../../src/sim/game';
 import { annex } from '../../../src/sim/military/combat';
 import type { GameState } from '../../../src/sim/types';
 import { makeCountry } from '../../helpers';
@@ -65,6 +67,30 @@ describe('olay motoru', () => {
     }
     expect(days.length).toBeGreaterThan(3);
     for (let i = 1; i < days.length; i++) expect(days[i] - days[i - 1]).toBeGreaterThanOrEqual(30);
+  });
+
+  it('karar aralığı dolmadan gelen karar olayı oyuncu adına uygulanmaz, atlanır', () => {
+    let s = world(5);
+    const optionLabels = (Object.values(EVENTS) as { label: string; options: unknown[] }[]).filter((e) => e.options.length > 0).map((e) => e.label);
+    for (let d = 0; d < 3000; d++) s = rollEvents({ ...s, day: d, lastDecisionDay: d - 1 });
+    expect(s.pendingDecision).toBeNull();
+    const playerLines = s.log.filter((e) => e.countryId === 'C00').map((e) => e.text);
+    expect(playerLines.some((t) => optionLabels.some((l) => t.startsWith(`${l} (`)))).toBe(false);
+  });
+
+  it('yapay zekâ sınır olayında yalnızca güçlü ve dargınsa sert karşılık verir', () => {
+    const g = createGame([makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 })], null, { A: ['B'], B: ['A'] });
+    expect(aiOption(g, 'border', 'A', 'B')).toBe(1); // ilişki 0: özür
+    expect(aiOption(adjustRelation(g, 'A', 'B', -20), 'border', 'A', 'B')).toBe(0); // güçlü ve dargın: sert
+    expect(aiOption(adjustRelation(g, 'A', 'B', -20), 'border', 'B', 'A')).toBe(1); // zayıf: özür
+    expect(aiOption(g, 'crisis', 'A', null)).toBe(0);
+  });
+
+  it('advanceDays karar çıkınca durur (pencere açıkken zaman akmaz)', () => {
+    let s = world(11);
+    s = advanceDays(s, 3000);
+    expect(s.pendingDecision).not.toBeNull();
+    expect(s.day).toBe(s.pendingDecision!.day);
   });
 
   it('karar bekleyen oyuncu ilhak edilince karar temizlenir; yapay zekâ karar beklemez', () => {

@@ -110,7 +110,7 @@ export function createMapView(
       });
     }
 
-    const recent = new Set(state.activeEvents.filter((e) => state.day - e.start < 30).map((e) => e.countryId));
+    const recent = new Set(state.recentEvents.map((e) => e.countryId));
     if (recent.size > 0) {
       ctx.lineWidth = 1.5 / transform.k;
       ctx.strokeStyle = COLORS.event;

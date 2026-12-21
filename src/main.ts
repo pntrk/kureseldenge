@@ -9,7 +9,7 @@ import { orderTroops } from './sim/military/recruit';
 import { declareWar, proposePeace } from './sim/military/war';
 import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from './sim/diplomacy/treaties';
 import { setSpending, setTaxRate } from './sim/actions';
-import { createGame, tick } from './sim/game';
+import { advanceDays, createGame } from './sim/game';
 import { createCountryPanel } from './ui/countryPanel';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
@@ -38,7 +38,7 @@ function startGame(data: GameData, playerId: string): void {
 
   const loop = new GameLoop({
     onDays: (days) => {
-      for (let i = 0; i < days; i++) state = tick(state);
+      state = advanceDays(state, days); // karar çıkarsa o gün durur
       render();
     },
   });
@@ -131,7 +131,8 @@ function startGame(data: GameData, playerId: string): void {
     diplomacy.update(state, selectedId);
     military.update(state, selectedId);
     if (state.pendingDecision && !dialog && me) {
-      // Karar bekleyen olay: oyun durur, pencere bir kez gösterilir.
+      // Karar bekleyen olay: oyun durur, pencere bir kez gösterilir; boşlukla önceki hıza dönülür.
+      if (loop.speed !== 0) resumeSpeed = loop.speed;
       loop.setSpeed(0);
       hud.update(state, loop.speed);
       dialog = createDecisionDialog(state, (option) => {

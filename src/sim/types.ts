@@ -99,6 +99,7 @@ export interface GameState {
   activeEvents: ActiveEvent[];
   pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay
   lastDecisionDay: number;
+  recentEvents: { kind: EventKind; countryId: string; day: number }[]; // son 30 günün olayları (harita işareti)
 }
 
 export const START_DATE = '2025-01-01';

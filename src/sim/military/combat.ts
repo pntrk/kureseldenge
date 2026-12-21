@@ -119,6 +119,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     history: without(state.history),
     cooldowns: without(state.cooldowns),
     activeEvents: state.activeEvents.filter((e) => e.countryId !== victim),
+    recentEvents: state.recentEvents.filter((e) => e.countryId !== victim),
     pendingDecision: state.pendingDecision && (state.pendingDecision.countryId === victim || state.pendingDecision.otherId === victim) ? null : state.pendingDecision,
     wars: Object.fromEntries(Object.entries(state.wars).filter(([, w]) => w.attacker !== victim && w.defender !== victim)),
     recruitment: state.recruitment.filter((r) => r.countryId !== victim),

@@ -1,6 +1,7 @@
 import { adjustRelation, getRelation } from '../diplomacy/relations';
 import { strength } from '../military/forces';
-import { declareWar, PLAYER_GRACE_DAYS } from '../military/war';
+import { declareWar, PLAYER_GRACE_DAYS, warsOf } from '../military/war';
+import { hasTreaty } from '../diplomacy/relations';
 import { appendLog } from '../log';
 import { pick } from '../rng';
 import { clamp, LIMITS, type Country, type EventKind, type GameState, type Reason } from '../types';
@@ -133,7 +134,7 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   }
   c.gdp = Math.max(c.gdp, 1);
   c.troops = Math.max(0, c.troops);
-  next = { ...next, countries: { ...next.countries, [countryId]: c } };
+  next = { ...next, countries: { ...next.countries, [countryId]: c }, recentEvents: [...next.recentEvents, { kind, countryId, day: state.day }] };
   if (days > 0 && (growth !== 0 || stabilityPerDay !== 0)) {
     next = { ...next, activeEvents: [...next.activeEvents, { kind, countryId, start: state.day, end: state.day + days, growth, stability: stabilityPerDay }] };
     if (growth !== 0) notes.push(`büyüme ${growth > 0 ? '+' : '−'}${pct(Math.abs(growth))}/yıl, ${days} gün`);
@@ -144,20 +145,30 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
     next = appendLog(next, [{ day: state.day, countryId, text: `${EVENTS[kind].label} (${base.name}): ${notes.join(', ')}` }]);
   }
   // Sınır olayı tırmanabilir: düşmanca ilişki + yeterli üstünlük → yapay zekâ savaş ilan eder.
-  if (kind === 'border' && otherId && next.countries[otherId] && getRelation(next, countryId, otherId) < ESCALATION_RELATION) {
+  // Yalnızca sert karşılıkta (seçenek 0); savaştaki, paktlı ya da gücü sıfır taraflar arasında tırmanmaz.
+  if (kind === 'border' && option === 0 && otherId && next.countries[otherId] && getRelation(next, countryId, otherId) < ESCALATION_RELATION && !hasTreaty(next, countryId, otherId, 'nonAggression')) {
     // İki taraftan güçlü olan ilan eder (oyuncu adına asla; oyuncunun ilk yılı korunur).
     const [strong, weak] = strength(next.countries[countryId]) >= strength(next.countries[otherId]) ? [countryId, otherId] : [otherId, countryId];
     const protectedPlayer = weak === player && state.day < PLAYER_GRACE_DAYS;
-    if (strong !== player && !protectedPlayer && strength(next.countries[strong]) >= ESCALATION_STRENGTH * strength(next.countries[weak])) {
+    const strongPower = strength(next.countries[strong]);
+    if (strong !== player && !protectedPlayer && strongPower > 0 && warsOf(next, strong).length === 0 && strongPower >= ESCALATION_STRENGTH * strength(next.countries[weak])) {
       next = declareWar(next, strong, weak);
     }
   }
   return next;
 }
 
+const MARK_DAYS = 30;
+
 export function expireEvents(state: GameState): GameState {
-  if (!state.activeEvents.some((e) => e.end <= state.day)) return state;
-  return { ...state, activeEvents: state.activeEvents.filter((e) => e.end > state.day) };
+  const staleActive = state.activeEvents.some((e) => e.end <= state.day);
+  const staleRecent = state.recentEvents.some((e) => state.day - e.day >= MARK_DAYS);
+  if (!staleActive && !staleRecent) return state;
+  return {
+    ...state,
+    activeEvents: staleActive ? state.activeEvents.filter((e) => e.end > state.day) : state.activeEvents,
+    recentEvents: staleRecent ? state.recentEvents.filter((e) => state.day - e.day < MARK_DAYS) : state.recentEvents,
+  };
 }
 
 export function eventGrowth(state: GameState, id: string): Reason[] {
