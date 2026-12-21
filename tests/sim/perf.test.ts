@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { pairKey } from '../../src/sim/diplomacy/relations';
 import { createGame, tick } from '../../src/sim/game';
 import { makeCountry } from '../helpers';
+import { readFileSync } from 'node:fs';
+import type { Topology } from 'topojson-specification';
+import world50m from 'world-atlas/countries-50m.json';
+import { historicalRelations } from '../../src/data/history';
+import { computeNeighbors, mergeDependencies } from '../../src/data/neighbors';
+import { resolveDecision } from '../../src/sim/events/engine';
 
 // Ağır testler tek dosyada: dosya içi testler sırayla koşar, birbirinin süresini bozmaz.
 const ring = (prefix: string) => {
@@ -32,4 +38,27 @@ describe('performans ve uzun dünya', () => {
     expect(g.recruitment.some((r) => r.countryId === ids[0])).toBe(false);
     expect(Object.values(g.treaties).some((t) => t.a === ids[0] || t.b === ids[0])).toBe(false);
   }, 120_000);
+
+  it('gerçek veride olaylar durgunluğu kırar: her yıl yeni savaş ve yeni anlaşma', () => {
+    const file = JSON.parse(readFileSync('public/data/countries.json', 'utf8'));
+    const nb = mergeDependencies(computeNeighbors(world50m as unknown as Topology, file.numericToId), file.dependencies);
+    let g = createGame(file.countries, 'TUR', nb, historicalRelations(nb), file.dependencies, 7);
+    let worstYear = 0;
+    for (let year = 0; year < 10; year++) {
+      const wars = new Set(Object.keys(g.wars).map((k) => k + '@' + g.wars[k].since));
+      const treaties = new Set(Object.keys(g.treaties));
+      let newWar = false;
+      let newTreaty = false;
+      const t0 = performance.now();
+      for (let d = 0; d < 365; d++) {
+        g = tick(g);
+        if (g.pendingDecision) g = resolveDecision(g, 0);
+        for (const k of Object.keys(g.wars)) if (!wars.has(k + '@' + g.wars[k].since)) newWar = true;
+        for (const k of Object.keys(g.treaties)) if (!treaties.has(k)) newTreaty = true;
+      }
+      worstYear = Math.max(worstYear, performance.now() - t0);
+      expect({ year: year + 1, newWar, newTreaty }).toEqual({ year: year + 1, newWar: true, newTreaty: true });
+    }
+    expect(worstYear).toBeLessThan(3000);
+  }, 180_000);
 });

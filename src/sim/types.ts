@@ -61,7 +61,7 @@ export interface War {
   control: number; // −100…100; artı = saldıran ilerliyor
 }
 
-export type EventKind = 'earthquake' | 'crisis' | 'boom' | 'govCrisis' | 'coup' | 'border' | 'discovery' | 'refugees' | 'pandemic' | 'tech';
+export type EventKind = 'earthquake' | 'crisis' | 'boom' | 'govCrisis' | 'coup' | 'border' | 'discovery' | 'refugees' | 'pandemic' | 'tech' | 'rapprochement';
 
 export interface ActiveEvent {
   kind: EventKind;

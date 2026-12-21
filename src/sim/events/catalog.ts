@@ -38,7 +38,7 @@ export const EVENTS: Record<EventKind, EventDef> = {
   },
   coup: { kind: 'coup', label: 'Darbe', description: 'Ordunun bir kısmı yönetime el koydu.', weight: 1, eligible: (s, id) => s.countries[id].stability < 35, options: [] },
   border: {
-    kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 3, eligible: (s, id) => neighborsOf(s, id).length > 0,
+    kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 4, eligible: (s, id) => neighborsOf(s, id).length > 0,
     options: [{ label: 'Sert karşılık ver (ilişki −20, istikrar +5)' }, { label: 'Özür dile (ilişki +25, istikrar −3)' }],
   },
   discovery: { kind: 'discovery', label: 'Kaynak keşfi', description: 'Büyük bir enerji yatağı bulundu; komşular kıskanıyor.', weight: 1, eligible: always, options: [] },
@@ -49,6 +49,10 @@ export const EVENTS: Record<EventKind, EventDef> = {
   pandemic: {
     kind: 'pandemic', label: 'Salgın', description: 'Hızla yayılan bir hastalık hastaneleri doldurdu.', weight: 1, eligible: always,
     options: [{ label: 'Hayat devam etsin (istikrar etkisi iki katı)' }, { label: 'Karantina (büyüme −%3/yıl daha, istikrar etkisi yok)' }],
+  },
+  rapprochement: {
+    kind: 'rapprochement', label: 'Diplomatik yakınlaşma', description: 'Liderler bir zirvede yakınlaştı.', weight: 2,
+    eligible: (s, id) => Object.keys(s.countries).some((c) => c !== id), options: [],
   },
   tech: { kind: 'tech', label: 'Teknoloji atılımı', description: 'Yerli bir buluş verimliliği artırdı.', weight: 1, eligible: always, options: [] },
 };

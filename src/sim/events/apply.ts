@@ -1,14 +1,29 @@
-import { adjustRelation } from '../diplomacy/relations';
+import { adjustRelation, getRelation } from '../diplomacy/relations';
+import { strength } from '../military/forces';
+import { declareWar, PLAYER_GRACE_DAYS } from '../military/war';
 import { appendLog } from '../log';
 import { pick } from '../rng';
 import { clamp, LIMITS, type Country, type EventKind, type GameState, type Reason } from '../types';
 import { EVENTS, refugeeSources } from './catalog';
 
+const ESCALATION_RELATION = -70; // sınır olayından sonra ilişki bunun altındaysa
+const ESCALATION_STRENGTH = 1.2; // ve yapay zekâ en az bu kadar güçlüyse savaş çıkar
+
 const pct = (n: number) => `%${Math.round(n * 1000) / 10}`.replace('.', ',');
 
 /** Olayın karşı tarafını seçer (sınır olayı: komşu; mülteci: kaynak komşu). */
 export function eventOther(state: GameState, kind: EventKind, countryId: string, rng: number): { otherId: string | null; rng: number } {
-  const pool = kind === 'border' ? (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]) : kind === 'refugees' ? refugeeSources(state, countryId) : [];
+  let pool: string[] = [];
+  if (kind === 'border') pool = (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]);
+  else if (kind === 'refugees') pool = refugeeSources(state, countryId);
+  else if (kind === 'rapprochement') {
+    // Bölgesel: komşular ve komşuların komşuları; yoksa herhangi bir ülke.
+    const near = state.neighbors[countryId] ?? [];
+    const region = new Set([...near, ...near.flatMap((n) => state.neighbors[n] ?? [])]);
+    region.delete(countryId);
+    pool = [...region].filter((n) => state.countries[n]);
+    if (pool.length === 0) pool = Object.keys(state.countries).filter((n) => n !== countryId);
+  }
   if (pool.length === 0) return { otherId: null, rng };
   const r = pick(rng, [...pool].sort());
   return { otherId: r.item, rng: r.rng };
@@ -108,6 +123,9 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       growth = option === 1 ? -0.05 : -0.02;
       stabilityPerDay = option === 1 ? 0 : -0.1;
       break;
+    case 'rapprochement':
+      relate(otherId, 30);
+      break;
     case 'tech':
       growth = 0.015;
       days = 1095;
@@ -124,6 +142,15 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   const concernsPlayer = player !== null && (countryId === player || otherId === player || (state.neighbors[player] ?? []).includes(countryId));
   if (concernsPlayer) {
     next = appendLog(next, [{ day: state.day, countryId, text: `${EVENTS[kind].label} (${base.name}): ${notes.join(', ')}` }]);
+  }
+  // Sınır olayı tırmanabilir: düşmanca ilişki + yeterli üstünlük → yapay zekâ savaş ilan eder.
+  if (kind === 'border' && otherId && next.countries[otherId] && getRelation(next, countryId, otherId) < ESCALATION_RELATION) {
+    // İki taraftan güçlü olan ilan eder (oyuncu adına asla; oyuncunun ilk yılı korunur).
+    const [strong, weak] = strength(next.countries[countryId]) >= strength(next.countries[otherId]) ? [countryId, otherId] : [otherId, countryId];
+    const protectedPlayer = weak === player && state.day < PLAYER_GRACE_DAYS;
+    if (strong !== player && !protectedPlayer && strength(next.countries[strong]) >= ESCALATION_STRENGTH * strength(next.countries[weak])) {
+      next = declareWar(next, strong, weak);
+    }
   }
   return next;
 }

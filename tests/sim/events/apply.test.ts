@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { getRelation } from '../../../src/sim/diplomacy/relations';
+import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relations';
+import { isAtWar } from '../../../src/sim/military/war';
 import { stepEconomy } from '../../../src/sim/economy';
-import { applyEvent, eventGrowth, eventStability, expireEvents } from '../../../src/sim/events/apply';
+import { applyEvent, eventGrowth, eventOther, eventStability, expireEvents } from '../../../src/sim/events/apply';
 import { EVENTS } from '../../../src/sim/events/catalog';
 import { createGame } from '../../../src/sim/game';
 import { makeCountry } from '../../helpers';
@@ -28,6 +29,23 @@ describe('olay etkileri', () => {
   it('sınır olayı komşuyla ilişkiyi 40 düşürür (sert karşılık: 20 daha)', () => {
     expect(getRelation(applyEvent(pair(), 'border', 'A', 'B', 1), 'A', 'B')).toBe(-15); // −40 + 25 (özür)
     expect(getRelation(applyEvent(pair(), 'border', 'A', 'B', 0), 'A', 'B')).toBe(-60);
+  });
+
+  it('diplomatik yakınlaşma ilişkiyi 30 artırır ve uzak bir ülke seçebilir', () => {
+    expect(getRelation(applyEvent(pair(), 'rapprochement', 'A', 'C', 0), 'A', 'C')).toBe(30);
+    const { otherId } = eventOther(pair(), 'rapprochement', 'A', 1);
+    expect(['B', 'C']).toContain(otherId);
+  });
+
+  it('düşmanca sınır olayı, güçlü yapay zekâ için savaşa dönüşür; oyuncunun ilk yılı korunur', () => {
+    const base = createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 })], 'P', { A: ['B', 'P'], B: ['A'], P: ['A'] });
+    const hostile = adjustRelation(base, 'A', 'B', -30);
+    expect(isAtWar(applyEvent(hostile, 'border', 'A', 'B', 0), 'A', 'B')).toBe(true);
+    expect(applyEvent(hostile, 'border', 'B', 'A', 0).wars['A|B']?.attacker).toBe('A'); // olay zayıf tarafta olsa da güçlü taraf ilan eder
+    expect(isAtWar(applyEvent(base, 'border', 'A', 'B', 0), 'A', 'B')).toBe(false); // −60: henüz −70 altı değil
+    const vsPlayer = adjustRelation(base, 'A', 'P', -30);
+    expect(isAtWar(applyEvent(vsPlayer, 'border', 'A', 'P', 0), 'A', 'P')).toBe(false);
+    expect(isAtWar(applyEvent({ ...vsPlayer, day: 400 }, 'border', 'A', 'P', 0), 'A', 'P')).toBe(true);
   });
 
   it('süresi dolan etki silinir', () => {

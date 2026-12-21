@@ -71,6 +71,19 @@ describe('yapay zekâ', () => {
     expect(isSanctioning(g, 'B', 'C')).toBe(false);
   });
 
+  it('ilişkisi düşmanca olan ortakla ticaret anlaşmasını iptal eder', () => {
+    let g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B' }), makeCountry({ id: 'C' })], 'A', { B: ['C'], C: ['B'] });
+    g = proposeTreaty(g, 'B', 'C', 'trade').state;
+    g = adjustRelation(g, 'B', 'C', -45); // 10 − 45 = −35
+    expect(hasTreaty(runAi(g, 'B'), 'B', 'C', 'trade')).toBe(false);
+  });
+
+  it('komşusunun komşusuyla da ticaret yapabilir', () => {
+    let g = createGame(['A', 'B', 'C', 'D'].map((id) => makeCountry({ id })), 'A', { B: ['C'], C: ['B', 'D'], D: ['C'] });
+    g = adjustRelation(g, 'B', 'C', -20); // dost olmayan komşu
+    expect(hasTreaty(runAi(g, 'B', []), 'B', 'D', 'trade')).toBe(true);
+  });
+
   it('aynı girdiye aynı sonucu verir', () => {
     const g = createGame(['A', 'B', 'C', 'D'].map((id) => makeCountry({ id })), 'A', { B: ['C', 'D'], C: ['B'], D: ['B'] });
     expect(runAi(g, 'B')).toEqual(runAi(g, 'B'));

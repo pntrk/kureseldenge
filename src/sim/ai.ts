@@ -1,7 +1,7 @@
 import { setSpending, setTaxRate } from './actions';
 import { alliesIndex, buildDiplomacyIndex } from './diplomacy/effects';
 import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/relations';
-import { evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
+import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { setDeployment, strength } from './military/forces';
 import { orderTroops, recruitCost } from './military/recruit';
 import { declareWar, isAtWar, PLAYER_GRACE_DAYS, proposePeace, warsOf } from './military/war';
@@ -10,6 +10,7 @@ import type { GameState, TreatyType, War } from './types';
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
 const HATE_THRESHOLD = -50;
+const SOUR_TREATY_THRESHOLD = -30; // bu ilişkinin altındaki ortakla ticaret/pakt iptal edilir (yer açılır, dünya hareketlenir)
 const AI_TRADE_ROOM = 7; // yapay zekâ 7 ortağı geçmez ve 7 ortaklı ülkeye teklif etmez: başkalarına (oyuncuya) yer kalır
 const SANCTION_MAX_DAYS = 730; // yaptırım iki yıl sonra kaldırılır
 const SANCTION_COOLDOWN_DAYS = 365; // kaldırıldıktan sonra bir yıl yeniden uygulanmaz
@@ -38,9 +39,11 @@ function economyAction(state: GameState, id: string): GameState {
   return state;
 }
 
-/** Komşular ∪ en büyük ekonomiler; ilişkiye göre azalan, eşitlikte kimliğe göre sıralı. */
+/** Komşular ∪ komşuların komşuları ∪ en büyük ekonomiler; ilişkiye göre azalan, eşitlikte kimliğe göre sıralı. */
 function candidates(state: GameState, id: string, topByGdp: string[]): string[] {
-  const set = new Set([...(state.neighbors[id] ?? []), ...topByGdp]);
+  const near = state.neighbors[id] ?? [];
+  const twoHop = near.flatMap((n) => state.neighbors[n] ?? []); // komşuların komşuları: bölgesel ortaklar
+  const set = new Set([...near, ...twoHop, ...topByGdp]);
   set.delete(id);
   return [...set]
     .filter((c) => state.countries[c])
@@ -72,6 +75,13 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
     const lifted = liftSanction(state, id, expired);
     return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
   }
+
+  const sour = Object.values(state.treaties)
+    .filter((t) => (t.type === 'trade' || t.type === 'nonAggression') && (t.a === id || t.b === id))
+    .map((t) => ({ type: t.type, other: t.a === id ? t.b : t.a }))
+    .filter((x) => state.countries[x.other] && getRelation(state, id, x.other) < SOUR_TREATY_THRESHOLD)
+    .sort((x, y) => (x.other + x.type < y.other + y.type ? -1 : 1))[0];
+  if (sour) return cancelTreaty(state, id, sour.other, sour.type);
 
   for (const type of ['alliance', 'nonAggression', 'trade'] as const) {
     const partner = list.find((c) => wantsTreaty(state, id, c, type));
