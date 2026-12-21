@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { treatyKey } from '../../src/sim/diplomacy/relations';
 import { createGame, tick } from '../../src/sim/game';
+import { annex } from '../../src/sim/military/combat';
 import { declareWar } from '../../src/sim/military/war';
 import type { GameState, Treaty } from '../../src/sim/types';
 import { economicTarget, HEGEMONY_TARGET, initVictory, PEACE_PARTNERS_TARGET, stepVictory, VICTORY_HOLD_DAYS, victoryProgress } from '../../src/sim/victory';
@@ -36,11 +37,12 @@ describe('zafer yolları', () => {
     expect(economicTarget(0.26)).toBeCloseTo(0.31, 10);
   });
 
-  it('başlangıç çizgisi oyuncunun payı ve oyun başındaki bağlı toprakları', () => {
-    const g = world({ CYM: 'TUR' });
+  it('başlangıç çizgisi oyuncunun payı ve oyun başındaki tüm bağlı topraklar', () => {
+    const g = world({ CYM: 'TUR', GRL: 'C04' });
     const v = initVictory(g);
     expect(v.baseShare).toBeCloseTo(0.01, 10);
-    expect(v.baseAnnexed).toEqual(['CYM']);
+    expect(v.baseAnnexed).toEqual(['CYM', 'GRL']);
+    expect(v.baseVassals).toEqual([]);
     expect(v.achieved).toBeNull();
     expect(g.victory?.baseShare).toBeCloseTo(0.01, 10);
   });
@@ -76,6 +78,27 @@ describe('zafer yolları', () => {
     g = days({ ...g, annexed: { ...g.annexed, C03: 'TUR' }, countries: { ...g.countries, C02: vassal } }, 1);
     expect(HEGEMONY_TARGET).toBe(3);
     expect(g.victory?.achieved?.path).toBe('hegemony');
+  });
+
+  it('bağlı toprakları olan tek bir ülkeyi ilhak etmek bir sayılır, zafer getirmez', () => {
+    let g = world({ GRL: 'C04', FRO: 'C04' });
+    g = days(annex(g, 'TUR', 'C04'), 1);
+    expect(g.annexed).toMatchObject({ C04: 'TUR', GRL: 'TUR', FRO: 'TUR' });
+    expect(g.victory?.achieved).toBeNull();
+    expect(victoryProgress(g).find((p) => p.path === 'hegemony')!.detail).toBe('İlhak ve uydu 1/3');
+  });
+
+  it('eski kayıtta zaten var olan uydular ve ilhaklar sayılmaz; sonradan eklenenler sayılır', () => {
+    const g = world();
+    const vassals = Object.fromEntries(['C01', 'C02', 'C03'].map((id) => [id, { ...g.countries[id], overlordId: 'TUR' }]));
+    const old: GameState = { ...g, countries: { ...g.countries, ...vassals }, annexed: { C06: 'TUR' } };
+    delete old.victory;
+    expect(victoryProgress(old).find((p) => p.path === 'hegemony')!.detail).toBe('İlhak ve uydu 0/3');
+    let next = days(old, 1);
+    expect(next.victory?.achieved).toBeNull();
+    expect(next.victory?.baseVassals).toEqual(['C01', 'C02', 'C03']);
+    next = days({ ...next, countries: { ...next.countries, C05: { ...next.countries.C05, overlordId: 'TUR' } } }, 1);
+    expect(victoryProgress(next).find((p) => p.path === 'hegemony')!.detail).toBe('İlhak ve uydu 1/3');
   });
 
   it('kazanıldıktan sonra sayaçlar donar ve durum aynen döner', () => {

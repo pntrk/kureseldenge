@@ -419,7 +419,8 @@ export type VictoryPath = 'economic' | 'hegemony' | 'peace';
 
 export interface VictoryState {
   baseShare: number; // oyuncunun başlangıçtaki dünya GSYİH payı
-  baseAnnexed: string[]; // başlangıçta oyuncuya bağlı topraklar (hegemonyaya sayılmaz)
+  baseAnnexed: string[]; // başlangıçta kime bağlı olursa olsun tüm bağlı topraklar (hegemonyaya sayılmaz)
+  baseVassals?: string[]; // başlangıçta oyuncunun uyduları (eski kayıtlar için; hegemonyaya sayılmaz)
   streaks: { economic: number; peace: number }; // koşulun kesintisiz sağlandığı gün sayısı
   achieved: { path: VictoryPath; day: number } | null;
 }

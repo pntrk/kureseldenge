@@ -53,21 +53,27 @@ function atWar(state: GameState, id: string): boolean {
   return false;
 }
 
-function hegemonyCount(state: GameState, id: string, baseAnnexed: readonly string[]): number {
-  const base = new Set(baseAnnexed);
+/** Oyun içinde kazanılan ülkeler: başlangıç çizgisinde bağlı olmayan ilhaklar ve uydu olmayan uydular. */
+function hegemonyCount(state: GameState, id: string, v: Pick<VictoryState, 'baseAnnexed' | 'baseVassals'>): number {
+  const baseAnnexed = new Set(v.baseAnnexed);
+  const baseVassals = new Set(v.baseVassals ?? []);
   let n = 0;
-  for (const victim in state.annexed) if (state.annexed[victim] === id && !base.has(victim)) n++;
-  for (const cid in state.countries) if (state.countries[cid].overlordId === id) n++;
+  for (const victim in state.annexed) if (state.annexed[victim] === id && !baseAnnexed.has(victim)) n++;
+  for (const cid in state.countries) if (state.countries[cid].overlordId === id && !baseVassals.has(cid)) n++;
   return n;
 }
 
-/** Oyuncunun başlangıç çizgisi: o anki dünya payı ve zaten bağlı topraklar (hegemonyaya sayılmaz). */
+/**
+ * Oyuncunun başlangıç çizgisi: o anki dünya payı, kime ait olursa olsun o an bağlı tüm topraklar ve oyuncunun
+ * uyduları. Bir ülkeyi ilhak edince onun bağlı toprakları da el değiştirir; bunlar ülke sayılmaz.
+ */
 export function initVictory(state: GameState): VictoryState {
   const id = state.playerId ?? '';
   return {
     baseShare: worldShare(state, id),
-    baseAnnexed: Object.keys(state.annexed)
-      .filter((v) => state.annexed[v] === id)
+    baseAnnexed: Object.keys(state.annexed).sort(),
+    baseVassals: Object.keys(state.countries)
+      .filter((cid) => state.countries[cid].overlordId === id)
       .sort(),
     streaks: { economic: 0, peace: 0 },
     achieved: null,
@@ -84,7 +90,7 @@ export function stepVictory(state: GameState): GameState {
   const peaceMet = treatyPartners(state, id) >= PEACE_PARTNERS_TARGET && !atWar(state, id);
   const streaks = { economic: economicMet ? v.streaks.economic + 1 : 0, peace: peaceMet ? v.streaks.peace + 1 : 0 };
   const path: VictoryPath | null =
-    hegemonyCount(state, id, v.baseAnnexed) >= HEGEMONY_TARGET
+    hegemonyCount(state, id, v) >= HEGEMONY_TARGET
       ? 'hegemony'
       : streaks.economic >= VICTORY_HOLD_DAYS
         ? 'economic'
@@ -119,7 +125,7 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
   const target = economicTarget(v.baseShare);
   const economicMet = share >= target;
   const shareGain = target > v.baseShare ? clamp01((share - v.baseShare) / (target - v.baseShare)) : 0;
-  const heg = hegemonyCount(state, id, v.baseAnnexed);
+  const heg = hegemonyCount(state, id, v);
   const partners = treatyPartners(state, id);
   const war = atWar(state, id);
   const peaceMet = partners >= PEACE_PARTNERS_TARGET && !war;
