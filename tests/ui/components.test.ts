@@ -88,7 +88,8 @@ describe('arayüz bileşenleri', () => {
     const speeds: number[] = [];
     const hud = createHud(hudHandlers({ onSpeed: (s) => speeds.push(s) }));
     hud.update({ ...createGame([makeCountry({ id: 'TUR' })], 'TUR'), day: 31 }, 1);
-    expect(hud.el.textContent).toContain('1 Şubat 2025');
+    expect(hud.el.querySelector('.hud-date-long')!.textContent).toBe('1 Şubat 2025');
+    expect(hud.el.querySelector('.hud-date-short')!.textContent).toBe('1 Şub 2025');
     [...hud.el.querySelectorAll('button')].find((b) => b.textContent === '2x')!.click();
     expect(speeds).toEqual([2]);
   });
@@ -113,6 +114,24 @@ describe('arayüz bileşenleri', () => {
     const b = [...hud.el.querySelectorAll('button')].find((x) => x.textContent === 'Ses: Açık')!;
     b.click();
     expect(b.textContent).toBe('Ses: Kapalı');
+  });
+
+  it('HUD menü düğmesi sağ bölgeyi açıp kapatır', () => {
+    let rankings = 0;
+    const hud = createHud(hudHandlers({ onRankings: () => rankings++ }));
+    const more = hud.el.querySelector<HTMLButtonElement>('button.hud-more')!;
+    const zone = hud.el.querySelector<HTMLElement>('.hud-zone-right')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.click();
+    expect(zone.classList.contains('open')).toBe(true);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    more.click();
+    expect(zone.classList.contains('open')).toBe(false);
+    more.click();
+    [...zone.querySelectorAll('button')].find((b) => b.textContent === 'Sıralama')!.click();
+    expect(rankings).toBe(1);
+    expect(zone.classList.contains('open')).toBe(false);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('ekonomi paneli kaydırıcı değeri oran olarak bildirir ve nedenleri yazar', () => {

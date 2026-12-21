@@ -4,7 +4,7 @@ import { warsOf } from '../sim/military/war';
 import { TECH_IDS, TECHS } from '../sim/tech/catalog';
 import type { GameState, StatKey } from '../sim/types';
 import { h } from './dom';
-import { formatDate, formatDecimal, formatInt, formatMoney, normalizeSearch } from './format';
+import { formatDate, formatDecimal, formatShortDate, formatInt, formatMoney, normalizeSearch } from './format';
 
 const SPEEDS: [Speed, string][] = [
   [0, '⏸'],
@@ -41,7 +41,9 @@ export function createHud(handlers: HudHandlers): {
   update(state: GameState, speed: Speed): void;
   focusSearch(): void;
 } {
-  const date = h('span', { className: 'hud-date' });
+  const dateLong = h('span', { className: 'hud-date-long' });
+  const dateShort = h('span', { className: 'hud-date-short' });
+  const date = h('span', { className: 'hud-date' }, [dateLong, dateShort]);
   const buttons = SPEEDS.map(([speed, label]) => {
     const b = h('button', { className: 'hud-speed-btn', text: label, title: speed === 0 ? 'Duraklat (Boşluk)' : `${label} hız` });
     b.addEventListener('click', () => handlers.onSpeed(speed));
@@ -90,6 +92,8 @@ export function createHud(handlers: HudHandlers): {
 
   function pickMatch(id: string): void {
     closeSearch();
+    rightZone.classList.remove('open');
+    moreBtn.setAttribute('aria-expanded', 'false');
     searchInput.blur();
     handlers.onJumpCountry(id);
   }
@@ -180,7 +184,18 @@ export function createHud(handlers: HudHandlers): {
   ]);
   const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, sourcesBtn]);
 
-  const el = h('header', { className: 'hud' }, [leftZone, metrics, rightZone]);
+  // Telefonda sağ bölge (arama + eylemler) "⋯" düğmesiyle açılan bir menüye dönüşür; masaüstünde düğme gizli.
+  const moreBtn = h('button', { className: 'hud-more', text: '⋯', title: 'Menü', 'aria-label': 'Menü', 'aria-expanded': 'false' });
+  function setMenu(open: boolean): void {
+    rightZone.classList.toggle('open', open);
+    moreBtn.setAttribute('aria-expanded', String(open));
+  }
+  moreBtn.addEventListener('click', () => setMenu(!rightZone.classList.contains('open')));
+  rightZone.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button')) setMenu(false);
+  });
+
+  const el = h('header', { className: 'hud' }, [leftZone, metrics, moreBtn, rightZone]);
 
   function setDir(node: HTMLElement, arrow: { text: string; cls: string }): void {
     node.textContent = arrow.text;
@@ -195,7 +210,8 @@ export function createHud(handlers: HudHandlers): {
     },
     update(state, speed) {
       currentState = state;
-      date.textContent = formatDate(state.day);
+      dateLong.textContent = formatDate(state.day);
+      dateShort.textContent = formatShortDate(state.day);
       for (const { b, speed: s } of buttons) b.classList.toggle('active', s === speed);
       const p = state.playerId ? state.countries[state.playerId] : undefined;
       if (!p) {

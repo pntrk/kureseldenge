@@ -3281,3 +3281,224 @@ button.active {
     transition: none;
   }
 }
+
+/* ───────────── Telefon oyun ekranı: tam ekran harita + ince üst şerit ───────────── */
+.hud-more,
+.hud-date-short {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .game,
+  .game.log-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(var(--hud-h) + env(safe-area-inset-top)) 1fr;
+    grid-template-areas:
+      'hud'
+      'map';
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .game > .side,
+  .game > .log {
+    display: none;
+  }
+  .map-area {
+    /* Harita alt çubuğun arkasına uzanmasın: ekranın görünen kısmı haritadır. */
+    margin-bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom));
+  }
+
+  /* Üst şerit: tarih, hız, hazine, istikrar, menü */
+  .hud {
+    position: relative;
+    z-index: 46; /* menü alt sayfanın (40) ve alt çubuğun (45) üstünde açılsın */
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0 6px 0 10px;
+    padding-top: env(safe-area-inset-top);
+    height: var(--hud-h);
+    box-sizing: content-box;
+  }
+  .hud-zone-left {
+    gap: 6px;
+    min-width: 0;
+  }
+  .hud-date {
+    min-width: 0;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .hud-date-long {
+    display: none;
+  }
+  .hud-date-short {
+    display: inline;
+  }
+  .hud-speed {
+    padding: 2px;
+    gap: 0;
+  }
+  .hud-speed-btn {
+    min-width: 28px;
+    min-height: 40px;
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+  .hud-metrics {
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .hud-metrics .hud-player-btn,
+  .hud-metrics .hud-metric:nth-child(2),
+  .hud-metrics .hud-metric:nth-child(4),
+  .hud-metrics .hud-metric:nth-child(6) {
+    display: none;
+  }
+  .hud-metrics .hud-metric:nth-child(3),
+  .hud-metrics .hud-metric:nth-child(5) {
+    display: flex;
+  }
+  .hud-metric-label {
+    font-size: 9.5px;
+  }
+  .hud-metric-num {
+    font-size: 11.5px;
+  }
+  .hud-metric-dir {
+    display: none;
+  }
+  .hud-more {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+  }
+  .hud-more[aria-expanded='true'] {
+    background: var(--surface-elevated);
+    color: var(--accent);
+  }
+
+  /* Sağ bölge telefonda açılır menü olur */
+  .hud-zone-right {
+    display: none;
+  }
+  .hud-zone-right.open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    z-index: 50;
+    max-height: calc(100dvh - var(--hud-h) - var(--mnav-h));
+    overflow-y: auto;
+  }
+  .hud-zone-right.open .hud-search-input {
+    width: 100%;
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+  .hud-zone-right.open .hud-search-results {
+    position: static;
+    width: auto;
+  }
+  .hud-zone-right.open .hud-action-btn {
+    min-height: 44px;
+    text-align: left;
+    font-size: 14px;
+  }
+
+  /* Harita kontrolleri: sağ üstte dikey sütun */
+  .map-dock-tr {
+    top: 10px;
+    right: 10px;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .map-cam-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  /* Katman çubuğu ve gösterge: alt çubuğun hemen üstünde, yatay kaydırılabilir tek satır */
+  .map-dock-bl {
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    align-items: stretch;
+    padding: 0 10px;
+    transition: opacity 160ms ease;
+  }
+  .map-legend {
+    min-width: 0;
+    align-self: flex-start;
+    max-width: calc(100% - 60px);
+    padding: 6px 8px;
+  }
+  .map-mode-bar {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+  .map-mode-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .map-mode-btn {
+    flex: 0 0 auto;
+    min-height: 36px;
+  }
+  .map-mode-key {
+    display: none;
+  }
+  .game.sheet-open .map-dock-bl,
+  .game.sheet-open .map-tooltip {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .game.sheet-open .map-dock-bl > * {
+    pointer-events: none;
+  }
+
+  /* Savaş şeridi: üst şeridin altında, tam genişlik */
+  .war-strip {
+    top: 8px;
+    left: 10px;
+    right: 60px;
+    transform: none;
+    max-width: none;
+  }
+  .war-banner-host {
+    bottom: 110px;
+  }
+
+  /* Alt sayfadaki paneller kendi sınırlarını ve kaydırmalarını taşımasın */
+  .sheet-body > .panel,
+  .sheet-body > .log-panel {
+    border: 0;
+    background: transparent;
+    max-height: none;
+    height: auto;
+    overflow: visible;
+  }
+  .sheet-body .log-list {
+    max-height: none;
+    overflow: visible;
+  }
+}

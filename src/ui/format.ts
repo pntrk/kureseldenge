@@ -3,6 +3,7 @@ import { START_DATE } from '../sim/types';
 const MS_PER_DAY = 86_400_000;
 const START_MS = Date.parse(`${START_DATE}T00:00:00Z`);
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const shortDateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const twoDecimals = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const oneDecimal = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
@@ -16,6 +17,11 @@ const MONEY_UNITS: [number, string][] = [
 
 export function formatDate(day: number): string {
   return dateFormat.format(new Date(START_MS + day * MS_PER_DAY));
+}
+
+/** Telefon üst şeridi için kısa tarih: "1 Şub 2025". */
+export function formatShortDate(day: number): string {
+  return shortDateFormat.format(new Date(START_MS + day * MS_PER_DAY));
 }
 
 export function formatMoney(usd: number): string {

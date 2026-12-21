@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatInt, formatMoney, formatPct, normalizeSearch } from '../../src/ui/format';
+import { formatDate, formatInt, formatShortDate, formatMoney, formatPct, normalizeSearch } from '../../src/ui/format';
 
 describe('biçimlendirme', () => {
   it('tarih', () => {
     expect(formatDate(0)).toBe('1 Ocak 2025');
     expect(formatDate(31)).toBe('1 Şubat 2025');
+    expect(formatShortDate(31)).toBe('1 Şub 2025');
     expect(formatDate(365)).toBe('1 Ocak 2026');
   });
 

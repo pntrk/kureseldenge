@@ -25,8 +25,10 @@ import { createEconomyPanel } from './ui/economyPanel';
 import { showGameOver } from './ui/gameOver';
 import { createHud } from './ui/hud';
 import { createLogPanel } from './ui/logPanel';
+import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
+import { createMobileShell } from './ui/mobileShell';
 import { createRankingsModal } from './ui/rankingsModal';
 import { createSaveModal } from './ui/saveModal';
 import { createSourcesScreen } from './ui/sourcesScreen';
@@ -266,6 +268,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       selectedId = owner;
       sound.click();
       render();
+      mobileShell.onCountrySelected();
     },
     onHover: (info) => {
       lastHover = info;
@@ -478,6 +481,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     h('aside', { className: 'side' }, [countryPanel.el, tabs.el]),
     h('footer', { className: 'log' }, [log.el]),
   );
+
+  // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
+  const mobileShell = createMobileShell({
+    panels: { country: countryPanel.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
+    onDetach: () => tabs.select(tabs.current),
+    onSheetChange: (open) => gameEl.classList.toggle('sheet-open', open),
+  });
+  gameEl.append(mobileShell.el);
+  const syncLayout = (mobile: boolean) => (mobile ? mobileShell.attach() : mobileShell.detach());
+  syncLayout(isMobileLayout());
+  const stopLayoutWatch = watchLayout(syncLayout);
   app.replaceChildren(gameEl);
 
   let gameOver = false;
@@ -677,6 +691,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     disposed = true;
     cancelAnimationFrame(rafId);
     window.removeEventListener('keydown', onKeyDown);
+    stopLayoutWatch();
     warBanner.destroy();
     closeModal();
     dialog?.remove();
