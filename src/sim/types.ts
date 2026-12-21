@@ -409,6 +409,16 @@ export interface GameState {
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   energyLeverage: Record<string, EnergyLeverageShock>; // anahtar: `${supplier}>${target}`
+  victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
+}
+
+export type VictoryPath = 'economic' | 'hegemony' | 'peace';
+
+export interface VictoryState {
+  baseShare: number; // oyuncunun başlangıçtaki dünya GSYİH payı
+  baseAnnexed: string[]; // başlangıçta oyuncuya bağlı topraklar (hegemonyaya sayılmaz)
+  streaks: { economic: number; peace: number }; // koşulun kesintisiz sağlandığı gün sayısı
+  achieved: { path: VictoryPath; day: number } | null;
 }
 
 export const START_DATE = '2025-01-01';

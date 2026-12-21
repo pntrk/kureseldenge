@@ -1,3 +1,4 @@
+import { initVictory, stepVictory } from './victory';
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildInitialBlocs, stepDiplomacyMaintenance } from './diplomacy/actions';
 import { buildDiplomacyIndex, diplomaticFiscalMods, diplomaticGrowth, driftRelations } from './diplomacy/effects';
@@ -52,7 +53,7 @@ export function createGame(
         : initialized;
   }
   const armyGroups = playerId && byId[playerId] ? initialPlayerGroups(byId[playerId]) : [];
-  return {
+  const state: GameState = {
     day: 0,
     countries: byId,
     playerId,
@@ -91,6 +92,7 @@ export function createGame(
     secondarySanctions: {},
     energyLeverage: {},
   };
+  return playerId && byId[playerId] ? { ...state, victory: initVictory(state) } : state;
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
@@ -153,7 +155,7 @@ export function tick(state: GameState): GameState {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);
   }
-  return rollEvents(next);
+  return stepVictory(rollEvents(next));
 }
 
 /** n gün ilerletir; oyuncudan karar veya acil savaş çağrısı yanıtı beklenirse o gün durur. */
