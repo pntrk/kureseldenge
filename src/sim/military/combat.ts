@@ -14,7 +14,7 @@ import {
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
-import { warsOf } from './war';
+import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
 
 const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
@@ -361,7 +361,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     deployments: without(state.deployments),
     relations: without(state.relations),
     history: without(state.history),
-    cooldowns: without(state.cooldowns),
+    cooldowns: { ...without(state.cooldowns), [conquestKey(conqueror)]: state.day + CONQUEST_REST_DAYS },
     activeEvents: state.activeEvents.filter((e) => e.countryId !== victim),
     recentEvents: state.recentEvents.filter((e) => e.countryId !== victim),
     pendingDecision: state.pendingDecision && (state.pendingDecision.countryId === victim || state.pendingDecision.otherId === victim) ? null : state.pendingDecision,
@@ -371,6 +371,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     neighbors,
     annexed,
   };
+  next = endAllyWars(next, conqueror, victim);
   next = recallInvalidGroups(next);
   const text =
     victim === state.playerId

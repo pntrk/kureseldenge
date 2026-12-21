@@ -133,6 +133,8 @@ export interface War {
   since: number;
   control: number; // −100…100; artı = saldıran ilerliyor
   kind: 'land' | 'naval';
+  /** Müttefik olarak savaşa çekilen tarafın savaşıysa asıl savunanın kimliği; asıl savaş bitince bu savaş da biter. */
+  allyOf?: string;
   attackerStance: FrontStance;
   defenderStance: FrontStance;
   attackerCasualties: number;

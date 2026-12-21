@@ -15,6 +15,17 @@ const WAR_WEARINESS_START = 365; // bu günden sonra her ay barışa +1
 /** Oyunun ilk yılında yapay zekâ ülkeler oyuncuya savaş ilan edemez. */
 export const PLAYER_GRACE_DAYS = 365;
 
+/** İlhaktan sonra yapay zekânın yeni toprakları sindirdiği, yeni savaş açmadığı süre (oyuncuyu bağlamaz). */
+export const CONQUEST_REST_DAYS = 730;
+
+export function conquestKey(id: string): string {
+  return `conquest:${id}`;
+}
+
+export function isDigesting(state: GameState, id: string): boolean {
+  return (state.cooldowns[conquestKey(id)] ?? -1) > state.day;
+}
+
 export function warKey(a: string, b: string): string {
   return pairKey(a, b);
 }
@@ -116,6 +127,7 @@ export function declareWar(state: GameState, attacker: string, defender: string)
           since: state.day,
           control: 0,
           kind: allyKind,
+          allyOf: defender,
           attackerStance: 'balanced',
           defenderStance: 'defense',
           attackerCasualties: 0,
@@ -189,8 +201,35 @@ export function proposePeace(state: GameState, from: string, to: string): { stat
     delete deployments[`${to}>${from}`];
   }
   let next = adjustRelation({ ...state, wars, deployments }, from, to, RELATION_ON_PEACE);
+  const ended = state.wars[warKey(from, to)];
+  next = endAllyWars(next, ended.attacker, ended.defender);
   next = recallInvalidGroups(next);
   const other = from === state.playerId ? to : from;
   next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı`);
   return { state: next, result };
+}
+
+/**
+ * Asıl savaş (barış ya da ilhakla) bitince, `attacker`'ın `mainDefender` uğruna savaşa giren
+ * müttefiklerle sürdürdüğü yan savaşlar da sona erer: müttefikler uzaktaki bir savaş yüzünden ilhak edilmez.
+ */
+export function endAllyWars(state: GameState, attacker: string, mainDefender: string): GameState {
+  const ending = Object.entries(state.wars).filter(([, w]) => w.allyOf === mainDefender && w.attacker === attacker);
+  if (ending.length === 0) return state;
+  const wars = { ...state.wars };
+  const deployments = { ...state.deployments };
+  let next: GameState = state;
+  for (const [key, w] of ending) {
+    delete wars[key];
+    if (!isNeighbor(state, w.attacker, w.defender)) {
+      delete deployments[`${w.attacker}>${w.defender}`];
+      delete deployments[`${w.defender}>${w.attacker}`];
+    }
+  }
+  next = recallInvalidGroups({ ...next, wars, deployments });
+  for (const [, w] of ending) {
+    const other = w.attacker === state.playerId ? w.defender : w.attacker;
+    next = logForPlayer(next, [w.attacker, w.defender], `${nameOf(state, mainDefender)} savaşı bittiği için ${nameOf(state, other)} ile müttefik savaşı sona erdi`);
+  }
+  return next;
 }

@@ -6,7 +6,7 @@ import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTr
 import { canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, setDeployment, strength } from './military/forces';
 import { orderUnits, recruitableCount, recruitCost } from './military/recruit';
 import { DOCTRINES, UNITS } from './military/units';
-import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
+import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
 import type { DoctrineId, GameState, TechId, TreatyType, UnitType, War } from './types';
@@ -131,7 +131,7 @@ const WAR_HATE_THRESHOLD = -70;
 const LOSING_ADVANTAGE = -20;
 const LONG_WAR_DAYS = 365;
 const RECRUIT_TRIGGER = 0.85;
-const WAR_STRENGTH_RATIO = 2;
+const WAR_STRENGTH_RATIO = 3; // savaş açmak için hedef + yakın müttefiklerinin gücünün en az bu katı
 const WAR_MIN_STABILITY = 50;
 
 /** Askerlerin belli bir payını hedef cephelere ağırlıklarına göre dağıtır; diğer cepheleri boşaltır. */
@@ -290,7 +290,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     if (order) return orderUnits(next, id, order.unitType, order.count);
   }
 
-  if (wars.length === 0 && me.stability > WAR_MIN_STABILITY) {
+  if (wars.length === 0 && me.stability > WAR_MIN_STABILITY && !isDigesting(next, id)) {
     // Kara hedefleri
     const targets = neighbors
       .filter((n) => getRelation(next, id, n) < WAR_HATE_THRESHOLD && !hasTreaty(next, id, n, 'nonAggression'))

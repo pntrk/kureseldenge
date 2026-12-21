@@ -4,12 +4,12 @@ import { adjustRelation, pairKey } from '../../../src/sim/diplomacy/relations';
 import { createGame, tick } from '../../../src/sim/game';
 import { setDeployment } from '../../../src/sim/military/forces';
 import { pendingTroops } from '../../../src/sim/military/recruit';
-import { declareWar, isAtWar, warKey } from '../../../src/sim/military/war';
+import { conquestKey, declareWar, isAtWar, warKey } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
 
-const rivals = (aTroops: number, rel: number) =>
+const rivals = (aTroops: number, rel: number, aGdp = 1e12) =>
   adjustRelation(
-    createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: aTroops }), makeCountry({ id: 'B', troops: 100_000 })], 'P', { A: ['B'], B: ['A'], P: [] }),
+    createGame([makeCountry({ id: 'P' }), makeCountry({ id: 'A', troops: aTroops, gdp: aGdp }), makeCountry({ id: 'B', troops: 100_000 })], 'P', { A: ['B'], B: ['A'], P: [] }),
     'A',
     'B',
     rel,
@@ -17,11 +17,22 @@ const rivals = (aTroops: number, rel: number) =>
 
 describe('yapay zekânın askeri kararları', () => {
   it('çok güçlü ve nefret eden yapay zekâ savaş ilan eder', () => {
-    expect(isAtWar(militaryAction(rivals(1_000_000, -80), 'A', []), 'A', 'B')).toBe(true);
+    expect(isAtWar(militaryAction(rivals(1_000_000, -80, 5e12), 'A', []), 'A', 'B')).toBe(true);
+  });
+
+  it('en az 3 kat güç ister: aynı ekonomiyle 10 kat asker (~2,6 kat güç) yetmez', () => {
+    expect(isAtWar(militaryAction(rivals(1_000_000, -80), 'A', []), 'A', 'B')).toBe(false);
+  });
+
+  it('ilhaktan sonra iki yıl yeni savaş açmaz', () => {
+    const g = rivals(1_000_000, -80, 5e12);
+    const resting = { ...g, cooldowns: { [conquestKey('A')]: 730 } };
+    expect(isAtWar(militaryAction(resting, 'A', []), 'A', 'B')).toBe(false);
+    expect(isAtWar(militaryAction({ ...resting, day: 730 }, 'A', []), 'A', 'B')).toBe(true);
   });
 
   it('yapay zekâ ilk yıl oyuncuya savaş ilan etmez, sonra edebilir', () => {
-    const g = adjustRelation(createGame([makeCountry({ id: 'P', troops: 100_000 }), makeCountry({ id: 'A', troops: 1_000_000 })], 'P', { A: ['P'], P: ['A'] }), 'A', 'P', -80);
+    const g = adjustRelation(createGame([makeCountry({ id: 'P', troops: 100_000 }), makeCountry({ id: 'A', troops: 1_000_000, gdp: 5e12 })], 'P', { A: ['P'], P: ['A'] }), 'A', 'P', -80);
     expect(isAtWar(militaryAction(g, 'A', []), 'A', 'P')).toBe(false);
     expect(isAtWar(militaryAction({ ...g, day: 364 }, 'A', []), 'A', 'P')).toBe(false);
     expect(isAtWar(militaryAction({ ...g, day: 365 }, 'A', []), 'A', 'P')).toBe(true);

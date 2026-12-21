@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { adjustRelation, getRelation, hasTreaty } from '../../../src/sim/diplomacy/relations';
 import { proposeTreaty } from '../../../src/sim/diplomacy/treaties';
 import { createGame } from '../../../src/sim/game';
-import { canChangeDoctrine, canDeclareWar, declareWar, setDoctrine, setWarStance, evaluatePeace, isAtWar, proposePeace, warKey } from '../../../src/sim/military/war';
+import { annex } from '../../../src/sim/military/combat';
+import { canChangeDoctrine, canDeclareWar, CONQUEST_REST_DAYS, conquestKey, declareWar, setDoctrine, setWarStance, evaluatePeace, isAtWar, proposePeace, warKey } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
 
 const world = () => {
@@ -66,6 +67,27 @@ describe('savaş ve barış', () => {
     expect(g.countries.A.doctrine).toBe(next);
     expect(canChangeDoctrine(g, 'A')).toBe(180);
     expect(setDoctrine(g, 'A', before)).toBe(g);
+  });
+
+  it('asıl savaş barışla ya da ilhakla bitince müttefik yan savaşları da biter', () => {
+    const allied = () => {
+      let g = adjustRelation(adjustRelation(world(), 'B', 'C', 50), 'B', 'D', 50);
+      g = proposeTreaty(proposeTreaty(g, 'B', 'C', 'alliance').state, 'B', 'D', 'alliance').state;
+      return declareWar(g, 'A', 'B');
+    };
+    const g = allied();
+    expect(g.wars[warKey('A', 'D')].allyOf).toBe('B');
+    expect(g.wars[warKey('A', 'B')].allyOf).toBeUndefined();
+    // barış
+    const old = { ...g, day: 2000 };
+    const peace = proposePeace(old, 'A', 'B');
+    expect(peace.result.accepted).toBe(true);
+    expect(Object.keys(peace.state.wars)).toEqual([]);
+    expect(peace.state.log.some((e) => e.text.includes('müttefik savaşı sona erdi'))).toBe(true);
+    // ilhak: kazanan iki yıl dinlenir
+    const won = annex(allied(), 'A', 'B');
+    expect(Object.keys(won.wars)).toEqual([]);
+    expect(won.cooldowns[conquestKey('A')]).toBe(CONQUEST_REST_DAYS);
   });
 
   it('savunanın müttefikleri savaşa girer (komşu olmasa da)', () => {
