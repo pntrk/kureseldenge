@@ -3168,3 +3168,116 @@ button.active {
 @media (max-width: 1300px) {
   .hud-metrics .hud-metric:nth-child(3) { display: none; }
 }
+
+/* ───────────── Telefon kabuğu: alt sayfa ve alt sekme çubuğu ───────────── */
+:root {
+  --hud-h: 48px;
+  --mnav-h: 56px;
+}
+
+.sheet,
+.mnav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .mnav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--mnav-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    z-index: 45;
+  }
+
+  .mnav-btn {
+    min-height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-top: 2px solid transparent;
+  }
+
+  .mnav-btn.active {
+    color: var(--accent);
+    border-top-color: var(--accent);
+    background: rgba(229, 169, 60, 0.06);
+  }
+
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom));
+    height: 50dvh;
+    background: var(--surface);
+    border-top: 1px solid var(--border-strong);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+    z-index: 40;
+    transition:
+      height 180ms ease,
+      transform 180ms ease;
+    overscroll-behavior: contain;
+  }
+
+  .sheet-full {
+    height: calc(100dvh - var(--hud-h) - var(--mnav-h) - env(safe-area-inset-bottom));
+    border-radius: 0;
+  }
+
+  .sheet-closed {
+    transform: translateY(calc(100% + var(--mnav-h)));
+    pointer-events: none;
+  }
+
+  .sheet-handle {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    height: 28px;
+    min-height: 28px;
+    padding: 8px 0 12px;
+    box-sizing: content-box;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .sheet-grip {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border-strong);
+  }
+
+  .sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 16px;
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+}
