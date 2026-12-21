@@ -21,6 +21,13 @@ describe('kayıt sistemi', () => {
     expect(back.state.armyGroups).toEqual(g.armyGroups);
   });
 
+  it('tutumsuz eski kayıt yüklenince yapay zekâ ülkelerine tutum atanır; var olan tutum korunur', () => {
+    saveGame('slot-1', game(), []);
+    expect(Object.keys(loadSave('slot-1')!.state.personalities ?? {})).toEqual(['GRC']);
+    saveGame('slot-2', { ...game(), personalities: { GRC: 'pacifist' } }, []);
+    expect(loadSave('slot-2')!.state.personalities).toEqual({ GRC: 'pacifist' });
+  });
+
   it('oyuncusu olmayan veya ilhak edilmiş oyun kaydedilmez', () => {
     const g = game();
     expect(saveGame('slot-1', { ...g, playerId: null }, [])).toBeNull();

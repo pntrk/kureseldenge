@@ -1,3 +1,4 @@
+import { assignPersonalities } from './personality';
 import { initVictory, stepVictory } from './victory';
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildInitialBlocs, stepDiplomacyMaintenance } from './diplomacy/actions';
@@ -42,6 +43,7 @@ export function createGame(
   owners: Record<string, string> = {}, // bağımlı toprak → bağlı ülke (haritada sahibinin renginde)
   seed = 1, // olayların tohumu
   difficulty: DifficultyId = 'standard',
+  options: { personalities?: boolean } = {}, // gerçek oyunda yapay zekâ tutumları açılır
 ): GameState {
   const byId: Record<string, Country> = {};
   const diff = DIFFICULTY_PROFILES[difficulty] ?? DIFFICULTY_PROFILES.standard;
@@ -92,7 +94,10 @@ export function createGame(
     secondarySanctions: {},
     energyLeverage: {},
   };
-  return playerId && byId[playerId] ? { ...state, victory: initVictory(state) } : state;
+  const withPersonalities: GameState = options.personalities
+    ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }
+    : state;
+  return playerId && byId[playerId] ? { ...withPersonalities, victory: initVictory(withPersonalities) } : withPersonalities;
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */

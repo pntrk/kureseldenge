@@ -203,6 +203,16 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.textContent).toContain('Kamu harcamaları');
   });
 
+  it('ülke paneli yapay zekâ ülkesinin tutumunu gösterir, oyuncununkini göstermez', () => {
+    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
+    p.update({ ...g, personalities: { GRC: 'mercantile' } }, 'GRC', []);
+    expect(p.el.textContent).toContain('Tutum');
+    expect(p.el.textContent).toContain('Tüccar');
+    p.update({ ...g, personalities: { GRC: 'mercantile' } }, 'TUR', []);
+    expect(p.el.textContent).not.toContain('Tutum');
+  });
+
   it('ülke paneli boşken yönlendirme gösterir', () => {
     const p = createCountryPanel({ onFocusPlayer: () => {} });
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' })], 'TUR');

@@ -186,7 +186,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const seed = Date.now() % 2147483647 || 1;
   let state: GameState = loaded
     ? loaded.state
-    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed, difficulty);
+    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed, difficulty, { personalities: true });
   let history: HistorySample[] = loaded ? loaded.history : [];
   if (history.length === 0) {
     const initial = samplePlayer(state);

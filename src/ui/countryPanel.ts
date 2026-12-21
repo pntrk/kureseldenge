@@ -1,3 +1,4 @@
+import { PERSONALITIES, personalityOf } from '../sim/personality';
 import { computeRankings, type HistorySample } from '../game/history';
 import { blocsOf } from '../sim/diplomacy/actions';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
@@ -90,6 +91,7 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         ...(featured ? [['Öne çıkan silahlar', featured] as [string, string]] : []),
         ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
         ['Doktrin / Arazi', `${DOCTRINES[country.doctrine].short} · ${TERRAIN_DEFS[country.terrain ?? 'plains'].label}`],
+        ...(!isPlayer && state.personalities ? [['Tutum', PERSONALITIES[personalityOf(state, country.id)].name] as [string, string]] : []),
         ['Ana ihracat', country.exports.map((r) => RESOURCE_LABELS[r]).join(' · ')],
         ...(countryBlocs.length > 0 ? [['Bölgesel blok', countryBlocs.map((b) => b.short).join(' · '), 'pos'] as [string, string, string]] : []),
         ['Halk desteği', `${formatDecimal(country.support)} / 100`, country.support < 35 ? 'neg' : country.support >= 60 ? 'pos' : ''],

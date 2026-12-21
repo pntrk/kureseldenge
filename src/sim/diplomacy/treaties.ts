@@ -1,3 +1,4 @@
+import { PERSONALITIES, personalityOf, treatyAttitude } from '../personality';
 import { hasResource, isEnergyExporter } from '../identity';
 import { logForPlayer } from '../log';
 import type { GameState, Reason, TreatyCategory, TreatyType } from '../types';
@@ -221,6 +222,8 @@ export function evaluateProposal(
   if (type === 'intelSharing' && hasTreaty(state, from, to, 'alliance')) reasons.push({ label: 'Savunma müttefiki', amount: 15 });
   if (type === 'customsUnion' && (state.neighbors[from] ?? []).includes(to)) reasons.push({ label: 'Sınır komşusu', amount: 8 });
   if (sharesAnyBloc(state, from, to)) reasons.push({ label: 'Aynı bölgesel blok üyesi', amount: 12 });
+  const attitude = treatyAttitude(state, to, type);
+  if (attitude !== 0) reasons.push({ label: `Tutum: ${PERSONALITIES[personalityOf(state, to)].name}`, amount: attitude });
 
   // Çok boyutlu ulusal çıkar uyumu / çatışması (eksen, rejim, ortak rakip, itibar, nüfuz)
   const interestReasons = interestCompatibilityReasons(state, from, to, type);

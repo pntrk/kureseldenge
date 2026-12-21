@@ -40,7 +40,10 @@ describe('performans ve uzun dünya', () => {
     expect(Object.values(g.treaties).some((t) => t.a === ids[0] || t.b === ids[0])).toBe(false);
   }, 120_000);
 
-  it('gerçek veride olaylar durgunluğu kırar: 3 tohumda ortalama 10 yılın en az 7\'sinde (her tohumda en az 6) yeni savaş, her tohumda en az 8, toplamda en az 26 yılında yeni anlaşma', () => {
+  it.each([
+    ['tutumlar kapalı', false],
+    ['tutumlar açık (gerçek oyun)', true],
+  ])('gerçek veride olaylar durgunluğu kırar (%s): 3 tohumda ortalama 10 yılın en az 7\'sinde (her tohumda en az 6) yeni savaş, her tohumda en az 8, toplamda en az 26 yılında yeni anlaşma', (_label, personalities) => {
     const file = JSON.parse(readFileSync('public/data/countries.json', 'utf8'));
     const nb = mergeDependencies(computeNeighbors(world50m as unknown as Topology, file.numericToId), file.dependencies);
     const hist = historicalRelations(nb);
@@ -48,7 +51,7 @@ describe('performans ve uzun dünya', () => {
     let totalWarYears = 0;
     let totalTreatyYears = 0;
     for (const seed of [1, 7, 42]) {
-      let g = createGame(file.countries, 'TUR', nb, hist, file.dependencies, seed);
+      let g = createGame(file.countries, 'TUR', nb, hist, file.dependencies, seed, 'standard', { personalities });
       let warYears = 0;
       let treatyYears = 0;
       for (let year = 0; year < 10; year++) {

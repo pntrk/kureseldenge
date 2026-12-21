@@ -1,3 +1,4 @@
+import { assignPersonalities } from '../sim/personality';
 import { getStore } from '../platform/desktop';
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
@@ -91,6 +92,11 @@ function migrateState(raw: GameState): GameState {
     incomingProposals: Array.isArray(raw.incomingProposals) ? raw.incomingProposals : [],
     secondarySanctions: raw.secondarySanctions && typeof raw.secondarySanctions === 'object' ? { ...raw.secondarySanctions } : {},
     energyLeverage: raw.energyLeverage && typeof raw.energyLeverage === 'object' ? { ...raw.energyLeverage } : {},
+    // Tutumsuz eski kayıtlara, kaydın rastgelelik durumundan kararlı tutumlar atanır (aynı kayıt hep aynı dünyayı verir).
+    personalities:
+      raw.personalities && typeof raw.personalities === 'object'
+        ? { ...raw.personalities }
+        : assignPersonalities(Object.keys(countries).filter((id) => id !== raw.playerId), typeof raw.rng === 'number' ? raw.rng : 1),
   };
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);

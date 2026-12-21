@@ -410,7 +410,10 @@ export interface GameState {
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   energyLeverage: Record<string, EnergyLeverageShock>; // anahtar: `${supplier}>${target}`
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
+  personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
 }
+
+export type PersonalityId = 'balanced' | 'expansionist' | 'pacifist' | 'mercantile';
 
 export type VictoryPath = 'economic' | 'hegemony' | 'peace';
 

@@ -6,6 +6,7 @@ import { difficultyOf } from './diplomacy/geopolitics';
 import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
 import { isEnergyExporter } from './identity';
+import { PERSONALITIES, personalityOf } from './personality';
 import { settlePeace } from './military/combat';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
@@ -285,11 +286,9 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
 const AT_WAR_DEPLOY_SHARE = 0.8;
 const PEACE_DEPLOY_SHARE = 0.3;
 const RIVAL_THRESHOLD = -30;
-const WAR_HATE_THRESHOLD = -70;
 const LOSING_ADVANTAGE = -20;
 const LONG_WAR_DAYS = 365;
 const RECRUIT_TRIGGER = 0.85;
-const WAR_STRENGTH_RATIO = 3; // savaş açmak için hedef + yakın müttefiklerinin gücünün en az bu katı
 const WAR_MIN_STABILITY = 50;
 
 /** Askerlerin belli bir payını hedef cephelere ağırlıklarına göre dağıtır; diğer cepheleri boşaltır (tek kopyada). */
@@ -590,9 +589,10 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
   }
 
   if (wars.length === 0 && me.stability > WAR_MIN_STABILITY && !isDigesting(next, id) && (me.warExhaustion ?? 0) < 35 && overextensionOf(next, id) < 45) {
-    // Kara hedefleri
+    // Kara hedefleri: öfke eşiği ve gereken güç üstünlüğü ülkenin tutumundan gelir (dengeli: −70 ve 3 kat)
+    const temper = PERSONALITIES[personalityOf(next, id)];
     const targets = neighbors
-      .filter((n) => getRelation(next, id, n) < WAR_HATE_THRESHOLD && !hasTreaty(next, id, n, 'nonAggression'))
+      .filter((n) => getRelation(next, id, n) < temper.warHate && !hasTreaty(next, id, n, 'nonAggression'))
       .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
       .filter((n) => !canDeclareWar(next, id, n))
       .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
@@ -600,7 +600,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       const alliesMap = alliesIndex(next);
       for (const n of targets) {
         const defence = strength(next.countries[n], next.customModels) + nearbyAlliesStrength(next, id, n, alliesMap);
-        if (strength(me, next.customModels) >= WAR_STRENGTH_RATIO * defence) return declareWar(next, id, n);
+        if (strength(me, next.customModels) >= temper.warRatio * defence) return declareWar(next, id, n);
       }
     }
 
