@@ -591,7 +591,7 @@ button.active {
 .hud-metrics {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
   overflow: hidden;
 }
@@ -623,6 +623,7 @@ button.active {
 
 .hud-metric-num {
   display: inline-flex;
+  white-space: nowrap;
   align-items: baseline;
   gap: 4px;
   font-family: var(--font-mono);
@@ -640,7 +641,7 @@ button.active {
 }
 
 .hud-search-input {
-  width: 156px;
+  width: 132px;
   padding: 5px 10px;
   font: inherit;
   font-size: 12.5px;
@@ -3158,4 +3159,12 @@ button.active {
   .battle-stage-center {
     display: none;
   }
+}
+
+/* Dar ekranlarda üst çubuk taşmasın: önce borç, sonra hazine göstergesi gizlenir (değerler ülke panelinde de var). */
+@media (max-width: 1400px) {
+  .hud-metrics .hud-metric:nth-child(4) { display: none; }
+}
+@media (max-width: 1300px) {
+  .hud-metrics .hud-metric:nth-child(3) { display: none; }
 }

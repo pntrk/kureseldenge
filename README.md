@@ -14,7 +14,7 @@ Tarayıcıda açılan sayfadan ülkeni seç. Boşluk tuşu zamanı durdurur/baş
 ## Kaynaklar
 
 - Ülke verileri: Dünya Bankası Açık Verisi (CC BY 4.0)
-- Sınırlar: Natural Earth (kamu malı), world-atlas paketi (CDN'den yüklenir)
+- Sınırlar: Natural Earth (kamu malı), world-atlas paketi
 - Türkçe ülke adları: i18n-iso-countries (MIT)
 
 Kaynak kod: https://github.com/pntrk/kureseldenge
