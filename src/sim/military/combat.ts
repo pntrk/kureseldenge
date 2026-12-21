@@ -16,9 +16,10 @@ import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidG
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { warsOf } from './war';
 
-const DEFENDER_BONUS = 1.18;
+const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
-const CONTROL_RATE = 2.1;
+const CONTROL_RATE = 0.28; // güç oranı 2:1 iken günlük ≈ 0,28 puan (tam erişimde): ezici üstünlükle bile ilhak aylar sürer
+const MAX_LOG_RATIO = 2; // 4:1 üstü fark hızı artırmaz
 const CASUALTY_RATE = 0.0022;
 const ANNEX_GDP_SHARE = 0.8;
 
@@ -217,20 +218,22 @@ function fight(state: GameState, key: string, war: War): GameState {
   const seaAttackFactor = isNaval ? (att.forces.navy >= 1 ? 0.4 + 0.85 * navalRatio : 0.15) : 1 + Math.max(0, navalSupport) * 0.12;
   const seaDefenseFactor = isNaval ? 1.15 + Math.max(0, -navalSupport) * 0.25 : 1 + Math.max(0, -navalSupport) * 0.12;
 
+  // Cephe çizgisi savunanın topraklarındaysa saldıran ilerleyen taraftır; geri itildiyse roller değişir:
+  // taarruz/savunma çarpanları, o an kimin ilerlediğine göre uygulanır.
+  const attAdvancing = war.control >= 0;
   const sA =
     attBasePower *
     attSupply *
-    (1 + attDoc.attackBonus) *
-    attStance.attackMult *
+    (attAdvancing ? 1 : DEFENDER_BONUS) * // cephe saldıranın topraklarına kaydıysa toprak savunması avantajı ona geçer
+    (attAdvancing ? (1 + attDoc.attackBonus) * attStance.attackMult : (1 + attDoc.defenseBonus) * attStance.defenseMult) *
     (1 + aSynergy + Math.max(0, counterBonus) + Math.max(0, airAdvantage) * 0.16) *
     seaAttackFactor;
 
   const sD =
     defBasePower *
     defSupply *
-    DEFENDER_BONUS *
-    (1 + defDoc.defenseBonus) *
-    defStance.defenseMult *
+    (attAdvancing ? DEFENDER_BONUS : 1) *
+    (attAdvancing ? (1 + defDoc.defenseBonus) * defStance.defenseMult : (1 + defDoc.attackBonus) * defStance.attackMult) *
     (1 + dSynergy + Math.max(0, -counterBonus) + Math.max(0, -airAdvantage) * 0.16) *
     seaDefenseFactor;
 
@@ -240,12 +243,17 @@ function fight(state: GameState, key: string, war: War): GameState {
   const [winnerFront, loser] = r >= 0.5 ? [sA, def] : [sD, att];
   const reach = clamp(winnerFront / Math.max(strength(loser), 1), 0, 1) ** 2;
   const speedMult = r >= 0.5 ? attDoc.advanceSpeed * attStance.speedMult : defDoc.advanceSpeed * defStance.speedMult;
-  const dailyDelta = CONTROL_RATE * (r - 0.5) * reach * speedMult;
+  // İlerleme güç oranının logaritmasıyla: 1,25:1 yavaş, 2:1 belirgin, 4:1 ve üstü en hızlı.
+  const logRatio = sA > 0 && sD > 0 ? clamp(Math.log2(sA / sD), -MAX_LOG_RATIO, MAX_LOG_RATIO) : sA > 0 ? MAX_LOG_RATIO : -MAX_LOG_RATIO;
+  const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult;
 
+  // Kayıplar çatışma genişliğine (küçük tarafın cephesi) ve karşı tarafın güç payına bağlıdır:
+  // büyük ordu, sırf kalabalık olduğu için daha çok kayıp vermez (Lanchester'a yakın).
   const attAttrition = 1 + (1 - attSupply) * 0.85;
   const defAttrition = 1 + (1 - defSupply) * 0.85;
-  const lossA = CASUALTY_RATE * aFront * (1 - r) * attDoc.casualtyFactor * attStance.casualtyMult * attAttrition;
-  const lossD = CASUALTY_RATE * (dFront + dReserve) * r * defDoc.casualtyFactor * defStance.casualtyMult * defAttrition;
+  const engaged = Math.min(aFront, dFront + dReserve);
+  const lossA = Math.min(aFront, 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attStance.casualtyMult * attAttrition);
+  const lossD = Math.min(dFront + dReserve, 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defStance.casualtyMult * defAttrition);
 
   const fromFront = Math.min(dFront, lossD);
   const deployments = { ...state.deployments };

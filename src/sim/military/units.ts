@@ -157,9 +157,9 @@ export const STANCE_DEFS: Record<
   FrontStance,
   { label: string; attackMult: number; defenseMult: number; speedMult: number; casualtyMult: number; supplyMult: number }
 > = {
-  assault: { label: 'Taarruz', attackMult: 1.24, defenseMult: 0.85, speedMult: 1.28, casualtyMult: 1.32, supplyMult: 0.85 },
+  assault: { label: 'Taarruz', attackMult: 1.2, defenseMult: 0.9, speedMult: 1.25, casualtyMult: 1.3, supplyMult: 0.85 },
   balanced: { label: 'Dengeli', attackMult: 1.0, defenseMult: 1.0, speedMult: 1.0, casualtyMult: 1.0, supplyMult: 1.0 },
-  defense: { label: 'Savunma', attackMult: 0.72, defenseMult: 1.32, speedMult: 0.72, casualtyMult: 0.68, supplyMult: 1.15 },
+  defense: { label: 'Savunma', attackMult: 0.8, defenseMult: 1.15, speedMult: 0.75, casualtyMult: 0.75, supplyMult: 1.1 },
 };
 
 /** 5 birlik kolunun toplam personel eşdeğerini hesaplar (country.troops ile senkron). */

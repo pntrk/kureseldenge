@@ -32,6 +32,46 @@ describe('çatışma ve ilhak', () => {
     expect(resolveCombat(front(100_000, 100_000)).wars[warKey('A', 'B')].control).toBeLessThan(0);
   });
 
+  // Her gün tüm ordusunu cepheye süren iki ülke (savunan varsayılan savunma duruşunda).
+  const allIn = (g: GameState) =>
+    setDeployment(setDeployment(g, 'A', 'B', g.countries.A?.troops ?? 0), 'B', 'A', g.countries.B?.troops ?? 0);
+  const duel = (a: Partial<Parameters<typeof makeCountry>[0]>, b: Partial<Parameters<typeof makeCountry>[0]>, days: number) => {
+    let g = declareWar(createGame([makeCountry({ id: 'A', ...a }), makeCountry({ id: 'B', ...b })], null, { A: ['B'], B: ['A'] }), 'A', 'B');
+    for (let i = 0; i < days && g.countries.A && g.countries.B; i++) g = resolveCombat(allIn(g));
+    return g;
+  };
+
+  it('kalabalık saldıran, sırf kalabalık olduğu için kat kat kayıp vermez', () => {
+    // Aynı bütçeyle 4 kat asker: eskiden saldıran ~4 kat kayıp verip sonunda kendisi ilhak ediliyordu.
+    const g = resolveCombat(front(400_000, 100_000));
+    const w = g.wars[warKey('A', 'B')];
+    expect(w.attackerCasualties).toBeLessThan(1.2 * w.defenderCasualties);
+    expect(duel({ troops: 400_000 }, { troops: 100_000 }, 800).countries.B).toBeUndefined();
+  });
+
+  it('dört kat büyük ülke birkaç ay içinde ilhak eder; iki kat büyük ülke kazanır ama daha yavaş', () => {
+    const big = duel({ troops: 400_000, gdp: 4e12, population: 3.2e8 }, { troops: 100_000 }, 365);
+    expect(big.countries.B).toBeUndefined();
+    const twice = duel({ troops: 200_000, gdp: 2e12, population: 1.6e8 }, { troops: 100_000 }, 365);
+    expect(twice.countries.B).toBeDefined();
+    expect(twice.wars[warKey('A', 'B')].control).toBeGreaterThan(30);
+  });
+
+  it('eşit güçte savaş cephe çizgisi civarında tıkanır; savunan bir yılda karşı ilhak yapamaz', () => {
+    const g = duel({ troops: 100_000 }, { troops: 100_000 }, 365);
+    expect(g.countries.A).toBeDefined();
+    expect(Math.abs(g.wars[warKey('A', 'B')].control)).toBeLessThan(15);
+  });
+
+  it('cephe saldıranın topraklarına geçince toprak savunması avantajı ona geçer', () => {
+    const base = front(100_000, 100_000);
+    const onDefenderSoil = resolveCombat(withControl(base, 10)).wars[warKey('A', 'B')].lastBreakdown!;
+    const onAttackerSoil = resolveCombat(withControl(base, -10)).wars[warKey('A', 'B')].lastBreakdown!;
+    const share = (b: typeof onDefenderSoil) => b.attackerPower / (b.attackerPower + b.defenderPower);
+    expect(share(onAttackerSoil)).toBeGreaterThan(share(onDefenderSoil));
+    expect(onAttackerSoil.dailyDelta).toBeGreaterThan(-0.05); // geri itilen saldıran kendi topraklarında tutunur
+  });
+
   it('küçük ülke, devin tek zayıf cephesini yense de onu ilhak edemez', () => {
     let g = createGame([makeCountry({ id: 'A', troops: 1_000_000 }), makeCountry({ id: 'B', troops: 30_000, gdp: 4e10 })], null, { A: ['B'], B: ['A'] });
     g = setDeployment(setDeployment(declareWar(g, 'A', 'B'), 'A', 'B', 10_000), 'B', 'A', 30_000);
