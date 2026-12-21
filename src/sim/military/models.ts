@@ -1,7 +1,8 @@
 import { GENERIC_MODEL, MODELS } from '../../data/models';
 import { TECHS } from '../tech/catalog';
-import type { Country, ModelBranch, ModelDef, ModelId, TraitId, UnitType } from '../types';
+import type { Country, Forces, ModelBranch, ModelDef, ModelId, TraitId, UnitType } from '../types';
 import { unitBuildDays, unitCost } from './recruit';
+import { UNITS } from './units';
 
 export const GEN_POWER: Record<1 | 2 | 3 | 4, number> = { 1: 0.7, 2: 1.0, 3: 1.35, 4: 1.8 };
 export const GEN_COST: Record<1 | 2 | 3 | 4, number> = { 1: 0.6, 2: 1.0, 3: 1.6, 4: 2.6 };
@@ -64,6 +65,74 @@ export function modelBuildDays(c: Country, id: ModelId): number {
   const def = MODELS[id];
   if (!def) return unitBuildDays(c, id as UnitType);
   return Math.max(20, Math.round(unitBuildDays(c, def.branch) * GEN_DAYS[def.generation]));
+}
+
+export interface BranchProfile {
+  powerMult: number;
+  traitShare: Record<TraitId, number>;
+}
+
+const TRAIT_IDS = Object.keys(TRAIT_LABELS) as TraitId[];
+const PROFILE_BRANCHES: readonly ModelBranch[] = ['armor', 'air', 'navy', 'drones'];
+
+function emptyShares(): Record<TraitId, number> {
+  const r = {} as Record<TraitId, number>;
+  for (const t of TRAIT_IDS) r[t] = 0;
+  return r;
+}
+
+const NEUTRAL: BranchProfile = Object.freeze({ powerMult: 1, traitShare: Object.freeze(emptyShares()) as Record<TraitId, number> }) as BranchProfile;
+
+// Envanter nesnesi değişmez (her değişiklikte yeni nesne üretilir); bu yüzden nesne anahtarlı bellekleme güvenli.
+const profileMemo = new WeakMap<Record<ModelId, number>, Partial<Record<UnitType, BranchProfile>>>();
+
+function computeProfile(inv: Record<ModelId, number>, branch: ModelBranch): BranchProfile {
+  let n = 0;
+  let w = 0;
+  const traitW = emptyShares();
+  for (const [id, count] of Object.entries(inv)) {
+    const def = MODELS[id];
+    if (!def || def.branch !== branch || !(count > 0)) continue;
+    const wt = count * modelPowerFactor(def);
+    n += count;
+    w += wt;
+    for (const t of def.traits) traitW[t] += wt;
+  }
+  if (!(n > 0) || !(w > 0)) return NEUTRAL;
+  for (const t of TRAIT_IDS) traitW[t] /= w;
+  return { powerMult: w / n, traitShare: traitW };
+}
+
+/** Kolun envanter karışımından güç çarpanı ve özellik payları. Piyade ve boş/bozuk envanter: çarpan 1, pay 0. */
+export function branchProfile(c: Country, branch: UnitType): BranchProfile {
+  const inv = c.inventory;
+  if (branch === 'infantry' || !inv) return NEUTRAL;
+  let perBranch = profileMemo.get(inv);
+  if (!perBranch) {
+    perBranch = {};
+    profileMemo.set(inv, perBranch);
+  }
+  return (perBranch[branch] ??= computeProfile(inv, branch as ModelBranch));
+}
+
+/** Cephedeki kol güç payları × kol özellik payları toplamı (piyadede 0). */
+export function frontTraitShares(c: Country, forces: Forces): Record<TraitId, number> {
+  const out = emptyShares();
+  const raw: Partial<Record<UnitType, number>> = {};
+  let total = 0;
+  for (const u of ['infantry', ...PROFILE_BRANCHES] as UnitType[]) {
+    const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchProfile(c, u).powerMult;
+    raw[u] = p;
+    total += p;
+  }
+  if (total <= 0) return out;
+  for (const u of PROFILE_BRANCHES) {
+    const share = (raw[u] ?? 0) / total;
+    if (share <= 0) continue;
+    const ts = branchProfile(c, u).traitShare;
+    for (const t of TRAIT_IDS) out[t] += share * ts[t];
+  }
+  return out;
 }
 
 export { addToInventory, initialInventory, syncInventory } from './inventory';

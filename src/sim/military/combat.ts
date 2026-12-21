@@ -12,6 +12,7 @@ import {
   type War,
 } from '../types';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
+import { branchProfile } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
@@ -100,7 +101,7 @@ function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType): number
             ? 1 + tech.navyBonus
             : 1 + tech.dronesBonus;
   const docMult = 1 + (DOCTRINES[c.doctrine]?.unitBonus[unit] ?? 0);
-  return count * UNITS[unit].powerPerUnit * techMult * docMult;
+  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit).powerMult;
 }
 
 /** Cephede savaşan 5 birlik kolunun güç paylarını hesaplar. */

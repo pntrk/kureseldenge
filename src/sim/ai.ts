@@ -3,13 +3,13 @@ import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type Tradab
 import { alliesIndex, buildDiplomacyIndex } from './diplomacy/effects';
 import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
-import { canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, setDeployment, strength } from './military/forces';
+import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, setDeployment, strength } from './military/forces';
 import { orderUnits, recruitableCount, recruitCost } from './military/recruit';
 import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
-import type { DoctrineId, GameState, TechId, TreatyType, UnitType, War } from './types';
+import { UNIT_TYPES, type DoctrineId, type GameState, type TechId, type TreatyType, type UnitType, type War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
@@ -199,14 +199,7 @@ function maybeAdoptDoctrine(state: GameState, id: string): GameState {
 function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; count: number } | null {
   const me = state.countries[id];
   if (!me) return null;
-  const totalPower = Math.max(
-    1,
-    me.forces.infantry * UNITS.infantry.powerPerUnit +
-      me.forces.armor * UNITS.armor.powerPerUnit +
-      me.forces.air * UNITS.air.powerPerUnit +
-      me.forces.navy * UNITS.navy.powerPerUnit +
-      me.forces.drones * UNITS.drones.powerPerUnit,
-  );
+  const totalPower = Math.max(1, UNIT_TYPES.reduce((sum, u) => sum + branchPower(me, u), 0));
   const desiredShares: Record<UnitType, number> = me.coastal
     ? { infantry: 0.3, armor: 0.22, air: 0.2, navy: 0.14, drones: 0.14 }
     : { infantry: 0.36, armor: 0.26, air: 0.22, navy: 0, drones: 0.16 };
@@ -214,7 +207,7 @@ function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; 
   const candidates: { unitType: UnitType; deficit: number }[] = (['infantry', 'armor', 'air', 'navy', 'drones'] as const)
     .filter((u) => !(u === 'navy' && !me.coastal))
     .map((u) => {
-      const share = (me.forces[u] * UNITS[u].powerPerUnit) / totalPower;
+      const share = branchPower(me, u) / totalPower;
       return { unitType: u, deficit: desiredShares[u] - share };
     })
     .sort((a, b) => b.deficit - a.deficit);

@@ -3,6 +3,8 @@ import { STARTING_MIX, SUPPLIERS } from '../../../src/data/startingMix';
 import { MODELS } from '../../../src/data/models';
 import {
   bestBuildableModel,
+  branchProfile,
+  frontTraitShares,
   buildableModels,
   canBuildModel,
   modelDef,
@@ -108,5 +110,41 @@ describe('başlangıç envanteri ve eşitleme', () => {
       }
     }
     for (const list of Object.values(SUPPLIERS)) expect(list.length).toBeGreaterThan(0);
+  });
+});
+
+describe('kol profilleri', () => {
+  const mk = (inv: Record<string, number>, forces: Partial<Record<'infantry' | 'armor' | 'air' | 'navy' | 'drones', number>>) =>
+    ({ ...makeCountry({ id: 'TUR', forces: { infantry: 0, armor: 0, air: 0, navy: 0, drones: 0, ...forces } }), inventory: inv });
+
+  it('piyade ve boş envanter: çarpan 1, özellik payı 0', () => {
+    const c = mk({}, { infantry: 100, armor: 10 });
+    expect(branchProfile(c, 'infantry').powerMult).toBe(1);
+    expect(branchProfile(c, 'armor').powerMult).toBe(1);
+    expect(branchProfile(c, 'armor').traitShare.armored).toBe(0);
+  });
+
+  it('karışık zırhlı: güç çarpanı adet ağırlıklı, özellik payı güç ağırlıklı', () => {
+    const c = mk({ altay: 50, m60t: 50 }, { armor: 100 });
+    // altay 1,35 (armored+defensive), m60t 1,0 (defensive)
+    expect(branchProfile(c, 'armor').powerMult).toBeCloseTo(1.175, 9);
+    expect(branchProfile(c, 'armor').traitShare.armored).toBeCloseTo(1.35 / 2.35, 9);
+    expect(branchProfile(c, 'armor').traitShare.defensive).toBeCloseTo(1, 9);
+  });
+
+  it('frontTraitShares: piyade + yarı Altay zırhlı cephesi', () => {
+    const c = mk({ altay: 50, m60t: 50 }, { infantry: 1000, armor: 100 });
+    // güç: piyade 1000×1 = 1000; zırhlı 100×55×1,175 = 6462,5 → toplam 7462,5
+    const armorShare = 6462.5 / 7462.5;
+    const r = frontTraitShares(c, { infantry: 1000, armor: 100, air: 0, navy: 0, drones: 0 });
+    expect(r.armored).toBeCloseTo(armorShare * (1.35 / 2.35), 9);
+    expect(r.antiAir).toBe(0);
+  });
+
+  it('bozuk karışım (forces ile uyumsuz) çökmez; eşitleme sonra düzeltir', () => {
+    const c = mk({ altay: 10 }, { armor: 40 });
+    expect(branchProfile(c, 'armor').powerMult).toBeCloseTo(1.35, 9);
+    const fixed = syncInventory(c);
+    expect(Object.entries(fixed.inventory).filter(([k]) => MODELS[k]?.branch === 'armor').reduce((s, [, n]) => s + n, 0)).toBeCloseTo(40, 6);
   });
 });

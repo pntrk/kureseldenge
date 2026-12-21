@@ -79,7 +79,7 @@ describe('olay motoru', () => {
   });
 
   it('yapay zekâ sınır olayında yalnızca güçlü ve dargınsa sert karşılık verir', () => {
-    const g = createGame([makeCountry({ id: 'A', troops: 600_000 }), makeCountry({ id: 'B', troops: 300_000 })], null, { A: ['B'], B: ['A'] });
+    const g = createGame([makeCountry({ id: 'A', troops: 900_000 }), makeCountry({ id: 'B', troops: 300_000 })], null, { A: ['B'], B: ['A'] });
     expect(aiOption(g, 'border', 'A', 'B')).toBe(1); // ilişki 0: özür
     expect(aiOption(adjustRelation(g, 'A', 'B', -20), 'border', 'A', 'B')).toBe(0); // güçlü ve dargın: sert
     expect(aiOption(adjustRelation(g, 'A', 'B', -20), 'border', 'B', 'A')).toBe(1); // zayıf: özür
