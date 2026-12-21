@@ -30,7 +30,7 @@ describe('ülke kimliği', () => {
   });
 
   it('ensureCountryFields kimliği doldurur, verilenleri korur', () => {
-    const sau = makeCountry({ id: 'SAU' });
+    const sau = makeCountry({ id: 'SAU', exports: undefined });
     expect(sau.exports).toContain('oil');
     expect(isEnergyExporter(sau)).toBe(true);
     expect(sau.support).toBe(55);
@@ -41,6 +41,6 @@ describe('ülke kimliği', () => {
     expect(nor.nextElection).toBeGreaterThanOrEqual(1);
     const kept = makeCountry({ id: 'SAU', exports: ['tech'], support: 70, regime: 'democracy', nextElection: 99 });
     expect(kept).toMatchObject({ exports: ['tech'], support: 70, regime: 'democracy', nextElection: 99 });
-    expect(isEnergyExporter(makeCountry({ id: 'DEU' }))).toBe(false);
+    expect(isEnergyExporter(makeCountry({ id: 'DEU', exports: undefined }))).toBe(false);
   });
 });
