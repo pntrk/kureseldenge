@@ -1,0 +1,142 @@
+import { adjustRelation } from '../diplomacy/relations';
+import { appendLog } from '../log';
+import { pick } from '../rng';
+import { clamp, LIMITS, type Country, type EventKind, type GameState, type Reason } from '../types';
+import { EVENTS, refugeeSources } from './catalog';
+
+const pct = (n: number) => `%${Math.round(n * 1000) / 10}`.replace('.', ',');
+
+/** Olayın karşı tarafını seçer (sınır olayı: komşu; mülteci: kaynak komşu). */
+export function eventOther(state: GameState, kind: EventKind, countryId: string, rng: number): { otherId: string | null; rng: number } {
+  const pool = kind === 'border' ? (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]) : kind === 'refugees' ? refugeeSources(state, countryId) : [];
+  if (pool.length === 0) return { otherId: null, rng };
+  const r = pick(rng, [...pool].sort());
+  return { otherId: r.item, rng: r.rng };
+}
+
+/** Katalogdaki anlık ve süreli etkileri uygular; oyuncuyu ya da komşusunu ilgilendiriyorsa günlüğe yazar. */
+export function applyEvent(state: GameState, kind: EventKind, countryId: string, otherId: string | null, option: number): GameState {
+  const base = state.countries[countryId];
+  if (!base) return state;
+  let c: Country = { ...base };
+  let next = state;
+  const notes: string[] = [];
+  let growth = 0;
+  let stabilityPerDay = 0;
+  let days = 0;
+  const stab = (d: number) => {
+    c.stability = clamp(c.stability + d, ...LIMITS.stability);
+    notes.push(`istikrar ${d > 0 ? '+' : ''}${d}`);
+  };
+  const pay = (amount: number) => {
+    const paid = Math.min(c.treasury, amount);
+    c.treasury -= paid;
+    c.debt += amount - paid;
+  };
+  const relate = (other: string | null, d: number) => {
+    if (!other) return;
+    next = adjustRelation(next, countryId, other, d);
+    notes.push(`${next.countries[other]?.name ?? other} ile ilişki ${d > 0 ? '+' : ''}${d}`);
+  };
+  const neighbors = (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]);
+
+  switch (kind) {
+    case 'earthquake':
+      c.gdp *= 0.98;
+      notes.push('GSYİH −%2');
+      stab(-5);
+      growth = -0.03;
+      days = 180;
+      if (option === 0) {
+        c.debt += c.gdp * 0.005;
+        stab(3);
+      } else if (option === 1) {
+        pay(c.gdp * 0.01);
+        growth /= 2;
+      }
+      break;
+    case 'crisis':
+      days = 365;
+      if (option === 1) {
+        stab(-8);
+        growth = -0.02;
+      } else {
+        c.debt += c.gdp * 0.03;
+        growth = -0.01;
+      }
+      break;
+    case 'boom':
+      growth = 0.03;
+      days = 365;
+      break;
+    case 'govCrisis':
+      stab(-15);
+      if (option === 1) {
+        stab(10);
+        for (const n of neighbors) relate(n, -10);
+      } else {
+        stab(5);
+        growth = -0.01;
+        days = 90;
+      }
+      break;
+    case 'coup':
+      c.stability = 25;
+      c.troops *= 0.8;
+      notes.push('istikrar 25', 'ordu −%20');
+      break;
+    case 'border':
+      relate(otherId, option === 1 ? -15 : -60);
+      stab(option === 1 ? -3 : 5);
+      break;
+    case 'discovery':
+      growth = 0.02;
+      days = 730;
+      for (const n of neighbors) relate(n, -10);
+      break;
+    case 'refugees':
+      c.unemployment = clamp(c.unemployment + 2, ...LIMITS.unemployment);
+      notes.push('işsizlik +2');
+      stab(-5);
+      if (option === 1) {
+        relate(otherId, 15);
+        stab(-5);
+      } else relate(otherId, -15);
+      break;
+    case 'pandemic':
+      days = 120;
+      growth = option === 1 ? -0.05 : -0.02;
+      stabilityPerDay = option === 1 ? 0 : -0.1;
+      break;
+    case 'tech':
+      growth = 0.015;
+      days = 1095;
+      break;
+  }
+  c.gdp = Math.max(c.gdp, 1);
+  c.troops = Math.max(0, c.troops);
+  next = { ...next, countries: { ...next.countries, [countryId]: c } };
+  if (days > 0 && (growth !== 0 || stabilityPerDay !== 0)) {
+    next = { ...next, activeEvents: [...next.activeEvents, { kind, countryId, start: state.day, end: state.day + days, growth, stability: stabilityPerDay }] };
+    if (growth !== 0) notes.push(`büyüme ${growth > 0 ? '+' : '−'}${pct(Math.abs(growth))}/yıl, ${days} gün`);
+  }
+  const player = state.playerId;
+  const concernsPlayer = player !== null && (countryId === player || otherId === player || (state.neighbors[player] ?? []).includes(countryId));
+  if (concernsPlayer) {
+    next = appendLog(next, [{ day: state.day, countryId, text: `${EVENTS[kind].label} (${base.name}): ${notes.join(', ')}` }]);
+  }
+  return next;
+}
+
+export function expireEvents(state: GameState): GameState {
+  if (!state.activeEvents.some((e) => e.end <= state.day)) return state;
+  return { ...state, activeEvents: state.activeEvents.filter((e) => e.end > state.day) };
+}
+
+export function eventGrowth(state: GameState, id: string): Reason[] {
+  return state.activeEvents.filter((e) => e.countryId === id && e.growth !== 0).map((e) => ({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.growth }));
+}
+
+export function eventStability(state: GameState, id: string): Reason[] {
+  return state.activeEvents.filter((e) => e.countryId === id && e.stability !== 0).map((e) => ({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.stability }));
+}

@@ -1,6 +1,7 @@
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
 import { stepEconomy } from './economy';
+import { eventGrowth, eventStability, expireEvents } from './events/apply';
 import { appendLog } from './log';
 import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
@@ -55,15 +56,15 @@ export function tick(state: GameState): GameState {
   const worldGdp = Object.values(state.countries).reduce((s, c) => s + c.gdp, 0);
   const index = buildDiplomacyIndex(state);
   for (const [id, country] of Object.entries(state.countries)) {
-    const growth = [...diplomaticGrowth(state, id, worldGdp, index), ...militaryGrowth(state, id)];
-    const { next, changes } = stepEconomy(country, growth, militaryStability(state, id));
+    const growth = [...diplomaticGrowth(state, id, worldGdp, index), ...militaryGrowth(state, id), ...eventGrowth(state, id)];
+    const { next, changes } = stepEconomy(country, growth, [...militaryStability(state, id), ...eventStability(state, id)]);
     countries[id] = next;
     if (id === state.playerId) {
       lastChanges = changes;
       events = playerEvents(day, country, next);
     }
   }
-  let next = resolveCombat(processRecruitment(appendLog({ ...state, day, countries, lastChanges }, events)));
+  let next = resolveCombat(processRecruitment(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   // İlişki kayması haftada bir, 7 günlük bileşik oranla uygulanır (günlükle eşdeğer, 7 kat ucuz).
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
