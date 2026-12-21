@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { HISTORY_INTERVAL_DAYS, MAX_HISTORY_SAMPLES, computeRankings, recordHistory } from '../../src/game/history';
+import { deleteSave, getLatestSave, listSaves, loadSave, saveGame } from '../../src/game/storage';
+import { createGame } from '../../src/sim/game';
+import { makeCountry } from '../helpers';
+
+const game = () => createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan', gdp: 3e11 })], 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
+
+describe('kayıt sistemi', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('kaydet ve yükle: özet ve durum geri gelir', () => {
+    const g = { ...game(), day: 42 };
+    const rec = saveGame('slot-1', g, [])!;
+    expect(rec.summary).toMatchObject({ playerId: 'TUR', playerName: 'Türkiye', day: 42 });
+    const back = loadSave('slot-1')!;
+    expect(back.state.day).toBe(42);
+    expect(back.state.countries.TUR).toEqual(g.countries.TUR);
+    expect(back.state.armyGroups).toEqual(g.armyGroups);
+  });
+
+  it('oyuncusu olmayan veya ilhak edilmiş oyun kaydedilmez', () => {
+    const g = game();
+    expect(saveGame('slot-1', { ...g, playerId: null }, [])).toBeNull();
+    const { TUR: _gone, ...rest } = g.countries;
+    expect(saveGame('slot-1', { ...g, countries: rest }, [])).toBeNull();
+  });
+
+  it('bozuk veya tanınmayan kayıt null döner', () => {
+    localStorage.setItem('kuresel-denge:save:slot-2', '{bozuk');
+    expect(loadSave('slot-2')).toBeNull();
+    localStorage.setItem('kuresel-denge:save:slot-2', JSON.stringify({ version: 99 }));
+    expect(loadSave('slot-2')).toBeNull();
+  });
+
+  it('eski kayıt yeni alanlarla tamamlanır (birlik kolları, savaş türü, gruplar)', () => {
+    const g = game();
+    const old = {
+      ...g,
+      armyGroups: undefined,
+      countries: { TUR: { ...g.countries.TUR, forces: undefined, techs: undefined, research: undefined, doctrine: undefined } },
+      wars: { 'GRC|TUR': { attacker: 'GRC', defender: 'TUR', since: 0, control: 10 } },
+      recruitment: [{ countryId: 'TUR', count: 100, arrives: 50 }],
+    };
+    localStorage.setItem(
+      'kuresel-denge:save:slot-3',
+      JSON.stringify({ version: 1, savedAt: 1, summary: { playerId: 'TUR' }, state: old, history: [] }),
+    );
+    const s = loadSave('slot-3')!.state;
+    expect(s.countries.TUR.forces.infantry).toBeGreaterThan(0);
+    expect(Array.isArray(s.countries.TUR.techs)).toBe(true);
+    expect(s.wars['GRC|TUR']).toMatchObject({ kind: 'land', attackerStance: 'balanced', defenderStance: 'defense', attackerCasualties: 0 });
+    expect(s.recruitment[0]).toMatchObject({ unitType: 'infantry', source: 'domestic' });
+    expect(s.armyGroups.length).toBeGreaterThan(0);
+  });
+
+  it('listeleme, en son kayıt ve silme', () => {
+    const g = game();
+    saveGame('autosave', g, []);
+    saveGame('slot-1', { ...g, day: 9 }, []);
+    const recs = listSaves();
+    expect(recs['slot-2']).toBeNull();
+    expect(recs.autosave?.state.day).toBe(0);
+    const latest = getLatestSave()!;
+    expect(['autosave', 'slot-1']).toContain(latest.slotId);
+    deleteSave('slot-1');
+    deleteSave('autosave');
+    expect(getLatestSave()).toBeNull();
+  });
+});
+
+describe('geçmiş ve sıralama', () => {
+  it('örnekler haftada bir alınır ve sınırlıdır', () => {
+    let h = recordHistory([], game());
+    expect(h).toHaveLength(1);
+    h = recordHistory(h, { ...game(), day: HISTORY_INTERVAL_DAYS - 1 });
+    expect(h).toHaveLength(1);
+    for (let d = 1; d <= MAX_HISTORY_SAMPLES + 10; d++) h = recordHistory(h, { ...game(), day: d * HISTORY_INTERVAL_DAYS });
+    expect(h).toHaveLength(MAX_HISTORY_SAMPLES);
+    expect(recordHistory(h, { ...game(), playerId: null, day: 10_000 })).toBe(h);
+  });
+
+  it('sıralama büyük GSYİH’yi öne koyar ve sıralar 1’den başlar', () => {
+    const r = computeRankings(game());
+    expect(r.find((x) => x.id === 'TUR')!.gdpRank).toBe(1);
+    expect(r.find((x) => x.id === 'GRC')!.gdpRank).toBe(2);
+    expect(new Set(r.map((x) => x.powerRank))).toEqual(new Set([1, 2]));
+  });
+});
