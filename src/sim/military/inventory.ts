@@ -1,5 +1,6 @@
-// Envanter eşitleme. Döngüsel içe aktarmayı önlemek için yalnızca veri ve tür içe aktarır;
-// units.ts içindeki sabitler yalnızca fonksiyon gövdelerinde, çağrı anında okunur.
+// Envanter eşitleme. Veri ve türlerin yanında units.ts'den manpowerTotal'ı içe aktarır; units.ts de
+// bu modülü içe aktardığı için döngü vardır, ancak zararsızdır: manpowerTotal yalnızca fonksiyon
+// gövdelerinde, çağrı anında kullanılır (modül yüklenirken okunmaz).
 import { GENERIC_MODEL, MODELS } from '../../data/models';
 import { STARTING_MIX, SUPPLIERS, SUPPLIER_DEFAULT } from '../../data/startingMix';
 import type { Country, ModelBranch, ModelId } from '../types';

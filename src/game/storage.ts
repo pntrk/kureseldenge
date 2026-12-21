@@ -1,7 +1,7 @@
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
 import { ensureCountryFields } from '../sim/military/units';
-import { GENERIC_MODEL } from '../data/models';
+import { GENERIC_MODEL, MODELS } from '../data/models';
 import type { ArmyGroup, Country, GameState, Recruitment, War } from '../sim/types';
 import type { HistorySample } from './history';
 
@@ -46,7 +46,8 @@ function migrateState(raw: GameState): GameState {
   }
   const recruitment: Recruitment[] = (raw.recruitment ?? []).map((r) => {
     const unitType = r.unitType ?? 'infantry';
-    const modelId = r.modelId ?? (unitType === 'infantry' ? undefined : GENERIC_MODEL[unitType]);
+    // eksik ya da katalogda olmayan model kimliği kolun genel modeline bağlanır
+    const modelId = unitType === 'infantry' ? undefined : r.modelId && MODELS[r.modelId] ? r.modelId : GENERIC_MODEL[unitType];
     return { ...r, unitType, source: r.source ?? 'domestic', ...(modelId ? { modelId } : {}) };
   });
   const wars: Record<string, War> = {};

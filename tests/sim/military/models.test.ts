@@ -11,6 +11,7 @@ import {
   modelPowerFactor,
   modelUnitCost,
   syncInventory,
+  topModels,
 } from '../../../src/sim/military/models';
 import { unitCost } from '../../../src/sim/military/recruit';
 import { makeCountry } from '../../helpers';
@@ -146,5 +147,10 @@ describe('kol profilleri', () => {
     expect(branchProfile(c, 'armor').powerMult).toBeCloseTo(1.35, 9);
     const fixed = syncInventory(c);
     expect(Object.entries(fixed.inventory).filter(([k]) => MODELS[k]?.branch === 'armor').reduce((s, [, n]) => s + n, 0)).toBeCloseTo(40, 6);
+  });
+
+  it('topModels yalnız en az 1 adet tutulan modelleri döndürür (×0 görünmez)', () => {
+    const c = makeCountry({ id: 'TUR', forces: { infantry: 1000, armor: 40.7, air: 0, navy: 0, drones: 0 }, inventory: { altay: 40, m60t: 0.7 } });
+    expect(topModels(c, 'armor', 2).map((m) => m.id)).toEqual(['altay']);
   });
 });

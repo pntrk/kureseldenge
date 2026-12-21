@@ -110,7 +110,8 @@ export function processRecruitment(state: GameState): GameState {
     if (r.arrives > state.day) return true;
     const c = countries[r.countryId];
     if (c) {
-      const modelId = r.unitType === 'infantry' ? undefined : (r.modelId ?? GENERIC_MODEL[r.unitType as ModelBranch]);
+      // modelsiz ya da bilinmeyen model kimliği: kolun genel modeli
+      const modelId = r.unitType === 'infantry' ? undefined : r.modelId && MODELS[r.modelId] ? r.modelId : GENERIC_MODEL[r.unitType as ModelBranch];
       if (modelId) {
         countries[r.countryId] = addToInventory(c, modelId, r.count); // forces'u da günceller
       } else {
@@ -131,7 +132,7 @@ export function processRecruitment(state: GameState): GameState {
   if (player) {
     const parts = Object.values(playerArrived)
       .filter((a) => a.n > 0)
-      .map((a) => `${countFormat.format(a.n)} ${UNITS[a.unitType].unitLabel} (${a.modelId ? MODELS[a.modelId].name : UNITS[a.unitType].short})`);
+      .map((a) => `${countFormat.format(a.n)} ${UNITS[a.unitType].unitLabel} (${(a.modelId && MODELS[a.modelId]?.name) || UNITS[a.unitType].short})`);
     if (parts.length > 0) {
       next = logForPlayer(next, [player], `Birlik teslimatı tamamlandı: ${parts.join(', ')}`);
     }

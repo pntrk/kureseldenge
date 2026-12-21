@@ -99,6 +99,13 @@ describe('kayıt sistemi', () => {
     expect(saveGame('slot-1', rec.state, [])!.version).toBe(5);
   });
 
+  it('bilinmeyen modelId taşıyan sipariş yüklemede kolun genel modeline bağlanır', () => {
+    const g = game();
+    const state = { ...g, recruitment: [{ countryId: 'TUR', unitType: 'air', modelId: 'yok-boyle-model', count: 3, arrives: 50, source: 'domestic' }] };
+    localStorage.setItem('kuresel-denge:save:slot-2', JSON.stringify({ version: 5, savedAt: 1, summary: { playerId: 'TUR' }, state, history: [] }));
+    expect(loadSave('slot-2')!.state.recruitment[0].modelId).toBe('generic-air');
+  });
+
   it('listeleme, en son kayıt ve silme', () => {
     const g = game();
     saveGame('autosave', g, []);

@@ -15,7 +15,7 @@ import {
   type War,
 } from '../types';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
-import { branchProfile, distributeBranchLoss, frontTraitShares, syncInventory } from './models';
+import { branchProfile, combatTraitShares, distributeBranchLoss, syncInventory } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
@@ -74,8 +74,11 @@ function combinedArmsSynergy(shares: Record<UnitType, number>): number {
   return 0;
 }
 
-/** Birlik karşılaştırma matrisi (−0.30..+0.30); model özellikleri (tanksavar, hava savunma) iki terim ekler. */
-function counterAdvantage(
+/**
+ * Birlik karşılaştırma matrisi (−0.30..+0.30); model özellikleri (tanksavar, hava savunma) iki terim ekler.
+ * Hava savunma, hayalet modellere yarım uygulanır: traits.stealth hava+SİHA içindeki hayalet payıdır.
+ */
+export function counterAdvantage(
   mine: Record<UnitType, number>,
   enemy: Record<UnitType, number>,
   mineTraits: Record<TraitId, number>,
@@ -87,14 +90,14 @@ function counterAdvantage(
     mine.drones * (enemy.air * 0.55 + enemy.armor * 0.42) +
     mine.infantry * enemy.drones * 0.25 +
     mineTraits.antiArmor * enemy.armor * 0.3 +
-    mineTraits.antiAir * (enemy.air + enemy.drones) * 0.3;
+    mineTraits.antiAir * (enemy.air + enemy.drones) * (1 - 0.5 * enemyTraits.stealth) * 0.3;
   const vulnerability =
     enemy.armor * mine.infantry * 0.48 +
     enemy.air * mine.armor * 0.58 +
     enemy.drones * (mine.air * 0.55 + mine.armor * 0.42) +
     enemy.infantry * mine.drones * 0.25 +
     enemyTraits.antiArmor * mine.armor * 0.3 +
-    enemyTraits.antiAir * (mine.air + mine.drones) * 0.3;
+    enemyTraits.antiAir * (mine.air + mine.drones) * (1 - 0.5 * mineTraits.stealth) * 0.3;
   return clamp(advantage - vulnerability, -0.3, 0.3);
 }
 
@@ -201,8 +204,8 @@ function fight(state: GameState, key: string, war: War): GameState {
   const attEwSuppress = clamp(attTech.electronicWarfare * (1 - defTech.cyberDefense), 0, 0.25);
   const defEwSuppress = clamp(defTech.electronicWarfare * (1 - attTech.cyberDefense), 0, 0.25);
 
-  const aTraits = frontTraitShares(att, attFrontForces);
-  const dTraits = frontTraitShares(def, defFrontForces);
+  const aTraits = combatTraitShares(att, attFrontForces);
+  const dTraits = combatTraitShares(def, defFrontForces);
 
   const aAirEff =
     (unitPowerFromForces(att, attFrontForces, 'air') + unitPowerFromForces(att, attFrontForces, 'drones') * 0.5) *

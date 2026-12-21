@@ -55,10 +55,10 @@ export function bestBuildableModel(c: Country, branch: ModelBranch): ModelId {
   return buildableModels(c, branch)[0]?.id ?? GENERIC_MODEL[branch];
 }
 
-/** Bir kolda en çok tutulan modeller (adet azalan); boş envanterde boş liste. */
+/** Bir kolda en çok tutulan modeller (adet azalan, en az 1 adet); boş envanterde boş liste. */
 export function topModels(c: Country, branch: ModelBranch, n = 2): { id: ModelId; name: string; count: number }[] {
   return Object.entries(c.inventory ?? {})
-    .filter(([id, count]) => MODELS[id]?.branch === branch && count >= 0.5)
+    .filter(([id, count]) => MODELS[id]?.branch === branch && count >= 1)
     .map(([id, count]) => ({ id, name: MODELS[id].name, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, n);
@@ -124,24 +124,44 @@ export function branchProfile(c: Country, branch: UnitType): BranchProfile {
   return (perBranch[branch] ??= computeProfile(inv, branch as ModelBranch));
 }
 
-/** Cephedeki kol güç payları × kol özellik payları toplamı (piyadede 0). */
-export function frontTraitShares(c: Country, forces: Forces): Record<TraitId, number> {
+/**
+ * Verilen kollardaki güç payları × kol özellik payları toplamı (piyadede pay 0).
+ * Varsayılan: cephedeki tüm kara/hava/deniz/SİHA kolları.
+ */
+export function frontTraitShares(
+  c: Country,
+  forces: Forces,
+  branches: readonly UnitType[] = ['infantry', ...PROFILE_BRANCHES],
+): Record<TraitId, number> {
   const out = emptyShares();
   const raw: Partial<Record<UnitType, number>> = {};
   let total = 0;
-  for (const u of ['infantry', ...PROFILE_BRANCHES] as UnitType[]) {
+  for (const u of branches) {
     const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchProfile(c, u).powerMult;
     raw[u] = p;
     total += p;
   }
   if (total <= 0) return out;
-  for (const u of PROFILE_BRANCHES) {
+  for (const u of branches) {
     const share = (raw[u] ?? 0) / total;
-    if (share <= 0) continue;
+    if (share <= 0 || u === 'infantry') continue;
     const ts = branchProfile(c, u).traitShare;
     for (const t of TRAIT_IDS) out[t] += share * ts[t];
   }
   return out;
+}
+
+/**
+ * Muharebede kullanılan özellik payları. Tanksavar, hava savunma ve savunmacı cephe genelidir;
+ * hayalet hava+SİHA içinde, hareketli kara kollarında (piyade + zırhlı), gemisavar donanma kolunda ölçülür.
+ */
+export function combatTraitShares(c: Country, forces: Forces): Record<TraitId, number> {
+  return {
+    ...frontTraitShares(c, forces),
+    stealth: frontTraitShares(c, forces, ['air', 'drones']).stealth,
+    mobile: frontTraitShares(c, forces, ['infantry', 'armor']).mobile,
+    antiShip: branchProfile(c, 'navy').traitShare.antiShip,
+  };
 }
 
 /**

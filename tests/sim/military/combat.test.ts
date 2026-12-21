@@ -5,11 +5,12 @@ import { getRelation } from '../../../src/sim/diplomacy/relations';
 import { proposeTreaty } from '../../../src/sim/diplomacy/treaties';
 import { stepEconomy } from '../../../src/sim/economy';
 import { createGame, tick } from '../../../src/sim/game';
-import { annex, resolveCombat } from '../../../src/sim/military/combat';
+import { annex, counterAdvantage, resolveCombat } from '../../../src/sim/military/combat';
 import { militaryGrowth, militaryStability } from '../../../src/sim/military/effects';
 import { distributeBranchLoss } from '../../../src/sim/military/models';
 import { deployedTotal, setDeployment } from '../../../src/sim/military/forces';
 import { orderTroops } from '../../../src/sim/military/recruit';
+import { UNITS } from '../../../src/sim/military/units';
 import { declareWar, warKey } from '../../../src/sim/military/war';
 import type { GameState } from '../../../src/sim/types';
 import { makeCountry } from '../../helpers';
@@ -258,6 +259,57 @@ describe('çatışma ve ilhak', () => {
       expect(n.countries.B).toBeUndefined();
       expect(n.countries.A.inventory).toBe(g.countries.A.inventory);
       expect(n.countries.A.inventory['type-99a']).toBe(20_000);
+    });
+
+    // Yoğun piyade varken bile kol bazlı paylar seyrelmez (cephe geneli payı burada ≈0,05 olurdu).
+    const HEAVY = { infantry: 200_000, armor: 20_000, air: 3_000, navy: 0, drones: 0 };
+    const odds = (adv: number) => (1 + adv) / (1 - adv);
+
+    it('hayalet payı hava+SİHA kolları içinde ölçülür: yoğun piyadede de hava gücü ×1,15', () => {
+      const defender = mk('B', { 'mig-29': 3_000, 'type-99a': 20_000 }, HEAVY);
+      const adv = (model: string) => bd(arena(mk('A', { [model]: 3_000, 'type-99a': 20_000 }, HEAVY), defender)).airAdvantage;
+      // F-35 (4. nesil, hayalet) / F-15EX (3. nesil): güç oranı 1,8/1,35, hayalet ×(1+0,15×1)
+      expect(odds(adv('f-35')) / odds(adv('f-15ex'))).toBeCloseTo((1.8 / 1.35) * 1.15, 6);
+    });
+
+    it('gemisavar payı donanma kolunun profilinden: yoğun piyadede de deniz gücü ×1,2', () => {
+      const navalSupport = (model: string) => {
+        const a = mk('A', { [model]: 300, 'type-99a': 20_000 }, { ...HEAVY, navy: 300 }, { coastal: true });
+        const d = mk('D', { 'kolkata': 300, 'type-99a': 20_000 }, { ...HEAVY, navy: 300 }, { coastal: true });
+        let g = createGame([a, d], null, { A: [], D: [] });
+        const war = { attacker: 'A', defender: 'D', since: 0, control: 0, kind: 'naval' as const, attackerStance: 'balanced' as const, defenderStance: 'defense' as const, attackerCasualties: 0, defenderCasualties: 0 };
+        g = setDeployment({ ...g, wars: { [warKey('A', 'D')]: war } }, 'A', 'D', g.countries.A.troops);
+        g = setDeployment(g, 'D', 'A', g.countries.D.troops);
+        return resolveCombat(g).wars[warKey('A', 'D')].lastBreakdown!.navalSupport;
+      };
+      // İstif (3. nesil, gemisavar) / Kolkata (3. nesil, özelliksiz)
+      expect(odds(navalSupport('istif-sinifi')) / odds(navalSupport('kolkata'))).toBeCloseTo(1.2, 6);
+    });
+
+    it('hareketli payı yalnız kara kollarında (piyade + zırhlı): ilerleme hızı ×(1+0,1×pay)', () => {
+      const defender = mk('B', { 'type-99a': 2_000 }, { infantry: 20_000, armor: 2_000, air: 0, navy: 0, drones: 0 });
+      const delta = (model: string) => bd(arena(mk('A', { [model]: 20_000, 'f-15ex': 3_000 }, HEAVY), defender)).dailyDelta;
+      // K2 (3. nesil, hareketli) / Type 99A (3. nesil): aynı güç; kara gücü payı = zırhlı payı
+      const armorPower = 20_000 * UNITS.armor.powerPerUnit * 1.35;
+      const landShare = armorPower / (armorPower + 200_000 * UNITS.infantry.powerPerUnit);
+      expect(delta('type-99a')).toBeGreaterThan(0);
+      expect(delta('k2-kara-panter') / delta('type-99a')).toBeCloseTo(1 + 0.1 * landShare, 6);
+    });
+
+    it('düşman hava savunması hayalet modellere yarım uygulanır (hava+SİHA içindeki hayalet payı kadar)', () => {
+      const zeroT = { armored: 0, mobile: 0, defensive: 0, antiArmor: 0, antiAir: 0, antiShip: 0, stealth: 0, carrier: 0, cheap: 0 };
+      const mine = { infantry: 0.5, armor: 0, air: 0.3, navy: 0, drones: 0.2 };
+      const enemy = { infantry: 1, armor: 0, air: 0, navy: 0, drones: 0 };
+      const enemyT = { ...zeroT, antiAir: 0.4 };
+      const plain = counterAdvantage(mine, enemy, zeroT, enemyT);
+      const stealthy = counterAdvantage(mine, enemy, { ...zeroT, stealth: 0.6 }, enemyT);
+      // hava savunma terimi: 0,4 × (0,3+0,2) × 0,3 × (1 − 0,5 × hayalet payı); piyade×SİHA terimi değişmez
+      const aaTerm = 0.4 * 0.5 * 0.3;
+      expect(stealthy - plain).toBeCloseTo(aaTerm * 0.5 * 0.6, 9);
+      // simetrik: düşmanın hayalet payı benim hava savunma avantajımı yarıya indirir
+      const mineAA = counterAdvantage(enemy, mine, enemyT, zeroT);
+      const mineAAvsStealth = counterAdvantage(enemy, mine, enemyT, { ...zeroT, stealth: 0.6 });
+      expect(mineAA - mineAAvsStealth).toBeCloseTo(aaTerm * 0.5 * 0.6, 9);
     });
   });
 });

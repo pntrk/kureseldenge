@@ -4,7 +4,8 @@ import { alliesIndex, buildDiplomacyIndex } from './diplomacy/effects';
 import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, setDeployment, strength } from './military/forces';
-import { orderUnits, recruitableCount, recruitCost } from './military/recruit';
+import { bestBuildableModel, modelUnitCost } from './military/models';
+import { orderUnits, recruitableCount, unitCost } from './military/recruit';
 import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
 import { TECH_IDS, TECHS } from './tech/catalog';
@@ -215,7 +216,9 @@ function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; 
   for (const { unitType } of candidates) {
     const desiredCount = UNITS[unitType].orderSizes[0];
     const actual = recruitableCount(state, id, desiredCount, unitType);
-    if (actual >= 1 && me.treasury > 2.2 * recruitCost(me, actual, unitType)) {
+    // Yedek akçe, gerçekten sipariş edilecek modelin birim maliyetiyle ölçülür (piyade modelsiz)
+    const perUnit = unitType === 'infantry' ? unitCost(me, unitType) : modelUnitCost(me, bestBuildableModel(me, unitType));
+    if (actual >= 1 && me.treasury > 2.2 * actual * perUnit) {
       return { unitType, count: actual };
     }
   }

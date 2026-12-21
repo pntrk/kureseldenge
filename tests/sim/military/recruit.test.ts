@@ -109,5 +109,15 @@ describe('model bazlı üretim', () => {
     const s = processRecruitment({ ...g, day: 5, recruitment: [{ countryId: 'TUR', unitType: 'air', count: 4, arrives: 5 }] });
     expect(s.countries.TUR.inventory?.['generic-air']).toBeGreaterThanOrEqual(4);
   });
+
+  it('bilinmeyen modelId teslimatta çökmez: genel modele girer, günlük satırı yazılır', () => {
+    const g = w();
+    const before = g.countries.TUR.forces.armor;
+    const s = processRecruitment({ ...g, day: 5, recruitment: [{ countryId: 'TUR', unitType: 'armor', modelId: 'yok-boyle-model', count: 6, arrives: 5 }] });
+    expect(s.countries.TUR.inventory?.['generic-armor']).toBeGreaterThanOrEqual(6);
+    expect(s.countries.TUR.inventory?.['yok-boyle-model']).toBeUndefined();
+    expect(s.countries.TUR.forces.armor).toBe(before + 6);
+    expect(s.log.at(-1)?.text).toContain('Birlik teslimatı tamamlandı');
+  });
 });
 });

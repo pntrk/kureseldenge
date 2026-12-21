@@ -3,7 +3,9 @@ import { militaryAction } from '../../../src/sim/ai';
 import { adjustRelation, pairKey } from '../../../src/sim/diplomacy/relations';
 import { createGame, tick } from '../../../src/sim/game';
 import { setDeployment } from '../../../src/sim/military/forces';
-import { pendingTroops } from '../../../src/sim/military/recruit';
+import { bestBuildableModel, modelUnitCost } from '../../../src/sim/military/models';
+import { pendingTroops, recruitableCount, unitCost } from '../../../src/sim/military/recruit';
+import { UNITS } from '../../../src/sim/military/units';
 import { conquestKey, declareWar, isAtWar, warKey } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
 
@@ -50,6 +52,35 @@ describe('yapay zekânın askeri kararları', () => {
   it('savaşta askerin %80’ini cepheye sürer', () => {
     const g = declareWar(rivals(150_000, -40), 'B', 'A');
     expect(militaryAction(g, 'A', []).deployments['A>B']).toBeCloseTo(120_000);
+  });
+
+  it('yedek akçe kontrolü siparişi verilecek modelin maliyetiyle yapılır (kol maliyetiyle değil)', () => {
+    // Hava açığı en büyük: hava kolu boş, diğer kollar dolu; ABD'nin en iyi uçağı 4. nesil (maliyet ×2,6)
+    const forces = { infantry: 200_000, armor: 4_000, air: 0, navy: 0, drones: 300 };
+    const game = (treasury: number) =>
+      adjustRelation(
+        createGame(
+          [makeCountry({ id: 'P' }), makeCountry({ id: 'USA', forces, troops: 1, treasury, coastal: false }), makeCountry({ id: 'B', troops: 2_000_000 })],
+          'P',
+          { USA: ['B'], B: ['USA'], P: [] },
+        ),
+        'USA',
+        'B',
+        -40,
+      );
+    const probe = game(1e15);
+    const usa = probe.countries.USA;
+    const model = bestBuildableModel(usa, 'air');
+    const n = UNITS.air.orderSizes[0];
+    expect(modelUnitCost(usa, model)).toBeGreaterThan(2 * unitCost(usa, 'air'));
+    // hazine: 2,2 × kol maliyeti < hazine < 2,2 × model maliyeti (sipariş adedi tam n)
+    const between = 3.3 * n * unitCost(usa, 'air');
+    expect(recruitableCount(game(between), 'USA', n, 'air')).toBe(n);
+    expect(between).toBeLessThan(2.2 * n * modelUnitCost(usa, model));
+    const airOrders = (g: ReturnType<typeof game>) => militaryAction(g, 'USA', []).recruitment.filter((r) => r.countryId === 'USA' && r.unitType === 'air');
+    expect(airOrders(game(between))).toHaveLength(0);
+    // yeterli hazinede hava siparişi verilir (kurgu doğru)
+    expect(airOrders(game(2.3 * n * modelUnitCost(usa, model)))).toHaveLength(1);
   });
 
   it('zayıfsa asker toplar', () => {
