@@ -28,10 +28,11 @@ export function createGame(
   neighbors: Record<string, string[]> = {},
   history: Record<string, number> = {},
   owners: Record<string, string> = {}, // bağımlı toprak → bağlı ülke (haritada sahibinin renginde)
+  seed = 1, // olayların tohumu
 ): GameState {
   const byId: Record<string, Country> = {};
   for (const c of countries) byId[c.id] = c;
-  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: { ...owners }, cooldowns: {} };
+  return { day: 0, countries: byId, playerId, lastChanges: [], log: [], relations: {}, treaties: {}, sanctions: {}, neighbors, history, recruitment: [], deployments: {}, wars: {}, annexed: { ...owners }, cooldowns: {}, rng: seed >>> 0 || 1, activeEvents: [], pendingDecision: null, lastDecisionDay: -1000 };
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */

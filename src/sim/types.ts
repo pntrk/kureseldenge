@@ -61,6 +61,24 @@ export interface War {
   control: number; // −100…100; artı = saldıran ilerliyor
 }
 
+export type EventKind = 'earthquake' | 'crisis' | 'boom' | 'govCrisis' | 'coup' | 'border' | 'discovery' | 'refugees' | 'pandemic' | 'tech';
+
+export interface ActiveEvent {
+  kind: EventKind;
+  countryId: string;
+  start: number;
+  end: number;
+  growth: number; // yıllık büyüme etkisi
+  stability: number; // günlük istikrar etkisi
+}
+
+export interface PendingDecision {
+  kind: EventKind;
+  countryId: string;
+  otherId: string | null;
+  day: number;
+}
+
 export interface GameState {
   day: number; // 0 = START_DATE
   countries: Record<string, Country>;
@@ -77,6 +95,10 @@ export interface GameState {
   wars: Record<string, War>; // anahtar warKey(a, b)
   annexed: Record<string, string>; // ilhak edilen → ilhak eden
   cooldowns: Record<string, number>; // sanctionKey → yapay zekânın bu yaptırımı yeniden uygulayabileceği gün
+  rng: number; // tohumlu rastgelelik durumu
+  activeEvents: ActiveEvent[];
+  pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay
+  lastDecisionDay: number;
 }
 
 export const START_DATE = '2025-01-01';
