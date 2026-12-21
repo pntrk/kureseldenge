@@ -55,6 +55,15 @@ export function bestBuildableModel(c: Country, branch: ModelBranch): ModelId {
   return buildableModels(c, branch)[0]?.id ?? GENERIC_MODEL[branch];
 }
 
+/** Bir kolda en çok tutulan modeller (adet azalan); boş envanterde boş liste. */
+export function topModels(c: Country, branch: ModelBranch, n = 2): { id: ModelId; name: string; count: number }[] {
+  return Object.entries(c.inventory ?? {})
+    .filter(([id, count]) => MODELS[id]?.branch === branch && count >= 0.5)
+    .map(([id, count]) => ({ id, name: MODELS[id].name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, n);
+}
+
 export function modelUnitCost(c: Country, id: ModelId): number {
   const def = MODELS[id];
   if (!def) return unitCost(c, id as UnitType);

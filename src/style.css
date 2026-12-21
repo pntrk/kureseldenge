@@ -3680,3 +3680,101 @@ button.active {
     grid-template-columns: 1fr;
   }
 }
+
+/* Model kataloğu */
+.model-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 5px 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.model-row:hover:not(.is-locked) {
+  background: var(--surface-elevated);
+}
+
+.model-row.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.model-row.is-locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.model-main {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.model-name {
+  font-weight: 600;
+}
+
+.model-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.model-meta {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.trait-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.branch-models {
+  font-size: 10px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.model-select {
+  width: 100%;
+  max-width: 100%;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .model-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.branch-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.branch-slot .branch-models {
+  text-align: center;
+}

@@ -10,7 +10,8 @@ import {
   groupsOf,
   zeroForces,
 } from '../sim/military/groups';
-import { recruitableCount, recruitCost, unitBuildDays, unitCost } from '../sim/military/recruit';
+import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels } from '../sim/military/models';
+import { recruitableCount, unitBuildDays, unitCost } from '../sim/military/recruit';
 import { DOCTRINE_IDS, DOCTRINES, manpowerTotal, UNITS } from '../sim/military/units';
 import { canChangeDoctrine } from '../sim/military/war';
 import {
@@ -19,16 +20,19 @@ import {
   type DoctrineId,
   type Forces,
   type GameState,
+  type ModelBranch,
+  type ModelId,
   type UnitType,
 } from '../sim/types';
 import { h } from './dom';
+import { modelEntries } from './modelList';
 import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createUnitVisual, dominantUnitOfForces } from './unitVisuals';
 
 export type HqTab = 'production' | 'groups' | 'doctrine';
 
 export interface ArmyHqHandlers {
-  onOrderUnits(unitType: UnitType, count: number): void;
+  onOrderUnits(unitType: UnitType, count: number, modelId?: ModelId): void;
   onCreateGroup(opts: { name: string; role: ArmyRole; forces: Forces; assignedTo: string | null }): void;
   onUpdateGroup(groupId: string, patch: { name?: string; role?: ArmyRole; forces?: Forces; assignedTo?: string | null }): void;
   onAssignGroup(groupId: string, targetId: string | null): void;
@@ -65,6 +69,8 @@ export function createArmyHqModal(
     navy: UNITS.navy.orderSizes[0],
     drones: UNITS.drones.orderSizes[0],
   };
+
+  const selectedModels: Partial<Record<ModelBranch, ModelId>> = {};
 
   const subText = h('p', { className: 'hint mono' });
   const bodyEl = h('div', { className: 'hq-body' });
@@ -114,16 +120,25 @@ export function createArmyHqModal(
     const cards = UNIT_TYPES.map((u) => {
       const spec = UNITS[u];
       const locked = Boolean(spec.coastalOnly && !me.coastal);
-      const uCost = unitCost(me, u);
-      const days = unitBuildDays(me, u);
-      const maxNow = recruitableCount(state, me.id, spec.orderSizes[2] * 2, u);
+      const branch = u === 'infantry' ? null : (u as ModelBranch);
+      const entries = branch ? modelEntries(me, branch) : [];
+      let chosen: ModelId | undefined;
+      if (branch) {
+        const cur = selectedModels[branch];
+        chosen = cur && entries.some((e) => e.def.id === cur && e.ok) ? cur : bestBuildableModel(me, branch);
+        selectedModels[branch] = chosen;
+      }
+      const uCost = chosen ? modelUnitCost(me, chosen) : unitCost(me, u);
+      const days = chosen ? modelBuildDays(me, chosen) : unitBuildDays(me, u);
+      const target = chosen ?? u;
+      const maxNow = recruitableCount(state, me.id, spec.orderSizes[2] * 2, target);
       const currentVal = Math.max(1, Math.min(Math.max(maxNow, 1), customCounts[u]));
       customCounts[u] = currentVal;
 
       const sliderLabel = h('span', { className: 'mono', text: `+${formatInt(currentVal)} ${spec.unitLabel}` });
       const costLabel = h('span', {
         className: 'mono hint',
-        text: maxNow > 0 ? formatMoney(recruitCost(me, currentVal, u)) : locked ? 'Kıyı gerekli' : 'Yetersiz hazine/nüfus',
+        text: maxNow > 0 ? formatMoney(currentVal * uCost) : locked ? 'Kıyı gerekli' : 'Yetersiz hazine/nüfus',
       });
       const orderBtn = h('button', { className: 'btn-primary btn-xs', text: 'Sipariş Ver' });
       orderBtn.disabled = locked || maxNow < 1;
@@ -140,10 +155,10 @@ export function createArmyHqModal(
         const val = Math.max(1, Math.round(Number(slider.value)));
         customCounts[u] = val;
         sliderLabel.textContent = `+${formatInt(val)} ${spec.unitLabel}`;
-        costLabel.textContent = formatMoney(recruitCost(me, val, u));
+        costLabel.textContent = formatMoney(val * uCost);
       });
       orderBtn.addEventListener('click', () => {
-        handlers.onOrderUnits(u, customCounts[u]);
+        handlers.onOrderUnits(u, customCounts[u], chosen);
         lastRenderSig = '';
         render(true);
       });
@@ -152,21 +167,48 @@ export function createArmyHqModal(
         'div',
         { className: 'hq-quick-orders' },
         spec.orderSizes.map((sz) => {
-          const can = recruitableCount(state, me.id, sz, u);
+          const can = recruitableCount(state, me.id, sz, target);
           const b = h('button', {
             className: 'btn-xs',
             text: `+${formatInt(sz)}`,
-            title: can > 0 ? `${formatInt(can)} ${spec.unitLabel} · ${formatMoney(recruitCost(me, can, u))}` : 'Yetersiz kaynak',
+            title: can > 0 ? `${formatInt(can)} ${spec.unitLabel} · ${formatMoney(can * uCost)}` : 'Yetersiz kaynak',
           });
           b.disabled = locked || can < 1;
           b.addEventListener('click', () => {
-            handlers.onOrderUnits(u, sz);
+            handlers.onOrderUnits(u, sz, chosen);
             lastRenderSig = '';
             render(true);
           });
           return b;
         }),
       );
+
+      const modelSelect = branch
+        ? h(
+            'select',
+            { className: 'model-select', 'aria-label': `${spec.label} modeli` },
+            entries.map((e) => {
+              const opt = h('option', {
+                value: e.def.id,
+                text: e.ok
+                  ? `${e.def.name} · ${e.def.generation}. nesil · ${formatMoney(modelUnitCost(me, e.def.id))}`
+                  : `${e.def.name} · ${e.def.generation}. nesil (${e.reason})`,
+              });
+              opt.disabled = !e.ok;
+              return opt;
+            }),
+          )
+        : null;
+      if (modelSelect && chosen) {
+        modelSelect.value = chosen;
+        modelSelect.addEventListener('change', () => {
+          selectedModels[branch!] = modelSelect.value;
+          lastRenderSig = '';
+          render(true);
+        });
+      }
+      const chosenDef = chosen ? modelDef(chosen) : undefined;
+      const top = branch ? topModels(me, branch, 2) : [];
 
       return h('div', { className: `hq-unit-card ${locked ? 'is-muted' : ''}` }, [
         createUnitVisual(u, {
@@ -177,6 +219,9 @@ export function createArmyHqModal(
         }),
         h('div', { className: 'hq-unit-body' }, [
           h('p', { className: 'hint hq-unit-role', text: spec.role }),
+          ...(modelSelect ? [modelSelect] : []),
+          ...(chosenDef && chosenDef.traits.length > 0 ? [h('div', { className: 'model-traits' }, chosenDef.traits.map((t) => h('span', { className: 'trait-badge', text: TRAIT_LABELS[t] })))] : []),
+          ...(top.length > 0 ? [h('p', { className: 'hint branch-models', text: top.map((m) => `${m.name} ×${formatInt(Math.floor(m.count))}`).join(' · ') })] : []),
           h('div', { className: 'hq-unit-stats mono' }, [
             h('span', { text: `Envanter: ${locked ? '—' : formatInt(Math.floor(me.forces[u]))}` }),
             h('span', { className: 'hint', text: `Yedek: ${locked ? '—' : formatInt(free[u])}` }),
@@ -197,7 +242,7 @@ export function createArmyHqModal(
             'div',
             { className: 'hq-queue-list' },
             orders.map((o) => {
-              const totalDays = Math.max(1, o.arrives - (o.startedDay ?? Math.max(0, o.arrives - unitBuildDays(me, o.unitType))));
+              const totalDays = Math.max(1, o.arrives - (o.startedDay ?? Math.max(0, o.arrives - (o.modelId ? modelBuildDays(me, o.modelId) : unitBuildDays(me, o.unitType)))));
               const elapsed = Math.max(0, state.day - (o.startedDay ?? o.arrives - totalDays));
               const pct = Math.min(99, Math.max(2, Math.round((elapsed / totalDays) * 100)));
               const rem = Math.max(1, o.arrives - state.day);
@@ -207,7 +252,7 @@ export function createArmyHqModal(
                 createUnitVisual(o.unitType, { variant: 'thumb' }),
                 h('div', { className: 'hq-queue-content' }, [
                   h('div', { className: 'hq-queue-top' }, [
-                    h('strong', { text: `+${formatInt(o.count)} ${UNITS[o.unitType].label}` }),
+                    h('strong', { text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId)?.name : undefined) ?? UNITS[o.unitType].label}` }),
                     h('span', {
                       className: 'mono hint',
                       text: `${o.source === 'import' ? 'İthalat' : 'Yerli Üretim'} · ${formatDate(o.arrives)} (${rem} gün)`,

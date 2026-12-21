@@ -12,7 +12,7 @@ import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } fr
 import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
 import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } from './sim/military/groups';
-import { orderUnits } from './sim/military/recruit';
+import { orderModel, orderUnits } from './sim/military/recruit';
 import { declareWar, proposePeace, setDoctrine, setWarStance, warsOf } from './sim/military/war';
 import { cancelResearch, startResearch } from './sim/tech/engine';
 import type { GameState } from './sim/types';
@@ -198,9 +198,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const ctrl = createArmyHqModal(
       () => state,
       {
-        onOrderUnits: (unitType, count) => {
+        onOrderUnits: (unitType, count, modelId) => {
           sound.click();
-          act((s) => orderUnits(s, playerId, unitType, count));
+          act((s) => (modelId ? orderModel(s, playerId, modelId, count) : orderUnits(s, playerId, unitType, count)));
         },
         onCreateGroup: (opts) => {
           sound.select();
@@ -402,9 +402,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
 
   const military = createMilitaryPanel({
-    onOrderUnits: (unitType, count) => {
+    onOrderUnits: (unitType, count, modelId) => {
       sound.click();
-      act((s) => orderUnits(s, playerId, unitType, count));
+      act((s) => (modelId ? orderModel(s, playerId, modelId, count) : orderUnits(s, playerId, unitType, count)));
     },
     onAssignGroup: (groupId, targetId) => {
       sound.click();

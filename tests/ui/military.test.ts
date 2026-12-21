@@ -8,7 +8,7 @@ import { createMilitaryPanel, type MilitaryHandlers } from '../../src/ui/militar
 import { makeCountry } from '../helpers';
 
 const handlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
-  onOrderUnits: (u, n) => calls.push(`order:${u}:${n}`),
+  onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
   onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
@@ -48,7 +48,7 @@ describe('askeri panel', () => {
     sel.dispatchEvent(new Event('change'));
     button('Ordu Karargâhını Aç (O)')!.click();
     const groupId = g.armyGroups[0].id;
-    expect(calls).toEqual(['order:infantry:50000', 'order:armor:200', `assign:${groupId}:GRC`, 'hq:groups']);
+    expect(calls).toEqual(['order:infantry:50000', 'order:armor:200:altay', `assign:${groupId}:GRC`, 'hq:groups']);
     expect(button('Deniz')!.disabled).toBe(true);
   });
 
@@ -163,5 +163,64 @@ describe('harita sahibi ve oyun sonu', () => {
     expect(el.textContent).toContain('ilhak edildi');
     [...el.querySelectorAll('button')].find((b) => b.textContent === 'Yeni oyun')!.click();
     expect(restarted).toBe(true);
+  });
+});
+
+describe('askeri panel: model seçimi', () => {
+  const turSetup = () => {
+    const calls: string[] = [];
+    const g = createGame(
+      [makeCountry({ id: 'TUR', name: 'Türkiye', coastal: true, techs: [] }), makeCountry({ id: 'GRC', name: 'Yunanistan' })],
+      'TUR',
+      { TUR: ['GRC'], GRC: ['TUR'] },
+    );
+    const panel = createMilitaryPanel(handlers(calls));
+    const button = (text: string) => [...panel.el.querySelectorAll('button')].find((b) => b.textContent === text);
+    return { calls, g, panel, button };
+  };
+  const rowOf = (el: HTMLElement, name: string) =>
+    [...el.querySelectorAll<HTMLElement>('.model-row')].find((r) => r.querySelector('.model-name')?.textContent === name);
+
+  it('zırhlı seçilince TUR için Altay listede seçili, Leopard 2A7 kilitli ve gerekçeli', () => {
+    const { g, panel, button } = turSetup();
+    panel.update(g, null);
+    expect(panel.el.querySelector('.model-list')).toBeNull(); // piyade: model yok
+    button('Zırhlı')!.click();
+    const altay = rowOf(panel.el, 'Altay')!;
+    expect(altay.classList.contains('active')).toBe(true);
+    expect(altay.classList.contains('is-locked')).toBe(false);
+    expect(altay.querySelectorAll('.trait-badge').length).toBeGreaterThan(0);
+    expect(altay.textContent).toContain('3. nesil');
+    const leo = rowOf(panel.el, 'Leopard 2A7')!;
+    expect(leo.classList.contains('is-locked')).toBe(true);
+    expect(leo.title + leo.textContent).toContain('Yalnızca');
+    expect(panel.el.querySelectorAll('.model-row.is-locked').length).toBeLessThanOrEqual(6);
+  });
+
+  it('model satırına tıklayıp sipariş verince onOrderUnits(armor, n, seçilen model) çağrılır', () => {
+    const { calls, g, panel, button } = turSetup();
+    panel.update(g, null);
+    button('Zırhlı')!.click();
+    rowOf(panel.el, 'M60T')!.click();
+    expect(rowOf(panel.el, 'M60T')!.classList.contains('active')).toBe(true);
+    button('+200 araç')!.click();
+    expect(calls).toEqual(['order:armor:200:m60t']);
+    // güncelleme seçimi korur
+    panel.update(g, null);
+    expect(rowOf(panel.el, 'M60T')!.classList.contains('active')).toBe(true);
+  });
+
+  it('kilitli satıra tıklamak seçimi değiştirmez', () => {
+    const { g, panel, button } = turSetup();
+    panel.update(g, null);
+    button('Zırhlı')!.click();
+    rowOf(panel.el, 'Leopard 2A7')!.click();
+    expect(rowOf(panel.el, 'Altay')!.classList.contains('active')).toBe(true);
+  });
+
+  it('envanter hücresinde en çok tutulan modeller görünür', () => {
+    const { g, panel } = turSetup();
+    panel.update(g, null);
+    expect(panel.el.querySelector('.branch-models')).not.toBeNull();
   });
 });

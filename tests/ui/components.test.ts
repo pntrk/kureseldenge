@@ -223,6 +223,14 @@ describe('arayüz bileşenleri', () => {
     expect(focused).toBe(1);
   });
 
+  it('ülke paneli öne çıkan silahları gösterir (TUR: Altay veya M60T geçer)', () => {
+    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye', coastal: true }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'GRC');
+    p.update(g, 'TUR', []);
+    expect(p.el.textContent).toContain('Öne çıkan silahlar');
+    expect(p.el.textContent).toMatch(/Altay|M60T/);
+  });
+
   it('ülke kartı kimliği gösterir: ihracat, rejim, destek, seçim', () => {
     const p = createCountryPanel({ onFocusPlayer: () => {} });
     const g = createGame(

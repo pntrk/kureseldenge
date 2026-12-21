@@ -1,12 +1,13 @@
 import { computeRankings, type HistorySample } from '../game/history';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { quality, strength } from '../sim/military/forces';
+import { topModels } from '../sim/military/models';
 import { REGIME_LABELS, RESOURCE_LABELS } from '../sim/identity';
 import { DOCTRINES } from '../sim/military/units';
 import { isAtWar } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
-import type { GameState } from '../sim/types';
+import { UNIT_TYPES, type GameState, type ModelBranch } from '../sim/types';
 import { h } from './dom';
 import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createSparkline } from './sparkline';
@@ -54,6 +55,12 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         metaParts.push(`${status} (${Math.round(rel)})`);
       }
 
+      const featured = UNIT_TYPES.filter((u): u is ModelBranch => u !== 'infantry' && (country.forces[u] ?? 0) > 0)
+        .map((u) => topModels(country, u, 1)[0])
+        .filter((m) => m !== undefined)
+        .map((m) => m.name)
+        .join(' · ');
+
       const debtPct = country.gdp > 0 ? Math.round((country.debt / country.gdp) * 100) : 0;
       const rows: [string, string, string?][] = [
         ['GSYİH', formatMoney(country.gdp)],
@@ -62,6 +69,7 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         ['İşsizlik', `%${formatDecimal(country.unemployment)}`, country.unemployment > 15 ? 'neg' : ''],
         ['Borç', `${formatMoney(country.debt)} (%${debtPct})`, debtPct > 100 ? 'neg' : ''],
         ['Asker / Güç', `${formatInt(country.troops)} · ${formatInt(strength(country))} (×${formatDecimal(quality(country))})`],
+        ...(featured ? [['Öne çıkan silahlar', featured] as [string, string]] : []),
         ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
         ['Doktrin', DOCTRINES[country.doctrine].short],
         ['Ana ihracat', country.exports.map((r) => RESOURCE_LABELS[r]).join(' · ')],
