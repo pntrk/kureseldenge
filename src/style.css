@@ -5493,3 +5493,24 @@ button.active {
 .goal-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent, #c9a24a), var(--accent-bright, #f3c969)); transition: width 0.4s ease; }
 .goal-card.is-won .goal-bar-fill { background: var(--pos, #4caf7a); }
 .goal-detail { margin: 0; font-size: 0.78rem; color: var(--muted, #8fa1b3); }
+
+/* Danışman kartı: haritanın sol üstü */
+.advisor-card { position: absolute; top: 14px; left: 14px; z-index: 6; width: min(300px, 38%); background: rgba(10, 18, 28, 0.92); border: 1px solid var(--border, #2a3a4c); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px); }
+.advisor-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: none; border: 0; color: var(--text, #e6edf3); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.advisor-toggle::after { content: '▾'; color: var(--muted, #8fa1b3); }
+.advisor-toggle[aria-expanded='false']::after { content: '▸'; }
+.advisor-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--brass-soft, rgba(200, 160, 80, 0.15)); color: var(--accent-bright, #f3c969); font-size: 0.72rem; text-align: center; }
+.advisor-count:empty { display: none; }
+.advisor-body { padding: 0 8px 8px; }
+.advisor-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.advice-item { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; padding: 7px 9px; border-radius: 8px; border-left: 3px solid var(--info, #4aa3df); background: var(--surface, #0f1924); cursor: pointer; }
+.advice-item:hover, .advice-item:focus-visible { background: var(--surface-hover, #16263a); outline: none; }
+.advice-item.sev-critical { border-left-color: var(--neg, #e05d5d); }
+.advice-item.sev-warning { border-left-color: var(--accent, #c9a24a); }
+.advice-item.sev-opportunity { border-left-color: var(--pos, #4caf7a); }
+.advice-sev { grid-row: span 2; align-self: start; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted, #8fa1b3); padding-top: 2px; }
+.advice-item.sev-critical .advice-sev { color: var(--neg, #e05d5d); }
+.advice-title { font-size: 0.84rem; }
+.advice-text { font-size: 0.76rem; color: var(--muted, #8fa1b3); line-height: 1.35; }
+.advisor-calm { margin: 2px 4px 4px; font-size: 0.78rem; }
+@media (max-width: 760px) { .advisor-card { display: none; } }

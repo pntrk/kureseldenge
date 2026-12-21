@@ -62,6 +62,8 @@ import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
+import { createAdvisorCard } from './ui/advisorCard';
+import { adviseFor } from './game/advisor';
 import { VICTORY_NAMES } from './sim/victory';
 import { applySettings, isFullscreenKey, loadSettings, saveSettings, type Settings } from './game/settings';
 import { getDesktop } from './platform/desktop';
@@ -433,7 +435,15 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
   const warBanner = createWarBanner();
 
-  mapArea.append(canvas, warStrip.el, warBanner.el, ...mapControls.elements);
+  const advisor = createAdvisorCard({
+    onAction: (action) => {
+      sound.click();
+      if (action.kind === 'tab') tabs.select(action.tab);
+      else if (action.kind === 'country') selectAndFocus(action.id);
+      else openGoals();
+    },
+  });
+  mapArea.append(canvas, warStrip.el, warBanner.el, advisor.el, ...mapControls.elements);
 
   const hud = createHud({
     onSpeed: (s) => {
@@ -841,6 +851,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     tabs.setLabel('diplomacy', pendingOffers > 0 ? `Diplomasi (${pendingOffers})` : 'Diplomasi');
     if (lastHover) mapControls.updateTooltip(state, lastHover, mapArea.clientWidth, mapArea.clientHeight);
     countryPanel.update(state, selectedId, history);
+    advisor.update(adviseFor(state));
     const me = state.countries[playerId];
     if (me) economy.update(me, state.lastChanges, state.energyPrice);
     log.update(state.log);
