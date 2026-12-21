@@ -22,6 +22,8 @@ const MAX_AI_TAX = 0.45;
 const MIN_AI_TAX_CUT = 0.2;
 const MAX_AI_HEALTH = 0.12;
 const UNREST = 40;
+const LOW_SUPPORT = 40;
+const ELECTION_CAMPAIGN_DAYS = 365;
 
 /** Ülkeler 30 güne yayılarak, sıralarına göre kaydırılmış günlerde karar verir. */
 export function aiActsToday(day: number, countryIndex: number): boolean {
@@ -40,6 +42,12 @@ function economyAction(state: GameState, id: string): GameState {
   if (c.treasury === 0) return c.taxRate < MAX_AI_TAX ? setTaxRate(state, id, Math.min(MAX_AI_TAX, c.taxRate + 0.02)) : state;
   if (c.stability < UNREST && c.taxRate > MIN_AI_TAX_CUT) return setTaxRate(state, id, c.taxRate - 0.02);
   if (c.stability < UNREST && c.spending.health < MAX_AI_HEALTH) return setSpending(state, id, 'health', Math.min(MAX_AI_HEALTH, c.spending.health + 0.01));
+  // Seçim yaklaşırken destek düşükse halkı kazanmaya çalışır.
+  const electionSoon = c.nextElection !== null && c.nextElection - state.day <= ELECTION_CAMPAIGN_DAYS;
+  if (electionSoon && c.support < LOW_SUPPORT) {
+    if (c.taxRate > MIN_AI_TAX_CUT) return setTaxRate(state, id, c.taxRate - 0.02);
+    if (c.spending.health < MAX_AI_HEALTH) return setSpending(state, id, 'health', Math.min(MAX_AI_HEALTH, c.spending.health + 0.01));
+  }
   return state;
 }
 

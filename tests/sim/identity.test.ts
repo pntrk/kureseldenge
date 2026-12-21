@@ -39,6 +39,8 @@ describe('ülke kimliği', () => {
     const nor = makeCountry({ id: 'NOR' });
     expect(nor.regime).toBe('democracy');
     expect(nor.nextElection).toBeGreaterThanOrEqual(1);
+    expect(nor.govSince).toBeLessThanOrEqual(0); // başlangıçta hükümetler farklı sürelerdir iktidarda
+    expect(nor.govSince).toBeGreaterThan(-1460);
     const kept = makeCountry({ id: 'SAU', exports: ['tech'], support: 70, regime: 'democracy', nextElection: 99 });
     expect(kept).toMatchObject({ exports: ['tech'], support: 70, regime: 'democracy', nextElection: 99 });
     expect(isEnergyExporter(makeCountry({ id: 'DEU', exports: undefined }))).toBe(false);

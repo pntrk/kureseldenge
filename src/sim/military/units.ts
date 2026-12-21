@@ -1,6 +1,6 @@
 import { isCoastalCountry } from '../../data/coastal';
 import { initialTechsFor } from '../tech/engine';
-import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, regimeFor } from '../identity';
+import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, initialGovSince, regimeFor } from '../identity';
 import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type RegimeId, type UnitType } from '../types';
 
 export interface UnitSpec {
@@ -253,5 +253,6 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     regime,
     support,
     nextElection,
+    govSince: typeof raw.govSince === 'number' && Number.isFinite(raw.govSince) ? raw.govSince : initialGovSince(raw.id),
   };
 }

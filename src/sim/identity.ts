@@ -48,6 +48,13 @@ export function firstElectionDay(id: string, regime: RegimeId): number | null {
   return 1 + (h % period);
 }
 
+/** Başlangıçta hükümetin kaç gündür iktidarda olduğu: kimlikten sabit, 0–4 yıl (yıpranma ülkeler arasında dağılır). */
+export function initialGovSince(id: string): number {
+  let h = 11;
+  for (let i = 0; i < id.length; i++) h = (h * 137 + id.charCodeAt(i) * 7) % 1_000_033;
+  return -(h % 1460);
+}
+
 export function hasResource(c: Pick<Country, 'exports'>, r: ResourceId): boolean {
   return c.exports.includes(r);
 }

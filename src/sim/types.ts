@@ -76,6 +76,7 @@ export interface Country {
   regime: RegimeId;
   support: number; // halk desteği, 0–100
   nextElection: number | null; // sonraki seçim günü; otoriterde null
+  govSince: number; // mevcut hükümetin iktidara geldiği gün (yıpranma için; başlangıçta ≤ 0)
 }
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';

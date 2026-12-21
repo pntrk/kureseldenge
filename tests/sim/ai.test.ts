@@ -22,6 +22,13 @@ describe('yapay zekâ', () => {
     expect(runAi(g, 'B').countries.B.taxRate).toBeCloseTo(0.28);
   });
 
+  it('seçim yaklaşırken düşük destekte vergi indirir', () => {
+    const g = { ...createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B', regime: 'democracy', support: 35, taxRate: 0.3, nextElection: 300 })], 'A'), day: 100 };
+    expect(runAi(g, 'B').countries.B.taxRate).toBeCloseTo(0.28);
+    const far = { ...g, day: 100, countries: { ...g.countries, B: { ...g.countries.B, nextElection: 2000 } } };
+    expect(runAi(far, 'B').countries.B.taxRate).toBeCloseTo(0.3);
+  });
+
   it('hazinesi boş ve vergi tavandaysa vergiyi düşürmez (gidip gelme yok)', () => {
     const g = createGame([makeCountry({ id: 'A' }), makeCountry({ id: 'B', treasury: 0, taxRate: 0.45, stability: 20 })], 'A');
     expect(runAi(g, 'B').countries.B.taxRate).toBe(0.45);

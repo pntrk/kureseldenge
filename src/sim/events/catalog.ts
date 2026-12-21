@@ -36,7 +36,11 @@ export const EVENTS: Record<EventKind, EventDef> = {
     kind: 'govCrisis', label: 'Hükümet krizi', description: 'Koalisyon dağıldı, sokaklar karışık.', weight: 1, eligible: always,
     options: [{ label: 'Erken seçim (istikrar +5, büyüme −%1/yıl, 90 gün)' }, { label: 'Sıkıyönetim (istikrar +10, komşularla ilişki −10)' }],
   },
-  coup: { kind: 'coup', label: 'Darbe', description: 'Ordunun bir kısmı yönetime el koydu.', weight: 1, eligible: (s, id) => s.countries[id].stability < 35, options: [] },
+  coup: {
+    kind: 'coup', label: 'Darbe', description: 'Ordunun bir kısmı yönetime el koydu.', weight: 1, options: [],
+    // istikrarsızlıkta ya da halkın desteğini yitirmiş otoriter yönetimde
+    eligible: (s, id) => s.countries[id].stability < 35 || (s.countries[id].regime === 'authoritarian' && s.countries[id].support < 30),
+  },
   border: {
     kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 4, eligible: (s, id) => neighborsOf(s, id).length > 0,
     options: [{ label: 'Sert karşılık ver (ilişki −60, istikrar +5; savaşa dönüşebilir)' }, { label: 'Özür dile (ilişki −15, istikrar −3)' }],

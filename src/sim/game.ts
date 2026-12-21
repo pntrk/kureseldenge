@@ -9,6 +9,7 @@ import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
 import { initialPlayerGroups } from './military/groups';
 import { processRecruitment } from './military/recruit';
+import { stepPolitics, supportStability } from './politics';
 import { ensureCountryFields } from './military/units';
 import { stepResearch } from './tech/engine';
 import type { Change, Country, GameState, LogEntry } from './types';
@@ -88,14 +89,14 @@ export function tick(state: GameState): GameState {
   const index = buildDiplomacyIndex(state);
   for (const [id, country] of Object.entries(state.countries)) {
     const growth = [...diplomaticGrowth(state, id, worldGdp, index), ...militaryGrowth(state, id), ...eventGrowth(state, id), ...resourceGrowth(state, id)];
-    const { next, changes } = stepEconomy(country, growth, [...militaryStability(state, id), ...eventStability(state, id)]);
+    const { next, changes } = stepEconomy(country, growth, [...militaryStability(state, id), ...eventStability(state, id), ...supportStability(country)]);
     countries[id] = next;
     if (id === state.playerId) {
       lastChanges = changes;
       events = playerEvents(day, country, next);
     }
   }
-  let next = stepEnergy(resolveCombat(processRecruitment(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events))))));
+  let next = stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events)))))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);
