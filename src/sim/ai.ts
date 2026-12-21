@@ -1,10 +1,15 @@
 import { setSpending, setTaxRate } from './actions';
+import { enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
 import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
-import { alliesIndex, buildDiplomacyIndex } from './diplomacy/effects';
-import { getRelation, hasTreaty, isSanctioning, sanctionKey } from './diplomacy/relations';
-import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty } from './diplomacy/treaties';
-import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, setDeployment, strength } from './military/forces';
+import { alliesIndex, buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
+import { difficultyOf } from './diplomacy/geopolitics';
+import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
+import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
+import { isEnergyExporter } from './identity';
+import { settlePeace } from './military/combat';
+import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
+import { coalitionAgainst, overextensionOf, warScoreFor } from './military/strategy';
 import {
   BRANCH_TRAITS,
   canStartProgram,
@@ -94,50 +99,183 @@ function researchAction(state: GameState, id: string): GameState {
 
 /** Komşular ∪ komşuların komşuları ∪ en büyük ekonomiler; ilişkiye göre azalan, eşitlikte kimliğe göre sıralı. */
 function candidates(state: GameState, id: string, topByGdp: string[]): string[] {
-  const near = state.neighbors[id] ?? [];
-  const twoHop = near.flatMap((n) => state.neighbors[n] ?? []);
-  const set = new Set([...near, ...twoHop, ...topByGdp]);
+  const set = new Set<string>();
+  const near = state.neighbors[id];
+  if (near) {
+    for (let i = 0; i < near.length; i++) {
+      const n = near[i];
+      set.add(n);
+      const two = state.neighbors[n];
+      if (two) for (let j = 0; j < two.length; j++) set.add(two[j]);
+    }
+  }
+  for (let i = 0; i < topByGdp.length; i++) set.add(topByGdp[i]);
   set.delete(id);
-  return [...set]
-    .filter((c) => state.countries[c])
-    .sort((x, y) => getRelation(state, id, y) - getRelation(state, id, x) || (x < y ? -1 : 1));
+  const scored: { id: string; rel: number }[] = [];
+  for (const c of set) {
+    if (state.countries[c]) scored.push({ id: c, rel: getRelation(state, id, c) });
+  }
+  scored.sort((x, y) => y.rel - x.rel || (x.id < y.id ? -1 : 1));
+  return scored.map((s) => s.id);
 }
 
-function wantsTreaty(state: GameState, id: string, other: string, type: TreatyType): boolean {
+const AI_SPECIALIZED_CAP = 2;
+
+function aiTradeRoomFor(state: GameState, id: string): number {
+  const gdp = state.countries[id]?.gdp ?? 0;
+  return gdp >= 3e11 ? AI_TRADE_ROOM : gdp >= 8e10 ? 5 : 4;
+}
+
+function wantsTreaty(state: GameState, id: string, other: string, type: TreatyType, idx: DiplomacyIndex): boolean {
   if (other === state.playerId || hasTreaty(state, id, other, type)) return false;
   if (type === 'trade') {
-    const counts = buildDiplomacyIndex(state).tradeCount;
-    if ((counts[id] ?? 0) >= AI_TRADE_ROOM || (counts[other] ?? 0) >= AI_TRADE_ROOM) return false;
+    if ((idx.tradeCount[id] ?? 0) >= aiTradeRoomFor(state, id) || (idx.tradeCount[other] ?? 0) >= aiTradeRoomFor(state, other)) return false;
+  } else {
+    const rawCap = TREATY_SPECS[type].maxPartners;
+    const cap =
+      type === 'alliance' || type === 'nonAggression'
+        ? rawCap
+        : rawCap > 0
+          ? Math.min(rawCap, AI_SPECIALIZED_CAP)
+          : AI_SPECIALIZED_CAP;
+    if (cap > 0) {
+      const counts = idx.countsByType[type];
+      if ((counts?.[id] ?? 0) >= cap || (counts?.[other] ?? 0) >= cap) return false;
+    }
   }
   const relation = getRelation(state, id, other);
   if (type === 'alliance' && relation < 40) return false;
   if (type === 'nonAggression' && (relation < 10 || !(state.neighbors[id] ?? []).includes(other))) return false;
-  return evaluateProposal(state, id, other, type).accepted;
+  if (type === 'customsUnion' && (relation < 25 || !hasTreaty(state, id, other, 'trade'))) return false;
+  if (type === 'energyPact' && (relation < 12 || (!isEnergyExporter(state.countries[id]) && !isEnergyExporter(state.countries[other])))) return false;
+  if (type === 'researchPact' && relation < 22) return false;
+  if (type === 'investment' && relation < 22) return false;
+  if (type === 'intelSharing' && relation < 25) return false;
+  return evaluateProposal(state, id, other, type, idx.tradeCount).accepted;
 }
 
 function diplomacyAction(state: GameState, id: string, topByGdp: string[]): GameState {
+  const aggro = difficultyOf(state).aiBalanceAggro;
+  const hateCutoff = aggro > 1 ? HATE_THRESHOLD + Math.round((aggro - 1) * 20) : HATE_THRESHOLD;
   const list = candidates(state, id, topByGdp);
   const coolingDown = (c: string) => (state.cooldowns[sanctionKey(id, c)] ?? -1) > state.day;
-  const hated = list.find((c) => getRelation(state, id, c) < HATE_THRESHOLD && !isSanctioning(state, id, c) && !coolingDown(c));
+  const hated = list.find((c) => getRelation(state, id, c) < hateCutoff && !isSanctioning(state, id, c) && !coolingDown(c));
   if (hated) return imposeSanction(state, id, hated);
 
-  const own = Object.values(state.sanctions).filter((s) => s.by === id && state.countries[s.target]).sort((x, y) => (x.target < y.target ? -1 : 1));
+  // Büyük güçler saldırganlaşan oyuncunun komşularına karşı dengeleyici bağımsızlık garantisi verebilir
+  if (state.playerId && state.day >= 90 && aggro >= 1) {
+    const player = state.countries[state.playerId];
+    const me = state.countries[id];
+    const threatTrigger = aggro > 1.2 ? 18 : 28;
+    if (
+      player &&
+      me &&
+      me.gdp >= 4.5e11 &&
+      (player.threat ?? 0) >= threatTrigger &&
+      getRelation(state, id, state.playerId) < 10 &&
+      !hasTreaty(state, id, state.playerId, 'alliance')
+    ) {
+      const playerNeighbors = state.neighbors[state.playerId] ?? [];
+      for (let i = 0; i < playerNeighbors.length; i++) {
+        const nb = playerNeighbors[i];
+        const nbc = state.countries[nb];
+        if (!nbc || nb === id || nbc.overlordId || isGuaranteeing(state, id, nb) || isAtWar(state, id, nb)) continue;
+        if (nbc.gdp < player.gdp * 0.65 && getRelation(state, id, nb) >= 5 && getRelation(state, state.playerId, nb) < 15) {
+          return guaranteeIndependence(state, id, nb);
+        }
+      }
+    }
+  }
+
+  const own: { target: string; since: number }[] = [];
+  for (const k in state.sanctions) {
+    const s = state.sanctions[k];
+    if (s.by === id && state.countries[s.target]) own.push(s);
+  }
+  if (own.length > 1) own.sort((x, y) => (x.target < y.target ? -1 : 1));
   const expired = own.find((s) => state.day - s.since >= SANCTION_MAX_DAYS && !isAtWar(state, id, s.target))?.target;
   if (expired) {
     const lifted = liftSanction(state, id, expired);
     return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
   }
 
-  const sour = Object.values(state.treaties)
-    .filter((t) => (t.type === 'trade' || t.type === 'nonAggression') && (t.a === id || t.b === id))
-    .map((t) => ({ type: t.type, other: t.a === id ? t.b : t.a }))
-    .filter((x) => state.countries[x.other] && getRelation(state, id, x.other) < SOUR_TREATY_THRESHOLD)
-    .sort((x, y) => (x.other + x.type < y.other + y.type ? -1 : 1))[0];
-  if (sour) return cancelTreaty(state, id, sour.other, sour.type);
+  const idx = buildDiplomacyIndex(state);
+  let bestSour: { type: 'trade' | 'nonAggression'; other: string; key: string } | null = null;
+  for (const type of ['trade', 'nonAggression'] as const) {
+    const partners = idx.partnersByType[type]?.[id];
+    if (!partners) continue;
+    for (let i = 0; i < partners.length; i++) {
+      const other = partners[i];
+      if (!state.countries[other] || getRelation(state, id, other) >= SOUR_TREATY_THRESHOLD) continue;
+      const sortKey = other + type;
+      if (!bestSour || sortKey < bestSour.key) bestSour = { type, other, key: sortKey };
+    }
+  }
+  if (bestSour) return cancelTreaty(state, id, bestSour.other, bestSour.type);
 
-  for (const type of ['alliance', 'nonAggression', 'trade'] as const) {
-    const partner = list.find((c) => wantsTreaty(state, id, c, type));
-    if (partner) return proposeTreaty(state, id, partner, type).state;
+  const topFriends = list.slice(0, 6);
+  const treatyCdKey = `aitreaty:${id}`;
+  const canSignNewTreaty = (state.cooldowns[treatyCdKey] ?? -1) <= state.day;
+  const finishSign = (resState: GameState, accepted: boolean) =>
+    accepted ? { ...resState, cooldowns: { ...resState.cooldowns, [treatyCdKey]: state.day + 90 } } : resState;
+
+  if (canSignNewTreaty) {
+    // İttifak: list ilişkiye göre azalan sıralı olduğundan <40'ta durulabilir
+    const allianceCap = TREATY_SPECS.alliance.maxPartners;
+    if (!(allianceCap > 0 && (idx.countsByType.alliance?.[id] ?? 0) >= allianceCap)) {
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (getRelation(state, id, c) < 40) break;
+        if (wantsTreaty(state, id, c, 'alliance', idx)) {
+          const r = proposeTreaty(state, id, c, 'alliance');
+          return finishSign(r.state, r.result.accepted);
+        }
+      }
+    }
+    // Saldırmazlık: yalnızca sınır komşularıyla yapılır
+    const napCap = TREATY_SPECS.nonAggression.maxPartners;
+    if (!(napCap > 0 && (idx.countsByType.nonAggression?.[id] ?? 0) >= napCap)) {
+      const near = state.neighbors[id] ?? [];
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (getRelation(state, id, c) < 10) break;
+        if (near.includes(c) && wantsTreaty(state, id, c, 'nonAggression', idx)) {
+          const r = proposeTreaty(state, id, c, 'nonAggression');
+          return finishSign(r.state, r.result.accepted);
+        }
+      }
+    }
+    // Ticaret: en yüksek ilişkili ilk 24 aday yeterli
+    if ((idx.tradeCount[id] ?? 0) < aiTradeRoomFor(state, id)) {
+      const tradeLimit = Math.min(list.length, 24);
+      for (let i = 0; i < tradeLimit; i++) {
+        const c = list[i];
+        if (wantsTreaty(state, id, c, 'trade', idx)) {
+          const r = proposeTreaty(state, id, c, 'trade');
+          return finishSign(r.state, r.result.accepted);
+        }
+      }
+    }
+    if (state.day >= 270) {
+      const meGdp = state.countries[id]?.gdp ?? 0;
+      const aiSpecCap = meGdp >= 1.5e11 ? AI_SPECIALIZED_CAP : 1;
+      for (const type of ['customsUnion', 'energyPact', 'researchPact', 'investment', 'intelSharing'] as const) {
+        const rawCap = TREATY_SPECS[type].maxPartners;
+        const cap = rawCap > 0 ? Math.min(rawCap, aiSpecCap) : aiSpecCap;
+        if ((idx.countsByType[type]?.[id] ?? 0) >= cap) continue;
+        const partner = topFriends.find((c) => wantsTreaty(state, id, c, type, idx));
+        if (partner) {
+          const r = proposeTreaty(state, id, partner, type);
+          return finishSign(r.state, r.result.accepted);
+        }
+      }
+    }
+  }
+
+  // Uygun YZ ülkeleri oyuncuya canlı diplomatik teklif / blok daveti gönderebilir
+  if (state.playerId && state.day >= 20 && list.includes(state.playerId)) {
+    const offer = pickIncomingOfferForPlayer(state, id);
+    if (offer) return enqueueIncomingProposal(state, offer);
   }
 
   const forgiven = own.find((s) => getRelation(state, id, s.target) >= HATE_THRESHOLD)?.target;
@@ -154,27 +292,69 @@ const RECRUIT_TRIGGER = 0.85;
 const WAR_STRENGTH_RATIO = 3; // savaş açmak için hedef + yakın müttefiklerinin gücünün en az bu katı
 const WAR_MIN_STABILITY = 50;
 
-/** Askerlerin belli bir payını hedef cephelere ağırlıklarına göre dağıtır; diğer cepheleri boşaltır. */
+/** Askerlerin belli bir payını hedef cephelere ağırlıklarına göre dağıtır; diğer cepheleri boşaltır (tek kopyada). */
 function redeploy(state: GameState, id: string, targets: string[], share: number, weight: (target: string) => number): GameState {
-  let next = state;
-  for (const key of Object.keys(state.deployments)) {
-    const [from, to] = key.split('>');
-    if (from === id) next = setDeployment(next, id, to, 0);
+  const c = state.countries[id];
+  if (!c) return state;
+  const prefix = `${id}>`;
+  let ownCount = 0;
+  for (const key in state.deployments) {
+    if (key.startsWith(prefix)) ownCount++;
   }
-  if (targets.length === 0) return next;
-  const total = (next.countries[id]?.troops ?? 0) * share;
-  const weights = targets.map((t) => Math.max(0, weight(t)));
-  const sum = weights.reduce((a, b) => a + b, 0);
-  targets.forEach((t, i) => {
-    next = setDeployment(next, id, t, total * (sum > 0 ? weights[i] / sum : 1 / targets.length));
-  });
-  return next;
+  if (ownCount === 0 && targets.length === 0) return state;
+
+  const validTargets: string[] = [];
+  const weights: number[] = [];
+  let sum = 0;
+  for (let i = 0; i < targets.length; i++) {
+    const t = targets[i];
+    if (!state.countries[t] || !canDeployTo(state, id, t)) continue;
+    const w = Math.max(0, weight(t));
+    validTargets.push(t);
+    weights.push(w);
+    sum += w;
+  }
+
+  const total = c.troops * share;
+  const desired: [string, number][] = [];
+  let remaining = c.troops;
+  for (let i = 0; i < validTargets.length; i++) {
+    const raw = total * (sum > 0 ? weights[i] / sum : 1 / validTargets.length);
+    const val = Math.min(remaining, Math.max(0, raw));
+    if (val > 0) {
+      desired.push([`${prefix}${validTargets[i]}`, val]);
+      remaining -= val;
+    }
+  }
+
+  // Mevcut konuşlandırma hedeflerle zaten örtüşüyorsa deployments nesnesini kopyalama
+  if (ownCount === desired.length) {
+    let unchanged = true;
+    for (let i = 0; i < desired.length; i++) {
+      const [k, v] = desired[i];
+      const cur = state.deployments[k];
+      if (cur === undefined || Math.abs(cur - v) > Math.max(1, v * 0.005)) {
+        unchanged = false;
+        break;
+      }
+    }
+    if (unchanged) return state;
+  }
+
+  const deployments = { ...state.deployments };
+  if (ownCount > 0) {
+    for (const key in deployments) {
+      if (key.startsWith(prefix)) delete deployments[key];
+    }
+  }
+  for (let i = 0; i < desired.length; i++) deployments[desired[i][0]] = desired[i][1];
+  return { ...state, deployments };
 }
 
 /** Saldırana komşu olan, hedefin müttefiklerinin toplam gücü. */
-function nearbyAlliesStrength(state: GameState, attacker: string, target: string): number {
+function nearbyAlliesStrength(state: GameState, attacker: string, target: string, alliesMap?: Record<string, string[]>): number {
   const near = state.neighbors[attacker] ?? [];
-  return (alliesIndex(state)[target] ?? [])
+  return ((alliesMap ?? alliesIndex(state))[target] ?? [])
     .filter((ally) => ally !== attacker && near.includes(ally) && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance'))
     .reduce((s, ally) => s + strength(state.countries[ally], state.customModels), 0);
 }
@@ -337,7 +517,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     const meNow = next.countries[id];
     if (!enemyCountry || !meNow) continue;
     const ratio = strength(meNow, next.customModels) / Math.max(strength(enemyCountry, next.customModels), 1);
-    const desiredStance = ratio >= 1.45 ? 'assault' : ratio <= 0.8 ? 'defense' : 'balanced';
+    const desiredStance = ratio >= 1.45 && (meNow.warExhaustion ?? 0) < 60 ? 'assault' : ratio <= 0.85 || (meNow.warExhaustion ?? 0) >= 65 ? 'defense' : 'balanced';
     next = setWarStance(next, id, enemy, desiredStance);
   }
 
@@ -345,6 +525,13 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     const enemy = enemyOf(w);
     if (enemy === state.playerId) continue;
     const advantage = w.attacker === id ? w.control : -w.control;
+    const score = warScoreFor(next, w, id);
+    const meNow = next.countries[id];
+    // YZ yüksek tehditte veya aşırı yayılmada tam ilhak yerine uydu/tazminatla yetinir
+    if (score >= 70 && ((meNow?.threat ?? 0) >= 35 || overextensionOf(next, id) >= 40)) {
+      const settled = settlePeace(next, id, enemy, 'vassal');
+      if (settled.ok) return adjustDeployments(settled.state, id);
+    }
     if (advantage <= LOSING_ADVANTAGE || state.day - w.since > LONG_WAR_DAYS) {
       const after = proposePeace(next, id, enemy).state;
       return isAtWar(after, id, enemy) ? after : adjustDeployments(after, id);
@@ -364,15 +551,57 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     if (order) return orderUnits(next, id, order.unitType, order.count);
   }
 
-  if (wars.length === 0 && me.stability > WAR_MIN_STABILITY && !isDigesting(next, id)) {
+  // Kritik tehdit oluşturan saldırgana karşı koalisyon müdahalesi (zorluk derecesine göre eşik daralır)
+  const aggro = difficultyOf(state).aiBalanceAggro;
+  const coalitionThreatCut = aggro > 1 ? Math.round(78 - (aggro - 1) * 18) : 78;
+  if (wars.length === 0 && me.stability > 40 && (me.demilitarizedUntil ?? 0) <= next.day) {
+    for (const [targetId, col] of Object.entries(next.coalitions ?? {})) {
+      if (!col.members.includes(id) || !next.countries[targetId]) continue;
+      const target = next.countries[targetId];
+      if ((target.threat ?? 0) < coalitionThreatCut) continue;
+      if (targetId === next.playerId && next.day < PLAYER_GRACE_DAYS) continue;
+      if (next.day - col.lastInterventionDay < 365) continue;
+      if (canDeclareWar(next, id, targetId)) continue;
+      const colStrength = col.members.reduce((s, m) => s + (next.countries[m] ? strength(next.countries[m], next.customModels) : 0), 0);
+      if (colStrength >= strength(target, next.customModels) * (aggro > 1.2 ? 0.78 : 0.9)) {
+        let intervened = declareWar(next, id, targetId, true);
+        const activeCol = coalitionAgainst(intervened, targetId);
+        if (activeCol) {
+          let joined = 1;
+          for (const ally of activeCol.members) {
+            if (joined >= 3) break;
+            if (ally === id || ally === targetId || isAtWar(intervened, ally, targetId)) continue;
+            if (!canDeclareWar(intervened, ally, targetId)) {
+              intervened = declareWar(intervened, ally, targetId, true);
+              joined++;
+            }
+          }
+          intervened = {
+            ...intervened,
+            coalitions: {
+              ...intervened.coalitions,
+              [targetId]: { ...activeCol, lastInterventionDay: intervened.day },
+            },
+          };
+        }
+        return intervened;
+      }
+    }
+  }
+
+  if (wars.length === 0 && me.stability > WAR_MIN_STABILITY && !isDigesting(next, id) && (me.warExhaustion ?? 0) < 35 && overextensionOf(next, id) < 45) {
     // Kara hedefleri
     const targets = neighbors
       .filter((n) => getRelation(next, id, n) < WAR_HATE_THRESHOLD && !hasTreaty(next, id, n, 'nonAggression'))
       .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
+      .filter((n) => !canDeclareWar(next, id, n))
       .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
-    for (const n of targets) {
-      const defence = strength(next.countries[n], next.customModels) + nearbyAlliesStrength(next, id, n);
-      if (strength(me, next.customModels) >= WAR_STRENGTH_RATIO * defence) return declareWar(next, id, n);
+    if (targets.length > 0) {
+      const alliesMap = alliesIndex(next);
+      for (const n of targets) {
+        const defence = strength(next.countries[n], next.customModels) + nearbyAlliesStrength(next, id, n, alliesMap);
+        if (strength(me, next.customModels) >= WAR_STRENGTH_RATIO * defence) return declareWar(next, id, n);
+      }
     }
 
     // Denizaşırı deniz gücü hedefleri (güçlü donanmaya sahip kıyı ülkeleri için)

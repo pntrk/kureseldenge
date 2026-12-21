@@ -176,16 +176,18 @@ function computeProfile(inv: Record<ModelId, number>, branch: ModelBranch, custo
   let n = 0;
   let w = 0;
   const traitW = emptyShares();
-  for (const [id, count] of Object.entries(inv)) {
+  for (const id in inv) {
+    const count = inv[id];
+    if (!(count > 0)) continue;
     const def = modelDef(id, custom);
-    if (!def || def.branch !== branch || !(count > 0)) continue;
+    if (!def || def.branch !== branch) continue;
     const wt = count * modelPowerFactor(def);
     n += count;
     w += wt;
-    for (const t of def.traits) traitW[t] += wt;
+    for (let i = 0; i < def.traits.length; i++) traitW[def.traits[i]] += wt;
   }
   if (!(n > 0) || !(w > 0)) return NEUTRAL;
-  for (const t of TRAIT_IDS) traitW[t] /= w;
+  for (let i = 0; i < TRAIT_IDS.length; i++) traitW[TRAIT_IDS[i]] /= w;
   return { powerMult: w / n, traitShare: traitW };
 }
 
@@ -249,10 +251,19 @@ export function combatTraitShares(c: Country, forces: Forces, custom?: CustomMod
  */
 export function distributeBranchLoss(c: Country, branch: ModelBranch, loss: number, custom?: CustomModels): Record<ModelId, number> {
   const out: Record<ModelId, number> = {};
-  const items = Object.entries(c.inventory ?? {})
-    .filter(([id, n]) => modelDef(id, custom)?.branch === branch && n > 0)
-    .map(([id, n]) => ({ id, n, w: n * (modelDef(id, custom)!.traits.includes('armored') ? 0.75 : 1) }));
-  let left = Math.min(Math.max(0, loss), items.reduce((s, i) => s + i.n, 0));
+  const inv = c.inventory;
+  if (!inv || !(loss > 0)) return out;
+  const items: { id: ModelId; n: number; w: number }[] = [];
+  let sumN = 0;
+  for (const id in inv) {
+    const n = inv[id];
+    if (!(n > 0)) continue;
+    const def = modelDef(id, custom);
+    if (!def || def.branch !== branch) continue;
+    items.push({ id, n, w: n * (def.traits.includes('armored') ? 0.75 : 1) });
+    sumN += n;
+  }
+  let left = Math.min(loss, sumN);
   let open = items;
   // Sınıra takılan modeller tamamen düşer, kalan kayıp diğerlerine ağırlıkla dağılır.
   while (left > 1e-12 && open.length > 0) {

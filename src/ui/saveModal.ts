@@ -1,6 +1,8 @@
 import { deleteSave, listSaves, SAVE_SLOTS, type SaveRecord, type SaveSlotId } from '../game/storage';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDate, formatDecimal, formatMoney } from './format';
+import { createSceneBanner } from './visualAssets';
 
 const savedTimeFormat = new Intl.DateTimeFormat('tr-TR', {
   day: '2-digit',
@@ -87,20 +89,39 @@ export function createSaveModal(opts: SaveModalOptions): HTMLElement {
           actions.push(loadBtn, delBtn);
         }
 
-        const info = rec
-          ? h('div', { className: 'save-slot-meta' }, [
+        let info: HTMLElement;
+        if (rec) {
+          const stabPct = Math.max(0, Math.min(100, rec.summary.stability));
+          const stabFill = h('div', {
+            className: `save-stab-fill ${stabPct >= 60 ? 'pos' : stabPct <= 35 ? 'neg' : 'warn'}`,
+          });
+          stabFill.style.width = `${stabPct.toFixed(1)}%`;
+
+          info = h('div', { className: 'save-slot-populated' }, [
+            createCountryFlag(rec.summary.playerId, { size: 'md', name: rec.summary.playerName }),
+            h('div', { className: 'save-slot-meta' }, [
               h('strong', { text: `${rec.summary.playerName} · ${formatDate(rec.summary.day)}` }),
               h('span', {
                 className: 'hint mono',
                 text: `GSYİH ${formatMoney(rec.summary.gdp)} · İstikrar ${formatDecimal(rec.summary.stability)} · ${savedTimeFormat.format(new Date(rec.savedAt))}`,
               }),
-            ])
-          : h('div', { className: 'save-slot-meta' }, [
-              h('span', { className: 'hint', text: id === 'autosave' ? 'Henüz otomatik kayıt oluşturulmadı (her 30 günde bir kaydedilir).' : 'Boş kayıt yuvası' }),
-            ]);
+              h('div', { className: 'save-stab-track', 'aria-hidden': 'true' }, [stabFill]),
+            ]),
+          ]);
+        } else {
+          info = h('div', { className: 'save-slot-meta' }, [
+            h('span', {
+              className: 'hint',
+              text:
+                id === 'autosave'
+                  ? 'Henüz otomatik kayıt oluşturulmadı (her 30 günde bir kaydedilir).'
+                  : 'Boş kayıt yuvası',
+            }),
+          ]);
+        }
 
-        return h('div', { className: 'save-slot' }, [
-          h('div', { className: 'save-slot-main' }, [h('span', { className: 'save-slot-label', text: label }), info]),
+        return h('div', { className: `save-slot ${rec ? 'is-populated' : 'is-empty'}` }, [
+          h('div', { className: 'save-slot-main' }, [h('span', { className: 'save-slot-label mono', text: label }), info]),
           h('div', { className: 'save-slot-actions' }, actions),
         ]);
       }),
@@ -110,14 +131,18 @@ export function createSaveModal(opts: SaveModalOptions): HTMLElement {
   const closeBtn = h('button', { className: 'btn-subtle', text: 'Kapat' });
   closeBtn.addEventListener('click', opts.onClose);
 
+  const archiveBanner = createSceneBanner({
+    scene: 'briefing',
+    compact: true,
+    className: 'modal-scene-banner save-hero-banner',
+    kicker: 'DİPLOMATİK ARŞİV VE KAYIT DEFTERİ',
+    title: opts.canSave ? 'Kayıt ve Yükleme' : 'Kayıtlı Oyunlar',
+    subtitle: 'Kayıtlar bu tarayıcıda yerel olarak saklanır.',
+    rightNode: closeBtn,
+  });
+
   const dialog = h('div', { className: 'dialog save-dialog' }, [
-    h('div', { className: 'dialog-head' }, [
-      h('div', {}, [
-        h('h2', { text: opts.canSave ? 'Kayıt ve Yükleme' : 'Kayıtlı Oyunlar' }),
-        h('p', { className: 'hint', text: 'Kayıtlar bu tarayıcıda yerel olarak saklanır.' }),
-      ]),
-      closeBtn,
-    ]),
+    archiveBanner,
     feedbackEl,
     listEl,
     h('div', { className: 'save-footer' }, [footerLeft]),

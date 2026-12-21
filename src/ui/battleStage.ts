@@ -1,5 +1,6 @@
+import { TERRAIN_DEFS } from '../sim/military/strategy';
 import { STANCE_DEFS } from '../sim/military/units';
-import type { Forces, FrontStance, War } from '../sim/types';
+import type { Forces, FrontStance, TerrainKind, War } from '../sim/types';
 import { h } from './dom';
 import { THEATER_IMAGES } from './unitVisuals';
 
@@ -18,6 +19,12 @@ export interface BattleStageSnapshot {
   enemyDailyLoss: number;
   airAdvantage: number;
   navalSupport: number;
+  terrain?: TerrainKind;
+  myFuel?: number;
+  enemyFuel?: number;
+  myExhaustion?: number;
+  enemyExhaustion?: number;
+  warScore?: number;
 }
 
 interface Tracer {
@@ -28,7 +35,7 @@ interface Tracer {
   ctrlX: number;
   ctrlY: number;
   side: 'me' | 'enemy';
-  kind: 'shell' | 'missile' | 'tracer' | 'naval' | 'sam';
+  kind: 'shell' | 'missile' | 'ballistic' | 'tracer' | 'naval' | 'sam';
   age: number;
   duration: number;
 }
@@ -99,11 +106,17 @@ function loadImg(src: string): HTMLImageElement {
   return img;
 }
 
-const THEATER_BITMAPS = {
-  land: loadImg(THEATER_IMAGES.land),
-  naval: loadImg(THEATER_IMAGES.naval),
-  combined: loadImg(THEATER_IMAGES.combined),
-};
+type TheaterKey = keyof typeof THEATER_IMAGES;
+const theaterBitmapCache: Partial<Record<TheaterKey, HTMLImageElement>> = {};
+
+function getTheaterBitmap(key: TheaterKey): HTMLImageElement {
+  let img = theaterBitmapCache[key];
+  if (!img) {
+    img = loadImg(THEATER_IMAGES[key]);
+    theaterBitmapCache[key] = img;
+  }
+  return img;
+}
 
 function quadPt(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, t: number): [number, number] {
   const mt = 1 - t;
@@ -228,6 +241,19 @@ function drawAircraftSilhouette(ctx: CanvasRenderingContext2D, a: AircraftActor)
 
   ctx.translate(a.x, a.y);
   ctx.scale(dir, 1);
+  // SİHA taktik keşif / lazer hedefleme tarama konisi
+  if (a.kind === 'drone') {
+    const scanGrad = ctx.createLinearGradient(0, 4, 18, 86);
+    scanGrad.addColorStop(0, 'rgba(88, 208, 184, 0.24)');
+    scanGrad.addColorStop(1, 'rgba(88, 208, 184, 0)');
+    ctx.fillStyle = scanGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.lineTo(34, 92);
+    ctx.lineTo(-10, 92);
+    ctx.closePath();
+    ctx.fill();
+  }
   // Jet art yakıcı alevi
   if (a.kind === 'air') {
     ctx.fillStyle = '#ffcf6b';
@@ -261,6 +287,72 @@ function drawAircraftSilhouette(ctx: CanvasRenderingContext2D, a: AircraftActor)
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Arazi türüne göre taktik ufuk silueti ve siper/tahkimat hattı çizer. */
+function drawTerrainLayer(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  hPx: number,
+  fx: number,
+  terrain: TerrainKind | undefined,
+  myStance: FrontStance,
+  enemyStance: FrontStance,
+): void {
+  const groundY = hPx * 0.8;
+  ctx.save();
+  if (terrain === 'mountain') {
+    ctx.fillStyle = 'rgba(13, 24, 36, 0.52)';
+    ctx.beginPath();
+    ctx.moveTo(0, groundY + 12);
+    const peaks = [0.08, 0.19, 0.32, 0.46, 0.59, 0.72, 0.86, 1];
+    const heights = [0.5, 0.36, 0.48, 0.38, 0.44, 0.32, 0.46, 0.56];
+    for (let i = 0; i < peaks.length; i++) {
+      ctx.lineTo(w * peaks[i], hPx * heights[i]);
+    }
+    ctx.lineTo(w, groundY + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(155, 185, 212, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  } else if (terrain === 'urban') {
+    ctx.fillStyle = 'rgba(12, 21, 32, 0.56)';
+    ctx.strokeStyle = 'rgba(148, 179, 210, 0.14)';
+    ctx.lineWidth = 1;
+    for (let x = 14; x < w - 14; x += 26) {
+      const bw = 16 + ((x * 7) % 10);
+      const bh = 22 + ((x * 13) % 34);
+      ctx.fillRect(x, groundY - bh + 4, bw, bh);
+      ctx.strokeRect(x, groundY - bh + 4, bw, bh);
+    }
+  } else if (terrain === 'island') {
+    ctx.fillStyle = 'rgba(14, 28, 44, 0.44)';
+    ctx.fillRect(0, hPx * 0.66, w, hPx * 0.34);
+    ctx.strokeStyle = 'rgba(120, 186, 236, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, hPx * 0.66);
+    ctx.lineTo(w, hPx * 0.66);
+    ctx.stroke();
+  }
+
+  // Savunma duruşundaki taraf için taktik tahkimat siper yayları
+  if (myStance === 'defense') {
+    ctx.strokeStyle = 'rgba(229, 169, 60, 0.46)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(fx - 18, groundY - 4, 24, -0.75, 0.75);
+    ctx.stroke();
+  }
+  if (enemyStance === 'defense') {
+    ctx.strokeStyle = 'rgba(223, 91, 79, 0.46)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(fx + 18, groundY - 4, 24, Math.PI - 0.75, Math.PI + 0.75);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -347,12 +439,14 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
       h('strong', { text: snap.enemyName }),
       h('span', { className: 'mono', text: STANCE_DEFS[snap.enemyStance].label }),
     );
-    const kindText = snap.kind === 'naval' ? 'Denizaşırı Çıkarma' : 'Müşterek Kara Cephesi';
+    const terrainLabel = snap.terrain ? TERRAIN_DEFS[snap.terrain].label : null;
+    const kindText = snap.kind === 'naval' ? 'Denizaşırı Çıkarma' : terrainLabel ? `${terrainLabel} Cephesi` : 'Müşterek Kara Cephesi';
     const advText =
       Math.abs(snap.advantage) < 0.5
         ? 'Hat Dengede'
         : `%${Math.round(Math.abs(snap.advantage))} ${snap.advantage > 0 ? 'İlerleme' : 'Baskı Altında'}`;
-    centerTag.textContent = `${kindText} · ${advText}`;
+    const fuelPct = snap.myFuel !== undefined ? ` · Yakıt %${Math.round(snap.myFuel * 100)}` : '';
+    centerTag.textContent = `${kindText} · ${advText}${fuelPct}`;
     const pct = Math.max(8, Math.min(92, ((snap.advantage + 100) / 200) * 100));
     barMe.style.width = `${pct.toFixed(1)}%`;
   }
@@ -375,9 +469,9 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
   }
 
   function pickBackdrop(): HTMLImageElement {
-    if (snap.kind === 'naval') return THEATER_BITMAPS.naval;
-    if (Math.abs(snap.navalSupport) > 0.18) return THEATER_BITMAPS.combined;
-    return THEATER_BITMAPS.land;
+    if (snap.kind === 'naval') return getTheaterBitmap('naval');
+    if (Math.abs(snap.navalSupport) > 0.18) return getTheaterBitmap('combined');
+    return getTheaterBitmap('land');
   }
 
   function spawnImpactFX(x: number, y: number, color: string, maxRadius: number, heavy: boolean): void {
@@ -439,37 +533,51 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
 
     const roll = rand();
     let kind: Tracer['kind'] = 'tracer';
-    if (hasNavy && roll < (snap.kind === 'naval' ? 0.52 : 0.22)) kind = 'naval';
-    else if (hasDrones && roll < 0.52) kind = 'missile';
-    else if (hasArmor && roll < 0.82) kind = 'shell';
+    if (hasNavy && roll < (snap.kind === 'naval' ? 0.5 : 0.2)) kind = 'naval';
+    else if (hasDrones && roll < 0.3) kind = 'ballistic';
+    else if (hasDrones && roll < 0.54) kind = 'missile';
+    else if (hasArmor && roll < 0.84) kind = 'shell';
 
-    const spread = stance === 'assault' ? 0.15 : stance === 'defense' ? 0.26 : 0.2;
+    const spread = stance === 'assault' ? 0.14 : stance === 'defense' ? 0.26 : 0.2;
     const x0 =
-      kind === 'missile'
+      kind === 'ballistic'
         ? fromMe
-          ? w * (0.12 + rand() * 0.24)
-          : w * (0.64 + rand() * 0.24)
-        : fromMe
-          ? Math.max(24, fx - w * (0.06 + rand() * spread))
-          : Math.min(w - 24, fx + w * (0.06 + rand() * spread));
+          ? w * (0.04 + rand() * 0.1)
+          : w * (0.86 + rand() * 0.1)
+        : kind === 'missile'
+          ? fromMe
+            ? w * (0.12 + rand() * 0.24)
+            : w * (0.64 + rand() * 0.24)
+          : fromMe
+            ? Math.max(24, fx - w * (0.06 + rand() * spread))
+            : Math.min(w - 24, fx + w * (0.06 + rand() * spread));
 
     const y0 =
-      kind === 'missile'
-        ? hPx * (0.18 + rand() * 0.14)
-        : kind === 'naval'
-          ? seaY + (rand() - 0.5) * 18
-          : groundY + (rand() - 0.5) * 26;
+      kind === 'ballistic'
+        ? groundY - 4
+        : kind === 'missile'
+          ? hPx * (0.18 + rand() * 0.14)
+          : kind === 'naval'
+            ? seaY + (rand() - 0.5) * 18
+            : groundY + (rand() - 0.5) * 26;
 
     const x1 = fromMe
-      ? Math.min(w - 24, fx + w * (0.04 + rand() * 0.22))
-      : Math.max(24, fx - w * (0.04 + rand() * 0.22));
+      ? Math.min(w - 24, fx + w * (kind === 'ballistic' ? 0.16 + rand() * 0.24 : 0.04 + rand() * 0.22))
+      : Math.max(24, fx - w * (kind === 'ballistic' ? 0.16 + rand() * 0.24 : 0.04 + rand() * 0.22));
     const y1 = (kind === 'naval' && snap.kind === 'naval' ? seaY : groundY) + (rand() - 0.5) * 24;
 
-    const arcLift = kind === 'missile' ? 20 : kind === 'shell' || kind === 'naval' ? 46 + rand() * 28 : 8 + rand() * 10;
+    const arcLift =
+      kind === 'ballistic'
+        ? hPx * 0.68
+        : kind === 'missile'
+          ? 20
+          : kind === 'shell' || kind === 'naval'
+            ? 46 + rand() * 28
+            : 8 + rand() * 10;
     const ctrlX = (x0 + x1) * 0.5;
     const ctrlY = Math.min(y0, y1) - arcLift;
 
-    if (tracers.length < 34) {
+    if (tracers.length < 38) {
       tracers.push({
         x0,
         y0,
@@ -480,24 +588,32 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
         side: fromMe ? 'me' : 'enemy',
         kind,
         age: 0,
-        duration: kind === 'tracer' ? 0.38 + rand() * 0.2 : kind === 'missile' ? 0.72 + rand() * 0.24 : 0.8 + rand() * 0.34,
+        duration:
+          kind === 'ballistic'
+            ? 1.15 + rand() * 0.22
+            : kind === 'tracer'
+              ? 0.38 + rand() * 0.2
+              : kind === 'missile'
+                ? 0.72 + rand() * 0.24
+                : 0.8 + rand() * 0.34,
       });
 
-      if (kind !== 'missile' && muzzles.length < 16) {
+      if (kind !== 'missile' && muzzles.length < 18) {
         muzzles.push({
           x: x0,
           y: y0,
           dir: fromMe ? 1 : -1,
-          color: kind === 'naval' ? '#92ceff' : fromMe ? '#ffe299' : '#ff998a',
+          color: kind === 'ballistic' ? '#fff3c4' : kind === 'naval' ? '#92ceff' : fromMe ? '#ffe299' : '#ff998a',
           age: 0,
-          duration: 0.16,
+          duration: kind === 'ballistic' ? 0.26 : 0.16,
         });
       }
 
-      if (rand() < 0.24) {
+      if (rand() < 0.26) {
         const actor = fromMe ? snap.myName : snap.enemyName;
-        if (kind === 'missile') setTicker(`${actor}: SİHA hassas füze taarruzu`);
-        else if (kind === 'naval') setTicker(`${actor}: Donanma topçu salvosu`);
+        if (kind === 'ballistic') setTicker(`${actor}: Balistik füze fırlatıldı`);
+        else if (kind === 'missile') setTicker(`${actor}: SİHA hassas füze taarruzu`);
+        else if (kind === 'naval') setTicker(`${actor}: Donanma kıyı bombardımanı`);
         else if (kind === 'shell') setTicker(`${actor}: Zırhlı kolordu ve topçu ateşi`);
       }
     }
@@ -556,9 +672,13 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
     shakeMag = Math.max(0, shakeMag - dt * 7.5);
     horizonFlash = Math.max(0, horizonFlash - dt * 1.1);
 
+    const avgFuel = ((snap.myFuel ?? 1) + (snap.enemyFuel ?? 1)) * 0.5;
+    const avgExh = ((snap.myExhaustion ?? 0) + (snap.enemyExhaustion ?? 0)) * 0.5;
+    const logisticsPace = Math.max(0.5, avgFuel * (1 - avgExh / 260));
     const intensity =
-      (snap.myStance === 'assault' ? 1.3 : snap.myStance === 'defense' ? 0.8 : 1) +
-      (snap.enemyStance === 'assault' ? 1.3 : snap.enemyStance === 'defense' ? 0.8 : 1);
+      ((snap.myStance === 'assault' ? 1.32 : snap.myStance === 'defense' ? 0.78 : 1) +
+        (snap.enemyStance === 'assault' ? 1.32 : snap.enemyStance === 'defense' ? 0.78 : 1)) *
+      logisticsPace;
     const fireInterval = Math.max(0.14, 0.38 / (intensity * 0.55));
 
     fireAccum += dt;
@@ -577,16 +697,24 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
       const tr = tracers[i];
       tr.age += dt;
       if (tr.age >= tr.duration) {
-        const heavy = tr.kind === 'missile' || tr.kind === 'shell' || tr.kind === 'naval';
+        const heavy = tr.kind === 'ballistic' || tr.kind === 'missile' || tr.kind === 'shell' || tr.kind === 'naval';
         const color =
           tr.kind === 'sam'
             ? '#c9f1ff'
             : tr.kind === 'naval'
               ? '#79b8f2'
-              : tr.side === 'me'
-                ? '#f0b85b'
-                : '#ee7368';
-        spawnImpactFX(tr.x1, tr.y1, color, tr.kind === 'missile' ? 23 : tr.kind === 'sam' ? 12 : heavy ? 17 : 8, heavy);
+              : tr.kind === 'ballistic'
+                ? '#ffd978'
+                : tr.side === 'me'
+                  ? '#f0b85b'
+                  : '#ee7368';
+        spawnImpactFX(
+          tr.x1,
+          tr.y1,
+          color,
+          tr.kind === 'ballistic' ? 30 : tr.kind === 'missile' ? 23 : tr.kind === 'sam' ? 12 : heavy ? 17 : 8,
+          heavy,
+        );
         tracers.splice(i, 1);
       }
     }
@@ -703,8 +831,9 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
     ctx.lineTo(w, hPx * 0.52);
     ctx.stroke();
 
-    // 2. Hareketli cephe hattı parıltısı
+    // 2. Arazi silueti, tahkimat ve hareketli cephe hattı parıltısı
     const fx = frontLineX(w);
+    drawTerrainLayer(ctx, w, hPx, fx, snap.terrain, snap.myStance, snap.enemyStance);
     const pulse = 0.5 + 0.5 * Math.sin(phase * 3.8);
     const frontGlow = ctx.createLinearGradient(fx - 46, 0, fx + 46, 0);
     frontGlow.addColorStop(0, 'rgba(229, 169, 60, 0)');
@@ -804,15 +933,17 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
           ? '#c7f2ff'
           : tr.kind === 'naval'
             ? '#79b8f2'
-            : tr.side === 'me'
-              ? tr.kind === 'missile'
-                ? '#ffd87a'
-                : '#e5a93c'
-              : '#ee7368';
+            : tr.kind === 'ballistic'
+              ? '#ffe082'
+              : tr.side === 'me'
+                ? tr.kind === 'missile'
+                  ? '#ffd87a'
+                  : '#e5a93c'
+                : '#ee7368';
 
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = tr.kind === 'missile' ? 2.1 : tr.kind === 'shell' || tr.kind === 'naval' ? 1.65 : 1.15;
+      ctx.lineWidth = tr.kind === 'ballistic' ? 2.6 : tr.kind === 'missile' ? 2.1 : tr.kind === 'shell' || tr.kind === 'naval' ? 1.65 : 1.15;
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.94;
       ctx.beginPath();
@@ -828,7 +959,7 @@ export function createBattleStage(initial: BattleStageSnapshot): BattleStageCont
       const [hx, hy] = quadPt(tr.x0, tr.y0, tr.ctrlX, tr.ctrlY, tr.x1, tr.y1, t);
       ctx.fillStyle = tr.kind === 'sam' ? '#ffffff' : '#fff6de';
       ctx.beginPath();
-      ctx.arc(hx, hy, tr.kind === 'missile' ? 2.6 : 1.8, 0, Math.PI * 2);
+      ctx.arc(hx, hy, tr.kind === 'ballistic' ? 3.3 : tr.kind === 'missile' ? 2.6 : 1.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

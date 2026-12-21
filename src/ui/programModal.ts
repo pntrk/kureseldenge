@@ -17,7 +17,10 @@ import { UNITS } from '../sim/military/units';
 import { TECHS } from '../sim/tech/catalog';
 import type { GameState, ModelBranch, ModelId, ProgramGeneration, TraitId } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDecimal, formatInt, formatMoney } from './format';
+import { createUnitVisual } from './unitVisuals';
+import { createSceneBanner } from './visualAssets';
 
 const BRANCHES: readonly ModelBranch[] = ['armor', 'air', 'navy', 'drones'];
 const GENERATIONS: readonly ProgramGeneration[] = [2, 3, 4];
@@ -55,6 +58,7 @@ export function createProgramModal(
   let nameTouched = false;
   let lastSig = '';
 
+  const flagSlot = h('div', { className: 'tech-flag-slot' });
   const subText = h('p', { className: 'hint mono' });
   const bodyEl = h('div', { className: 'program-modal-body' });
 
@@ -98,6 +102,7 @@ export function createProgramModal(
     if (!force && sig === lastSig) return;
     lastSig = sig;
 
+    flagSlot.replaceChildren(createCountryFlag(me.id, { size: 'md', name: me.name }));
     subText.textContent = `${me.name} · Aktif Program ${me.programs.length}/${MAX_ACTIVE_PROGRAMS} · GSYİH ${formatMoney(me.gdp)} · Hazine ${formatMoney(me.treasury)}`;
 
     const branchBtns = BRANCHES.map((b) => {
@@ -122,7 +127,7 @@ export function createProgramModal(
       const reason = canStartProgram(me, selectedBranch, g, undefined, state.customModels);
       const btn = h('button', {
         className: `seg-btn ${selectedGen === g ? 'active' : ''}`,
-        text: `${g}. Nesil${reason ? ' 🔒' : ''}`,
+        text: `${g}. Nesil${reason ? ' (Kilitli)' : ''}`,
         title: reason ?? `${g}. nesil yerli geliştirme`,
       });
       btn.addEventListener('click', () => {
@@ -167,8 +172,30 @@ export function createProgramModal(
     const exportBonus = hasIndustrialExportBonus(me);
     const initialPower = GEN_POWER[selectedGen] * (selectedTrait === 'cheap' ? 0.9 : 1) * INITIAL_CUSTOM_POWER_SCALE;
     const upgradedPower = GEN_POWER[selectedGen] * (selectedTrait === 'cheap' ? 0.9 : 1);
+    const maxPowerScale = GEN_POWER[4];
+
+    const previewTitle = (nameTouched && customName.trim()) || defaultName;
+    const blueprintPreview = createUnitVisual(selectedBranch, {
+      variant: 'preview',
+      title: previewTitle,
+      subtitle: `${selectedGen}. Nesil ${UNITS[selectedBranch].label} · ${TRAIT_LABELS[selectedTrait]}`,
+      muted: Boolean(blockedReason),
+    });
+
+    const initBar = h('div', { className: 'program-power-fill-init' });
+    initBar.style.width = `${Math.min(100, (initialPower / maxPowerScale) * 100).toFixed(1)}%`;
+    const upBar = h('div', { className: 'program-power-fill-max' });
+    upBar.style.width = `${Math.min(100, (upgradedPower / maxPowerScale) * 100).toFixed(1)}%`;
 
     const summaryCard = h('div', { className: 'program-summary-card' }, [
+      blueprintPreview,
+      h('div', { className: 'program-power-meter' }, [
+        h('div', { className: 'program-power-head' }, [
+          h('span', { className: 'hint', text: 'Muharebe Güç Çarpanı (İlk Seri → Tam Geliştirme)' }),
+          h('strong', { className: 'mono', text: `×${formatDecimal(initialPower)} → ×${formatDecimal(upgradedPower)}` }),
+        ]),
+        h('div', { className: 'program-power-track' }, [upBar, initBar]),
+      ]),
       h('div', { className: 'program-summary-grid mono' }, [
         h('div', {}, [
           h('span', { className: 'hint', text: 'Süre' }),
@@ -241,13 +268,16 @@ export function createProgramModal(
                   handlers.onClose();
                 });
                 return h('div', { className: 'list-row program-upgrade-row' }, [
-                  h('div', {}, [
-                    h('strong', { text: m.name }),
-                    h('span', {
-                      className: 'hint mono',
-                      text: ` · ${UNITS[m.branch].short} · ${m.generation}. nesil · ${formatInt(upCost.totalDays)} gün · ${formatMoney(upCost.totalCost)}`,
-                    }),
-                    ...(upReason ? [h('div', { className: 'neg hint', text: upReason })] : []),
+                  h('div', { className: 'program-upgrade-info' }, [
+                    createUnitVisual(m.branch, { variant: 'mini' }),
+                    h('div', {}, [
+                      h('strong', { text: m.name }),
+                      h('span', {
+                        className: 'hint mono',
+                        text: ` · ${UNITS[m.branch].short} · ${m.generation}. nesil · ${formatInt(upCost.totalDays)} gün · ${formatMoney(upCost.totalCost)}`,
+                      }),
+                      ...(upReason ? [h('div', { className: 'neg hint', text: upReason })] : []),
+                    ]),
                   ]),
                   upBtn,
                 ]);
@@ -290,11 +320,18 @@ export function createProgramModal(
   const closeBtn = h('button', { className: 'btn-subtle', text: 'Kapat' });
   closeBtn.addEventListener('click', handlers.onClose);
 
+  const hangarBanner = createSceneBanner({
+    scene: 'hangar',
+    className: 'modal-scene-banner hangar-hero-banner',
+    kicker: 'SAVUNMA SANAYİİ TASARIM HANGARI',
+    title: 'Yerli Savunma Sanayii Programı',
+    leftNode: flagSlot,
+    rightNode: closeBtn,
+  });
+
   const dialog = h('div', { className: 'dialog dialog-wide program-dialog' }, [
-    h('div', { className: 'dialog-head' }, [
-      h('div', {}, [h('h2', { text: 'Yerli Savunma Sanayii Programı' }), subText]),
-      closeBtn,
-    ]),
+    hangarBanner,
+    h('div', { className: 'hq-subbar' }, [subText]),
     bodyEl,
   ]);
 

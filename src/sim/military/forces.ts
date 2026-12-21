@@ -80,7 +80,7 @@ export function strength(c: Country, custom?: CustomModels): number {
 export function deployedTotal(state: GameState, id: string): number {
   const prefix = `${id}>`;
   let total = 0;
-  for (const [key, count] of Object.entries(state.deployments)) if (key.startsWith(prefix)) total += count;
+  for (const key in state.deployments) if (key.startsWith(prefix)) total += state.deployments[key];
   return total;
 }
 

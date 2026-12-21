@@ -1,3 +1,6 @@
 node_modules
 dist
 .superpowers
+.aistudio
+.env
+.env.local

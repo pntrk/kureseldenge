@@ -1,9 +1,12 @@
 import type { Speed } from '../game/loop';
+import { difficultyOf } from '../sim/diplomacy/geopolitics';
 import { strength } from '../sim/military/forces';
+import { coalitionAgainst, threatLevelInfo } from '../sim/military/strategy';
 import { warsOf } from '../sim/military/war';
 import { TECH_IDS, TECHS } from '../sim/tech/catalog';
 import type { GameState, StatKey } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDate, formatDecimal, formatShortDate, formatInt, formatMoney, normalizeSearch } from './format';
 
 const SPEEDS: [Speed, string][] = [
@@ -50,8 +53,11 @@ export function createHud(handlers: HudHandlers): {
     return { b, speed };
   });
 
-  const playerBtn = h('button', { className: 'hud-player-btn', title: 'Ülkene odaklan (Home)' });
+  const playerFlagSlot = h('span', { className: 'hud-player-flag' });
+  const playerNameSpan = h('span', { className: 'hud-player-name' });
+  const playerBtn = h('button', { className: 'hud-player-btn', title: 'Ülkene odaklan (Home)' }, [playerFlagSlot, playerNameSpan]);
   playerBtn.addEventListener('click', () => handlers.onFocusPlayer());
+  let lastPlayerFlagId = '';
 
   const makeMetric = (label: string, cls: string) => {
     const val = h('span', { className: 'hud-metric-val' });
@@ -68,11 +74,34 @@ export function createHud(handlers: HudHandlers): {
   const mDebt = makeMetric('Borç', 'hud-m-debt');
   const mStability = makeMetric('İstikrar', 'hud-m-stability');
   const mSupport = makeMetric('Destek', 'hud-m-support');
+  const mCapital = makeMetric('Sermaye', 'hud-m-capital');
+  const mCredibility = makeMetric('İtibar', 'hud-m-credibility');
   const mPower = makeMetric('Güç', 'hud-m-power');
   const mEnergy = makeMetric('Enerji', 'hud-m-energy');
+  const mThreat = makeMetric('Tehdit', 'hud-m-threat');
+  const mExhaustion = makeMetric('Yorgunluk', 'hud-m-exhaustion');
   mSupport.wrap.title = 'Halk desteği: düşükse seçim kaybedilir, otoriter rejimde istikrar sarsılır';
   mEnergy.wrap.title = 'Dünya enerji fiyatı (1,00× = normal)';
-  const metrics = h('div', { className: 'hud-metrics' }, [playerBtn, mGdp.wrap, mTreasury.wrap, mDebt.wrap, mStability.wrap, mSupport.wrap, mPower.wrap, mEnergy.wrap]);
+  mCredibility.wrap.hidden = true;
+  mThreat.wrap.hidden = true;
+  mExhaustion.wrap.hidden = true;
+  const metrics = h('div', { className: 'hud-metrics' }, [
+    playerBtn,
+    h('span', { className: 'hud-sep', 'aria-hidden': 'true' }),
+    mGdp.wrap,
+    mTreasury.wrap,
+    mDebt.wrap,
+    h('span', { className: 'hud-sep', 'aria-hidden': 'true' }),
+    mStability.wrap,
+    mSupport.wrap,
+    mCapital.wrap,
+    mCredibility.wrap,
+    h('span', { className: 'hud-sep', 'aria-hidden': 'true' }),
+    mPower.wrap,
+    mEnergy.wrap,
+    mThreat.wrap,
+    mExhaustion.wrap,
+  ]);
 
   // Oyun içi hızlı ülke arama
   const searchInput = h('input', {
@@ -120,7 +149,13 @@ export function createHud(handlers: HudHandlers): {
     } else {
       searchResults.replaceChildren(
         ...matches.map((m) => {
-          const li = h('li', {}, [h('span', { text: m.name }), h('span', { className: 'hud-search-sub', text: formatMoney(m.gdp) })]);
+          const li = h('li', {}, [
+            h('span', { className: 'flag-inline-row' }, [
+              createCountryFlag(m.id, { size: 'xs', name: m.name }),
+              h('span', { text: m.name }),
+            ]),
+            h('span', { className: 'hud-search-sub', text: formatMoney(m.gdp) }),
+          ]);
           li.addEventListener('mousedown', (e) => {
             e.preventDefault();
             pickMatch(m.id);
@@ -223,7 +258,11 @@ export function createHud(handlers: HudHandlers): {
         return;
       }
       metrics.hidden = false;
-      playerBtn.textContent = p.name;
+      playerNameSpan.textContent = p.name;
+      if (lastPlayerFlagId !== p.id) {
+        lastPlayerFlagId = p.id;
+        playerFlagSlot.replaceChildren(createCountryFlag(p.id, { size: 'sm', name: p.name }));
+      }
       mGdp.val.textContent = formatMoney(p.gdp);
       setDir(mGdp.dir, deltaArrow(state, 'gdp'));
 
@@ -242,9 +281,46 @@ export function createHud(handlers: HudHandlers): {
       mSupport.val.textContent = formatDecimal(p.support);
       mSupport.val.classList.toggle('neg', p.support < 35);
       mSupport.val.classList.toggle('pos', p.support >= 60);
+
+      const cap = Math.floor(p.diplomaticCapital ?? 100);
+      const cred = Math.round(p.credibility ?? 75);
+      const loyalty = Math.round(p.blocLoyalty ?? 85);
+      const diff = difficultyOf(state);
+      mCapital.val.textContent = `${cap}`;
+      mCapital.val.classList.toggle('neg', cap < 18);
+      mCapital.val.classList.toggle('pos', cap >= 70);
+      mCapital.wrap.title = `Diplomatik Sermaye: ${cap}/100 · Uluslararası İtibar: ${cred}/100 · Blok Sadakati: ${loyalty}/100 · Zorluk: ${diff.label}`;
+
+      mCredibility.wrap.hidden = cred >= 65;
+      if (!mCredibility.wrap.hidden) {
+        mCredibility.val.textContent = `${cred}`;
+        mCredibility.val.classList.toggle('neg', cred < 50);
+        mCredibility.wrap.title = `Uluslararası itibar düşük (${cred}/100): yeni anlaşma kabul şansını ve sermaye üretimini düşürür`;
+      }
+
       mPower.val.textContent = formatInt(strength(p, state.customModels));
       mEnergy.val.textContent = `${formatDecimal(state.energyPrice)}×`;
       mEnergy.val.classList.toggle('neg', state.energyPrice >= 1.4);
+
+      const threat = p.threat ?? 0;
+      const coalition = coalitionAgainst(state, p.id);
+      mThreat.wrap.hidden = threat < 5 && !coalition;
+      if (!mThreat.wrap.hidden) {
+        const info = threatLevelInfo(threat);
+        mThreat.val.textContent = coalition ? `${Math.round(threat)} · K${coalition.members.length}` : `${Math.round(threat)}`;
+        mThreat.val.classList.toggle('neg', threat >= 45 || Boolean(coalition));
+        mThreat.wrap.title = coalition
+          ? `Tehdit ${Math.round(threat)} (${info.label}) — Karşı koalisyon: ${coalition.members.length} ülke`
+          : `Uluslararası tehdit puanı: ${Math.round(threat)} (${info.label})`;
+      }
+
+      const exh = p.warExhaustion ?? 0;
+      mExhaustion.wrap.hidden = exh < 5;
+      if (!mExhaustion.wrap.hidden) {
+        mExhaustion.val.textContent = `%${Math.round(exh)}`;
+        mExhaustion.val.classList.toggle('neg', exh >= 30);
+        mExhaustion.wrap.title = `Savaş yorgunluğu: %${Math.round(exh)} (ekonomiyi, halk desteğini ve muharebe gücünü düşürür)`;
+      }
 
       const activeWars = warsOf(state, p.id).length;
       hqBtn.textContent = activeWars > 0 ? `Ordu (${activeWars} Savaş)` : 'Ordu';

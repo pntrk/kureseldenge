@@ -1,12 +1,14 @@
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { frontKey } from '../sim/military/forces';
 import { ARMY_ROLES, frontBranchForces, groupPower, groupsOf } from '../sim/military/groups';
+import { fuelSupplyFactor, TERRAIN_DEFS, warScoreFor } from '../sim/military/strategy';
 import { STANCE_DEFS, UNITS } from '../sim/military/units';
 import { evaluatePeace, warKey } from '../sim/military/war';
 import { UNIT_TYPES, type FrontStance, type GameState } from '../sim/types';
 import { reasonItems } from './diplomacyPanel';
 import { createBattleStage, type BattleStageController, type BattleStageSnapshot } from './battleStage';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDate, formatDecimal, formatInt, formatScore } from './format';
 import { createUnitVisual, dominantUnitOfForces } from './unitVisuals';
 
@@ -14,6 +16,7 @@ export interface WarRoomHandlers {
   onSetStance(enemyId: string, stance: FrontStance): void;
   onAssignGroup(groupId: string, targetId: string | null): void;
   onPeace(enemyId: string): ProposalResult;
+  onOpenPeaceTable?(enemyId: string): void;
   onOpenHq(): void;
   onFocusFront(enemyId: string): void;
   onClose(): void;
@@ -85,7 +88,15 @@ export function createWarRoomModal(
     lastSig = sig;
 
     const days = Math.max(1, state.day - war.since);
-    titleEl.textContent = `${me.name} — ${enemy.name} Cephesi`;
+    titleEl.replaceChildren(
+      h('span', { className: 'war-versus-title' }, [
+        createCountryFlag(me.id, { size: 'md', name: me.name }),
+        h('span', { text: me.name }),
+        h('span', { className: 'war-versus-sep mono', text: 'VS' }),
+        createCountryFlag(enemy.id, { size: 'md', name: enemy.name }),
+        h('span', { text: enemy.name }),
+      ]),
+    );
     subEl.textContent = `${war.kind === 'naval' ? 'Denizaşırı Çıkarma Harekâtı' : 'Kara Cephesi'} · Başlangıç ${formatDate(war.since)} (${days}. gün) · Düşman duruşu: ${STANCE_DEFS[enStance].label}`;
 
     const myPower = bd ? (isAtt ? bd.attackerPower : bd.defenderPower) : 0;
@@ -148,6 +159,13 @@ export function createWarRoomModal(
 
     const airAdv = (bd?.airAdvantage ?? 0) * sign;
     const navAdv = (bd?.navalSupport ?? 0) * sign;
+    const myFuel = (bd ? (isAtt ? bd.attackerFuel : bd.defenderFuel) : undefined) ?? fuelSupplyFactor(state, me.id);
+    const enFuel = (bd ? (isAtt ? bd.defenderFuel : bd.attackerFuel) : undefined) ?? fuelSupplyFactor(state, enemy.id);
+    const myExh = me.warExhaustion ?? 0;
+    const enExh = enemy.warExhaustion ?? 0;
+    const terrain = war.attacker === me.id ? enemy.terrain : me.terrain;
+    const terrainDef = TERRAIN_DEFS[terrain];
+    const score = Math.round(warScoreFor(state, war, me.id));
 
     const stageSnap: BattleStageSnapshot = {
       day: state.day,
@@ -163,6 +181,12 @@ export function createWarRoomModal(
       enemyDailyLoss: enDailyLoss,
       airAdvantage: airAdv,
       navalSupport: navAdv,
+      terrain,
+      myFuel,
+      enemyFuel: enFuel,
+      myExhaustion: myExh,
+      enemyExhaustion: enExh,
+      warScore: score,
     };
     if (!stageCtrl) {
       stageCtrl = createBattleStage(stageSnap);
@@ -204,7 +228,14 @@ export function createWarRoomModal(
         signedPct(navAdv * 0.12),
         navAdv >= 0 ? 'pos' : 'neg',
       ],
-      ['İkmal / Lojistik', `%${Math.round(mySupply * 100)} (düşman %${Math.round(enSupply * 100)})`, mySupply >= 0.8 ? 'pos' : 'neg'],
+      [
+        'Cephe Arazisi',
+        `${terrainDef.label} (Savunma +%${Math.round(terrainDef.defenseBonus * 100)})`,
+        isAtt && terrainDef.defenseBonus >= 0.25 ? 'neg' : !isAtt && terrainDef.defenseBonus >= 0.25 ? 'pos' : '',
+      ],
+      ['Yakıt & Enerji İkmali', `%${Math.round(myFuel * 100)} (düşman %${Math.round(enFuel * 100)})`, myFuel >= 0.88 ? 'pos' : 'neg'],
+      ['Cephe Lojistiği', `%${Math.round(mySupply * 100)} (düşman %${Math.round(enSupply * 100)})`, mySupply >= 0.8 ? 'pos' : 'neg'],
+      ['Savaş Yorgunluğu', `%${Math.round(myExh)} (düşman %${Math.round(enExh)})`, myExh >= 30 ? 'neg' : myExh < 12 ? 'pos' : ''],
     ];
 
     const factorList = h(
@@ -274,16 +305,27 @@ export function createWarRoomModal(
 
     // Barış bölümü
     const peaceEval = evaluatePeace(state, me.id, enemy.id);
-    const peaceBtn = h('button', {
-      className: peaceEval.accepted ? 'btn-primary' : '',
-      text: peaceEval.accepted
-        ? 'Barış Öner (Kabul Edilir)'
-        : `Barış Öner (Puan ${formatScore(peaceEval.score)} / ${peaceEval.threshold})`,
-    });
-    peaceBtn.addEventListener('click', () => {
-      lastPeaceResult = handlers.onPeace(enemy.id);
-      render(true);
-    });
+    const peaceActions: HTMLElement[] = [];
+    if (handlers.onOpenPeaceTable) {
+      const tableBtn = h('button', {
+        className: adv >= 99.5 || score >= 35 ? 'btn-primary' : '',
+        text: adv >= 99.5 ? 'Barış Masasını Aç (Kesin Zafer)' : `Barış Masası (Zafer %${score})`,
+      });
+      tableBtn.addEventListener('click', () => handlers.onOpenPeaceTable?.(enemy.id));
+      peaceActions.push(tableBtn);
+    } else {
+      const peaceBtn = h('button', {
+        className: peaceEval.accepted ? 'btn-primary' : '',
+        text: peaceEval.accepted
+          ? 'Barış Öner (Kabul Edilir)'
+          : `Barış Öner (Puan ${formatScore(peaceEval.score)} / ${peaceEval.threshold})`,
+      });
+      peaceBtn.addEventListener('click', () => {
+        lastPeaceResult = handlers.onPeace(enemy.id);
+        render(true);
+      });
+      peaceActions.push(peaceBtn);
+    }
 
     const peaceOutcome = lastPeaceResult
       ? h('div', { className: `proposal ${lastPeaceResult.accepted ? 'pos' : 'neg'}` }, [
@@ -293,6 +335,15 @@ export function createWarRoomModal(
           h('ul', { className: 'clean-list' }, reasonItems(lastPeaceResult.reasons)),
         ])
       : null;
+
+    const peaceHint =
+      adv >= 99.5
+        ? 'Düşman direnişi kırıldı — Barış Masasını açıp ilhak, uydu devlet veya tazminat şartını belirle.'
+        : score >= 35
+          ? `Zafer puanın %${score}: Barış Masasında tazminat, silahsızlandırma veya uydu devlet talep edebilirsin.`
+          : peaceEval.accepted
+            ? 'Düşman beyaz barışa hazır.'
+            : 'Cephede üstünlük kazanarak Barış Masası koşullarını aç.';
 
     bodyEl.replaceChildren(
       kpiStrip,
@@ -316,11 +367,8 @@ export function createWarRoomModal(
       ]),
       h('div', { className: 'war-room-footer' }, [
         h('div', { className: 'war-peace-bar' }, [
-          h('span', {
-            className: 'hint',
-            text: peaceEval.accepted ? 'Düşman barış masasına oturmaya hazır.' : 'Düşman şu an barışı reddediyor; cephede baskıyı artır.',
-          }),
-          peaceBtn,
+          h('span', { className: `hint ${adv >= 99.5 ? 'pos' : ''}`, text: peaceHint }),
+          ...peaceActions,
         ]),
         ...(peaceOutcome ? [peaceOutcome] : []),
       ]),

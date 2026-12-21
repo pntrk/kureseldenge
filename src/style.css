@@ -1,19 +1,23 @@
 :root {
-  --bg: #08111b;
-  --ocean: #0c1b2c;
-  --surface: #0f1b29;
-  --surface-elevated: #152436;
-  --surface-hover: #1a2d43;
-  --border: #1e3148;
-  --border-strong: #2d4663;
-  --text: #eef1f4;
-  --muted: #8b9eb3;
+  --bg: #07101b;
+  --ocean: #0c1d30;
+  --surface: #0d1928;
+  --surface-elevated: #132336;
+  --surface-hover: #1a2f47;
+  --border: #1d334c;
+  --border-strong: #2d4b6c;
+  --brass-border: rgba(229, 169, 60, 0.34);
+  --brass-soft: rgba(229, 169, 60, 0.13);
+  --text: #eef2f6;
+  --muted: #8ea3b8;
   --accent: #e5a93c;
+  --accent-bright: #f2c464;
   --accent-ink: #171004;
   --pos: #4caf7d;
   --neg: #df5b4f;
   --info: #4b94d6;
 
+  --font-editorial: 'Newsreader', 'Manrope', Georgia, serif;
   --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
   --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
@@ -3857,3 +3861,1609 @@ button.active {
     min-height: 44px;
   }
 }
+
+/* Barış Masası, İşgal Garnizon Yönetimi ve Stratejik Risk Kutusu */
+.war-card-actions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.war-risk-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.war-risk-box p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+}
+
+.occ-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.occ-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.occ-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+
+.occ-seg {
+  display: flex;
+  width: 100%;
+}
+
+.occ-seg .seg-btn {
+  flex: 1;
+  text-align: center;
+  padding: 4px 6px;
+}
+
+.peace-dialog {
+  max-width: 720px;
+  max-height: 88vh;
+}
+
+.peace-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.peace-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.peace-summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.peace-summary p {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.peace-score-track {
+  height: 7px;
+  background: var(--surface-elevated);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.peace-score-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.peace-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.peace-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.peace-option-card.is-available {
+  border-color: var(--border-strong);
+}
+
+.peace-option-card.is-locked {
+  opacity: 0.62;
+}
+
+.peace-option-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.peace-option-desc {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.peace-option-meta {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+@media (max-width: 760px) {
+  .peace-option-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .peace-option-head button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Gelişmiş Diplomasi Yan Panel Bileşenleri */
+.dip-subtabs {
+  display: flex;
+  width: 100%;
+  margin: 2px 0 6px;
+}
+
+.dip-subtabs .seg-btn {
+  flex: 1 1 0;
+  text-align: center;
+  padding: 4px 5px;
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dip-target-meta {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.dip-envoy-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.dip-envoy-bar .hint {
+  font-size: 12px;
+}
+
+.dip-inbox-list,
+.dip-bloc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dip-inbox-card,
+.dip-bloc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.dip-bloc-card.is-member {
+  border-color: var(--border-strong);
+}
+
+.dip-inbox-head,
+.dip-bloc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dip-inbox-text,
+.dip-bloc-meta,
+.dip-bloc-desc,
+.dip-bloc-members {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dip-inbox-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.dip-create-bloc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.dip-create-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dip-input {
+  width: 100%;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.dip-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+/* Küresel Zorluk, Siyasi Denge ve Yan Etki Önizlemesi */
+.briefing-difficulty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.briefing-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.briefing-diff-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dip-balance-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.dip-balance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dip-risk-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.dip-risk-preview.is-high {
+  border-color: rgba(223, 91, 79, 0.72);
+}
+
+.dip-risk-preview.is-medium {
+  border-color: rgba(229, 169, 60, 0.65);
+}
+
+.dip-risk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.dip-risk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 1.38;
+}
+
+.dip-warn {
+  color: var(--accent);
+}
+
+.warcall-dialog {
+  max-width: 540px;
+}
+
+.warcall-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.warcall-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: normal;
+}
+
+.warcall-choice-btn strong {
+  font-size: 13px;
+}
+
+.warcall-choice-btn .hint {
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+/* ============================================================================
+   Koyu Diplomatik Komuta Masası — Görsel Arayüz ve İllüstrasyon Sistemi
+   ============================================================================ */
+
+/* Çevrimdışı Vektör Bayraklar ve Bölgesel Blok Amblemleri */
+.country-flag {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  vertical-align: middle;
+}
+
+.country-flag.flag-xs {
+  width: 18px;
+  height: 12px;
+}
+
+.country-flag.flag-sm {
+  width: 22px;
+  height: 15px;
+}
+
+.country-flag.flag-md {
+  width: 28px;
+  height: 19px;
+}
+
+.country-flag.flag-lg {
+  width: 40px;
+  height: 27px;
+  border-radius: 3px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(229, 169, 60, 0.35);
+}
+
+.flag-inline-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bloc-emblem {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.bloc-emblem-sm {
+  width: 17px;
+  height: 17px;
+}
+
+.bloc-emblem-md {
+  width: 30px;
+  height: 30px;
+}
+
+/* Sinematik Sahne Başlık Bandı (Başlangıç, Ülke Brifingi, Karargâh, Olay & Barış) */
+.scene-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(135deg, #0b1828 0%, #11243a 55%, #1a2434 100%);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.scene-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.72;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scene-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    95deg,
+    rgba(6, 14, 24, 0.92) 0%,
+    rgba(8, 18, 30, 0.72) 52%,
+    rgba(6, 14, 24, 0.86) 100%
+  );
+  pointer-events: none;
+}
+
+.scene-banner-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.scene-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.scene-banner-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+}
+
+.scene-banner-title {
+  font-family: var(--font-editorial);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.scene-banner-sub {
+  font-size: 12px;
+  color: #b7c8da;
+  line-height: 1.38;
+}
+
+.scene-banner.is-compact .scene-banner-content {
+  padding: 12px 14px;
+}
+
+.scene-banner.is-compact .scene-banner-title {
+  font-size: 1.15rem;
+}
+
+/* Başlangıç Ekranı Sinematik Komuta Masası Kapağı */
+.start-hero-banner {
+  min-height: 144px;
+  border-color: var(--brass-border);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 196, 100, 0.14);
+}
+
+.start-hero-banner .scene-banner-img {
+  object-position: center 42%;
+  opacity: 0.84;
+}
+
+.start-hero-banner .scene-banner-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(6, 14, 24, 0.94) 0%,
+    rgba(7, 16, 27, 0.68) 46%,
+    rgba(6, 14, 24, 0.86) 100%
+  );
+}
+
+.start-hero-banner .scene-banner-content {
+  min-height: 144px;
+  padding: 20px 26px;
+}
+
+.start-hero-banner .scene-banner-title {
+  font-size: 2.2rem;
+  letter-spacing: -0.015em;
+  color: #f8f1df;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+}
+
+.start-hero-banner .scene-banner-sub {
+  font-size: 13px;
+  max-width: 560px;
+  color: #cad8e6;
+}
+
+.start-hero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.start-hero-source-note {
+  font-size: 11px;
+  color: #d6c297;
+  padding: 3px 8px;
+  background: rgba(7, 16, 27, 0.72);
+  border: 1px solid rgba(229, 169, 60, 0.28);
+  border-radius: 3px;
+}
+
+.start-row-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.start-country-list li.selected {
+  background: linear-gradient(90deg, rgba(229, 169, 60, 0.14) 0%, rgba(26, 47, 71, 0.92) 100%);
+  box-shadow: inset 0 0 0 1px var(--brass-border);
+}
+
+.briefing-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.briefing-title-copy {
+  min-width: 0;
+}
+
+.briefing-title-copy h2 {
+  font-family: var(--font-editorial);
+  font-size: 1.75rem;
+  line-height: 1.12;
+  color: #f7f2e7;
+}
+
+.start-map-frame {
+  background: radial-gradient(ellipse at center, #11263d 0%, #071220 100%);
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 -10px 24px rgba(0, 0, 0, 0.32);
+}
+
+.start-resume {
+  background: linear-gradient(90deg, rgba(19, 35, 54, 0.95) 0%, rgba(13, 25, 40, 0.95) 100%);
+  border-color: var(--brass-border);
+}
+
+/* Üst Komuta HUD Yenilemesi */
+.hud {
+  background: linear-gradient(180deg, #112134 0%, #0b1624 100%);
+  border-bottom: 1px solid rgba(229, 169, 60, 0.22);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.34);
+}
+
+.hud-player-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(229, 169, 60, 0.09);
+  border: 1px solid rgba(229, 169, 60, 0.34);
+  border-radius: 4px;
+  color: #f6d58b;
+}
+
+.hud-player-btn:hover:not(:disabled) {
+  background: rgba(229, 169, 60, 0.18);
+  border-color: var(--accent);
+}
+
+.hud-player-flag {
+  display: inline-flex;
+  align-items: center;
+}
+
+.hud-sep {
+  width: 1px;
+  height: 24px;
+  background: linear-gradient(180deg, transparent 0%, var(--border-strong) 50%, transparent 100%);
+  flex-shrink: 0;
+}
+
+.hud-metric {
+  padding: 2px 3px;
+}
+
+.hud-metric-label {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: #879db4;
+}
+
+.hud-metric-num {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.hud-hq-btn.is-at-war {
+  background: rgba(223, 91, 79, 0.18);
+  border-color: rgba(223, 91, 79, 0.72);
+  color: #ffb8b1;
+}
+
+/* Harita Kontrolleri ve İpucu Kutusu */
+.map-legend,
+.map-mode-bar,
+.map-cam-btn {
+  background: rgba(9, 19, 31, 0.9);
+  border-color: rgba(45, 75, 108, 0.85);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+}
+
+.map-tooltip {
+  background: rgba(9, 18, 30, 0.96);
+  border: 1px solid var(--brass-border);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.56);
+}
+
+.tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-editorial);
+  font-size: 15px;
+  color: #f7f1e3;
+}
+
+/* Sağ Ülke Paneli ve Blok Şeridi */
+.side {
+  background: linear-gradient(180deg, #0e1b2b 0%, #0b1522 100%);
+  border-left: 1px solid rgba(45, 75, 108, 0.75);
+}
+
+.country-panel {
+  padding: 12px 14px 14px;
+}
+
+.country-banner {
+  margin-bottom: 10px;
+  border-color: var(--brass-border);
+}
+
+.country-banner .scene-banner-img {
+  opacity: 0.56;
+}
+
+.country-banner .scene-banner-title {
+  font-size: 1.28rem;
+  color: #f8f2e4;
+}
+
+.country-banner .scene-banner-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #aec2d7;
+}
+
+.country-banner-actions {
+  flex-shrink: 0;
+}
+
+.country-bloc-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.country-bloc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #dce7f2;
+  background: rgba(19, 35, 54, 0.85);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.stat-cell {
+  padding: 6px 8px;
+  background: rgba(7, 16, 27, 0.55);
+  border: 1px solid rgba(29, 51, 76, 0.65);
+  border-radius: 4px;
+}
+
+.spark-item {
+  padding: 7px 8px;
+  background: rgba(7, 16, 27, 0.58);
+  border: 1px solid rgba(29, 51, 76, 0.65);
+  border-radius: 4px;
+}
+
+/* Diplomasi Blok Kartı Başlığı */
+.dip-bloc-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.dip-bloc-card {
+  background: linear-gradient(180deg, rgba(13, 25, 40, 0.92) 0%, rgba(8, 17, 27, 0.92) 100%);
+  border-color: var(--border-strong);
+}
+
+.dip-bloc-card.is-member {
+  border-color: var(--brass-border);
+}
+
+/* Modallar: Ordu Karargâhı, Savaş Odası, Olay Kararı, Savaş Çağrısı, Barış Masası */
+.dialog {
+  background: linear-gradient(180deg, #101f31 0%, #0b1624 100%);
+  border: 1px solid rgba(229, 169, 60, 0.28);
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.68);
+}
+
+.modal-scene-banner {
+  min-height: 92px;
+  flex-shrink: 0;
+  border-color: var(--brass-border);
+}
+
+.modal-scene-banner .scene-banner-content {
+  min-height: 92px;
+  padding: 14px 18px;
+}
+
+.hq-hero-banner {
+  min-height: 102px;
+}
+
+.hq-hero-banner .scene-banner-content {
+  min-height: 102px;
+}
+
+.hq-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.hq-subbar .hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.hq-unit-card {
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, rgba(19, 35, 54, 0.72) 0%, rgba(9, 18, 29, 0.94) 100%);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.hq-unit-card:hover:not(.is-muted) {
+  border-color: var(--brass-border);
+  transform: translateY(-1px);
+}
+
+.war-versus-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  font-family: var(--font-editorial);
+}
+
+.war-versus-sep {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  padding: 2px 6px;
+  background: rgba(229, 169, 60, 0.14);
+  border: 1px solid var(--brass-border);
+  border-radius: 3px;
+}
+
+.war-kpi-card {
+  background: linear-gradient(180deg, rgba(17, 33, 52, 0.85) 0%, rgba(9, 18, 30, 0.95) 100%);
+  border: 1px solid var(--border-strong);
+}
+
+.peace-banner {
+  min-height: 76px;
+}
+
+.peace-banner .scene-banner-content {
+  min-height: 76px;
+}
+
+.peace-head-compact {
+  padding-top: 2px;
+  padding-bottom: 10px;
+}
+
+.decision-dialog {
+  max-width: 580px;
+}
+
+.decision-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #dce5ef;
+}
+
+.decision-other-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(7, 16, 27, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.decision-choice-btn {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  padding: 10px 13px;
+  background: rgba(19, 35, 54, 0.88);
+  border: 1px solid var(--border-strong);
+  line-height: 1.4;
+}
+
+.decision-choice-btn:hover:not(:disabled) {
+  background: rgba(229, 169, 60, 0.13);
+  border-color: var(--accent);
+}
+
+.warcall-parties {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: rgba(7, 16, 27, 0.72);
+  border: 1px solid rgba(223, 91, 79, 0.36);
+  border-radius: 4px;
+}
+
+.warcall-banner {
+  border-color: rgba(223, 91, 79, 0.52);
+}
+
+@media (max-width: 960px) {
+  .start-hero-banner .scene-banner-content {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 18px;
+  }
+
+  .start-hero-meta {
+    align-items: flex-start;
+  }
+
+  .start-hero-banner .scene-banner-title {
+    font-size: 1.7rem;
+  }
+
+  .hud-sep {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-banner-img,
+  .hq-unit-card,
+  .tech-node,
+  .save-slot {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* ═══════════════ 2. AŞAMA GÖRSEL GELİŞTİRMELER ═══════════════ */
+
+/* Zengin Harita Hover Bilgi Kartı */
+.map-tooltip {
+  min-width: 248px;
+  max-width: 300px;
+  padding: 12px 13px;
+  background: rgba(11, 22, 36, 0.96);
+  border: 1px solid rgba(229, 169, 60, 0.34);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(8px);
+}
+
+.tooltip-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tooltip-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tooltip-gauges {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.tooltip-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tooltip-gauge-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  gap: 8px;
+}
+
+.tooltip-bar-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(148, 179, 210, 0.14);
+  overflow: hidden;
+}
+
+.tooltip-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: #6c8aa6;
+  transition: width 160ms ease;
+}
+
+.tooltip-bar-fill.pos {
+  background: #4caf7d;
+}
+
+.tooltip-bar-fill.warn {
+  background: #e5a93c;
+}
+
+.tooltip-bar-fill.neg {
+  background: #df5b4f;
+}
+
+/* Ekonomi Paneli: Çok Segmentli Bütçe Çubuğu, Makro & Enerji Göstergeleri */
+.slider-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.econ-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.econ-alloc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+
+.econ-alloc-track {
+  display: flex;
+  height: 7px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(8, 17, 27, 0.72);
+  gap: 1px;
+}
+
+.econ-alloc-seg {
+  height: 100%;
+  min-width: 0;
+  transition: width 180ms ease;
+}
+
+.econ-alloc-legend {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.econ-macro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.econ-macro-card,
+.econ-energy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 4px;
+  background: rgba(11, 22, 36, 0.72);
+  border: 1px solid var(--border);
+}
+
+.econ-macro-head,
+.econ-energy-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.econ-macro-card strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.econ-ratio-tag {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.econ-ratio-tag.pos {
+  color: #59c78f;
+}
+
+.econ-ratio-tag.warn {
+  color: #e5a93c;
+}
+
+.econ-ratio-tag.neg {
+  color: #f07b6f;
+}
+
+.econ-meter-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(148, 179, 210, 0.14);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.econ-meter-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 180ms ease;
+}
+
+.econ-meter-fill.pos {
+  background: #4caf7d;
+}
+
+.econ-meter-fill.warn {
+  background: #e5a93c;
+}
+
+.econ-meter-fill.neg {
+  background: #df5b4f;
+}
+
+.econ-energy-track {
+  position: relative;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #3b8c62 0%, #c89d42 50%, #df5b4f 100%);
+  margin: 3px 0;
+}
+
+.econ-energy-pin {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: #f8f5ec;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
+  transform: translateX(-50%);
+  transition: left 180ms ease;
+}
+
+.econ-energy-card .energy-line {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11.5px;
+}
+
+/* Teknoloji Paneli ve Tam Ekran Teknoloji Ağacı */
+.tech-panel-banner {
+  min-height: 74px;
+  margin-bottom: 8px;
+}
+
+.tech-panel-banner .scene-banner-content {
+  min-height: 74px;
+  padding: 10px 12px;
+}
+
+.tech-panel-banner .scene-banner-title {
+  font-size: 14px;
+}
+
+.tech-branch-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.tech-branch-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: rgba(8, 17, 27, 0.56);
+  border: 1px solid var(--border);
+}
+
+.tech-branch-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.tech-branch-mini-head > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tech-mini-icon,
+.tech-col-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tech-mini-icon .tech-branch-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.tech-col-icon .tech-branch-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.tech-mini-track,
+.tech-col-bar-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(148, 179, 210, 0.15);
+  overflow: hidden;
+}
+
+.tech-mini-bar-fill,
+.tech-col-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 200ms ease;
+}
+
+.tech-active-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tech-hero-banner {
+  min-height: 98px;
+}
+
+.tech-hero-banner .scene-banner-content {
+  min-height: 98px;
+}
+
+.tech-flag-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tech-col-head-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.tech-col-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tech-connector {
+  position: relative;
+  height: 18px;
+  margin: 0 auto;
+  width: 2px;
+  background: rgba(148, 179, 210, 0.22);
+}
+
+.tech-connector.is-ready {
+  background: color-mix(in srgb, var(--branch-color, var(--accent)) 45%, transparent);
+}
+
+.tech-connector.is-lit {
+  background: var(--branch-color, var(--accent));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--branch-color, var(--accent)) 55%, transparent);
+}
+
+.tech-node {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+}
+
+.tech-node.is-ready:hover,
+.tech-node.is-active:hover {
+  transform: translateY(-1px);
+  border-color: var(--branch-color, var(--accent));
+}
+
+.tech-node.is-done {
+  border-color: color-mix(in srgb, var(--branch-color, #4caf7d) 52%, var(--border));
+}
+
+.tech-node.is-active {
+  border-color: var(--branch-color, var(--accent));
+}
+
+/* Bayraklı ve Filtreli Canlı Olay Günlüğü */
+.log-filter-btn[data-count]::after {
+  content: ' ' attr(data-count);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  transition: background-color 140ms ease;
+}
+
+.log-row.is-urgent {
+  background: rgba(223, 91, 79, 0.08);
+}
+
+.log-row:hover {
+  background: rgba(229, 169, 60, 0.09);
+}
+
+.log-cat-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 78px;
+}
+
+.log-cat-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.log-cat-war .log-cat-wrap {
+  color: #f07b6f;
+}
+
+.log-cat-diplomacy .log-cat-wrap {
+  color: #6cb0e8;
+}
+
+.log-cat-economy .log-cat-wrap {
+  color: #e5a93c;
+}
+
+.log-cat-events .log-cat-wrap {
+  color: #7cc99f;
+}
+
+.log-row .log-cat {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.log-flag-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Savunma Ar-Ge Hangarı & Güç Karşılaştırma Çubuğu */
+.hangar-hero-banner {
+  min-height: 98px;
+}
+
+.hangar-hero-banner .scene-banner-content {
+  min-height: 98px;
+}
+
+.program-power-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.program-power-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.program-power-track {
+  position: relative;
+  height: 7px;
+  border-radius: 3px;
+  background: rgba(148, 179, 210, 0.14);
+  overflow: hidden;
+}
+
+.program-power-fill-max {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(229, 169, 60, 0.34);
+  border-radius: 3px;
+  transition: width 180ms ease;
+}
+
+.program-power-fill-init {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 180ms ease;
+}
+
+.program-upgrade-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+/* Kayıt ve Yükleme Diplomatik Arşiv Kartları */
+.save-hero-banner {
+  min-height: 82px;
+}
+
+.save-hero-banner .scene-banner-content {
+  min-height: 82px;
+}
+
+.save-slot {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.save-slot.is-populated {
+  border-color: var(--border-strong);
+  background: rgba(13, 25, 40, 0.78);
+}
+
+.save-slot.is-populated:hover {
+  border-color: var(--brass-border);
+}
+
+.save-slot-populated {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.save-stab-track {
+  height: 3px;
+  width: 140px;
+  max-width: 100%;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgba(148, 179, 210, 0.14);
+  overflow: hidden;
+}
+
+.save-stab-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.save-stab-fill.pos {
+  background: #4caf7d;
+}
+
+.save-stab-fill.warn {
+  background: #e5a93c;
+}
+
+.save-stab-fill.neg {
+  background: #df5b4f;
+}
+
+/* Oyun Sonu Sinematik Finale Ekranı */
+.game-over-dialog {
+  max-width: 580px;
+  width: min(580px, calc(100vw - 24px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.game-over-banner {
+  min-height: 138px;
+  border: 0;
+  border-bottom: 1px solid var(--brass-border);
+  border-radius: 0;
+}
+
+.game-over-banner .scene-banner-content {
+  min-height: 138px;
+  padding: 18px 22px;
+}
+
+.game-over-banner.is-defeat {
+  border-bottom-color: rgba(223, 91, 79, 0.45);
+}
+
+.game-over-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px 22px;
+}
+
+.game-over-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #dce5ef;
+}
+
+.game-over-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.game-over-stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(9, 18, 29, 0.8);
+  border: 1px solid var(--border);
+}
+
+.game-over-stat-cell strong {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.game-over-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.game-over-cta {
+  padding: 9px 18px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .econ-macro-grid,
+  .tech-branch-mini-grid,
+  .game-over-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+

@@ -1,5 +1,6 @@
 import { isCoastalCountry } from '../../data/coastal';
 import { initialInventory, syncInventory } from './inventory';
+import { terrainForCountry } from './strategy';
 import { initialTechsFor } from '../tech/engine';
 import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, initialGovSince, regimeFor } from '../identity';
 import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type ModelDef, type ModelId, type RegimeId, type UnitType } from '../types';
@@ -217,6 +218,8 @@ export function initialDoctrine(coastal: boolean, gdp: number, neighborsCount: n
   return 'defense';
 }
 
+const TERRAIN_SET = new Set(['mountain', 'urban', 'island', 'vast', 'plains']);
+
 export function ensureCountryFields<T extends Partial<Country> & Pick<Country, 'id' | 'name' | 'population' | 'gdp' | 'unemployment' | 'stability' | 'taxRate' | 'spending' | 'treasury' | 'debt' | 'troops'>>(
   raw: T,
   neighborCount = 2,
@@ -242,6 +245,15 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
   const regime: RegimeId = raw.regime === 'democracy' || raw.regime === 'hybrid' || raw.regime === 'authoritarian' ? raw.regime : regimeFor(raw.id);
   const support = typeof raw.support === 'number' && Number.isFinite(raw.support) ? clamp(raw.support, ...LIMITS.support) : INITIAL_SUPPORT;
   const nextElection = electionPeriod(regime) === null ? null : typeof raw.nextElection === 'number' ? raw.nextElection : firstElectionDay(raw.id, regime);
+  const threat = typeof raw.threat === 'number' && Number.isFinite(raw.threat) ? clamp(raw.threat, 0, 100) : 0;
+  const warExhaustion = typeof raw.warExhaustion === 'number' && Number.isFinite(raw.warExhaustion) ? clamp(raw.warExhaustion, 0, 100) : 0;
+  const terrain = raw.terrain && TERRAIN_SET.has(raw.terrain) ? raw.terrain : terrainForCountry(raw.id, coastal, neighborCount, raw.population);
+  const overlordId = typeof raw.overlordId === 'string' && raw.overlordId.length > 0 ? raw.overlordId : null;
+  const demilitarizedUntil = typeof raw.demilitarizedUntil === 'number' && Number.isFinite(raw.demilitarizedUntil) ? raw.demilitarizedUntil : 0;
+  const diplomaticCapital =
+    typeof raw.diplomaticCapital === 'number' && Number.isFinite(raw.diplomaticCapital) ? clamp(raw.diplomaticCapital, 0, 100) : 100;
+  const credibility = typeof raw.credibility === 'number' && Number.isFinite(raw.credibility) ? clamp(raw.credibility, 0, 100) : 75;
+  const blocLoyalty = typeof raw.blocLoyalty === 'number' && Number.isFinite(raw.blocLoyalty) ? clamp(raw.blocLoyalty, 0, 100) : 85;
 
   const finalTroops = Math.max(troops, manpowerTotal(forces));
   const base = {
@@ -260,6 +272,14 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     support,
     nextElection,
     govSince: typeof raw.govSince === 'number' && Number.isFinite(raw.govSince) ? raw.govSince : initialGovSince(raw.id),
+    threat,
+    warExhaustion,
+    terrain,
+    overlordId,
+    demilitarizedUntil,
+    diplomaticCapital,
+    credibility,
+    blocLoyalty,
   };
   if (!raw.inventory) return { ...base, inventory: initialInventory(base) };
   return syncInventory(base, customModels);

@@ -194,9 +194,29 @@ export function expireEvents(state: GameState): GameState {
 }
 
 export function eventGrowth(state: GameState, id: string): Reason[] {
-  return state.activeEvents.filter((e) => e.countryId === id && e.growth !== 0).map((e) => ({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.growth }));
+  const evs = state.activeEvents;
+  if (evs.length === 0) return [];
+  let out: Reason[] | null = null;
+  for (let i = 0; i < evs.length; i++) {
+    const e = evs[i];
+    if (e.countryId === id && e.growth !== 0) {
+      if (!out) out = [];
+      out.push({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.growth });
+    }
+  }
+  return out ?? [];
 }
 
 export function eventStability(state: GameState, id: string): Reason[] {
-  return state.activeEvents.filter((e) => e.countryId === id && e.stability !== 0).map((e) => ({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.stability }));
+  const evs = state.activeEvents;
+  if (evs.length === 0) return [];
+  let out: Reason[] | null = null;
+  for (let i = 0; i < evs.length; i++) {
+    const e = evs[i];
+    if (e.countryId === id && e.stability !== 0) {
+      if (!out) out = [];
+      out.push({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.stability });
+    }
+  }
+  return out ?? [];
 }

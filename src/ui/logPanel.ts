@@ -1,8 +1,10 @@
 import type { LogEntry } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDate } from './format';
+import { createLogCategoryIcon, type LogCategoryKind } from './visualAssets';
 
-export type LogFilter = 'all' | 'war' | 'diplomacy' | 'economy' | 'events';
+export type LogFilter = 'all' | LogCategoryKind;
 
 const FILTERS: { id: LogFilter; label: string }[] = [
   { id: 'all', label: 'Tümü' },
@@ -12,15 +14,15 @@ const FILTERS: { id: LogFilter; label: string }[] = [
   { id: 'events', label: 'Olaylar' },
 ];
 
-function classifyEntry(text: string): Exclude<LogFilter, 'all'> {
+function classifyEntry(text: string): LogCategoryKind {
   const lower = text.toLocaleLowerCase('tr');
-  if (/savaş|ilhak|barış|cephe|asker|sınırda|darbe/.test(lower)) return 'war';
-  if (/anlaşma|pakt|ittifak|yaptırım|yardım|yakınlaşma|teklifi|reddedildi/.test(lower)) return 'diplomacy';
-  if (/hazine|borç|istikrar|ekonomik|patlama|kaynak|teknoloji|büyüme/.test(lower)) return 'economy';
+  if (/savaş|ilhak|barış|cephe|asker|sınırda|darbe|ültimatom/.test(lower)) return 'war';
+  if (/anlaşma|pakt|ittifak|yaptırım|yardım|yakınlaşma|teklifi|reddedildi|elçi|garanti|blok|nota/.test(lower)) return 'diplomacy';
+  if (/hazine|borç|istikrar|ekonomik|patlama|kaynak|teknoloji|büyüme|enerji|ticaret|gümrük/.test(lower)) return 'economy';
   return 'events';
 }
 
-const CAT_LABELS: Record<Exclude<LogFilter, 'all'>, string> = {
+const CAT_LABELS: Record<LogCategoryKind, string> = {
   war: 'Savaş',
   diplomacy: 'Diplomasi',
   economy: 'Ekonomi',
@@ -40,7 +42,7 @@ export function createLogPanel(handlers: {
 
   const list = h('ul', { className: 'log-list' });
   const filterBtns = FILTERS.map((f) => {
-    const b = h('button', { className: 'seg-btn', text: f.label });
+    const b = h('button', { className: 'seg-btn log-filter-btn', text: f.label });
     b.addEventListener('click', () => {
       filter = f.id;
       if (collapsed) {
@@ -62,7 +64,7 @@ export function createLogPanel(handlers: {
 
   const header = h('div', { className: 'log-header' }, [
     h('div', { className: 'log-header-left' }, [
-      h('h2', { text: 'Olay Günlüğü' }),
+      h('h2', { text: 'Küresel Haber ve Olay Akışı' }),
       h('div', { className: 'seg-group', role: 'tablist', 'aria-label': 'Günlük filtresi' }, filterBtns.map((b) => b.el)),
     ]),
     collapseBtn,
@@ -71,18 +73,37 @@ export function createLogPanel(handlers: {
   const el = h('section', { className: 'log-panel' }, [header, list]);
 
   function renderList(): void {
-    for (const b of filterBtns) b.el.classList.toggle('active', b.id === filter);
-    const items = [...lastLog].reverse().filter((e) => filter === 'all' || classifyEntry(e.text) === filter);
+    const counts: Record<LogFilter, number> = { all: lastLog.length, war: 0, diplomacy: 0, economy: 0, events: 0 };
+    const classified = [...lastLog].reverse().map((entry) => {
+      const cat = classifyEntry(entry.text);
+      counts[cat] += 1;
+      return { entry, cat };
+    });
+
+    for (const b of filterBtns) {
+      b.el.classList.toggle('active', b.id === filter);
+      if (counts[b.id] > 0) b.el.setAttribute('data-count', String(counts[b.id]));
+      else b.el.removeAttribute('data-count');
+    }
+
+    const items = classified.filter((x) => filter === 'all' || x.cat === filter);
     if (items.length === 0) {
-      list.replaceChildren(h('li', { className: 'log-empty', text: filter === 'all' ? 'Henüz kaydedilen bir olay yok.' : 'Bu kategoride olay yok.' }));
+      list.replaceChildren(
+        h('li', { className: 'log-empty', text: filter === 'all' ? 'Henüz kaydedilen bir olay yok.' : 'Bu kategoride olay yok.' }),
+      );
       return;
     }
     list.replaceChildren(
-      ...items.map((e) => {
-        const cat = classifyEntry(e.text);
-        const li = h('li', { className: `log-row log-cat-${cat}` }, [
+      ...items.map(({ entry: e, cat }) => {
+        const isUrgent = cat === 'war' || /kriz|darbe|ültimatom|yaptırım/.test(e.text.toLocaleLowerCase('tr'));
+        const flagNode = e.countryId ? createCountryFlag(e.countryId, { size: 'sm' }) : null;
+        const li = h('li', { className: `log-row log-cat-${cat}${isUrgent ? ' is-urgent' : ''}` }, [
           h('span', { className: 'log-date mono', text: formatDate(e.day) }),
-          h('span', { className: 'log-cat', text: CAT_LABELS[cat] }),
+          h('span', { className: 'log-cat-wrap' }, [
+            createLogCategoryIcon(cat),
+            h('span', { className: 'log-cat', text: CAT_LABELS[cat] }),
+          ]),
+          ...(flagNode ? [h('span', { className: 'log-flag-wrap' }, [flagNode])] : []),
           h('span', { className: 'log-text', text: e.text }),
         ]);
         li.tabIndex = 0;

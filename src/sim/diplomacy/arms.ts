@@ -6,6 +6,7 @@ import { isAtWar } from '../military/war';
 import { techScore } from '../tech/engine';
 import type { Country, GameState, ModelBranch, ModelId, Reason, UnitType } from '../types';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning } from './relations';
+import { applyDiplomaticRipples, canAffordCapital, spendCapital } from './geopolitics';
 import type { ProposalResult } from './treaties';
 
 export type TradableUnit = Exclude<UnitType, 'infantry'>;
@@ -85,6 +86,10 @@ export function evaluateArmsBuy(state: GameState, buyerId: string, sellerId: str
   if (buyer.treasury < price) {
     return { accepted: false, score: 0, threshold: 0, reasons: [{ label: 'Hazine yetersiz', amount: 0 }], blocked: true };
   }
+  const cap = canAffordCapital(state, buyerId, 'armsBuy');
+  if (!cap.ok) {
+    return { accepted: false, score: 0, threshold: 0, reasons: [{ label: `Yetersiz diplomatik sermaye (${cap.have}/${cap.cost})`, amount: 0 }], blocked: true };
+  }
   const sellerCapable = seller.forces[unitType] >= Math.max(2, Math.floor(pkg.count * 0.4)) || seller.techs.includes('ind_modular') || seller.gdp >= 2e11;
   if (!sellerCapable) {
     return { accepted: false, score: 0, threshold: 0, reasons: [{ label: 'Satıcının savunma sanayii kapasitesi yetersiz', amount: 0 }], blocked: true };
@@ -116,6 +121,10 @@ export function evaluateArmsExport(state: GameState, sellerId: string, buyerId: 
   }
   if (buyer.treasury < price) {
     return { accepted: false, score: 0, threshold: 0, reasons: [{ label: 'Alıcının hazinesi bu paketi karşılamıyor', amount: 0 }], blocked: true };
+  }
+  const cap = canAffordCapital(state, sellerId, 'armsExport');
+  if (!cap.ok) {
+    return { accepted: false, score: 0, threshold: 0, reasons: [{ label: `Yetersiz diplomatik sermaye (${cap.have}/${cap.cost})`, amount: 0 }], blocked: true };
   }
 
   const rel = getRelation(state, sellerId, buyerId);
@@ -175,11 +184,17 @@ function executeArmsDeal(state: GameState, buyerId: string, sellerId: string, un
 export function buyArms(state: GameState, buyerId: string, sellerId: string, unitType: TradableUnit): { state: GameState; result: ProposalResult } {
   const result = evaluateArmsBuy(state, buyerId, sellerId, unitType);
   if (!result.accepted) return { state, result };
-  return { state: executeArmsDeal(state, buyerId, sellerId, unitType), result };
+  let next = executeArmsDeal(state, buyerId, sellerId, unitType);
+  next = spendCapital(next, buyerId, 'armsBuy');
+  next = applyDiplomaticRipples(next, buyerId, sellerId, 'armsBuy');
+  return { state: next, result };
 }
 
 export function exportArms(state: GameState, sellerId: string, buyerId: string, unitType: TradableUnit): { state: GameState; result: ProposalResult } {
   const result = evaluateArmsExport(state, sellerId, buyerId, unitType);
   if (!result.accepted) return { state, result };
-  return { state: executeArmsDeal(state, buyerId, sellerId, unitType), result };
+  let next = executeArmsDeal(state, buyerId, sellerId, unitType);
+  next = spendCapital(next, sellerId, 'armsExport');
+  next = applyDiplomaticRipples(next, sellerId, buyerId, 'armsExport');
+  return { state: next, result };
 }

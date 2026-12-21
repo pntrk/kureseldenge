@@ -26,9 +26,11 @@ import {
   type UnitType,
 } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { modelEntries, modelOptionLabel } from './modelList';
 import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createUnitVisual, dominantUnitOfForces } from './unitVisuals';
+import { createSceneBanner } from './visualAssets';
 
 export type HqTab = 'production' | 'groups' | 'doctrine';
 
@@ -688,12 +690,24 @@ export function createArmyHqModal(
   const closeBtn = h('button', { className: 'btn-subtle', text: 'Kapat' });
   closeBtn.addEventListener('click', handlers.onClose);
 
+  const initState = getState();
+  const initMe = initState.playerId ? initState.countries[initState.playerId] : null;
+  const hqHero = createSceneBanner({
+    scene: 'hq',
+    compact: true,
+    className: 'modal-scene-banner hq-hero-banner',
+    leftNode: initMe ? createCountryFlag(initMe.id, { size: 'lg', name: initMe.name }) : undefined,
+    kicker: 'GENELKURMAY VE KUVVET KOMUTANLIĞI',
+    title: 'Ordu Karargâhı ve Kuvvet Komutanlığı',
+    rightNode: closeBtn,
+  });
+
   const dialog = h('div', { className: 'dialog dialog-xl hq-dialog' }, [
-    h('div', { className: 'dialog-head' }, [
-      h('div', {}, [h('h2', { text: 'Ordu Karargâhı ve Kuvvet Komutanlığı' }), subText]),
-      closeBtn,
+    hqHero,
+    h('div', { className: 'hq-subbar' }, [
+      subText,
+      h('div', { className: 'seg-group hq-tabs', role: 'tablist' }, tabBtns.map((t) => t.el)),
     ]),
-    h('div', { className: 'seg-group hq-tabs', role: 'tablist' }, tabBtns.map((t) => t.el)),
     bodyEl,
   ]);
 

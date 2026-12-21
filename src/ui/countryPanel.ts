@@ -1,7 +1,9 @@
 import { computeRankings, type HistorySample } from '../game/history';
+import { blocsOf } from '../sim/diplomacy/actions';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { quality, strength } from '../sim/military/forces';
 import { topModels } from '../sim/military/models';
+import { coalitionAgainst, TERRAIN_DEFS, threatLevelInfo, vassalsOf } from '../sim/military/strategy';
 import { REGIME_LABELS, RESOURCE_LABELS } from '../sim/identity';
 import { DOCTRINES } from '../sim/military/units';
 import { isAtWar } from '../sim/military/war';
@@ -9,8 +11,10 @@ import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import { UNIT_TYPES, type GameState, type ModelBranch } from '../sim/types';
 import { h } from './dom';
+import { createBlocEmblem, createCountryFlag } from './emblems';
 import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createSparkline } from './sparkline';
+import { createSceneBanner } from './visualAssets';
 
 export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
   el: HTMLElement;
@@ -42,16 +46,22 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
       const metaParts: string[] = [];
       if (rank) metaParts.push(`#${rank.powerRank} Güç · #${rank.gdpRank} GSYİH · #${rank.militaryRank} Ordu`);
       metaParts.push(REGIME_LABELS[country.regime]);
+      metaParts.push(TERRAIN_DEFS[country.terrain ?? 'plains'].label);
       metaParts.push(country.coastal ? 'Deniz kıyısı' : 'Kara ülkesi');
+      if (country.overlordId && state.countries[country.overlordId]) {
+        metaParts.push(`${state.countries[country.overlordId].name} uydusu`);
+      }
       if (!isPlayer && player && state.countries[player]) {
         const rel = getRelation(state, player, country.id);
         const status = isAtWar(state, player, country.id)
           ? 'Savaşta'
-          : hasTreaty(state, player, country.id, 'alliance')
-            ? 'Müttefik'
-            : hasTreaty(state, player, country.id, 'trade')
-              ? 'Ticaret ortağı'
-              : relationLabel(rel);
+          : country.overlordId === player
+            ? 'Bağlı Uydu'
+            : hasTreaty(state, player, country.id, 'alliance')
+              ? 'Müttefik'
+              : hasTreaty(state, player, country.id, 'trade')
+                ? 'Ticaret ortağı'
+                : relationLabel(rel);
         metaParts.push(`${status} (${Math.round(rel)})`);
       }
 
@@ -62,6 +72,14 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         .join(' · ');
 
       const debtPct = country.gdp > 0 ? Math.round((country.debt / country.gdp) * 100) : 0;
+      const threatVal = Math.round(country.threat ?? 0);
+      const threatInfo = threatLevelInfo(threatVal);
+      const exhVal = Math.round(country.warExhaustion ?? 0);
+      const vassals = vassalsOf(state, country.id);
+      const coalition = coalitionAgainst(state, country.id);
+      const demilUntil = country.demilitarizedUntil ?? 0;
+
+      const countryBlocs = blocsOf(state, country.id);
       const rows: [string, string, string?][] = [
         ['GSYİH', formatMoney(country.gdp)],
         ['Nüfus', formatInt(country.population)],
@@ -71,9 +89,15 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         ['Asker / Güç', `${formatInt(country.troops)} · ${formatInt(strength(country, state.customModels))} (×${formatDecimal(quality(country))})`],
         ...(featured ? [['Öne çıkan silahlar', featured] as [string, string]] : []),
         ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
-        ['Doktrin', DOCTRINES[country.doctrine].short],
+        ['Doktrin / Arazi', `${DOCTRINES[country.doctrine].short} · ${TERRAIN_DEFS[country.terrain ?? 'plains'].label}`],
         ['Ana ihracat', country.exports.map((r) => RESOURCE_LABELS[r]).join(' · ')],
+        ...(countryBlocs.length > 0 ? [['Bölgesel blok', countryBlocs.map((b) => b.short).join(' · '), 'pos'] as [string, string, string]] : []),
         ['Halk desteği', `${formatDecimal(country.support)} / 100`, country.support < 35 ? 'neg' : country.support >= 60 ? 'pos' : ''],
+        ...(threatVal >= 5 ? [['Tehdit puanı', `${threatVal} · ${threatInfo.label}`, threatInfo.tone === 'neg' ? 'neg' : ''] as [string, string, string]] : []),
+        ...(exhVal >= 5 ? [['Savaş yorgunluğu', `%${exhVal}`, exhVal >= 30 ? 'neg' : ''] as [string, string, string]] : []),
+        ...(vassals.length > 0 ? [['Bağlı uydular', `${vassals.length} devlet`, 'pos'] as [string, string, string]] : []),
+        ...(coalition ? [['Karşı koalisyon', `${coalition.members.length} ülke`, 'neg'] as [string, string, string]] : []),
+        ...(demilUntil > state.day ? [['Silahsızlandırma', `${formatDate(demilUntil)} tarihine dek`, 'neg'] as [string, string, string]] : []),
         ...(country.nextElection !== null ? [['Sonraki seçim', formatDate(country.nextElection)] as [string, string]] : []),
       ];
 
@@ -91,14 +115,35 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         );
       }
 
+      const blocBadges =
+        countryBlocs.length > 0
+          ? [
+              h(
+                'div',
+                { className: 'country-bloc-strip' },
+                countryBlocs.map((b) =>
+                  h('span', { className: 'country-bloc-chip', title: b.name }, [
+                    createBlocEmblem(b.kind, 'sm'),
+                    h('span', { text: b.short }),
+                  ]),
+                ),
+              ),
+            ]
+          : [];
+
+      const headerBanner = createSceneBanner({
+        scene: 'briefing',
+        compact: true,
+        className: 'country-banner',
+        leftNode: createCountryFlag(country.id, { size: 'lg', name: country.name }),
+        title: country.name,
+        subtitle: metaParts.join(' · '),
+        rightNode: headerRight.length > 0 ? h('div', { className: 'country-banner-actions' }, headerRight) : undefined,
+      });
+
       el.replaceChildren(
-        h('div', { className: 'country-head' }, [
-          h('div', {}, [
-            h('h2', { text: country.name }),
-            h('p', { className: 'country-meta', text: metaParts.join(' · ') }),
-          ]),
-          ...headerRight,
-        ]),
+        headerBanner,
+        ...blocBadges,
         h(
           'dl',
           { className: 'stat-grid' },

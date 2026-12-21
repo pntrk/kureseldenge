@@ -1,6 +1,7 @@
 import { computeRankings, sortRankings, type RankingMetric } from '../game/history';
 import type { GameState } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDecimal, formatInt, formatMoney, normalizeSearch } from './format';
 
 const METRICS: { id: RankingMetric; label: string }[] = [
@@ -63,7 +64,12 @@ export function createRankingsModal(
         const isMe = r.id === state.playerId;
         const tr = h('tr', { className: isMe ? 'is-player' : '' }, [
           h('td', { className: 'mono num', text: `#${rankNum}` }),
-          h('td', { className: 'rank-name', text: isMe ? `${r.country.name} (Sen)` : r.country.name }),
+          h('td', { className: 'rank-name' }, [
+            h('span', { className: 'flag-inline-row' }, [
+              createCountryFlag(r.id, { size: 'xs', name: r.country.name }),
+              h('span', { text: isMe ? `${r.country.name} (Sen)` : r.country.name }),
+            ]),
+          ]),
           h('td', { className: 'mono num', text: formatMoney(r.country.gdp) }),
           h('td', { className: 'mono num', text: formatInt(r.militaryStrength) }),
           h('td', { className: 'mono num', text: formatInt(r.country.population) }),

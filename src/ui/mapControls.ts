@@ -1,12 +1,28 @@
 import { MAP_MODES, type HoverInfo, type MapMode } from '../map/renderer';
+import { CAPITALS } from '../data/capitals';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
+import { TERRAIN_DEFS } from '../sim/military/strategy';
 import { isAtWar } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
-import type { GameState } from '../sim/types';
+import type { GameState, RegimeId } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDecimal, formatInt, formatMoney } from './format';
+
+const REGIME_LABELS: Record<RegimeId, string> = {
+  democracy: 'Demokrasi',
+  hybrid: 'Karma Rejim',
+  authoritarian: 'Otoriter',
+};
+
+function formatPopCompact(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2).replace('.', ',')} Mr`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace('.', ',')} M`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)} B`;
+  return formatInt(n);
+}
 
 interface LegendSpec {
   title: string;
@@ -19,12 +35,13 @@ interface LegendSpec {
 
 const LEGENDS: Record<MapMode, LegendSpec> = {
   political: {
-    title: 'Siyasi Görünüm',
+    title: 'Siyasi Görünüm ve Hatlar',
     items: [
-      { color: '#e5a93c', label: 'Ülken' },
+      { color: '#e5a93c', label: 'Ülken / Ticaret' },
       { color: '#2d648f', label: 'Müttefik' },
+      { color: '#4caf7d', label: 'Enerji Paktı' },
+      { color: '#a98be8', label: 'Elçilik' },
       { color: '#9f3530', label: 'Savaşta' },
-      { color: '#25374a', label: 'Tarafsız' },
     ],
   },
   relations: {
@@ -59,6 +76,7 @@ const LEGENDS: Record<MapMode, LegendSpec> = {
       { color: '#e5a93c', label: 'Ülken' },
       { color: '#3574a8', label: 'Müttefik' },
       { color: '#2c6f59', label: 'Ticaret Ortağı' },
+      { color: '#8a3552', label: 'Koalisyon' },
       { color: '#df5b4f', label: 'Aktif Savaş' },
     ],
   },
@@ -67,6 +85,13 @@ const LEGENDS: Record<MapMode, LegendSpec> = {
     gradient: 'linear-gradient(90deg, #182534 0%, #2b5578 35%, #4b94d6 70%, #e5a93c 100%)',
     minLabel: 'Başlangıç',
     maxLabel: 'İleri Teknoloji',
+  },
+  threat: {
+    title: 'Uluslararası Tehdit ve Koalisyon',
+    gradient: 'linear-gradient(90deg, #1d2c3d 0%, #825d2f 40%, #c9553d 75%, #b82636 100%)',
+    minLabel: '0 Sakin',
+    midLabel: '45 Gergin',
+    maxLabel: '85+ Kritik',
   },
 };
 
@@ -107,7 +132,7 @@ export function createMapControls(handlers: {
   const fxBtn = h('button', {
     className: `map-cam-btn ${handlers.initialFxEnabled ? 'is-fx-on' : ''}`,
     text: handlers.initialFxEnabled ? 'Efekt: Açık' : 'Efekt: Kapalı',
-    title: 'Harita çatışma animasyonlarını aç/kapat',
+    title: 'Harita çatışma ve koridor animasyonlarını aç/kapat',
   });
   fxBtn.addEventListener('click', () => {
     const enabled = handlers.onToggleFx();
@@ -122,7 +147,7 @@ export function createMapControls(handlers: {
     fxBtn,
   ]);
 
-  // Hover bilgi kartı
+  // Zengin Hover Bilgi Kartı
   const tooltip = h('div', { className: 'map-tooltip', hidden: 'true' });
   tooltip.hidden = true;
 
@@ -170,26 +195,89 @@ export function createMapControls(handlers: {
       tooltip.hidden = true;
       return;
     }
-    const key = `${info.countryId}:${state.day}:${info.rawId}`;
+    const key = `${info.countryId}:${state.day}:${info.rawId}:${state.incomingProposals?.length ?? 0}`;
     if (key !== lastKey) {
       lastKey = key;
       const player = state.playerId;
-      const tags: string[] = [];
+      const subtitleParts: string[] = [];
+      const cap = CAPITALS[c.id];
+      if (cap) subtitleParts.push(cap.name);
+      subtitleParts.push(REGIME_LABELS[c.regime ?? 'democracy']);
+      subtitleParts.push(TERRAIN_DEFS[c.terrain ?? 'plains'].label);
+
+      const statusParts: string[] = [];
+      let relValue: number | null = null;
       if (player === c.id) {
-        tags.push('Yönettiğin ülke');
+        statusParts.push('Yönettiğin devlet');
       } else if (player && state.countries[player]) {
-        if (isAtWar(state, player, c.id)) tags.push('Savaşta');
-        else if (hasTreaty(state, player, c.id, 'alliance')) tags.push('Müttefik');
-        else if (hasTreaty(state, player, c.id, 'trade')) tags.push('Ticaret ortağı');
-        const rel = getRelation(state, player, c.id);
-        tags.push(`İlişki ${Math.round(rel)} (${relationLabel(rel)})`);
+        relValue = getRelation(state, player, c.id);
+        if (isAtWar(state, player, c.id)) statusParts.push('Aktif savaş');
+        else if (c.overlordId === player) statusParts.push('Bağlı uydu');
+        else if (hasTreaty(state, player, c.id, 'alliance')) statusParts.push('Müttefik');
+        if (hasTreaty(state, player, c.id, 'trade') || hasTreaty(state, player, c.id, 'customsUnion')) {
+          statusParts.push('Ticaret ortağı');
+        }
+        if (hasTreaty(state, player, c.id, 'energyPact')) statusParts.push('Enerji paktı');
+        const envoy = (state.envoys ?? []).find((e) => e.from === player && e.to === c.id);
+        if (envoy) statusParts.push(envoy.mission === 'improve' ? 'Elçi görevde' : 'Baskı görevi');
+        const hasOffer = (state.incomingProposals ?? []).some((p) => p.from === c.id);
+        if (hasOffer) statusParts.push('Bekleyen teklif');
       }
-      if (info.rawId !== info.countryId) tags.push('Bağlı / ilhak bölgesi');
-      tags.push(c.coastal ? 'Deniz kıyısı' : 'Kara ülkesi');
+
+      const memberBlocs = Object.values(state.blocs ?? {})
+        .filter((b) => b.members.includes(c.id))
+        .map((b) => b.short);
+      if (memberBlocs.length > 0) statusParts.push(memberBlocs.slice(0, 2).join(', '));
+
+      const occ = state.occupations?.[info.rawId];
+      if (occ) {
+        statusParts.push(`İşgal: ${occ.originalName} (%${Math.round(occ.resistance)} direniş)`);
+      } else if (info.rawId !== info.countryId) {
+        statusParts.push('İlhak bölgesi');
+      }
+      if ((c.threat ?? 0) >= 25) statusParts.push(`Tehdit ${Math.round(c.threat)}`);
+
+      const gauges: HTMLElement[] = [];
+      if (relValue !== null) {
+        const relPct = Math.max(0, Math.min(100, ((relValue + 100) / 200) * 100));
+        const relTone = relValue >= 25 ? 'pos' : relValue <= -25 ? 'neg' : '';
+        const fill = h('div', { className: `tooltip-bar-fill ${relTone}` });
+        fill.style.width = `${relPct.toFixed(1)}%`;
+        gauges.push(
+          h('div', { className: 'tooltip-gauge' }, [
+            h('div', { className: 'tooltip-gauge-row' }, [
+              h('span', { className: 'hint', text: 'İlişki' }),
+              h('span', { className: `mono ${relTone}`, text: `${Math.round(relValue)} · ${relationLabel(relValue)}` }),
+            ]),
+            h('div', { className: 'tooltip-bar-track' }, [fill]),
+          ]),
+        );
+      }
+
+      const stabPct = Math.max(0, Math.min(100, c.stability));
+      const stabTone = stabPct >= 62 ? 'pos' : stabPct <= 35 ? 'neg' : 'warn';
+      const stabFill = h('div', { className: `tooltip-bar-fill ${stabTone}` });
+      stabFill.style.width = `${stabPct.toFixed(1)}%`;
+      gauges.push(
+        h('div', { className: 'tooltip-gauge' }, [
+          h('div', { className: 'tooltip-gauge-row' }, [
+            h('span', { className: 'hint', text: 'İstikrar' }),
+            h('span', { className: `mono ${stabTone}`, text: `${formatDecimal(c.stability)} / 100` }),
+          ]),
+          h('div', { className: 'tooltip-bar-track' }, [stabFill]),
+        ]),
+      );
 
       tooltip.replaceChildren(
-        h('div', { className: 'tooltip-head' }, [h('strong', { text: c.name })]),
-        ...(tags.length > 0 ? [h('div', { className: 'tooltip-meta', text: tags.join(' · ') })] : []),
+        h('div', { className: 'tooltip-head' }, [
+          createCountryFlag(c.id, { size: 'md', name: c.name }),
+          h('div', { className: 'tooltip-title-col' }, [
+            h('strong', { text: c.name }),
+            h('span', { className: 'tooltip-sub', text: subtitleParts.join(' · ') }),
+          ]),
+        ]),
+        ...(statusParts.length > 0 ? [h('div', { className: 'tooltip-meta', text: statusParts.join(' · ') })] : []),
+        h('div', { className: 'tooltip-gauges' }, gauges),
         h('dl', { className: 'tooltip-grid' }, [
           h('dt', { text: 'GSYİH' }),
           h('dd', { text: formatMoney(c.gdp) }),
@@ -197,16 +285,16 @@ export function createMapControls(handlers: {
           h('dd', { text: formatInt(strength(c, state.customModels)) }),
           h('dt', { text: 'Teknoloji' }),
           h('dd', { text: `%${Math.round(techScore(c))} (${c.techs.length}/${TECH_IDS.length})` }),
-          h('dt', { text: 'İstikrar' }),
-          h('dd', { text: `${formatDecimal(c.stability)} / 100` }),
+          h('dt', { text: 'Nüfus' }),
+          h('dd', { text: formatPopCompact(c.population) }),
         ]),
       );
     }
 
     tooltip.hidden = false;
     const pad = 16;
-    const tw = tooltip.offsetWidth || 230;
-    const th = tooltip.offsetHeight || 110;
+    const tw = tooltip.offsetWidth || 268;
+    const th = tooltip.offsetHeight || 175;
     const left = info.x + pad + tw > containerWidth ? Math.max(8, info.x - tw - pad) : info.x + pad;
     const top = info.y + pad + th > containerHeight ? Math.max(8, info.y - th - pad) : info.y + pad;
     tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;

@@ -59,15 +59,39 @@ export function initialInventory(c: Pick<Country, 'id' | 'forces' | 'gdp' | 'spe
 
 /** Her kolda envanteri forces[kol] toplamına oranlı ölçekler. Tutarlıysa aynı nesneyi döndürür. */
 export function syncInventory(c: Country, custom?: CustomModels): Country {
-  const src = c.inventory ?? {};
-  const next: Inventory = {};
+  const src = c.inventory;
+  if (!src) {
+    const next: Inventory = {};
+    for (let i = 0; i < BRANCHES.length; i++) {
+      const b = BRANCHES[i];
+      const t = Math.max(0, c.forces[b]);
+      if (t > 0) next[GENERIC_MODEL[b]] = t;
+    }
+    return { ...c, inventory: next };
+  }
+  const byBranch: Record<ModelBranch, [ModelId, number][]> = { armor: [], air: [], navy: [], drones: [] };
+  const sums: Record<ModelBranch, number> = { armor: 0, air: 0, navy: 0, drones: 0 };
   let changed = false;
-  for (const branch of BRANCHES) {
+  for (const id in src) {
+    const def = lookupModel(id, custom);
+    if (!def) {
+      changed = true;
+      continue;
+    }
+    const n = src[id];
+    if (n > 0 && Number.isFinite(n)) {
+      byBranch[def.branch].push([id, n]);
+      sums[def.branch] += n;
+    } else {
+      changed = true;
+    }
+  }
+  const next: Inventory = {};
+  for (let i = 0; i < BRANCHES.length; i++) {
+    const branch = BRANCHES[i];
     const target = Math.max(0, c.forces[branch]);
-    const entries = Object.entries(src).filter(([id]) => lookupModel(id, custom)?.branch === branch);
-    const clean = entries.filter(([, n]) => n > 0 && Number.isFinite(n));
-    if (clean.length !== entries.length) changed = true;
-    const sum = clean.reduce((s, [, n]) => s + n, 0);
+    const clean = byBranch[branch];
+    const sum = sums[branch];
     if (target <= 0) {
       if (clean.length > 0) changed = true;
       continue;
@@ -79,15 +103,13 @@ export function syncInventory(c: Country, custom?: CustomModels): Country {
     }
     if (Math.abs(sum - target) > EPS * Math.max(1, target)) {
       const k = target / sum;
-      for (const [id, n] of clean) next[id] = n * k;
+      for (let j = 0; j < clean.length; j++) next[clean[j][0]] = clean[j][1] * k;
       changed = true;
     } else {
-      for (const [id, n] of clean) next[id] = n;
+      for (let j = 0; j < clean.length; j++) next[clean[j][0]] = clean[j][1];
     }
   }
-  // Bilinmeyen kimlikli kayıtlar düşer
-  if (Object.keys(src).some((id) => !lookupModel(id, custom))) changed = true;
-  return changed || !c.inventory ? { ...c, inventory: next } : c;
+  return changed ? { ...c, inventory: next } : c;
 }
 
 export function addToInventory(c: Country, id: ModelId, n: number, custom?: CustomModels): Country {

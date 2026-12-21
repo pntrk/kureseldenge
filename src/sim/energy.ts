@@ -1,3 +1,4 @@
+import { energyPactShield, type DiplomacyIndex } from './diplomacy/effects';
 import { hasResource, isEnergyExporter } from './identity';
 import { warsOf } from './military/war';
 import { clamp, type GameState, type Reason } from './types';
@@ -40,13 +41,18 @@ export function stepEnergy(state: GameState): GameState {
 }
 
 /** Ana ihracattan gelen yıllık büyüme nedenleri (enerji fiyatı, turizm). */
-export function resourceGrowth(state: GameState, id: string): Reason[] {
+export function resourceGrowth(state: GameState, id: string, dipIndex?: DiplomacyIndex): Reason[] {
   const c = state.countries[id];
   if (!c) return [];
   const reasons: Reason[] = [];
   const gap = state.energyPrice - 1;
   if (Math.abs(gap) > 1e-9) {
-    reasons.push({ label: 'Enerji fiyatı', amount: (isEnergyExporter(c) ? EXPORTER_SENSITIVITY : -IMPORTER_SENSITIVITY) * gap });
+    if (isEnergyExporter(c)) {
+      reasons.push({ label: 'Enerji fiyatı', amount: EXPORTER_SENSITIVITY * gap });
+    } else {
+      const shield = gap > 0 ? energyPactShield(state, id, dipIndex) : 0;
+      reasons.push({ label: 'Enerji fiyatı', amount: -IMPORTER_SENSITIVITY * gap * (1 - shield) });
+    }
   }
   if (hasResource(c, 'tourism')) {
     if (warsOf(state, id).length > 0) reasons.push({ label: 'Turizm', amount: TOURISM_WAR });

@@ -1,5 +1,8 @@
+import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
+import { diplomaticSupportDrag } from './diplomacy/geopolitics';
 import { electionPeriod } from './identity';
 import { appendLog } from './log';
+import { buildStrategicIndex, overextensionOf, type StrategicIndex } from './military/strategy';
 import { warsOf } from './military/war';
 import { clamp, LIMITS, type Country, type GameState, type LogEntry, type Reason } from './types';
 
@@ -20,15 +23,19 @@ const RESET_SUPPORT = 55;
 const FATIGUE_PER_YEAR = -2.5; // seçilmiş hükümetler iktidarda kaldıkça yıpranır
 const MAX_FATIGUE = -20;
 
-/** Destek hedefi: işsizlik, vergi yükü, istikrar, savaş durumu ve iktidar yıpranmasından. */
-export function supportTarget(state: GameState, id: string): number {
+/** Destek hedefi: işsizlik, vergi yükü, istikrar, savaş durumu, savaş yorgunluğu, aşırı yayılma, dış politika baskısı ve iktidar yıpranmasından. */
+export function supportTarget(state: GameState, id: string, idx?: StrategicIndex, dipIdx?: DiplomacyIndex): number {
   const c = state.countries[id];
   if (!c) return RESET_SUPPORT;
   let war = 0;
-  for (const w of warsOf(state, id)) war += state.day - w.since < RALLY_DAYS ? RALLY_BONUS : WAR_WEARINESS;
+  const myWars = idx ? (idx.warsByCountry.get(id) ?? []) : warsOf(state, id);
+  for (let i = 0; i < myWars.length; i++) war += state.day - myWars[i].since < RALLY_DAYS ? RALLY_BONUS : WAR_WEARINESS;
   war = clamp(war, MAX_WAR_PENALTY, RALLY_BONUS);
+  const exhaustionPenalty = -0.26 * (c.warExhaustion ?? 0);
+  const overextPenalty = -0.18 * overextensionOf(state, id, idx);
+  const dipDrag = diplomaticSupportDrag(state, id, dipIdx);
   const fatigue = electionPeriod(c.regime) === null ? 0 : Math.max(MAX_FATIGUE, (FATIGUE_PER_YEAR * Math.max(0, state.day - c.govSince)) / 365);
-  return 55 - 1.5 * (c.unemployment - 6) - 60 * Math.max(0, c.taxRate - 0.3) + 0.3 * (c.stability - 50) + war + fatigue;
+  return 55 - 1.5 * (c.unemployment - 6) - 60 * Math.max(0, c.taxRate - 0.3) + 0.3 * (c.stability - 50) + war + exhaustionPenalty + overextPenalty + dipDrag + fatigue;
 }
 
 /** Desteğin istikrara günlük etkisi; otoriter rejimde düşük destek iki kat acıtır. */
@@ -64,8 +71,10 @@ export function stepPolitics(state: GameState): GameState {
   const logs: LogEntry[] = [];
   const player = state.playerId;
   const watched = new Set(player ? [player, ...(state.neighbors[player] ?? [])] : []);
+  const idx = buildStrategicIndex(state);
+  const dipIdx = buildDiplomacyIndex(state);
   for (const [id, c0] of Object.entries(state.countries)) {
-    let c: Country = { ...c0, support: clamp(c0.support + SUPPORT_ADJUST * (supportTarget(state, id) - c0.support), ...LIMITS.support) };
+    let c: Country = { ...c0, support: clamp(c0.support + SUPPORT_ADJUST * (supportTarget(state, id, idx, dipIdx) - c0.support), ...LIMITS.support) };
     const period = electionPeriod(c.regime);
     if (period !== null && c.nextElection !== null && c.nextElection <= state.day) {
       const threshold = c.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;

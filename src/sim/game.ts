@@ -1,5 +1,7 @@
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
-import { buildDiplomacyIndex, diplomaticGrowth, driftRelations } from './diplomacy/effects';
+import { buildInitialBlocs, stepDiplomacyMaintenance } from './diplomacy/actions';
+import { buildDiplomacyIndex, diplomaticFiscalMods, diplomaticGrowth, driftRelations } from './diplomacy/effects';
+import { DIFFICULTY_PROFILES } from './diplomacy/geopolitics';
 import { stepEconomy } from './economy';
 import { resourceGrowth, stepEnergy } from './energy';
 import { eventGrowth, eventStability, expireEvents } from './events/apply';
@@ -10,10 +12,11 @@ import { militaryGrowth, militaryStability } from './military/effects';
 import { initialPlayerGroups } from './military/groups';
 import { stepPrograms } from './military/programs';
 import { processRecruitment } from './military/recruit';
+import { buildStrategicIndex, stepCoalitionsAndProxyAid, stepStrategicDynamics } from './military/strategy';
 import { stepPolitics, supportStability } from './politics';
 import { ensureCountryFields } from './military/units';
 import { stepResearch } from './tech/engine';
-import type { Change, Country, GameState, LogEntry } from './types';
+import type { Change, Country, DifficultyId, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
 
@@ -37,14 +40,23 @@ export function createGame(
   history: Record<string, number> = {},
   owners: Record<string, string> = {}, // bağımlı toprak → bağlı ülke (haritada sahibinin renginde)
   seed = 1, // olayların tohumu
+  difficulty: DifficultyId = 'standard',
 ): GameState {
   const byId: Record<string, Country> = {};
-  for (const c of countries) byId[c.id] = ensureCountryFields(c, (neighbors[c.id] ?? []).length);
+  const diff = DIFFICULTY_PROFILES[difficulty] ?? DIFFICULTY_PROFILES.standard;
+  for (const c of countries) {
+    const initialized = ensureCountryFields(c, (neighbors[c.id] ?? []).length);
+    byId[c.id] =
+      c.id === playerId
+        ? { ...initialized, diplomaticCapital: diff.startingCapital }
+        : initialized;
+  }
   const armyGroups = playerId && byId[playerId] ? initialPlayerGroups(byId[playerId]) : [];
   return {
     day: 0,
     countries: byId,
     playerId,
+    difficulty,
     lastChanges: [],
     log: [],
     relations: {},
@@ -61,12 +73,23 @@ export function createGame(
     rng: seed >>> 0 || 1,
     activeEvents: [],
     pendingDecision: null,
+    pendingWarCall: null,
     lastDecisionDay: -1000,
     recentEvents: [],
     energyPrice: 1,
     energyShock: 0,
     scheduledEvents: [],
     customModels: {},
+    occupations: {},
+    reparations: [],
+    truces: {},
+    coalitions: {},
+    guarantees: {},
+    envoys: [],
+    blocs: buildInitialBlocs(byId),
+    incomingProposals: [],
+    secondarySanctions: {},
+    energyLeverage: {},
   };
 }
 
@@ -87,18 +110,42 @@ export function tick(state: GameState): GameState {
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];
-  const worldGdp = Object.values(state.countries).reduce((s, c) => s + c.gdp, 0);
+  let worldGdp = 0;
+  for (const id in state.countries) worldGdp += state.countries[id].gdp;
   const index = buildDiplomacyIndex(state);
-  for (const [id, country] of Object.entries(state.countries)) {
-    const growth = [...diplomaticGrowth(state, id, worldGdp, index), ...militaryGrowth(state, id), ...eventGrowth(state, id), ...resourceGrowth(state, id)];
-    const { next, changes } = stepEconomy(country, growth, [...militaryStability(state, id), ...eventStability(state, id), ...supportStability(country)]);
+  const stratIdx = buildStrategicIndex(state);
+  for (const id in state.countries) {
+    const country = state.countries[id];
+    const g1 = diplomaticGrowth(state, id, worldGdp, index);
+    const g2 = militaryGrowth(state, id, stratIdx);
+    const g3 = eventGrowth(state, id);
+    const g4 = resourceGrowth(state, id, index);
+    const growth =
+      g2.length === 0 && g3.length === 0 && g4.length === 0
+        ? g1
+        : g1.length === 0 && g3.length === 0 && g4.length === 0
+          ? g2
+          : [...g1, ...g2, ...g3, ...g4];
+    const s1 = militaryStability(state, id, stratIdx);
+    const s2 = eventStability(state, id);
+    const s3 = supportStability(country);
+    const stab = s1.length === 0 && s2.length === 0 ? s3 : [...s1, ...s2, ...s3];
+    const isPlayer = id === state.playerId;
+    const fiscal = diplomaticFiscalMods(state, id, index);
+    const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
-    if (id === state.playerId) {
+    if (isPlayer) {
       lastChanges = changes;
       events = playerEvents(day, country, next);
     }
   }
-  let next = stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events))))))));
+  let next = stepDiplomacyMaintenance(
+    stepCoalitionsAndProxyAid(
+      stepStrategicDynamics(
+        stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events)), index)))))),
+      ),
+    ),
+  );
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);
@@ -109,9 +156,9 @@ export function tick(state: GameState): GameState {
   return rollEvents(next);
 }
 
-/** n gün ilerletir; oyuncudan karar beklenirse o gün durur (pencere açıkken zaman akmaz). */
+/** n gün ilerletir; oyuncudan karar veya acil savaş çağrısı yanıtı beklenirse o gün durur. */
 export function advanceDays(state: GameState, days: number): GameState {
   let next = state;
-  for (let i = 0; i < days && !next.pendingDecision; i++) next = tick(next);
+  for (let i = 0; i < days && !next.pendingDecision && !next.pendingWarCall; i++) next = tick(next);
   return next;
 }

@@ -1,3 +1,4 @@
+import { buildDiplomacyIndex, diplomaticIntelBonus, diplomaticSupplyBonus } from '../diplomacy/effects';
 import { appendLog } from '../log';
 import { aggregateTechEffects } from '../tech/engine';
 import {
@@ -9,6 +10,7 @@ import {
   type FrontStance,
   type GameState,
   type ModelId,
+  type PeaceOptionId,
   type TraitId,
   type UnitType,
   type War,
@@ -16,15 +18,24 @@ import {
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
 import { branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
+import {
+  addThreat,
+  applyPeaceSettlement,
+  createOccupation,
+  estimateWarThreat,
+  fuelSupplyFactor,
+  TERRAIN_DEFS,
+  warExhaustionCombatMult,
+} from './strategy';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
 
 const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
-const CONTROL_RATE = 0.28; // güç oranı 2:1 iken günlük ≈ 0,28 puan (tam erişimde): ezici üstünlükle bile ilhak aylar sürer
+const CONTROL_RATE = 0.28; // arazi ve derinlik faktörleriyle gerçekçi cephe temposu
 const MAX_LOG_RATIO = 2; // 4:1 üstü fark hızı artırmaz
 const CASUALTY_RATE = 0.0022;
-const ANNEX_GDP_SHARE = 0.8;
+const ANNEX_INITIAL_GDP_SHARE = 0.25; // ilhakta hemen %25 GSYİH; kalan %55 entegrasyon/uyumla açılır
 
 /** Konuşlandırmalar toplamı personel eşdeğerini aşarsa orantılı küçültür. */
 function fitDeployments(state: GameState, id: string): GameState {
@@ -43,22 +54,35 @@ function fitDeployments(state: GameState, id: string): GameState {
 }
 
 function activeWarCount(state: GameState, id: string): number {
-  return warsOf(state, id).filter((w) => canDeployTo(state, w.attacker, w.defender)).length;
+  let n = 0;
+  for (const k in state.wars) {
+    const w = state.wars[k];
+    if ((w.attacker === id || w.defender === id) && canDeployTo(state, w.attacker, w.defender)) n++;
+  }
+  return n;
 }
 
 /**
- * Cephe lojistik ve tedarik yeterliliği (0.40..1.0):
- * Altyapı + savunma bütçesi + Sanayi teknolojisi + doktrin + (denizaşırıysa deniz üstünlüğü).
+ * Cephe lojistik ve tedarik yeterliliği (0.35..1.0):
+ * Altyapı + savunma bütçesi + Sanayi teknolojisi + doktrin + yakıt/enerji ikmali + (denizaşırıysa deniz üstünlüğü).
  */
-function supplyEfficiency(c: Country, stance: FrontStance, isNaval: boolean, navalRatio: number): number {
+function supplyEfficiency(
+  c: Country,
+  stance: FrontStance,
+  isNaval: boolean,
+  navalRatio: number,
+  fuelFactor: number,
+  terrainSupplyDrag = 0,
+  diplomaticSupply = 0,
+): number {
   const tech = aggregateTechEffects(c.techs);
   const doc = DOCTRINES[c.doctrine];
   const st = STANCE_DEFS[stance];
-  const budgetBase = 0.68 + c.spending.infrastructure * 3.5 + c.spending.military * 2.4 + tech.supplyBonus;
-  const base = budgetBase * doc.supplyFactor * st.supplyMult;
-  if (!isNaval) return clamp(base, 0.5, 1.0);
+  const budgetBase = 0.68 + c.spending.infrastructure * 3.5 + c.spending.military * 2.4 + tech.supplyBonus + diplomaticSupply - terrainSupplyDrag;
+  const base = budgetBase * doc.supplyFactor * st.supplyMult * (0.45 + 0.55 * fuelFactor);
+  if (!isNaval) return clamp(base, 0.38, 1.0);
   const seaBridge = 0.35 + 0.65 * navalRatio;
-  return clamp(base * seaBridge, 0.4, 1.0);
+  return clamp(base * seaBridge, 0.35, 1.0);
 }
 
 /**
@@ -180,6 +204,11 @@ function fight(state: GameState, key: string, war: War): GameState {
   const def = state.countries[war.defender];
   if (!att || !def || !canDeployTo(state, war.attacker, war.defender)) return state;
 
+  // Oyuncunun %100 zafer kazandığı cephede Barış Masası kararını bekle (otomatik zorunlu ilhak yok)
+  if ((war.control >= 100 && war.attacker === state.playerId) || (war.control <= -100 && war.defender === state.playerId)) {
+    return state;
+  }
+
   const isNaval = war.kind === 'naval' || !isNeighbor(state, war.attacker, war.defender);
   const coastalShared = att.coastal && def.coastal;
   const aFront = state.deployments[frontKey(war.attacker, war.defender)] ?? 0;
@@ -242,8 +271,41 @@ function fight(state: GameState, key: string, war: War): GameState {
   const dSynergy = combinedArmsSynergy(dShares);
   const synergyBonus = aSynergy - dSynergy;
 
-  const attSupply = supplyEfficiency(att, war.attackerStance ?? 'balanced', isNaval, navalRatio);
-  const defSupply = supplyEfficiency(def, war.defenderStance ?? 'defense', false, 1 - navalRatio);
+  // Cephe çizgisi hangi ülkenin topraklarındaysa arazi savunması ve ikmal hattı baskısı ona göre işler
+  const attAdvancing = war.control >= 0;
+  const soilCountry = attAdvancing ? def : att;
+  const soilTerrain = TERRAIN_DEFS[soilCountry.terrain ?? 'plains'];
+  const depthFactor = Math.abs(war.control) / 100; // düşman içine ilerledikçe ikmal hattı uzar
+
+  const dipIndex = buildDiplomacyIndex(state);
+  const attDipSupply = diplomaticSupplyBonus(state, war.attacker, dipIndex);
+  const defDipSupply = diplomaticSupplyBonus(state, war.defender, dipIndex);
+  const attDipIntel = diplomaticIntelBonus(state, war.attacker, dipIndex);
+  const defDipIntel = diplomaticIntelBonus(state, war.defender, dipIndex);
+
+  const attFuel = fuelSupplyFactor(state, war.attacker, attFrontForces);
+  const defFuel = fuelSupplyFactor(state, war.defender, defFrontForces);
+  const attSupply = supplyEfficiency(
+    att,
+    war.attackerStance ?? 'balanced',
+    isNaval,
+    navalRatio,
+    attFuel,
+    attAdvancing ? soilTerrain.supplyDrag * (0.5 + 0.5 * depthFactor) : 0,
+    attDipSupply,
+  );
+  const defSupply = supplyEfficiency(
+    def,
+    war.defenderStance ?? 'defense',
+    false,
+    1 - navalRatio,
+    defFuel,
+    !attAdvancing ? soilTerrain.supplyDrag * (0.5 + 0.5 * depthFactor) : 0,
+    defDipSupply,
+  );
+
+  const attWeMult = warExhaustionCombatMult(att);
+  const defWeMult = warExhaustionCombatMult(def);
 
   const attBasePower = forcesPower(att, attFrontForces, custom);
   const defBasePower = forcesPower(def, defFrontForces, custom);
@@ -253,13 +315,15 @@ function fight(state: GameState, key: string, war: War): GameState {
     (isNaval ? (att.forces.navy >= 1 ? 0.4 + 0.85 * navalRatio : 0.15) : 1 + Math.max(0, navalSupport) * 0.12) + (hasCarrier ? 0.1 : 0);
   const seaDefenseFactor = isNaval ? 1.15 + Math.max(0, -navalSupport) * 0.25 : 1 + Math.max(0, -navalSupport) * 0.12;
 
-  // Cephe çizgisi savunanın topraklarındaysa saldıran ilerleyen taraftır; geri itildiyse roller değişir:
-  // taarruz/savunma çarpanları, o an kimin ilerlediğine göre uygulanır.
-  const attAdvancing = war.control >= 0;
+  // Vatan savunması + arazi çarpanı (açık ova baz 1.1x; dağlık/ada/şehir güçlü savunma)
+  const homeDefenseMult = DEFENDER_BONUS * (1 + soilTerrain.defenseBonus);
+
   const sA =
     attBasePower *
     attSupply *
-    (attAdvancing ? 1 : DEFENDER_BONUS * (1 + 0.12 * aTraits.defensive)) * // cephe saldıranın topraklarına kaydıysa toprak savunması avantajı (ve savunmacı modeller) ona geçer
+    attWeMult *
+    (1 + attDipIntel) *
+    (attAdvancing ? 1 : homeDefenseMult * (1 + 0.12 * aTraits.defensive)) *
     (attAdvancing ? (1 + attDoc.attackBonus) * attStance.attackMult : (1 + attDoc.defenseBonus) * attStance.defenseMult) *
     (1 + aSynergy + Math.max(0, counterBonus) + Math.max(0, airAdvantage) * 0.16) *
     seaAttackFactor;
@@ -267,7 +331,9 @@ function fight(state: GameState, key: string, war: War): GameState {
   const sD =
     defBasePower *
     defSupply *
-    (attAdvancing ? DEFENDER_BONUS * (1 + 0.12 * dTraits.defensive) : 1) *
+    defWeMult *
+    (1 + defDipIntel) *
+    (attAdvancing ? homeDefenseMult * (1 + 0.12 * dTraits.defensive) : 1) *
     (attAdvancing ? (1 + defDoc.defenseBonus) * defStance.defenseMult : (1 + defDoc.attackBonus) * defStance.attackMult) *
     (1 + dSynergy + Math.max(0, -counterBonus) + Math.max(0, -airAdvantage) * 0.16) *
     seaDefenseFactor;
@@ -278,15 +344,15 @@ function fight(state: GameState, key: string, war: War): GameState {
   const [winnerFront, loser] = r >= 0.5 ? [sA, def] : [sD, att];
   const reach = clamp(winnerFront / Math.max(strength(loser, custom), 1), 0, 1) ** 2;
   const speedMult =
-    r >= 0.5
+    (r >= 0.5
       ? attDoc.advanceSpeed * attStance.speedMult * (1 + 0.1 * aTraits.mobile)
-      : defDoc.advanceSpeed * defStance.speedMult * (1 + 0.1 * dTraits.mobile);
+      : defDoc.advanceSpeed * defStance.speedMult * (1 + 0.1 * dTraits.mobile)) *
+    soilTerrain.advanceResistance;
   // İlerleme güç oranının logaritmasıyla: 1,25:1 yavaş, 2:1 belirgin, 4:1 ve üstü en hızlı.
   const logRatio = sA > 0 && sD > 0 ? clamp(Math.log2(sA / sD), -MAX_LOG_RATIO, MAX_LOG_RATIO) : sA > 0 ? MAX_LOG_RATIO : -MAX_LOG_RATIO;
   const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult;
 
-  // Kayıplar çatışma genişliğine (küçük tarafın cephesi) ve karşı tarafın güç payına bağlıdır:
-  // büyük ordu, sırf kalabalık olduğu için daha çok kayıp vermez (Lanchester'a yakın).
+  // Kayıplar çatışma genişliğine (küçük tarafın cephesi) ve karşı tarafın güç payına bağlıdır.
   const attAttrition = 1 + (1 - attSupply) * 0.85;
   const defAttrition = 1 + (1 - defSupply) * 0.85;
   const engaged = Math.min(aFront, dFront + dReserve);
@@ -311,6 +377,11 @@ function fight(state: GameState, key: string, war: War): GameState {
     navalSupport,
     attackerSupply: attSupply,
     defenderSupply: defSupply,
+    attackerFuel: attFuel,
+    defenderFuel: defFuel,
+    terrainBonus: soilTerrain.defenseBonus,
+    attackerExhaustion: att.warExhaustion ?? 0,
+    defenderExhaustion: def.warExhaustion ?? 0,
     dailyDelta,
     attackerLoss: lossA,
     defenderLoss: lossD,
@@ -338,16 +409,25 @@ function fight(state: GameState, key: string, war: War): GameState {
     },
   };
 
-  next = applyCasualtiesToGroups(next, war.attacker, war.defender, nextAttForces.losses);
-  next = applyCasualtiesToGroups(next, war.defender, war.attacker, nextDefForces.losses);
+  if (next.armyGroups && next.armyGroups.length > 0) {
+    if (war.attacker === next.playerId) next = applyCasualtiesToGroups(next, war.attacker, war.defender, nextAttForces.losses);
+    if (war.defender === next.playerId) next = applyCasualtiesToGroups(next, war.defender, war.attacker, nextDefForces.losses);
+  }
   next = fitDeployments(fitDeployments(next, war.attacker), war.defender);
   const control = next.wars[key].control;
-  if (control >= 100) return annex(next, war.attacker, war.defender);
-  if (control <= -100) return annex(next, war.defender, war.attacker);
+  if (control >= 100) {
+    // Oyuncu kazandıysa zorla ilhak yerine Barış Masası kararını açmasına izin ver
+    if (war.attacker === next.playerId) return next;
+    return annex(next, war.attacker, war.defender);
+  }
+  if (control <= -100) {
+    if (war.defender === next.playerId) return next;
+    return annex(next, war.defender, war.attacker);
+  }
   return next;
 }
 
-/** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa ilhak. */
+/** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa (YZ için) ilhak. */
 export function resolveCombat(state: GameState): GameState {
   let next = state;
   for (const key of Object.keys(state.wars).sort()) {
@@ -357,7 +437,7 @@ export function resolveCombat(state: GameState): GameState {
   return next;
 }
 
-const involves = (key: string, id: string) => key.split(/[:|>]/).includes(id);
+const involves = (key: string, id: string) => key.includes(id) && key.split(/[:|>]/).includes(id);
 const unique = (ids: string[]) => [...new Set(ids)].sort();
 
 export function annex(state: GameState, conqueror: string, victim: string): GameState {
@@ -365,16 +445,23 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   const loser = state.countries[victim];
   if (!winner || !loser || conqueror === victim) return state;
 
+  const est = estimateWarThreat(state, conqueror, victim);
   const countries = { ...state.countries };
   delete countries[victim];
+  // Kurbanın uydu devletleri özgürleşir
+  for (const [cid, c] of Object.entries(countries)) {
+    if (c.overlordId === victim) countries[cid] = { ...c, overlordId: null };
+  }
+
   const gainedCoastal = winner.coastal || loser.coastal;
   const mergedTechs = [...new Set([...winner.techs, ...loser.techs.filter((t) => !winner.techs.includes(t)).slice(0, 1)])];
+  // İlhakta GSYİH'nin hemen yalnızca %25'i gelir; kalan %55 işgal uyumuyla kademeli açılır
   countries[conqueror] = {
     ...winner,
     population: winner.population + loser.population,
-    gdp: winner.gdp + ANNEX_GDP_SHARE * loser.gdp,
-    treasury: winner.treasury + loser.treasury,
-    debt: winner.debt + loser.debt,
+    gdp: winner.gdp + ANNEX_INITIAL_GDP_SHARE * loser.gdp,
+    treasury: winner.treasury + loser.treasury * 0.5,
+    debt: winner.debt + loser.debt * 0.6,
     coastal: gainedCoastal,
     techs: mergedTechs,
   };
@@ -391,6 +478,21 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   for (const [k, v] of Object.entries(state.annexed)) annexed[k] = v === victim ? conqueror : v;
   annexed[victim] = conqueror;
 
+  // İşgal kayıtları: yeni ilhak edilen bölge + kurbanın elindeki eski işgaller kazananın kontrolüne geçer
+  const occupations = { ...(state.occupations ?? {}) };
+  for (const [regId, occ] of Object.entries(occupations)) {
+    if (occ.ownerId === victim) {
+      occupations[regId] = { ...occ, ownerId: conqueror, resistance: clamp(occ.resistance + 15, 0, 100) };
+    }
+  }
+  occupations[victim] = createOccupation(victim, loser.name, conqueror, state.day, loser.gdp, loser.population);
+
+  const coalitions = { ...(state.coalitions ?? {}) };
+  delete coalitions[victim];
+  for (const [tid, col] of Object.entries(coalitions)) {
+    coalitions[tid] = { ...col, members: col.members.filter((m) => m !== victim) };
+  }
+
   let next: GameState = {
     ...state,
     countries,
@@ -406,16 +508,31 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     wars: Object.fromEntries(Object.entries(state.wars).filter(([, w]) => w.attacker !== victim && w.defender !== victim)),
     recruitment: state.recruitment.filter((r) => r.countryId !== victim),
     armyGroups: (state.armyGroups ?? []).filter((g) => g.ownerId !== victim),
+    reparations: (state.reparations ?? []).filter((r) => r.payer !== victim && r.receiver !== victim),
+    truces: without(state.truces ?? {}),
+    occupations,
+    coalitions,
     neighbors,
     annexed,
   };
+  next = addThreat(next, conqueror, est.annexThreat, true);
   next = endAllyWars(next, conqueror, victim);
   next = recallInvalidGroups(next);
   const text =
     victim === state.playerId
       ? `Ülken ${winner.name} tarafından ilhak edildi`
       : conqueror === state.playerId
-        ? `${loser.name} ülkesini ilhak ettin`
+        ? `${loser.name} ülkesini ilhak ettin (tehdit +${est.annexThreat}, işgal direnişi ve garnizon yükü başladı)`
         : `${winner.name}, ${loser.name} ülkesini ilhak etti`;
   return appendLog(next, [{ day: state.day, countryId: conqueror, text }]);
+}
+
+/** Barış Masasından seçilen barış seçeneğini uygular (Tam İlhak dahil). */
+export function settlePeace(
+  state: GameState,
+  winnerId: string,
+  enemyId: string,
+  option: PeaceOptionId,
+): { state: GameState; ok: boolean; message: string } {
+  return applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups);
 }

@@ -3,6 +3,7 @@ import { h } from './dom';
 export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[]): {
   el: HTMLElement;
   select(id: string): void;
+  setLabel(id: string, label: string): void;
   readonly current: string;
 } {
   let current = tabs[0]?.id ?? '';
@@ -19,11 +20,18 @@ export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[
     for (const t of tabs) t.el.hidden = t.id !== id;
     for (const x of buttons) x.b.classList.toggle('active', x.id === id);
   }
+
+  function setLabel(id: string, label: string): void {
+    const found = buttons.find((x) => x.id === id);
+    if (found && found.b.textContent !== label) found.b.textContent = label;
+  }
+
   select(current);
 
   return {
     el,
     select,
+    setLabel,
     get current() {
       return current;
     },

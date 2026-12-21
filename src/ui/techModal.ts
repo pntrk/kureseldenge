@@ -2,7 +2,9 @@ import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import type { GameState, TechId } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDecimal } from './format';
+import { createSceneBanner, createTechBranchIcon } from './visualAssets';
 
 export function createTechModal(
   getState: () => GameState,
@@ -14,6 +16,7 @@ export function createTechModal(
 ): { el: HTMLElement; refresh(): void } {
   const columnsWrap = h('div', { className: 'tech-tree-grid' });
   const subText = h('p', { className: 'hint mono' });
+  const flagSlot = h('div', { className: 'tech-flag-slot' });
 
   function render(): void {
     const state = getState();
@@ -21,6 +24,7 @@ export function createTechModal(
     if (!me) return;
     const rate = dailyResearchPoints(me);
     const slots = maxResearchSlots(me);
+    flagSlot.replaceChildren(createCountryFlag(me.id, { size: 'md', name: me.name }));
     subText.textContent = `${me.name} · +${formatDecimal(rate)} Ar-Ge puanı/gün · ${me.research.length}/${slots} aktif yuva · ${me.techs.length}/${TECH_IDS.length} tamamlandı (%${Math.round(techScore(me))})`;
 
     columnsWrap.replaceChildren(
@@ -29,18 +33,36 @@ export function createTechModal(
           .filter((t) => t.branch === branch.id)
           .sort((a, b) => a.tier - b.tier);
 
-        const colHead = h('div', { className: 'tech-col-head' }, [
-          h('strong', { text: branch.label }),
-          h('span', { className: 'mono hint', text: `${nodes.filter((n) => me.techs.includes(n.id)).length}/4` }),
+        const doneInBranch = nodes.filter((n) => me.techs.includes(n.id)).length;
+        const colProgFill = h('div', { className: 'tech-col-bar-fill' });
+        colProgFill.style.width = `${((doneInBranch / Math.max(nodes.length, 1)) * 100).toFixed(1)}%`;
+        colProgFill.style.backgroundColor = branch.color;
+
+        const iconWrap = h('span', { className: 'tech-col-icon' }, [createTechBranchIcon(branch.id)]);
+        iconWrap.style.color = branch.color;
+
+        const colHead = h('div', { className: 'tech-col-head-wrap' }, [
+          h('div', { className: 'tech-col-head' }, [
+            h('span', { className: 'tech-col-title' }, [iconWrap, h('strong', { text: branch.label })]),
+            h('span', { className: 'mono hint', text: `${doneInBranch}/${nodes.length}` }),
+          ]),
+          h('div', { className: 'tech-col-bar-track' }, [colProgFill]),
         ]);
 
         const cardEls: HTMLElement[] = [];
         nodes.forEach((def, idx) => {
-          if (idx > 0) cardEls.push(h('div', { className: 'tech-connector', 'aria-hidden': 'true' }));
           const done = me.techs.includes(def.id);
           const active = me.research.find((r) => r.techId === def.id);
           const blocked = canStartResearch(me, def.id);
           const statusCls = done ? 'is-done' : active ? 'is-active' : !blocked ? 'is-ready' : 'is-locked';
+
+          if (idx > 0) {
+            const prevDone = me.techs.includes(nodes[idx - 1].id);
+            const connCls = done || active ? 'is-lit' : prevDone ? 'is-ready' : '';
+            const conn = h('div', { className: `tech-connector ${connCls}`, 'aria-hidden': 'true' });
+            if (connCls) conn.style.setProperty('--branch-color', branch.color);
+            cardEls.push(conn);
+          }
 
           const footerNodes: HTMLElement[] = [];
           if (done) {
@@ -51,6 +73,7 @@ export function createTechModal(
             const eta = Math.max(1, Math.ceil((active.cost - active.progress) / Math.max(perSlot, 0.05)));
             const bar = h('div', { className: 'tech-bar-fill' });
             bar.style.width = `${pct.toFixed(1)}%`;
+            bar.style.backgroundColor = branch.color;
             const cancelBtn = h('button', { className: 'btn-xs btn-subtle', text: 'İptal' });
             cancelBtn.addEventListener('click', (e) => {
               e.stopPropagation();
@@ -79,20 +102,22 @@ export function createTechModal(
             footerNodes.push(h('span', { className: 'hint', text: blocked }));
           }
 
-          cardEls.push(
-            h('div', { className: `tech-node ${statusCls}` }, [
-              h('div', { className: 'tech-node-head' }, [
-                h('span', { className: 'tech-tier mono', text: `Kademe ${def.tier}` }),
-                h('strong', { text: def.name }),
-              ]),
-              h('p', { className: 'tech-node-summary', text: def.summary }),
-              h('p', { className: 'tech-node-desc hint', text: def.description }),
-              h('div', { className: 'tech-node-foot' }, footerNodes),
+          const nodeCard = h('div', { className: `tech-node ${statusCls}` }, [
+            h('div', { className: 'tech-node-head' }, [
+              h('span', { className: 'tech-tier mono', text: `Kademe ${def.tier}` }),
+              h('strong', { text: def.name }),
             ]),
-          );
+            h('p', { className: 'tech-node-summary', text: def.summary }),
+            h('p', { className: 'tech-node-desc hint', text: def.description }),
+            h('div', { className: 'tech-node-foot' }, footerNodes),
+          ]);
+          nodeCard.style.setProperty('--branch-color', branch.color);
+          cardEls.push(nodeCard);
         });
 
-        return h('div', { className: 'tech-col' }, [colHead, ...cardEls]);
+        const colEl = h('div', { className: 'tech-col' }, [colHead, ...cardEls]);
+        colEl.style.setProperty('--branch-color', branch.color);
+        return colEl;
       }),
     );
   }
@@ -100,11 +125,18 @@ export function createTechModal(
   const closeBtn = h('button', { className: 'btn-subtle', text: 'Kapat' });
   closeBtn.addEventListener('click', handlers.onClose);
 
+  const heroBanner = createSceneBanner({
+    scene: 'tech',
+    className: 'modal-scene-banner tech-hero-banner',
+    kicker: 'STRATEJİK BİLİM VE AR-GE MERKEZİ',
+    title: 'Ulusal Teknoloji ve Ar-Ge Ağacı',
+    leftNode: flagSlot,
+    rightNode: closeBtn,
+  });
+
   const dialog = h('div', { className: 'dialog dialog-xl tech-dialog' }, [
-    h('div', { className: 'dialog-head' }, [
-      h('div', {}, [h('h2', { text: 'Ulusal Teknoloji ve Ar-Ge Ağacı' }), subText]),
-      closeBtn,
-    ]),
+    heroBanner,
+    h('div', { className: 'hq-subbar' }, [subText]),
     columnsWrap,
   ]);
 

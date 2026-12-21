@@ -5,9 +5,31 @@ import { ARMY_ROLES, groupPower, groupsOf } from '../sim/military/groups';
 import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels, type CustomModels } from '../sim/military/models';
 import { canStartUpgradeProgram, MAX_ACTIVE_PROGRAMS, programCostAndDays, upgradeableModels } from '../sim/military/programs';
 import { recruitableCount, unitBuildDays, unitCost as recruitUnitCost } from '../sim/military/recruit';
+import {
+  coalitionAgainst,
+  estimateWarThreat,
+  garrisonCoverage,
+  OCCUPATION_POLICIES,
+  OCCUPATION_POLICY_IDS,
+  occupationsOf,
+  overextensionOf,
+  TERRAIN_DEFS,
+  totalGarrisonNeeded,
+  warScoreFor,
+} from '../sim/military/strategy';
 import { DOCTRINES, STANCE_DEFS, UNITS } from '../sim/military/units';
 import { canDeclareWar, isAtWar, PLAYER_GRACE_DAYS, warKey, warKindBetween, warsOf } from '../sim/military/war';
-import { UNIT_TYPES, type FrontStance, type GameState, type ModelBranch, type ModelId, type ProgramGeneration, type UnitType, type War } from '../sim/types';
+import {
+  UNIT_TYPES,
+  type FrontStance,
+  type GameState,
+  type ModelBranch,
+  type ModelId,
+  type OccupationPolicy,
+  type ProgramGeneration,
+  type UnitType,
+  type War,
+} from '../sim/types';
 import type { HqTab } from './armyHqModal';
 import { reasonItems } from './diplomacyPanel';
 import { h } from './dom';
@@ -20,6 +42,8 @@ export interface MilitaryHandlers {
   onAssignGroup(groupId: string, targetId: string | null): void;
   onOpenHq(tab?: HqTab): void;
   onOpenWarRoom(enemyId: string): void;
+  onOpenPeaceTable?(enemyId: string): void;
+  onSetOccupationPolicy?(regionId: string, policy: OccupationPolicy): void;
   onDeclareWar(target: string): void;
   onPeace(target: string): ProposalResult;
   onSetStance(enemy: string, stance: FrontStance): void;
@@ -85,6 +109,9 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   }
 
   function peaceBlock(target: string): HTMLElement[] {
+    if (handlers.onOpenPeaceTable) {
+      return [button('Barış Masası', () => handlers.onOpenPeaceTable?.(target), 'btn-xs')];
+    }
     const box = resultBox(target);
     const propose = button(
       'Barış öner',
@@ -107,6 +134,9 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     });
 
     const roomBtn = button('Harekât Odasını Aç', () => handlers.onOpenWarRoom(enemy), 'btn-xs btn-primary');
+    const peaceBtn = handlers.onOpenPeaceTable
+      ? button('Barış Masası', () => handlers.onOpenPeaceTable?.(enemy), 'btn-xs')
+      : null;
 
     refreshers.push((s) => {
       const w = s.wars[warKey(me, enemy)];
@@ -121,6 +151,12 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       fill.style.width = `${Math.abs(pct - 50)}%`;
       fill.className = `war-bar-fill ${adv >= 0 ? 'pos' : 'neg'}`;
 
+      if (peaceBtn) {
+        const sc = Math.round(warScoreFor(s, w, me));
+        peaceBtn.textContent = adv >= 99.5 ? 'Zafer! Barış Masası' : `Barış Masası (%${sc})`;
+        peaceBtn.className = adv >= 99.5 ? 'btn-xs btn-primary' : 'btn-xs';
+      }
+
       const myStance = isAtt ? w.attackerStance : w.defenderStance;
       for (const { st, b } of stanceBtns) b.classList.toggle('active', st === myStance);
     });
@@ -132,7 +168,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
         h('span', { className: 'hint', text: 'Duruş:' }),
         h('div', { className: 'seg-group' }, stanceBtns.map((x) => x.b)),
       ]),
-      h('div', { className: 'war-card-actions' }, [roomBtn]),
+      h('div', { className: 'war-card-actions' }, [roomBtn, ...(peaceBtn ? [peaceBtn] : [])]),
     ]);
   }
 
@@ -379,8 +415,64 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       ]);
     });
 
+    // İşgal altındaki bölgeler ve garnizon yönetimi
+    const occList = occupationsOf(state, me);
+    const occupationBlock: HTMLElement[] = [];
+    if (occList.length > 0) {
+      const summaryLine = live(
+        (s) => {
+          const need = totalGarrisonNeeded(s, me);
+          const cov = Math.round(garrisonCoverage(s, me) * 100);
+          const over = Math.round(overextensionOf(s, me));
+          return `Garnizon: ${formatInt(need)} (Karşılama %${cov}) · Aşırı Genişleme: %${over}`;
+        },
+        'p',
+        'hint mono',
+      );
+      const occCards = occList.map((occ) => {
+        const statsEl = live(
+          (s) => {
+            const curOcc = s.occupations?.[occ.regionId];
+            if (!curOcc) return '';
+            return `Direniş %${Math.round(curOcc.resistance)} · Entegrasyon %${Math.round(curOcc.compliance)}`;
+          },
+          'span',
+          'mono hint',
+        );
+        const policyBtns = OCCUPATION_POLICY_IDS.map((pol) => {
+          const b = button(
+            OCCUPATION_POLICIES[pol].label,
+            () => handlers.onSetOccupationPolicy?.(occ.regionId, pol),
+            `seg-btn ${occ.policy === pol ? 'active' : ''}`,
+          );
+          b.title = OCCUPATION_POLICIES[pol].summary;
+          return b;
+        });
+        return h('li', { className: 'occ-card' }, [
+          h('div', { className: 'occ-card-head' }, [h('strong', { text: occ.originalName }), statsEl]),
+          ...(handlers.onSetOccupationPolicy ? [h('div', { className: 'seg-group occ-seg' }, policyBtns)] : []),
+        ]);
+      });
+      occupationBlock.push(
+        h('h3', { text: `İşgal & Garnizon (${occList.length} Bölge)` }),
+        summaryLine,
+        h('ul', { className: 'clean-list occ-list' }, occCards),
+      );
+    }
+
+    const demilNote =
+      (c.demilitarizedUntil ?? 0) > state.day
+        ? [
+            h('p', {
+              className: 'status-note neg',
+              text: `Silahsızlandırma antlaşması yürürlükte (${formatDate(c.demilitarizedUntil!)}): yalnız piyade eğitilebilir.`,
+            }),
+          ]
+        : [];
+
     el.replaceChildren(
       graceEl,
+      ...demilNote,
       h('div', { className: 'mil-summary' }, [
         h('div', {}, [
           h('span', { className: 'hint', text: 'Toplam Güç / Doktrin' }),
@@ -403,6 +495,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       inventoryGrid,
       h('div', { className: 'panel-subhead' }, [h('h3', { text: `Ordu ve Filo Grupları (${myGroups.length})` }), newGrpBtn]),
       groupRows,
+      ...occupationBlock,
       h('div', { className: 'panel-subhead' }, [
         h('h3', { text: `Hızlı Üretim (${buildDays} gün)` }),
         button('Detaylı Üretim', () => handlers.onOpenHq('production'), 'btn-xs btn-subtle'),
@@ -513,6 +606,31 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       const blockReason = canDeclareWar(state, me, target);
       if (!blockReason) {
         const kind = warKindBetween(state, me, target);
+        const them = state.countries[target];
+        const mine = state.countries[me];
+        const est = estimateWarThreat(state, me, target);
+        const terrainDef = TERRAIN_DEFS[them?.terrain ?? 'plains'];
+        const coal = coalitionAgainst(state, me);
+        const projectedThreat = Math.min(100, Math.round((mine?.threat ?? 0) + est.declareThreat));
+        const riskLines: string[] = [
+          `Arazi: ${terrainDef.label} (Savunma +%${Math.round(terrainDef.defenseBonus * 100)})`,
+          `Tehdit etkisi: Savaş +${est.declareThreat} (→ ${projectedThreat}) · Tam ilhak +${est.annexThreat}`,
+        ];
+        if (them?.overlordId && state.countries[them.overlordId]) {
+          riskLines.push(`Uyarı: Hamisi ${state.countries[them.overlordId].name} savaşa katılır.`);
+        }
+        if (coal && coal.members.length > 0) {
+          riskLines.push(`Koalisyon uyarısı: ${coal.members.length} ülke müdahale edebilir.`);
+        } else if (projectedThreat >= 55) {
+          riskLines.push('Koalisyon riski yüksek: büyük güçler yaptırım ve silah yardımı başlatabilir.');
+        }
+        parts.push(
+          h('div', { className: 'war-risk-box' }, [
+            h('strong', { text: 'Stratejik Risk Değerlendirmesi' }),
+            ...riskLines.map((line) => h('p', { className: 'hint mono', text: line })),
+          ]),
+        );
+
         if (kind === 'naval') {
           parts.push(h('p', { className: 'hint', text: 'Denizaşırı çıkarma harekâtı: deniz üstünlüğü cephe ikmalini belirler.' }));
         }
@@ -564,12 +682,14 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const wars = Object.keys(state.wars).filter((k) => k.split('|').includes(me)).sort();
     const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.modelId ?? r.unitType}:${r.count}@${r.arrives}`);
     const groups = groupsOf(state, me).map((g) => `${g.id}:${g.assignedTo ?? ''}:${g.name}:${g.role}`);
+    const occs = occupationsOf(state, me).map((o) => `${o.regionId}:${o.policy}`);
+    const demil = (c?.demilitarizedUntil ?? 0) > state.day;
     const stock = c ? UNIT_TYPES.filter((u) => u !== 'infantry').map((u) => topModels(c, u as ModelBranch, 2, state.customModels).map((m) => m.id).join('+')) : [];
     const progs = (c?.programs ?? []).map((p) => `${p.id}:${p.kind}`).join(',');
     const customs = Object.entries(state.customModels ?? {}).map(([id, m]) => `${id}:${m.powerScale ?? 1}`).join(',');
     const pact = selectedId ? hasTreaty(state, me, selectedId, 'nonAggression') : false;
     const canWar = selectedId ? (canDeclareWar(state, me, selectedId) ?? 'ok') : '';
-    return [selectedId, me, confirming, selectedUnit, ...Object.values(selectedModels), resultVersion, pact, canWar, c?.doctrine, progs, customs, ...stock, ...groups, ...wars, ...orders].join(';');
+    return [selectedId, me, confirming, selectedUnit, ...Object.values(selectedModels), resultVersion, pact, canWar, demil, c?.doctrine, progs, customs, ...stock, ...groups, ...occs, ...wars, ...orders].join(';');
   }
 
   function update(state: GameState, selectedId: string | null): void {

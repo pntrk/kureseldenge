@@ -70,6 +70,8 @@ function migrateState(raw: GameState): GameState {
   }
   let migrated: GameState = {
     ...raw,
+    difficulty: raw.difficulty === 'standard' || raw.difficulty === 'realistic' || raw.difficulty === 'brutal' ? raw.difficulty : 'standard',
+    pendingWarCall: raw.pendingWarCall ?? null,
     countries,
     recruitment,
     wars,
@@ -78,6 +80,16 @@ function migrateState(raw: GameState): GameState {
     energyShock: typeof raw.energyShock === 'number' && Number.isFinite(raw.energyShock) ? raw.energyShock : 0,
     scheduledEvents: Array.isArray(raw.scheduledEvents) ? raw.scheduledEvents : [],
     customModels,
+    occupations: raw.occupations && typeof raw.occupations === 'object' ? { ...raw.occupations } : {},
+    reparations: Array.isArray(raw.reparations) ? raw.reparations : [],
+    truces: raw.truces && typeof raw.truces === 'object' ? { ...raw.truces } : {},
+    coalitions: raw.coalitions && typeof raw.coalitions === 'object' ? { ...raw.coalitions } : {},
+    guarantees: raw.guarantees && typeof raw.guarantees === 'object' ? { ...raw.guarantees } : {},
+    envoys: Array.isArray(raw.envoys) ? raw.envoys : [],
+    blocs: raw.blocs && typeof raw.blocs === 'object' ? { ...raw.blocs } : {},
+    incomingProposals: Array.isArray(raw.incomingProposals) ? raw.incomingProposals : [],
+    secondarySanctions: raw.secondarySanctions && typeof raw.secondarySanctions === 'object' ? { ...raw.secondarySanctions } : {},
+    energyLeverage: raw.energyLeverage && typeof raw.energyLeverage === 'object' ? { ...raw.energyLeverage } : {},
   };
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);

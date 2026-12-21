@@ -4,19 +4,35 @@ import { recordHistory, samplePlayer, type HistorySample } from './game/history'
 import { isTextEntry } from './game/keys';
 import { GameLoop, type Speed } from './game/loop';
 import { getLatestSave, saveGame, type SaveRecord } from './game/storage';
-import { joinFeatures, type MapCountry } from './map/geo';
+import { extractSharedBorders, joinFeatures, type MapCountry } from './map/geo';
 import { createMapView, MAP_MODES, ownerOf, type HoverInfo, type MapMode } from './map/renderer';
 import { setSpending, setTaxRate } from './sim/actions';
+import {
+  applyToJoinBloc,
+  createBloc,
+  guaranteeIndependence,
+  inviteToBloc,
+  leaveBloc,
+  recallEnvoy,
+  requestTechTransfer,
+  respondToProposal,
+  revokeGuarantee,
+  sendDiplomaticNote,
+  sendEnvoy,
+  sendUltimatum,
+} from './sim/diplomacy/actions';
 import { buyArms, exportArms } from './sim/diplomacy/arms';
 import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from './sim/diplomacy/treaties';
 import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
+import { settlePeace } from './sim/military/combat';
 import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } from './sim/military/groups';
 import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military/programs';
 import { orderModel, orderUnits } from './sim/military/recruit';
-import { declareWar, proposePeace, setDoctrine, setWarStance, warsOf } from './sim/military/war';
+import { setOccupationPolicy } from './sim/military/strategy';
+import { declareWar, proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
 import { cancelResearch, startResearch } from './sim/tech/engine';
-import type { GameState, ModelBranch } from './sim/types';
+import type { DifficultyId, GameState, ModelBranch } from './sim/types';
 import { createArmyHqModal, type HqTab } from './ui/armyHqModal';
 import { createCountryPanel } from './ui/countryPanel';
 import { createDecisionDialog } from './ui/decisionDialog';
@@ -30,6 +46,7 @@ import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
 import { createMobileShell } from './ui/mobileShell';
+import { createPeaceModal } from './ui/peaceModal';
 import { createProgramModal } from './ui/programModal';
 import { createRankingsModal } from './ui/rankingsModal';
 import { createSaveModal } from './ui/saveModal';
@@ -39,6 +56,7 @@ import { createTabs } from './ui/tabs';
 import { createTechModal } from './ui/techModal';
 import { createTechPanel } from './ui/techPanel';
 import { createWarBanner } from './ui/warBanner';
+import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 
@@ -101,9 +119,9 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
       neighbors: data.neighbors,
       mapFeatures,
       latestSave: getLatestSave(),
-      onStart: (id) => {
+      onStart: (id, difficulty) => {
         sound.select();
-        startGame(data, mapFeatures, id);
+        startGame(data, mapFeatures, id, undefined, difficulty ?? 'realistic');
       },
       onResumeSave: (rec) => {
         sound.select();
@@ -115,13 +133,13 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
   );
 }
 
-function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, loaded?: SaveRecord): void {
+function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, loaded?: SaveRecord, difficulty: DifficultyId = 'realistic'): void {
   teardownSession();
 
   const seed = Date.now() % 2147483647 || 1;
   let state: GameState = loaded
     ? loaded.state
-    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed);
+    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed, difficulty);
   let history: HistorySample[] = loaded ? loaded.history : [];
   if (history.length === 0) {
     const initial = samplePlayer(state);
@@ -256,6 +274,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(ctrl.el, ctrl.refresh);
   };
 
+  const openPeaceTable = (enemyId: string) => {
+    sound.click();
+    const ctrl = createPeaceModal(() => state, enemyId, {
+      onSettle: (target, option) => {
+        sound.treaty();
+        act((s) => settlePeace(s, playerId, target, option).state);
+      },
+      onClose: closeModal,
+    });
+    openModal(ctrl.el, ctrl.refresh);
+  };
+
   const openWarRoom = (enemyId: string) => {
     sound.click();
     if (state.playerId) mapView.focusFront(state.playerId, enemyId);
@@ -276,6 +306,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         render();
         return result;
       },
+      onOpenPeaceTable: openPeaceTable,
       onOpenHq: () => openArmyHq('groups'),
       onFocusFront: (target) => {
         if (state.playerId) mapView.focusFront(state.playerId, target);
@@ -287,8 +318,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const mapArea = h('main', { className: 'map-area' });
   const canvas = h('canvas', { className: 'map' });
+  const sharedBorders = extractSharedBorders(data.topology, data.numericToId);
 
   const mapView = createMapView(canvas, mapFeatures, {
+    sharedBorders,
     onSelect: (id) => {
       const owner = ownerOf(state, id);
       if (!state.countries[owner]) return;
@@ -425,6 +458,78 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       render();
       return result;
     },
+    onSendEnvoy: (target, mission) => {
+      const res = sendEnvoy(state, playerId, target, mission);
+      state = res.state;
+      sound.click();
+      render();
+      return { ok: res.ok, message: res.message };
+    },
+    onRecallEnvoy: (target) => {
+      sound.click();
+      act((s) => recallEnvoy(s, playerId, target));
+    },
+    onGuarantee: (target, on) => {
+      if (on) sound.treaty();
+      else sound.click();
+      act((s) => (on ? guaranteeIndependence(s, playerId, target) : revokeGuarantee(s, playerId, target)));
+    },
+    onTechTransfer: (partner) => {
+      const { state: next, result } = requestTechTransfer(state, playerId, partner);
+      state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
+      render();
+      return result;
+    },
+    onDiplomaticNote: (target) => {
+      const res = sendDiplomaticNote(state, playerId, target);
+      state = res.state;
+      sound.click();
+      render();
+      return { ok: res.ok, message: res.message };
+    },
+    onUltimatum: (target, demand) => {
+      const { state: next, result } = sendUltimatum(state, playerId, target, demand);
+      state = next;
+      if (result.accepted) sound.treaty();
+      else sound.war();
+      render();
+      return result;
+    },
+    onRespondProposal: (proposalId, accept) => {
+      if (accept) sound.treaty();
+      else sound.click();
+      act((s) => respondToProposal(s, proposalId, accept));
+    },
+    onJoinBloc: (blocId) => {
+      const { state: next, result } = applyToJoinBloc(state, playerId, blocId);
+      state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
+      render();
+      return result;
+    },
+    onLeaveBloc: (blocId) => {
+      sound.click();
+      act((s) => leaveBloc(s, playerId, blocId));
+    },
+    onInviteBloc: (target, blocId) => {
+      const { state: next, result } = inviteToBloc(state, playerId, target, blocId);
+      state = next;
+      if (result.accepted) sound.treaty();
+      else sound.click();
+      render();
+      return result;
+    },
+    onCreateBloc: (name, kind) => {
+      const res = createBloc(state, playerId, name, kind);
+      state = res.state;
+      if (res.ok) sound.treaty();
+      else sound.click();
+      render();
+      return { ok: res.ok, message: res.message };
+    },
     onJumpCountry: selectAndFocus,
   });
 
@@ -439,6 +544,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
     onOpenHq: (tab) => openArmyHq(tab ?? 'groups'),
     onOpenWarRoom: openWarRoom,
+    onOpenPeaceTable: openPeaceTable,
+    onSetOccupationPolicy: (regionId, policy) => {
+      sound.click();
+      act((s) => setOccupationPolicy(s, playerId, regionId, policy));
+    },
     onDeclareWar: (target) => {
       sound.war();
       act((s) => declareWar(s, playerId, target));
@@ -532,7 +642,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   let gameOver = false;
   let dialog: HTMLElement | null = null;
-  type TrackedWar = { enemyId: string; enemyName: string; kind: 'land' | 'naval'; adv: number; alertedPos: boolean; alertedNeg: boolean };
+  type TrackedWar = { enemyId: string; enemyName: string; kind: 'land' | 'naval'; adv: number; alertedPos: boolean; alertedNeg: boolean; alertedVictory: boolean };
   const trackedWars = new Map<string, TrackedWar>();
   for (const w of warsOf(state, playerId)) {
     const enemyId = w.attacker === playerId ? w.defender : w.attacker;
@@ -544,6 +654,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       adv,
       alertedPos: adv >= 50,
       alertedNeg: adv <= -50,
+      alertedVictory: adv >= 99.5,
     });
   }
 
@@ -569,6 +680,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           adv,
           alertedPos: adv >= 50,
           alertedNeg: adv <= -50,
+          alertedVictory: adv >= 99.5,
         });
         if (!iAttacked) sound.war();
         warBanner.show({
@@ -580,16 +692,27 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           onAction: () => openWarRoom(enemyId),
         });
       } else {
-        if (!prev.alertedPos && adv >= 50) {
+        if (!prev.alertedVictory && adv >= 99.5) {
+          prev.alertedVictory = true;
+          sound.victory();
+          warBanner.show({
+            tone: 'victory',
+            kicker: 'Kesin Cephe Zaferi',
+            title: `${enemyName} Direnişi Kırıldı — Barış Masası Hazır`,
+            detail: 'İlhak, uydu devlet, savaş tazminatı veya silahsızlandırma şartlarından birini seçebilirsin.',
+            actionLabel: 'Barış Masasını Aç',
+            onAction: () => openPeaceTable(enemyId),
+          });
+        } else if (!prev.alertedPos && adv >= 50) {
           prev.alertedPos = true;
           sound.breakthrough();
           warBanner.show({
             tone: 'breakthrough',
             kicker: 'Cephe Yarıldı',
             title: `${enemyName} Cephesinde Büyük İlerleme (+%${Math.round(adv)})`,
-            detail: 'Taarruz üstünlüğü sende; barış masasında elin güçlendi.',
-            actionLabel: 'Cepheyi İzle',
-            onAction: () => openWarRoom(enemyId),
+            detail: 'Taarruz üstünlüğü sende; Barış Masasında tazminat veya silahsızlandırma talep edebilirsin.',
+            actionLabel: 'Barış Masası',
+            onAction: () => openPeaceTable(enemyId),
           });
         } else if (!prev.alertedNeg && adv <= -50) {
           prev.alertedNeg = true;
@@ -632,6 +755,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     mapView.setSimRunning(loop.speed !== 0);
     mapView.render(state, selectedId, mapMode);
     warStrip.update(state);
+    const pendingOffers = state.incomingProposals?.length ?? 0;
+    tabs.setLabel('diplomacy', pendingOffers > 0 ? `Diplomasi (${pendingOffers})` : 'Diplomasi');
     if (lastHover) mapControls.updateTooltip(state, lastHover, mapArea.clientWidth, mapArea.clientHeight);
     countryPanel.update(state, selectedId, history);
     const me = state.countries[playerId];
@@ -642,7 +767,22 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     techPanel.update(state);
     activeModalRefresh?.();
 
-    if (state.pendingDecision && !dialog && me) {
+    if (state.pendingWarCall && !dialog && me) {
+      if (loop.speed !== 0) resumeSpeed = loop.speed;
+      loop.setSpeed(0);
+      hud.update(state, loop.speed);
+      sound.war();
+      saveGame('autosave', state, history);
+      dialog = createWarCallDialog(state, (honor) => {
+        if (honor) sound.war();
+        else sound.click();
+        state = respondToWarCall(state, honor);
+        dialog?.remove();
+        dialog = null;
+        render();
+      });
+      app.append(dialog);
+    } else if (state.pendingDecision && !dialog && me) {
       if (loop.speed !== 0) resumeSpeed = loop.speed;
       loop.setSpeed(0);
       hud.update(state, loop.speed);
@@ -664,7 +804,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       hud.update(state, loop.speed);
       sound.war();
       const text = [...state.log].reverse().find((e) => e.text.startsWith('Ülken'))?.text ?? 'Ülken artık haritada yok.';
-      showGameOver(app, gameEl, text, () => showStartScreen(data, mapFeatures));
+      const originalCountry = data.countries.find((c) => c.id === playerId);
+      const peakGdp = history.reduce((m, sample) => Math.max(m, sample.gdp), originalCountry?.gdp ?? 0);
+      const annexedCount = Object.values(state.annexed).filter((owner) => owner === playerId).length;
+      showGameOver(app, gameEl, text, () => showStartScreen(data, mapFeatures), {
+        outcome: 'defeat',
+        countryId: playerId,
+        countryName: originalCountry?.name ?? playerId,
+        day: state.day,
+        peakGdp,
+        treatiesCount: Object.values(state.treaties).filter((t) => t.a === playerId || t.b === playerId).length,
+        annexedCount,
+      });
     }
   }
 

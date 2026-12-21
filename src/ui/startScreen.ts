@@ -1,13 +1,16 @@
 import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import type { SaveRecord } from '../game/storage';
 import type { MapCountry } from '../map/geo';
+import { DIFFICULTY_IDS, DIFFICULTY_PROFILES } from '../sim/diplomacy/geopolitics';
 import { quality, strength } from '../sim/military/forces';
 import { DOCTRINES, UNITS } from '../sim/military/units';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
-import { UNIT_TYPES, type Country } from '../sim/types';
+import { UNIT_TYPES, type Country, type DifficultyId } from '../sim/types';
 import { h } from './dom';
+import { createCountryFlag } from './emblems';
 import { formatDate, formatDecimal, formatInt, formatMoney, normalizeSearch } from './format';
+import { createSceneBanner } from './visualAssets';
 
 type SortKey = 'gdp' | 'military' | 'population' | 'name';
 
@@ -79,7 +82,7 @@ export interface StartScreenOptions {
   neighbors: Record<string, string[]>;
   mapFeatures: MapCountry[];
   latestSave: SaveRecord | null;
-  onStart(id: string): void;
+  onStart(id: string, difficulty?: DifficultyId): void;
   onResumeSave(save: SaveRecord): void;
   onOpenSaves(): void;
   onSources(): void;
@@ -99,6 +102,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
 
   let sortKey: SortKey = 'gdp';
   let query = '';
+  let difficulty: DifficultyId = 'realistic';
   let focusedId = byId.has('TUR') ? 'TUR' : [...countries].sort((a, b) => b.gdp - a.gdp)[0]?.id ?? '';
 
   const previewMap = createPreviewMap(mapFeatures);
@@ -152,7 +156,28 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
     const debtRatio = c.gdp > 0 ? (c.debt / c.gdp) * 100 : 0;
 
     const startBtn = h('button', { className: 'btn-primary start-cta', text: `${c.name} Yönetimini Devral` });
-    startBtn.addEventListener('click', () => opts.onStart(c.id));
+    startBtn.addEventListener('click', () => opts.onStart(c.id, difficulty));
+
+    const diffButtons = DIFFICULTY_IDS.map((did) => {
+      const prof = DIFFICULTY_PROFILES[did];
+      const b = h('button', {
+        className: `seg-btn ${difficulty === did ? 'active' : ''}`,
+        text: prof.label,
+        title: prof.summary,
+      });
+      b.addEventListener('click', () => {
+        difficulty = did;
+        renderBriefing();
+      });
+      return b;
+    });
+    const diffBox = h('div', { className: 'briefing-difficulty' }, [
+      h('div', { className: 'briefing-diff-head' }, [
+        h('span', { className: 'briefing-nb-label', text: 'Küresel Zorluk ve Siyasi Denge' }),
+        h('div', { className: 'seg-group', role: 'group', 'aria-label': 'Zorluk seviyesi' }, diffButtons),
+      ]),
+      h('p', { className: 'hint briefing-diff-desc', text: DIFFICULTY_PROFILES[difficulty].summary }),
+    ]);
 
     const geoSummary =
       nbIds.length > 0
@@ -166,11 +191,16 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
 
     briefingEl.replaceChildren(
       h('div', { className: 'briefing-header' }, [
-        h('h2', { text: c.name }),
-        h('p', {
-          className: 'briefing-ranks',
-          text: `#${gdpRanks.get(c.id)} GSYİH · #${milRanks.get(c.id)} Ordu · #${popRanks.get(c.id)} Nüfus · ${DOCTRINES[c.doctrine].short}`,
-        }),
+        h('div', { className: 'briefing-title-row' }, [
+          createCountryFlag(c.id, { size: 'lg', name: c.name }),
+          h('div', { className: 'briefing-title-copy' }, [
+            h('h2', { text: c.name }),
+            h('p', {
+              className: 'briefing-ranks',
+              text: `#${gdpRanks.get(c.id)} GSYİH · #${milRanks.get(c.id)} Ordu · #${popRanks.get(c.id)} Nüfus · ${DOCTRINES[c.doctrine].short}`,
+            }),
+          ]),
+        ]),
       ]),
       h('dl', { className: 'briefing-grid' }, [
         h('div', {}, [h('dt', { text: 'Yıllık GSYİH' }), h('dd', { text: formatMoney(c.gdp) })]),
@@ -190,6 +220,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         h('span', { className: 'briefing-nb-label', text: 'Komşular: ' }),
         h('span', { className: 'briefing-nb-list', text: nbNames.length > 0 ? `${nbNames.join(', ')}${moreNb}` : 'Kara komşusu yok' }),
       ]),
+      diffBox,
       h('div', { className: 'briefing-actions' }, [startBtn]),
     );
   }
@@ -211,7 +242,10 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
               : formatMoney(c.gdp);
         const li = h('li', { className: c.id === focusedId ? 'selected' : '' }, [
           h('span', { className: 'start-row-rank', text: `${idx + 1}` }),
-          h('strong', { className: 'start-row-name', text: c.name }),
+          h('span', { className: 'start-row-identity' }, [
+            createCountryFlag(c.id, { size: 'xs', name: c.name }),
+            h('strong', { className: 'start-row-name', text: c.name }),
+          ]),
           h('span', { className: 'start-row-stat', text: secondary }),
         ]);
         li.tabIndex = 0;
@@ -221,12 +255,12 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
           renderBriefing();
           openBriefing();
         });
-        li.addEventListener('dblclick', () => opts.onStart(c.id));
+        li.addEventListener('dblclick', () => opts.onStart(c.id, difficulty));
         li.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             e.stopPropagation();
-            if (focusedId === c.id) opts.onStart(c.id);
+            if (focusedId === c.id) opts.onStart(c.id, difficulty);
             else {
               focusedId = c.id;
               renderList();
@@ -253,7 +287,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && focusedId) {
       e.preventDefault();
-      opts.onStart(focusedId);
+      opts.onStart(focusedId, difficulty);
     }
   });
 
@@ -283,14 +317,20 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   renderList();
   renderBriefing();
 
-  shell.append(
-    h('header', { className: 'start-topbar' }, [
-      h('div', { className: 'start-brand' }, [h('h1', { text: 'Küresel Denge' })]),
-      h('div', { className: 'start-topbar-right' }, [
-        h('span', { className: 'hint', text: `${countries.length} ülke · Gerçek Dünya Bankası verileri` }),
-        sourcesBtn,
-      ]),
+  const heroHeader = createSceneBanner({
+    scene: 'hero',
+    className: 'start-hero-banner',
+    kicker: 'JEOPOLİTİK STRATEJİ VE DİPLOMASİ SİMÜLASYONU',
+    title: 'Küresel Denge',
+    subtitle: `${countries.length} gerçek devlet · Ekonomi, çok taraflı diplomasi, ittifaklar ve modern harekât komutanlığı`,
+    rightNode: h('div', { className: 'start-hero-meta' }, [
+      h('span', { className: 'start-hero-source-note mono', text: 'Dünya Bankası Açık Verileri' }),
+      sourcesBtn,
     ]),
+  });
+
+  shell.append(
+    heroHeader,
     ...resumeStrip,
     h('div', { className: 'start-grid' }, [
       h('div', { className: 'start-roster' }, [

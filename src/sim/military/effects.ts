@@ -1,4 +1,5 @@
 import type { GameState, Reason, War } from '../types';
+import { strategicGrowthReasons, strategicStabilityReasons, type StrategicIndex } from './strategy';
 import { warsOf } from './war';
 
 const WAR_GROWTH = -0.02; // savaş başına yıllık büyüme
@@ -14,21 +15,23 @@ export function occupationShare(wars: War[], id: string): number {
 }
 
 /** Yıllık büyüme oranı nedenleri. */
-export function militaryGrowth(state: GameState, id: string): Reason[] {
-  const wars = warsOf(state, id);
-  if (wars.length === 0) return [];
+export function militaryGrowth(state: GameState, id: string, idx?: StrategicIndex): Reason[] {
+  const wars = idx ? (idx.warsByCountry.get(id) ?? []) : warsOf(state, id);
+  const strat = strategicGrowthReasons(state, id, idx);
+  if (wars.length === 0) return strat;
   const reasons: Reason[] = [{ label: 'Savaş', amount: WAR_GROWTH * wars.length }];
   const share = occupationShare(wars, id);
   if (share > 0) reasons.push({ label: 'İşgal', amount: OCCUPATION_GROWTH * share });
-  return reasons;
+  return strat.length > 0 ? [...reasons, ...strat] : reasons;
 }
 
 /** Günlük istikrar değişimi nedenleri. */
-export function militaryStability(state: GameState, id: string): Reason[] {
-  const wars = warsOf(state, id);
-  if (wars.length === 0) return [];
+export function militaryStability(state: GameState, id: string, idx?: StrategicIndex): Reason[] {
+  const wars = idx ? (idx.warsByCountry.get(id) ?? []) : warsOf(state, id);
+  const strat = strategicStabilityReasons(state, id, idx);
+  if (wars.length === 0) return strat;
   const reasons: Reason[] = [{ label: 'Savaş yorgunluğu', amount: WAR_STABILITY_PER_DAY * wars.length }];
   const share = occupationShare(wars, id);
   if (share > 0) reasons.push({ label: 'İşgal', amount: OCCUPATION_STABILITY_PER_DAY * share });
-  return reasons;
+  return strat.length > 0 ? [...reasons, ...strat] : reasons;
 }

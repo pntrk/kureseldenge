@@ -49,6 +49,7 @@ export function recruitableCount(state: GameState, id: string, count: number, un
   const { unitType, modelId } = resolveTarget(c, unitOrModel, custom);
   const spec = UNITS[unitType];
   if (spec.coastalOnly && !c.coastal) return 0;
+  if ((c.demilitarizedUntil ?? 0) > state.day && unitType !== 'infantry') return 0;
   if (modelId && !canBuildModel(c, modelId, custom).ok) return 0;
 
   const cost = modelId ? modelUnitCost(c, modelId, custom) : unitCost(c, unitType);

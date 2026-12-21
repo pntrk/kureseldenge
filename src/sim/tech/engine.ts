@@ -1,3 +1,4 @@
+import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } from '../diplomacy/effects';
 import { logForPlayer } from '../log';
 import type { Country, GameState, TechId } from '../types';
 import { TECH_IDS, TECHS, type TechEffects } from './catalog';
@@ -42,10 +43,16 @@ const ZERO_EFFECTS: AggregatedTechEffects = {
   intelBonus: 0,
 };
 
+const FROZEN_ZERO: AggregatedTechEffects = Object.freeze(ZERO_EFFECTS);
+const techEffectsMemo = new WeakMap<readonly TechId[], AggregatedTechEffects>();
+
 export function aggregateTechEffects(techs: readonly TechId[]): AggregatedTechEffects {
+  if (techs.length === 0) return FROZEN_ZERO;
+  const cached = techEffectsMemo.get(techs);
+  if (cached) return cached;
   const out = { ...ZERO_EFFECTS };
-  for (const id of techs) {
-    const def = TECHS[id];
+  for (let i = 0; i < techs.length; i++) {
+    const def = TECHS[techs[i]];
     if (!def) continue;
     const e: TechEffects = def.effects;
     if (e.infantryBonus) out.infantryBonus += e.infantryBonus;
@@ -66,6 +73,7 @@ export function aggregateTechEffects(techs: readonly TechId[]): AggregatedTechEf
     if (e.electronicWarfare) out.electronicWarfare += e.electronicWarfare;
     if (e.intelBonus) out.intelBonus += e.intelBonus;
   }
+  techEffectsMemo.set(techs, out);
   return out;
 }
 
@@ -80,7 +88,7 @@ export function maxResearchSlots(c: Country): number {
  */
 const TECH_EXPORTER_RESEARCH = 1.15; // teknoloji ihracatçısı Ar-Ge'yi %15 hızlı yapar
 
-export function dailyResearchPoints(c: Country): number {
+export function dailyResearchPoints(c: Country, dipBonus = 0): number {
   const effects = aggregateTechEffects(c.techs);
   const eduFactor = 0.55 + c.spending.education * 14; // %5 eğitim → 1.25; %10 → 1.95
   const gdpPerCap = c.gdp / Math.max(c.population, 1);
@@ -88,7 +96,7 @@ export function dailyResearchPoints(c: Country): number {
   const scaleFactor = Math.min(1.5, Math.max(0.75, Math.log10(Math.max(c.gdp, 1e8)) / 9.2));
   const stabPenalty = c.stability < 30 ? 0.75 : 1;
   const techExporter = c.exports?.includes('tech') ? TECH_EXPORTER_RESEARCH : 1;
-  return eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed);
+  return eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed + dipBonus);
 }
 
 /** 0–100 arası teknoloji seviyesi puanı (harita katmanı ve sıralama için). */
@@ -142,21 +150,24 @@ export function cancelResearch(state: GameState, countryId: string, techId: Tech
 }
 
 /** Tüm ülkelerin aktif Ar-Ge projelerini 1 gün ilerletir. */
-export function stepResearch(state: GameState): GameState {
+export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameState {
   let changed = false;
   const countries = { ...state.countries };
   const completedPlayer: string[] = [];
+  const idx = dipIndex ?? buildDiplomacyIndex(state);
 
   for (const [id, c] of Object.entries(state.countries)) {
     if (c.research.length === 0) continue;
     changed = true;
-    const rate = dailyResearchPoints(c) / c.research.length;
+    const dipBonus = diplomaticResearchBonus(state, id, idx);
+    const rate = dailyResearchPoints(c, dipBonus) / c.research.length;
     const remaining: Country['research'] = [];
-    const techs = [...c.techs];
+    let techs = c.techs;
     for (const r of c.research) {
       const nextProgress = r.progress + rate;
       if (nextProgress >= r.cost) {
         if (!techs.includes(r.techId)) {
+          if (techs === c.techs) techs = [...c.techs];
           techs.push(r.techId);
           if (id === state.playerId) completedPlayer.push(TECHS[r.techId].name);
         }

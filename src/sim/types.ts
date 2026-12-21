@@ -98,6 +98,44 @@ export const RESOURCE_IDS: readonly ResourceId[] = ['oil', 'gas', 'agriculture',
 
 export type RegimeId = 'democracy' | 'hybrid' | 'authoritarian';
 
+export type TerrainKind = 'mountain' | 'urban' | 'island' | 'vast' | 'plains';
+
+export type DifficultyId = 'standard' | 'realistic' | 'brutal';
+
+export type GeopoliticalAxis = 'west' | 'east' | 'regional' | 'nonAligned';
+
+export type OccupationPolicy = 'lenient' | 'balanced' | 'harsh';
+
+export type PeaceOptionId = 'whitePeace' | 'reparations' | 'demilitarize' | 'vassal' | 'annex';
+
+export interface OccupiedTerritory {
+  regionId: string;
+  originalName: string;
+  ownerId: string;
+  annexedDay: number;
+  resistance: number; // 0–100
+  compliance: number; // 0–100
+  policy: OccupationPolicy;
+  baseGdp: number;
+  basePopulation: number;
+  garrisonNeeded: number;
+}
+
+export interface Reparation {
+  id: string;
+  payer: string;
+  receiver: string;
+  share: number; // yıllık GSYİH payı (ör. 0.08)
+  untilDay: number;
+}
+
+export interface Coalition {
+  targetId: string;
+  members: string[];
+  formedDay: number;
+  lastInterventionDay: number;
+}
+
 export interface ActiveResearch {
   techId: TechId;
   progress: number;
@@ -129,6 +167,14 @@ export interface Country {
   support: number; // halk desteği, 0–100
   nextElection: number | null; // sonraki seçim günü; otoriterde null
   govSince: number; // mevcut hükümetin iktidara geldiği gün (yıpranma için; başlangıçta ≤ 0)
+  threat: number; // uluslararası tehdit / saldırgan genişleme puanı, 0–100
+  warExhaustion: number; // birikimli savaş yorgunluğu, 0–100
+  terrain: TerrainKind; // coğrafi savunma profili
+  overlordId: string | null; // uydu/kukla devlet ise bağlı olduğu güç
+  demilitarizedUntil: number; // silahsızlandırma bitiş günü (0 = yok)
+  diplomaticCapital: number; // harcanabilir diplomatik etki puanı, 0–100
+  credibility: number; // uluslararası güvenilirlik / itibar, 0–100
+  blocLoyalty: number; // üyesi olunan bloklara sadakat endeksi, 0–100
 }
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
@@ -150,7 +196,20 @@ export interface LogEntry {
   text: string;
 }
 
-export type TreatyType = 'trade' | 'nonAggression' | 'alliance';
+export type TreatyType =
+  | 'trade'
+  | 'customsUnion'
+  | 'energyPact'
+  | 'investment'
+  | 'creditLine'
+  | 'nonAggression'
+  | 'alliance'
+  | 'militaryAccess'
+  | 'militaryBase'
+  | 'intelSharing'
+  | 'researchPact';
+
+export type TreatyCategory = 'economy' | 'defense' | 'science';
 
 export interface Treaty {
   type: TreatyType;
@@ -163,6 +222,48 @@ export interface Sanction {
   by: string;
   target: string;
   since: number;
+}
+
+export interface Guarantee {
+  guarantor: string;
+  target: string;
+  since: number;
+}
+
+export type EnvoyMission = 'improve' | 'undermine';
+
+export interface Envoy {
+  from: string;
+  to: string;
+  mission: EnvoyMission;
+  since: number;
+}
+
+export type BlocKind = 'defense' | 'economic' | 'strategic';
+
+export interface DiplomaticBloc {
+  id: string;
+  name: string;
+  short: string;
+  kind: BlocKind;
+  leaderId: string;
+  members: string[];
+  formedDay: number;
+}
+
+export type UltimatumDemand = 'liftSanctions' | 'openTrade' | 'reparations' | 'vassalize';
+
+export type IncomingProposalKind = 'treaty' | 'blocInvite' | 'guarantee';
+
+export interface IncomingProposal {
+  id: string;
+  from: string;
+  kind: IncomingProposalKind;
+  treatyType?: TreatyType;
+  blocId?: string;
+  createdDay: number;
+  expiresDay: number;
+  summary: string;
 }
 
 export interface Recruitment {
@@ -182,8 +283,13 @@ export interface CombatBreakdown {
   counterBonus: number; // saldıran birlik karşılaştırma çarpanı farkı
   synergyBonus: number; // saldıran müşterek harekât sinerji farkı
   navalSupport: number; // -1..+1 (saldıran lehine deniz üstünlüğü)
-  attackerSupply: number; // 0.4..1.0
-  defenderSupply: number; // 0.4..1.0
+  attackerSupply: number; // 0.35..1.0
+  defenderSupply: number; // 0.35..1.0
+  attackerFuel?: number; // 0.45..1.0 yakıt/enerji ikmal yeterliliği
+  defenderFuel?: number; // 0.45..1.0
+  terrainBonus?: number; // savunan tarafın arazi savunma çarpanı (ör. 0.25 = +%25)
+  attackerExhaustion?: number; // 0..100
+  defenderExhaustion?: number; // 0..100
   dailyDelta: number; // cephe günlük kontrol değişimi
   attackerLoss: number; // günlük saldıran kaybı (personel eşd.)
   defenderLoss: number; // günlük savunan kaybı (personel eşd.)
@@ -240,10 +346,36 @@ export interface PendingDecision {
   day: number;
 }
 
+export interface SecondarySanction {
+  by: string; // yaptırımı uygulayan büyük güç
+  target: string; // ikincil yaptırıma uğrayan ülke
+  partnerId: string; // tepkiyi tetikleyen yaptırımlı ortak
+  since: number;
+  untilDay: number;
+  strikes: number; // uyarı/ihlal sayısı (2+ tekrarda tam yaptırım riski)
+}
+
+export interface EnergyLeverageShock {
+  supplier: string;
+  target: string;
+  untilDay: number;
+  severity: number; // yıllık büyüme cezası (ör. 0.014)
+}
+
+export interface PendingWarCall {
+  id: string;
+  allyId: string;
+  attackerId: string;
+  reason: 'alliance' | 'guarantee' | 'bloc' | 'vassal';
+  blocName?: string;
+  day: number;
+}
+
 export interface GameState {
   day: number; // 0 = START_DATE
   countries: Record<string, Country>;
   playerId: string | null;
+  difficulty: DifficultyId;
   lastChanges: Change[]; // oyuncu ülkesinin son günkü değişimleri
   log: LogEntry[]; // en yeni sonda, en fazla 200
   relations: Record<string, number>; // anahtar pairKey(a,b); yoksa 0
@@ -260,12 +392,23 @@ export interface GameState {
   rng: number; // tohumlu rastgelelik durumu
   activeEvents: ActiveEvent[];
   pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay
+  pendingWarCall: PendingWarCall | null; // oyuncunun yanıtlaması gereken acil müttefik savaş çağrısı
   lastDecisionDay: number;
   recentEvents: { kind: EventKind; countryId: string; day: number }[]; // son 30 günün olayları (harita işareti)
   energyPrice: number; // dünya enerji fiyatı endeksi, 1 = normal
   energyShock: number; // olaylardan gelen geçici fiyat sapması (sönümlenir)
   scheduledEvents: ScheduledEvent[];
   customModels: Record<ModelId, ModelDef>; // yerli savunma sanayii programlarıyla üretilen modeller
+  occupations: Record<string, OccupiedTerritory>; // anahtar: ilhak edilen bölge ID
+  reparations: Reparation[]; // aktif savaş tazminatları
+  truces: Record<string, number>; // anahtar: pairKey(a, b) → ateşkes bitiş günü
+  coalitions: Record<string, Coalition>; // anahtar: tehdit hedef ülke ID
+  guarantees: Record<string, Guarantee>; // anahtar: `${guarantor}>${target}`
+  envoys: Envoy[]; // aktif diplomatik elçi görevlendirmeleri
+  blocs: Record<string, DiplomaticBloc>; // çok taraflı bölgesel pakt ve birlikler
+  incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
+  secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
+  energyLeverage: Record<string, EnergyLeverageShock>; // anahtar: `${supplier}>${target}`
 }
 
 export const START_DATE = '2025-01-01';

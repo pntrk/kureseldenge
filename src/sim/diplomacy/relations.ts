@@ -41,3 +41,11 @@ export function hasTreaty(state: GameState, a: string, b: string, type: TreatyTy
 export function isSanctioning(state: GameState, by: string, target: string): boolean {
   return sanctionKey(by, target) in state.sanctions;
 }
+
+export function guaranteeKey(guarantor: string, target: string): string {
+  return `${guarantor}>${target}`;
+}
+
+export function isGuaranteeing(state: GameState, guarantor: string, target: string): boolean {
+  return Boolean(state.guarantees && guaranteeKey(guarantor, target) in state.guarantees);
+}

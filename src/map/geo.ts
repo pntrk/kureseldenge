@@ -1,7 +1,7 @@
 import { geoArea, geoBounds, geoContains, type GeoProjection } from 'd3-geo';
-import type { Feature, FeatureCollection, Geometry, Polygon } from 'geojson';
-import { feature } from 'topojson-client';
-import type { GeometryCollection, Topology } from 'topojson-specification';
+import type { Feature, FeatureCollection, Geometry, MultiLineString, Polygon } from 'geojson';
+import { feature, mesh, neighbors } from 'topojson-client';
+import type { GeometryCollection, GeometryObject, Topology } from 'topojson-specification';
 import { featureKey } from '../data/normalize';
 
 export interface MapCountry {
@@ -11,6 +11,10 @@ export interface MapCountry {
   /** Hızlı hover testi için coğrafi sınır kutusu [[minLon, minLat], [maxLon, maxLat]]. */
   geoBounds: [[number, number], [number, number]];
   countryId: string | null; // null: oynanamaz bölge (gri, tıklanamaz)
+}
+
+export function borderPairKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
 function largestPolygon(f: Feature<Geometry>): Feature<Geometry> {
@@ -36,6 +40,46 @@ export function joinFeatures(topology: Topology, numericToId: Record<string, str
     geoBounds: geoBounds(f),
     countryId: numericToId[featureKey(f.id, (f.properties as { name?: string } | null)?.name)] ?? null,
   }));
+}
+
+/** TopoJSON yay topolojisinden her kara komşusu çiftinin gerçek sınır geometrisini çıkarır. */
+export function extractSharedBorders(
+  topology: Topology,
+  numericToId: Record<string, string>,
+): Record<string, MultiLineString> {
+  const countriesObj = topology.objects.countries as GeometryCollection | undefined;
+  if (!countriesObj || !Array.isArray(countriesObj.geometries)) return {};
+  const geoms = countriesObj.geometries;
+  const geomIds = geoms.map((g) => numericToId[featureKey(g.id, (g.properties as { name?: string } | null)?.name)] ?? null);
+  const geomToId = new WeakMap<GeometryObject, string>();
+  geoms.forEach((g, idx) => {
+    const id = geomIds[idx];
+    if (id) geomToId.set(g, id);
+  });
+
+  const adj = neighbors(geoms);
+  const seenPairs = new Set<string>();
+  const out: Record<string, MultiLineString> = {};
+  for (let i = 0; i < adj.length; i++) {
+    const idA = geomIds[i];
+    if (!idA) continue;
+    for (const j of adj[i]) {
+      if (j <= i) continue;
+      const idB = geomIds[j];
+      if (!idB || idB === idA) continue;
+      const key = borderPairKey(idA, idB);
+      if (seenPairs.has(key)) continue;
+      seenPairs.add(key);
+      const border = mesh(topology, countriesObj, (a, b) => {
+        if (a === b) return false;
+        const ga = geomToId.get(a);
+        const gb = geomToId.get(b);
+        return Boolean(ga && gb && borderPairKey(ga, gb) === key);
+      });
+      if (border.coordinates.length > 0) out[key] = border;
+    }
+  }
+  return out;
 }
 
 function insideGeoBounds(bounds: [[number, number], [number, number]], [lon, lat]: [number, number]): boolean {
