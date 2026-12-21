@@ -5,7 +5,8 @@ import { hasTreaty } from '../diplomacy/relations';
 import { appendLog } from '../log';
 import { pick } from '../rng';
 import { clamp, LIMITS, type Country, type EventKind, type GameState, type Reason } from '../types';
-import { EVENTS, refugeeSources } from './catalog';
+import { EVENTS, pipelineBuyers, refugeeSources } from './catalog';
+import { applyEffects } from './effects';
 
 const ESCALATION_RELATION = -70; // sınır olayından sonra ilişki bunun altındaysa
 const ESCALATION_STRENGTH = 1.8; // ve yapay zekâ en az bu kadar güçlüyse savaş çıkar
@@ -24,6 +25,13 @@ export function eventOther(state: GameState, kind: EventKind, countryId: string,
     region.delete(countryId);
     pool = [...region].filter((n) => state.countries[n]);
     if (pool.length === 0) pool = Object.keys(state.countries).filter((n) => n !== countryId);
+  } else if (kind === 'pipelineDeal') pool = pipelineBuyers(state, countryId);
+  else if (kind === 'cyberAttack') {
+    // Saldırının izi en kötü ilişkideki ülkeye çıkar (eşitlikte alfabetik).
+    const others = Object.keys(state.countries).filter((n) => n !== countryId).sort();
+    if (others.length === 0) return { otherId: null, rng };
+    const worst = others.reduce((a, b) => (getRelation(state, countryId, b) < getRelation(state, countryId, a) ? b : a));
+    return { otherId: worst, rng };
   }
   if (pool.length === 0) return { otherId: null, rng };
   const r = pick(rng, [...pool].sort());
@@ -34,6 +42,10 @@ export function eventOther(state: GameState, kind: EventKind, countryId: string,
 export function applyEvent(state: GameState, kind: EventKind, countryId: string, otherId: string | null, option: number): GameState {
   const base = state.countries[countryId];
   if (!base) return state;
+  // Yeni olaylar veriyle tanımlıdır: seçeneğin ya da olayın etki listesi genel uygulayıcıdan geçer.
+  const def = EVENTS[kind];
+  const dataEffects = def.options.length > 0 ? def.options[option]?.effects : def.effects;
+  if (dataEffects) return applyEffects(state, kind, countryId, otherId, dataEffects);
   let c: Country = { ...base };
   let next = state;
   const notes: string[] = [];

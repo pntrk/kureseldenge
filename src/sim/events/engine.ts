@@ -3,15 +3,16 @@ import type { EventKind, GameState } from '../types';
 import { getRelation } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { applyEvent, eventOther } from './apply';
+import { processScheduled } from './effects';
 import { EVENTS } from './catalog';
 
 export const WORLD_DAILY_CHANCE = 0.1; // ≈ ayda 3 dünya olayı
-export const PLAYER_DAILY_CHANCE = 4 / 365; // oyuncuya yılda ≈ 4 ek olay
+export const PLAYER_DAILY_CHANCE = 6 / 365; // oyuncuya yılda ≈ 6 ek olay
 export const DECISION_SPACING_DAYS = 30; // oyuncuya karar sorusu en fazla 30 günde bir
 
 /** Bir ülkede olay oluşturur: uygun türlerden ağırlıkla seçer; oyuncuya karar gerekirse bekletir. */
 function happen(state: GameState, id: string, rng: number): { state: GameState; rng: number } {
-  const kinds = (Object.keys(EVENTS) as EventKind[]).filter((k) => EVENTS[k].eligible(state, id));
+  const kinds = (Object.keys(EVENTS) as EventKind[]).filter((k) => !EVENTS[k].chainOnly && EVENTS[k].eligible(state, id));
   if (kinds.length === 0) return { state, rng };
   const total = kinds.reduce((s, k) => s + EVENTS[k].weight, 0);
   const r = nextRandom(rng);
@@ -33,11 +34,11 @@ export function aiOption(state: GameState, kind: EventKind, id: string, otherId:
   return stronger && getRelation(state, id, otherId) < 0 ? 0 : 1;
 }
 
-/** Günlük olay çekimi. Oyuncunun kararı beklenirken hiçbir şey yapmaz. */
+/** Günlük olay çekimi: önce günü gelen zincir olayları, sonra rastgele olaylar. Oyuncunun kararı beklenirken hiçbir şey yapmaz. */
 export function rollEvents(state: GameState): GameState {
   if (state.pendingDecision) return state;
-  let next = state;
-  let rng = state.rng;
+  let next = processScheduled(state);
+  let rng = next.rng;
   const world = nextRandom(rng);
   rng = world.rng;
   if (world.value < WORLD_DAILY_CHANCE) {

@@ -102,4 +102,40 @@ describe('olay motoru', () => {
     for (let i = 0; i < 1000; i++) ai = rollEvents({ ...ai, day: i });
     expect(ai.pendingDecision).toBeNull();
   });
+
+  it('zincir olayı günü gelince uygulanır, günlüğe yazılır; ilhak edilen ülkeninki düşer', () => {
+    const g = { ...world(3), day: 50, scheduledEvents: [
+      { kind: 'scandalGrows' as const, countryId: 'C00', otherId: null, day: 51, chance: 1 },
+      { kind: 'strikeWave' as const, countryId: 'C05', otherId: null, day: 51, chance: 1 },
+      { kind: 'unrestReturns' as const, countryId: 'C00', otherId: null, day: 90, chance: 1 },
+    ] };
+    const { C05: _gone, ...rest } = g.countries;
+    const n = rollEvents({ ...g, day: 51, countries: rest } as GameState);
+    expect(n.countries.C00.support).toBeCloseTo(g.countries.C00.support - 12);
+    expect(n.log.some((l) => l.text.includes(EVENTS.scandalGrows.label))).toBe(true);
+    expect(n.scheduledEvents).toEqual([g.scheduledEvents[2]]);
+  });
+
+  it('şanslı zincir (%50) tohuma göre bazen gelir bazen gelmez', () => {
+    const results = new Set<boolean>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const g = { ...world(seed), day: 51, scheduledEvents: [{ kind: 'scandalGrows' as const, countryId: 'C00', otherId: null, day: 51, chance: 0.5 }] };
+      results.add(rollEvents(g).countries.C00.support < g.countries.C00.support);
+    }
+    expect(results).toEqual(new Set([true, false]));
+  });
+
+  it('zincir olayı karar beklerken bekler, sonra uygulanır', () => {
+    const g = { ...world(3), day: 51, pendingDecision: { kind: 'crisis' as const, countryId: 'C00', otherId: null, day: 51 }, scheduledEvents: [{ kind: 'scandalGrows' as const, countryId: 'C00', otherId: null, day: 51, chance: 1 }] };
+    expect(rollEvents(g).scheduledEvents).toHaveLength(1);
+    const resolved = resolveDecision(g, 0);
+    expect(rollEvents(resolved).scheduledEvents).toHaveLength(0);
+  });
+
+  it('oyuncu yeni bir olayda seçenekleri görür ve seçimi etkileri uygular', () => {
+    const g = { ...world(3), day: 100, pendingDecision: { kind: 'factoryStrike' as const, countryId: 'C00', otherId: null, day: 100 } };
+    const n = resolveDecision(g, 1); // bastır: destek −6, istikrar −3, grev dalgası zinciri
+    expect(n.countries.C00.support).toBeCloseTo(g.countries.C00.support - 6);
+    expect(n.scheduledEvents).toContainEqual(expect.objectContaining({ kind: 'strikeWave', countryId: 'C00', day: 160 }));
+  });
 });

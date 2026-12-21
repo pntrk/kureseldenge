@@ -19,12 +19,12 @@ describe('oyun durumu', () => {
 
   it('oyuncu borçlanmaya başlayınca günlüğe yazılır', () => {
     const c = makeCountry({ id: 'A', debt: 0, treasury: 0, taxRate: 0, spending: heavy });
-    expect(tick(createGame([c], 'A')).log.at(-1)?.text).toContain('borç');
+    expect(tick(createGame([c], 'A')).log.some((l) => l.text.includes('borç'))).toBe(true);
   });
 
   it('borcu olan ülkede hazine tükenince günlüğe yazılır', () => {
     const c = makeCountry({ id: 'A', treasury: 1, taxRate: 0, spending: heavy });
-    expect(tick(createGame([c], 'A')).log.at(-1)?.text).toContain('Hazine tükendi');
+    expect(tick(createGame([c], 'A')).log.some((l) => l.text.includes('Hazine tükendi'))).toBe(true);
   });
 
   it('istikrar 30 altına inince günlüğe yazılır', () => {

@@ -153,7 +153,14 @@ export interface War {
   lastBreakdown?: CombatBreakdown;
 }
 
-export type EventKind = 'earthquake' | 'crisis' | 'boom' | 'govCrisis' | 'coup' | 'border' | 'discovery' | 'refugees' | 'pandemic' | 'tech' | 'rapprochement';
+export type EventKind =
+  | 'earthquake' | 'crisis' | 'boom' | 'govCrisis' | 'coup' | 'border' | 'discovery' | 'refugees' | 'pandemic' | 'tech' | 'rapprochement'
+  // ülke kimliğine bağlı olaylar
+  | 'opecCut' | 'shaleBoom' | 'pipelineDeal' | 'energyCrisis' | 'drought' | 'goodHarvest' | 'tourismBoom' | 'touristFlight'
+  | 'factoryStrike' | 'techGiant' | 'cyberAttack' | 'investmentWave' | 'scandal' | 'protests' | 'electionPromises'
+  | 'corruptionRing' | 'reformMovement' | 'nationalPride' | 'brainDrain'
+  // zincir olayları (yalnızca bir kararın sonucu olarak gelir)
+  | 'opecRetaliation' | 'subsidyBill' | 'strikeWave' | 'scandalGrows' | 'unrestReturns' | 'billsArrive';
 
 export interface ActiveEvent {
   kind: EventKind;
