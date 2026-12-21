@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBottomSheet, type SheetDetent } from '../../src/ui/bottomSheet';
 import { createMobileNav } from '../../src/ui/mobileNav';
+import { createMobileShell } from '../../src/ui/mobileShell';
 
 const pointer = (el: Element, type: string, clientY: number) => el.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
 const drag = (handle: Element, from: number, to: number) => {
@@ -74,5 +75,89 @@ describe('alt sekme çubuğu', () => {
     expect(btns[1].getAttribute('aria-pressed')).toBe('true');
     nav.setActive(null);
     expect(btns.some((b) => b.classList.contains('active'))).toBe(false);
+  });
+});
+
+describe('mobil kabuk', () => {
+  const setup = () => {
+    const mk = (id: string) => Object.assign(document.createElement('section'), { id });
+    const panels = {
+      country: mk('country'),
+      economy: mk('economy'),
+      diplomacy: mk('diplomacy'),
+      military: mk('military'),
+      tech: mk('tech'),
+      log: mk('log'),
+    };
+    const side = document.createElement('aside');
+    const tabsEl = document.createElement('div');
+    const logHost = document.createElement('footer');
+    tabsEl.append(panels.economy, panels.diplomacy, panels.military, panels.tech);
+    side.append(panels.country, tabsEl);
+    logHost.append(panels.log);
+    let detached = 0;
+    const shell = createMobileShell({ panels, onDetach: () => detached++ });
+    const sheetBody = () => shell.el.querySelector('.sheet-body')!;
+    const ids = (el: Element) => [...el.children].map((c) => c.id);
+    return { panels, side, tabsEl, logHost, shell, sheetBody, ids, detached: () => detached };
+  };
+
+  it('detach paneli eski yerine ve sırasına koyar', () => {
+    const t = setup();
+    t.shell.attach();
+    t.shell.show('economy');
+    expect(t.panels.economy.parentElement).toBe(t.sheetBody());
+    t.shell.show('log');
+    t.shell.detach();
+    expect(t.ids(t.side)).toEqual(['country', '']);
+    expect(t.side.children[1]).toBe(t.tabsEl);
+    expect(t.ids(t.tabsEl)).toEqual(['economy', 'diplomacy', 'military', 'tech']);
+    expect(t.ids(t.logHost)).toEqual(['log']);
+    expect(t.sheetBody().children.length).toBe(0);
+    expect(t.shell.attached).toBe(false);
+    expect(t.detached()).toBe(1);
+  });
+
+  it('aynı sekmeye tekrar dokunmak sayfayı kapatır; başka sekme öncekini yerine koyar', () => {
+    const t = setup();
+    t.shell.attach();
+    t.shell.show('economy');
+    t.shell.show('military');
+    expect(t.panels.economy.parentElement).toBe(t.tabsEl);
+    expect(t.ids(t.tabsEl)).toEqual(['economy', 'diplomacy', 'tech']);
+    expect(t.panels.military.parentElement).toBe(t.sheetBody());
+    t.shell.show('military');
+    expect(t.shell.current).toBeNull();
+    expect(t.shell.el.querySelector('.sheet')!.className).toContain('sheet-closed');
+  });
+
+  it('ülke seçimi: kapalıysa Ülke açılır, açık sekme korunur', () => {
+    const t = setup();
+    t.shell.attach();
+    t.shell.onCountrySelected();
+    expect(t.shell.current).toBe('country');
+    expect(t.shell.el.querySelector('.sheet')!.className).toContain('sheet-half');
+    t.shell.show('diplomacy');
+    t.shell.onCountrySelected();
+    expect(t.shell.current).toBe('diplomacy');
+  });
+
+  it('bağlanmadan show etkisizdir', () => {
+    const t = setup();
+    t.shell.show('economy');
+    expect(t.panels.economy.parentElement).toBe(t.tabsEl);
+    expect(t.shell.current).toBeNull();
+  });
+
+  it('gizli panel gösterilince görünür olur; sürükleyerek kapatmak sekmeyi temizler', () => {
+    const t = setup();
+    t.shell.attach();
+    t.panels.economy.hidden = true;
+    t.shell.show('economy');
+    expect(t.panels.economy.hidden).toBe(false);
+    const handle = t.shell.el.querySelector('.sheet-handle')!;
+    drag(handle, 400, 500);
+    expect(t.shell.current).toBeNull();
+    expect(t.shell.el.querySelector('.mnav-btn.active')).toBeNull();
   });
 });
