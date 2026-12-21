@@ -59,8 +59,32 @@ import { createWarBanner } from './ui/warBanner';
 import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
+import { createSettingsModal } from './ui/settingsModal';
+import { applySettings, loadSettings, saveSettings, type Settings } from './game/settings';
+import { getDesktop } from './platform/desktop';
 
 type GameData = Awaited<ReturnType<typeof loadGameData>>;
+
+// Ayarlar oturumlar arasında ortak: açılışta okunur, her değişiklikte kaydedilip uygulanır.
+let settings: Settings = loadSettings();
+const updateSettings = (next: Settings) => {
+  settings = next;
+  saveSettings(settings);
+  applySettings(settings);
+};
+const toggleFullscreen = () => {
+  if (getDesktop()) updateSettings({ ...settings, fullscreen: !settings.fullscreen });
+};
+const settingsModal = (onClose: () => void, onChanged?: (s: Settings) => void) =>
+  createSettingsModal(settings, {
+    desktop: getDesktop() !== null,
+    onChange: (s) => {
+      updateSettings(s);
+      onChanged?.(s);
+    },
+    onClose,
+    onQuit: () => getDesktop()?.quit(),
+  });
 
 const AUTOSAVE_INTERVAL_DAYS = 30;
 const app = document.getElementById('app')!;
@@ -101,10 +125,24 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
     app.append(activeModal);
   };
 
+  const openSettings = () => {
+    closeModal();
+    activeModal = settingsModal(closeModal);
+    app.append(activeModal);
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'F11') {
+      e.preventDefault();
+      toggleFullscreen();
+      return;
+    }
     if (e.key === 'Escape' && activeModal) {
       e.preventDefault();
       closeModal();
+    } else if (e.key === 'Escape' && !isTextEntry(e.target)) {
+      e.preventDefault();
+      openSettings();
     }
   };
   window.addEventListener('keydown', onKeyDown);
@@ -129,6 +167,7 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
       },
       onOpenSaves: openSaves,
       onSources: openSources,
+      onSettings: openSettings,
     }),
   );
 }
@@ -416,9 +455,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         }),
       );
     },
-    onToggleSound: () => sound.toggleMute(),
+    onToggleSound: () => {
+      updateSettings({ ...settings, muted: !settings.muted });
+      return settings.muted;
+    },
     onSources: () => openModal(createSourcesScreen(closeModal)),
-    initialMuted: sound.isMuted,
+    onSettings: () => openModal(settingsModal(closeModal, (s) => hud.setMuted(s.muted))),
+    initialMuted: settings.muted,
   });
 
   const diplomacy = createDiplomacyPanel({
@@ -820,6 +863,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'F11') {
+      event.preventDefault();
+      toggleFullscreen();
+      return;
+    }
     if (gameOver) return;
     if (event.key === 'Escape' && modal) {
       event.preventDefault();
@@ -827,6 +875,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       return;
     }
     if (dialog || modal || isTextEntry(event.target)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      openModal(settingsModal(closeModal, (s) => hud.setMuted(s.muted)));
+      return;
+    }
 
     if (event.code === 'Space') {
       event.preventDefault();
@@ -893,6 +946,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 }
 
 async function boot(): Promise<void> {
+  applySettings(settings);
   app.replaceChildren(
     h('div', { className: 'boot-screen' }, [
       h('h1', { text: 'Küresel Denge' }),

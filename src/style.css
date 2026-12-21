@@ -5467,3 +5467,11 @@ button.active {
 
 
 
+
+/* Ayarlar penceresi */
+.settings-dialog { max-width: 460px; width: min(460px, 92vw); }
+.settings-dialog h3 { margin: 14px 0 6px; font-size: 0.85rem; color: var(--muted, #8fa1b3); text-transform: uppercase; letter-spacing: 0.04em; }
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.settings-control { display: flex; align-items: center; gap: 8px; }
+.settings-control input[type='range'] { width: 160px; }
+.settings-footer { display: flex; justify-content: flex-end; margin-top: 16px; }

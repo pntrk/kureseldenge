@@ -86,6 +86,7 @@ export interface StartScreenOptions {
   onResumeSave(save: SaveRecord): void;
   onOpenSaves(): void;
   onSources(): void;
+  onSettings?(): void;
 }
 
 export function createStartScreen(opts: StartScreenOptions): HTMLElement {
@@ -313,6 +314,8 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
 
   const sourcesBtn = h('button', { className: 'text-link-btn', text: 'Veri Kaynakları' });
   sourcesBtn.addEventListener('click', () => opts.onSources());
+  const settingsBtn = h('button', { className: 'text-link-btn', text: 'Ayarlar' });
+  settingsBtn.addEventListener('click', () => opts.onSettings?.());
 
   renderList();
   renderBriefing();
@@ -326,6 +329,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
     rightNode: h('div', { className: 'start-hero-meta' }, [
       h('span', { className: 'start-hero-source-note mono', text: 'Dünya Bankası Açık Verileri' }),
       sourcesBtn,
+      settingsBtn,
     ]),
   });
 

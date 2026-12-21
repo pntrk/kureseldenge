@@ -26,6 +26,7 @@ export interface HudHandlers {
   onSaves(): void;
   onToggleSound(): boolean;
   onSources(): void;
+  onSettings?(): void;
   initialMuted: boolean;
 }
 
@@ -43,6 +44,7 @@ export function createHud(handlers: HudHandlers): {
   el: HTMLElement;
   update(state: GameState, speed: Speed): void;
   focusSearch(): void;
+  setMuted(muted: boolean): void;
 } {
   const dateLong = h('span', { className: 'hud-date-long' });
   const dateShort = h('span', { className: 'hud-date-short' });
@@ -214,6 +216,9 @@ export function createHud(handlers: HudHandlers): {
     soundBtn.textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
   });
 
+  const settingsBtn = h('button', { className: 'hud-action-btn', text: 'Ayarlar', title: 'Görüntü ve ses ayarları (Esc)' });
+  settingsBtn.addEventListener('click', () => handlers.onSettings?.());
+
   const sourcesBtn = h('button', { className: 'hud-action-btn hud-sources-btn', text: 'Kaynaklar' });
   sourcesBtn.addEventListener('click', () => handlers.onSources());
 
@@ -221,7 +226,7 @@ export function createHud(handlers: HudHandlers): {
     date,
     h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, buttons.map((x) => x.b)),
   ]);
-  const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, sourcesBtn]);
+  const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, settingsBtn, sourcesBtn]);
 
   // Telefonda sağ bölge (arama + eylemler) "⋯" düğmesiyle açılan bir menüye dönüşür; masaüstünde düğme gizli.
   const moreBtn = h('button', { className: 'hud-more', text: '⋯', title: 'Menü', 'aria-label': 'Menü', 'aria-expanded': 'false' });
@@ -243,6 +248,9 @@ export function createHud(handlers: HudHandlers): {
 
   return {
     el,
+    setMuted(muted: boolean) {
+      soundBtn.textContent = muted ? 'Ses: Kapalı' : 'Ses: Açık';
+    },
     focusSearch() {
       searchInput.focus();
       searchInput.select();
