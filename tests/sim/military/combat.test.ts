@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { MODELS } from '../../../src/data/models';
 import { driftRelations } from '../../../src/sim/diplomacy/effects';
 import { getRelation } from '../../../src/sim/diplomacy/relations';
 import { proposeTreaty } from '../../../src/sim/diplomacy/treaties';
 import { stepEconomy } from '../../../src/sim/economy';
 import { createGame, tick } from '../../../src/sim/game';
-import { resolveCombat } from '../../../src/sim/military/combat';
+import { annex, resolveCombat } from '../../../src/sim/military/combat';
 import { militaryGrowth, militaryStability } from '../../../src/sim/military/effects';
+import { distributeBranchLoss } from '../../../src/sim/military/models';
 import { deployedTotal, setDeployment } from '../../../src/sim/military/forces';
 import { orderTroops } from '../../../src/sim/military/recruit';
 import { declareWar, warKey } from '../../../src/sim/military/war';
@@ -165,5 +167,97 @@ describe('çatışma ve ilhak', () => {
   it('savaşan çiftin ilişkisi −50 yönüne kayar', () => {
     const g = driftRelations(front(1, 1));
     expect(getRelation(g, 'A', 'B')).toBeCloseTo(-50);
+  });
+
+  describe('model özellikleri ve kayıp dağılımı', () => {
+    const FORCES = { infantry: 60_000, armor: 20_000, air: 10_000, navy: 0, drones: 10_000 };
+    const mk = (id: string, inventory: Record<string, number>, forces = FORCES, extra: Partial<Parameters<typeof makeCountry>[0]> = {}) =>
+      makeCountry({ id, forces, troops: 1, inventory, ...extra });
+    const arena = (a: ReturnType<typeof makeCountry>, b: ReturnType<typeof makeCountry>) => {
+      let g = declareWar(createGame([a, b], null, { [a.id]: [b.id], [b.id]: [a.id] }), a.id, b.id);
+      // her iki taraf da tüm ordusunu cepheye sürer
+      g = setDeployment(setDeployment(g, a.id, b.id, g.countries[a.id].troops), b.id, a.id, g.countries[b.id].troops);
+      return g;
+    };
+    const bd = (g: GameState) => resolveCombat(g).wars[warKey('A', 'B')].lastBreakdown!;
+
+    it('hava savunması (S-400) olan savunan, düşman hava ağırlıklı saldırıda karşı-birlik farkını kendi lehine çevirir', () => {
+      const airHeavy = { infantry: 45_000, armor: 0, air: 3_000, navy: 0, drones: 0 };
+      const attacker = mk('A', { 'f-15ex': 3_000 }, airHeavy);
+      const withS400 = mk('B', { 's-400': 1_500, 'type-99a': 5_000 }, { ...FORCES, armor: 5_000, air: 0, drones: 1_500 });
+      const control = mk('B', { 'hermes-900': 1_500, 'type-99a': 5_000 }, { ...FORCES, armor: 5_000, air: 0, drones: 1_500 });
+      const a = bd(arena(attacker, withS400));
+      const b = bd(arena(attacker, control));
+      expect(a.counterBonus).toBeLessThan(b.counterBonus);
+      expect(a.counterBonus).toBeGreaterThan(-0.3);
+      expect(b.counterBonus).toBeGreaterThan(0.05);
+    });
+
+    it('ağır zırhlı (zırhlı özellikli) zırhlı kolu aynı muharebede özelliksiz modelden daha az kayıp verir', () => {
+      const attacker = mk('A', { 'type-99a': 20_000 });
+      const lossShare = (model: string) => {
+        const g = resolveCombat(arena(attacker, mk('B', { [model]: 20_000 })));
+        return 1 - g.countries.B.forces.armor / 20_000;
+      };
+      expect(lossShare('challenger-3')).toBeLessThan(lossShare('type-99a'));
+      expect(lossShare('challenger-3')).toBeGreaterThan(0);
+    });
+
+    it('carrier (TCG Anadolu) varken denizaşırı günlük ilerleme daha büyük', () => {
+      const naval = (model: string) => {
+        const a = mk('A', { [model]: 300 }, { ...FORCES, navy: 300 }, { coastal: true });
+        const d = mk('D', {}, FORCES, { coastal: true });
+        let g = createGame([a, d], null, { A: [], D: [] });
+        const war = { attacker: 'A', defender: 'D', since: 0, control: 0, kind: 'naval' as const, attackerStance: 'balanced' as const, defenderStance: 'defense' as const, attackerCasualties: 0, defenderCasualties: 0 };
+        g = setDeployment({ ...g, wars: { [warKey('A', 'D')]: war } }, 'A', 'D', g.countries.A.troops);
+        g = setDeployment(g, 'D', 'A', 120_000);
+        return resolveCombat(g).wars[warKey('A', 'D')].lastBreakdown!.dailyDelta;
+      };
+      expect(naval('tcg-anadolu')).toBeGreaterThan(naval('kolkata'));
+    });
+
+    it('savunmacı özellik yalnız toprak savunan tarafa güç ekler', () => {
+      const attacker = mk('A', {});
+      const defPower = (model: string, control: number) =>
+        bd(withControl(arena(attacker, mk('B', { [model]: 20_000 })), control)).defenderPower;
+      // saldıran ilerliyorsa savunan B toprak savunur
+      expect(defPower('arjun-mk1a', 10) / defPower('type-99a', 10)).toBeGreaterThan(1.02);
+      // cephe saldıranın topraklarındaysa B toprak savunmuyor: fark yok
+      expect(defPower('arjun-mk1a', -10) / defPower('type-99a', -10)).toBeCloseTo(1, 6);
+    });
+
+    it('kayıp sonrası Σ inventory[kol] = forces[kol] (1e-6) ve negatif adet yok', () => {
+      let g = arena(mk('A', { 'type-99a': 8_000, 'challenger-3': 12_000, 'f-15ex': 4_000, 'f-35': 6_000, 'hermes-900': 10_000 }), mk('B', { m60: 5_000, altay: 15_000, 'mig-29': 10_000, 'hq-9': 10_000 }));
+      for (let i = 0; i < 40; i++) g = resolveCombat(g);
+      for (const id of ['A', 'B']) {
+        const c = g.countries[id];
+        for (const branch of ['armor', 'air', 'navy', 'drones'] as const) {
+          const sum = Object.entries(c.inventory).filter(([m]) => MODELS[m]?.branch === branch).reduce((s, [, n]) => s + n, 0);
+          expect(Math.abs(sum - c.forces[branch])).toBeLessThan(1e-6);
+        }
+        for (const n of Object.values(c.inventory)) expect(n).toBeGreaterThanOrEqual(0);
+      }
+      expect(g.countries.B.forces.armor).toBeLessThan(20_000);
+    });
+
+    it('distributeBranchLoss: ağırlık adet × (zırhlı 0,75), model adedini aşmaz', () => {
+      const c = mk('A', { 'type-99a': 10_000, 'challenger-3': 10_000, 'f-15ex': 10_000 }, { ...FORCES, armor: 20_000, air: 10_000 });
+      const d = distributeBranchLoss(c, 'armor', 5_000);
+      expect(d['f-15ex']).toBeUndefined();
+      expect(d['type-99a'] + d['challenger-3']).toBeCloseTo(5_000);
+      expect(d['challenger-3']).toBeCloseTo((5_000 * 0.75) / 1.75);
+      const all = distributeBranchLoss(c, 'armor', 1e9);
+      expect(all['type-99a']).toBeCloseTo(10_000);
+      expect(all['challenger-3']).toBeCloseTo(10_000);
+    });
+
+    it('ilhakta kaybedenin envanteri kaybolur, kazananınki değişmez', () => {
+      const a = mk('A', { 'type-99a': 20_000, 'f-15ex': 10_000, 'hermes-900': 10_000 });
+      const g = arena(a, mk('B', { altay: 20_000 }));
+      const n = annex(g, 'A', 'B');
+      expect(n.countries.B).toBeUndefined();
+      expect(n.countries.A.inventory).toBe(g.countries.A.inventory);
+      expect(n.countries.A.inventory['type-99a']).toBe(20_000);
+    });
   });
 });

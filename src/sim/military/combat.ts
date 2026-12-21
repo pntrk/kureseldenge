@@ -1,3 +1,4 @@
+import { MODELS } from '../../data/models';
 import { appendLog } from '../log';
 import { aggregateTechEffects } from '../tech/engine';
 import {
@@ -8,11 +9,13 @@ import {
   type Forces,
   type FrontStance,
   type GameState,
+  type ModelId,
+  type TraitId,
   type UnitType,
   type War,
 } from '../types';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
-import { branchProfile } from './models';
+import { branchProfile, distributeBranchLoss, frontTraitShares, syncInventory } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
@@ -71,19 +74,28 @@ function combinedArmsSynergy(shares: Record<UnitType, number>): number {
   return 0;
 }
 
-/** Birlik karşılaştırma matrisi (−0.25..+0.25). */
-function counterAdvantage(mine: Record<UnitType, number>, enemy: Record<UnitType, number>): number {
+/** Birlik karşılaştırma matrisi (−0.30..+0.30); model özellikleri (tanksavar, hava savunma) iki terim ekler. */
+function counterAdvantage(
+  mine: Record<UnitType, number>,
+  enemy: Record<UnitType, number>,
+  mineTraits: Record<TraitId, number>,
+  enemyTraits: Record<TraitId, number>,
+): number {
   const advantage =
     mine.armor * enemy.infantry * 0.48 +
     mine.air * enemy.armor * 0.58 +
     mine.drones * (enemy.air * 0.55 + enemy.armor * 0.42) +
-    mine.infantry * enemy.drones * 0.25;
+    mine.infantry * enemy.drones * 0.25 +
+    mineTraits.antiArmor * enemy.armor * 0.3 +
+    mineTraits.antiAir * (enemy.air + enemy.drones) * 0.3;
   const vulnerability =
     enemy.armor * mine.infantry * 0.48 +
     enemy.air * mine.armor * 0.58 +
     enemy.drones * (mine.air * 0.55 + mine.armor * 0.42) +
-    enemy.infantry * mine.drones * 0.25;
-  return clamp(advantage - vulnerability, -0.25, 0.25);
+    enemy.infantry * mine.drones * 0.25 +
+    enemyTraits.antiArmor * mine.armor * 0.3 +
+    enemyTraits.antiAir * (mine.air + mine.drones) * 0.3;
+  return clamp(advantage - vulnerability, -0.3, 0.3);
 }
 
 function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType): number {
@@ -129,9 +141,9 @@ function applyBranchCasualties(
   fightingForces: Forces,
   lostManpower: number,
   includeNavy: boolean,
-): { forces: Forces; troops: number; losses: Forces } {
+): { forces: Forces; troops: number; losses: Forces; inventory: Record<ModelId, number> } {
   const losses = zeroForces();
-  if (lostManpower <= 0 || c.troops <= 0) return { forces: c.forces, troops: c.troops, losses };
+  if (lostManpower <= 0 || c.troops <= 0) return { forces: c.forces, troops: c.troops, losses, inventory: c.inventory };
   const fightingMp = Math.max(1, manpowerTotal(fightingForces));
   const lossRatio = clamp(lostManpower / fightingMp, 0, 0.25);
 
@@ -144,13 +156,20 @@ function applyBranchCasualties(
   };
 
   const forces: Forces = { ...c.forces };
+  const inventory: Record<ModelId, number> = { ...c.inventory };
   for (const u of UNIT_TYPES) {
-    const rawLoss = (fightingForces[u] ?? 0) * lossRatio * weights[u];
+    // Ağır zırhlı modeller kolun kayıp ağırlığını düşürür (kolun kendi özellik payı)
+    const armoredShare = branchProfile(c, u).traitShare.armored;
+    const rawLoss = (fightingForces[u] ?? 0) * lossRatio * weights[u] * (1 - 0.25 * armoredShare);
     const actualLoss = Math.min(forces[u] ?? 0, Math.max(0, rawLoss));
     losses[u] = actualLoss;
     forces[u] = Math.max(0, (forces[u] ?? 0) - actualLoss);
+    if (u !== 'infantry' && actualLoss > 0) {
+      for (const [id, n] of Object.entries(distributeBranchLoss(c, u, actualLoss))) inventory[id] = Math.max(0, (inventory[id] ?? 0) - n);
+    }
   }
-  return { forces, troops: manpowerTotal(forces), losses };
+  const synced = syncInventory({ ...c, forces, inventory });
+  return { forces, troops: manpowerTotal(forces), losses, inventory: synced.inventory };
 }
 
 function fight(state: GameState, key: string, war: War): GameState {
@@ -182,30 +201,39 @@ function fight(state: GameState, key: string, war: War): GameState {
   const attEwSuppress = clamp(attTech.electronicWarfare * (1 - defTech.cyberDefense), 0, 0.25);
   const defEwSuppress = clamp(defTech.electronicWarfare * (1 - attTech.cyberDefense), 0, 0.25);
 
+  const aTraits = frontTraitShares(att, attFrontForces);
+  const dTraits = frontTraitShares(def, defFrontForces);
+
   const aAirEff =
     (unitPowerFromForces(att, attFrontForces, 'air') + unitPowerFromForces(att, attFrontForces, 'drones') * 0.5) *
     quality(att) *
+    (1 + 0.15 * aTraits.stealth) *
     (1 - defEwSuppress);
   const dAirEff =
     (unitPowerFromForces(def, defFrontForces, 'air') + unitPowerFromForces(def, defFrontForces, 'drones') * 0.5) *
     quality(def) *
+    (1 + 0.15 * dTraits.stealth) *
     (1 - attEwSuppress);
   const airRatio = aAirEff + dAirEff > 0 ? aAirEff / (aAirEff + dAirEff) : 0.5;
   const airAdvantage = (airRatio - 0.5) * 2; // -1..+1
 
   // Deniz üstünlüğü (cepheye atanan filo + ulusal kıyı savunma desteği)
-  const aNav = attFrontInfo.fromGroups
-    ? Math.max(unitPowerFromForces(att, attFrontForces, 'navy') * quality(att), navalPower(att) * 0.3)
-    : navalPower(att);
-  const dNav = defFrontInfo.fromGroups
-    ? Math.max(unitPowerFromForces(def, defFrontForces, 'navy') * quality(def), navalPower(def) * 0.35)
-    : navalPower(def);
+  const aNav =
+    (attFrontInfo.fromGroups
+      ? Math.max(unitPowerFromForces(att, attFrontForces, 'navy') * quality(att), navalPower(att) * 0.3)
+      : navalPower(att)) *
+    (1 + 0.2 * aTraits.antiShip);
+  const dNav =
+    (defFrontInfo.fromGroups
+      ? Math.max(unitPowerFromForces(def, defFrontForces, 'navy') * quality(def), navalPower(def) * 0.35)
+      : navalPower(def)) *
+    (1 + 0.2 * dTraits.antiShip);
   const navalRatio = aNav + dNav > 0 ? aNav / (aNav + dNav) : att.coastal ? 0.5 : 0;
   const navalSupport = coastalShared || isNaval ? (navalRatio - 0.5) * 2 : 0;
 
   const aShares = branchSharesFromForces(att, attFrontForces, isNaval || coastalShared);
   const dShares = branchSharesFromForces(def, defFrontForces, isNaval || coastalShared);
-  const counterBonus = counterAdvantage(aShares, dShares);
+  const counterBonus = counterAdvantage(aShares, dShares, aTraits, dTraits);
   const aSynergy = combinedArmsSynergy(aShares);
   const dSynergy = combinedArmsSynergy(dShares);
   const synergyBonus = aSynergy - dSynergy;
@@ -216,7 +244,9 @@ function fight(state: GameState, key: string, war: War): GameState {
   const attBasePower = forcesPower(att, attFrontForces);
   const defBasePower = forcesPower(def, defFrontForces);
 
-  const seaAttackFactor = isNaval ? (att.forces.navy >= 1 ? 0.4 + 0.85 * navalRatio : 0.15) : 1 + Math.max(0, navalSupport) * 0.12;
+  const hasCarrier = isNaval && Object.entries(att.inventory ?? {}).some(([id, n]) => n >= 1 && MODELS[id]?.traits.includes('carrier'));
+  const seaAttackFactor =
+    (isNaval ? (att.forces.navy >= 1 ? 0.4 + 0.85 * navalRatio : 0.15) : 1 + Math.max(0, navalSupport) * 0.12) + (hasCarrier ? 0.1 : 0);
   const seaDefenseFactor = isNaval ? 1.15 + Math.max(0, -navalSupport) * 0.25 : 1 + Math.max(0, -navalSupport) * 0.12;
 
   // Cephe çizgisi savunanın topraklarındaysa saldıran ilerleyen taraftır; geri itildiyse roller değişir:
@@ -225,7 +255,7 @@ function fight(state: GameState, key: string, war: War): GameState {
   const sA =
     attBasePower *
     attSupply *
-    (attAdvancing ? 1 : DEFENDER_BONUS) * // cephe saldıranın topraklarına kaydıysa toprak savunması avantajı ona geçer
+    (attAdvancing ? 1 : DEFENDER_BONUS * (1 + 0.12 * aTraits.defensive)) * // cephe saldıranın topraklarına kaydıysa toprak savunması avantajı (ve savunmacı modeller) ona geçer
     (attAdvancing ? (1 + attDoc.attackBonus) * attStance.attackMult : (1 + attDoc.defenseBonus) * attStance.defenseMult) *
     (1 + aSynergy + Math.max(0, counterBonus) + Math.max(0, airAdvantage) * 0.16) *
     seaAttackFactor;
@@ -233,7 +263,7 @@ function fight(state: GameState, key: string, war: War): GameState {
   const sD =
     defBasePower *
     defSupply *
-    (attAdvancing ? DEFENDER_BONUS : 1) *
+    (attAdvancing ? DEFENDER_BONUS * (1 + 0.12 * dTraits.defensive) : 1) *
     (attAdvancing ? (1 + defDoc.defenseBonus) * defStance.defenseMult : (1 + defDoc.attackBonus) * defStance.attackMult) *
     (1 + dSynergy + Math.max(0, -counterBonus) + Math.max(0, -airAdvantage) * 0.16) *
     seaDefenseFactor;
@@ -243,7 +273,10 @@ function fight(state: GameState, key: string, war: War): GameState {
   const r = sA / (sA + sD);
   const [winnerFront, loser] = r >= 0.5 ? [sA, def] : [sD, att];
   const reach = clamp(winnerFront / Math.max(strength(loser), 1), 0, 1) ** 2;
-  const speedMult = r >= 0.5 ? attDoc.advanceSpeed * attStance.speedMult : defDoc.advanceSpeed * defStance.speedMult;
+  const speedMult =
+    r >= 0.5
+      ? attDoc.advanceSpeed * attStance.speedMult * (1 + 0.1 * aTraits.mobile)
+      : defDoc.advanceSpeed * defStance.speedMult * (1 + 0.1 * dTraits.mobile);
   // İlerleme güç oranının logaritmasıyla: 1,25:1 yavaş, 2:1 belirgin, 4:1 ve üstü en hızlı.
   const logRatio = sA > 0 && sD > 0 ? clamp(Math.log2(sA / sD), -MAX_LOG_RATIO, MAX_LOG_RATIO) : sA > 0 ? MAX_LOG_RATIO : -MAX_LOG_RATIO;
   const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult;
@@ -286,8 +319,8 @@ function fight(state: GameState, key: string, war: War): GameState {
     deployments,
     countries: {
       ...state.countries,
-      [war.attacker]: { ...att, forces: nextAttForces.forces, troops: nextAttForces.troops },
-      [war.defender]: { ...def, forces: nextDefForces.forces, troops: nextDefForces.troops },
+      [war.attacker]: { ...att, forces: nextAttForces.forces, troops: nextAttForces.troops, inventory: nextAttForces.inventory },
+      [war.defender]: { ...def, forces: nextDefForces.forces, troops: nextDefForces.troops, inventory: nextDefForces.inventory },
     },
     wars: {
       ...state.wars,

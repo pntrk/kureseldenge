@@ -135,4 +135,33 @@ export function frontTraitShares(c: Country, forces: Forces): Record<TraitId, nu
   return out;
 }
 
+/**
+ * Bir kolun kaybını modellere dağıtır: ağırlık = adet × (ağır zırhlıysa 0,75). Hiçbir model adedinin altına düşmez.
+ * Dönen kayıtlar yalnızca o kolun modellerini içerir; toplam, kolun envanter toplamıyla sınırlıdır.
+ */
+export function distributeBranchLoss(c: Country, branch: ModelBranch, loss: number): Record<ModelId, number> {
+  const out: Record<ModelId, number> = {};
+  const items = Object.entries(c.inventory ?? {})
+    .filter(([id, n]) => MODELS[id]?.branch === branch && n > 0)
+    .map(([id, n]) => ({ id, n, w: n * (MODELS[id].traits.includes('armored') ? 0.75 : 1) }));
+  let left = Math.min(Math.max(0, loss), items.reduce((s, i) => s + i.n, 0));
+  let open = items;
+  // Sınıra takılan modeller tamamen düşer, kalan kayıp diğerlerine ağırlıkla dağılır.
+  while (left > 1e-12 && open.length > 0) {
+    const totalW = open.reduce((s, i) => s + i.w, 0);
+    const capped = open.filter((i) => (left * i.w) / totalW >= i.n - (out[i.id] ?? 0));
+    if (capped.length === 0) {
+      for (const i of open) out[i.id] = (out[i.id] ?? 0) + (left * i.w) / totalW;
+      break;
+    }
+    for (const i of capped) {
+      const take = i.n - (out[i.id] ?? 0);
+      out[i.id] = i.n;
+      left -= take;
+    }
+    open = open.filter((i) => !capped.includes(i));
+  }
+  return out;
+}
+
 export { addToInventory, initialInventory, syncInventory } from './inventory';
