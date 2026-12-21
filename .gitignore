@@ -4,3 +4,4 @@ dist
 .aistudio
 .env
 .env.local
+release
