@@ -99,7 +99,8 @@ describe('yapay zekâ', () => {
   it('10 yıllık dünya: oyuncuya dokunulmaz, ilişkiler sınırda, kopya anlaşma yok', () => {
     const ids = Array.from({ length: 30 }, (_, i) => `C${String(i).padStart(2, '0')}`);
     const neighbors = Object.fromEntries(ids.map((id, i) => [id, [ids[(i + 1) % 30], ids[(i + 29) % 30]]]));
-    let g = createGame(ids.map((id, i) => makeCountry({ id, gdp: 1e11 * (i + 1), taxRate: 0.1 + (i % 5) * 0.1 })), 'C00', neighbors);
+    // Oyuncu otoriter: seçim yok (kaybedilen seçim politikaları değiştirir; burada yalnızca yapay zekânın dokunmadığı sınanır).
+    let g = createGame(ids.map((id, i) => makeCountry({ id, gdp: 1e11 * (i + 1), taxRate: 0.1 + (i % 5) * 0.1, ...(i === 0 ? { regime: 'authoritarian' as const } : {}) })), 'C00', neighbors);
     const player = g.countries.C00;
     for (let d = 0; d < 3650; d++) g = tick(g);
     expect(g.countries.C00.taxRate).toBe(player.taxRate);

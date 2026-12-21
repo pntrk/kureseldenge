@@ -20,7 +20,8 @@ describe('performans ve uzun dünya', () => {
   it('211 ülkeli 10 yıl: her yıl 3 saniyeden kısa, çoğu ülke ayakta, oyuncuya dokunulmaz', () => {
     const { ids, neighbors } = ring('K');
     const history = Object.fromEntries(ids.map((id, i) => [pairKey(id, ids[(i + 1) % 211]), ((i * 37) % 121) - 60]));
-    let g = createGame(ids.map((id, i) => makeCountry({ id, gdp: 1e10 * ((i % 50) + 1), troops: 20_000 * ((i % 7) + 1) })), ids[0], neighbors, history);
+    // Oyuncu otoriter: seçim yok (kaybedilen seçim politikaları değiştirir; burada yalnızca yapay zekânın dokunmadığı sınanır).
+    let g = createGame(ids.map((id, i) => makeCountry({ id, gdp: 1e10 * ((i % 50) + 1), troops: 20_000 * ((i % 7) + 1), ...(i === 0 ? { regime: 'authoritarian' as const } : {}) })), ids[0], neighbors, history);
     const player = g.countries[ids[0]];
     let worstYear = 0;
     for (let year = 0; year < 10; year++) {
