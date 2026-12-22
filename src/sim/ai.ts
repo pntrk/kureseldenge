@@ -25,6 +25,8 @@ import {
 import { orderUnits, recruitableCount, unitCost } from './military/recruit';
 import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
+import { AI_RESTRICTION_DAYS } from './trade/goods';
+import { bestRestriction, relianceOn, restrictExport } from './trade/restrictions';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
 import { UNIT_TYPES, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
@@ -32,6 +34,11 @@ import { UNIT_TYPES, type DoctrineId, type GameState, type ModelBranch, type Pro
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
 const HATE_THRESHOLD = -50;
+const SUPPLIER_RELIANCE = 0.3; // bir maldaki ihtiyacının bu payından fazlasını sağlayana karşı temkinli olunur
+const SUPPLIER_CAUTION = 15; // ... yaptırım ve savaş eşikleri bu kadar sertleşir
+const RESTRICT_THRESHOLD = -40;
+const RESTRICT_COOLDOWN_DAYS = 365;
+const OVERSEAS_HATE = -75;
 const SOUR_TREATY_THRESHOLD = -30;
 const AI_TRADE_ROOM = 7;
 const SANCTION_MAX_DAYS = 730;
@@ -155,13 +162,38 @@ function wantsTreaty(state: GameState, id: string, other: string, type: TreatyTy
   return evaluateProposal(state, id, other, type, idx.tradeCount).accepted;
 }
 
+/** Asıl tedarikçisine karşı düşmanlık eşiği daha sert olur. */
+const caution = (state: GameState, id: string, other: string) => (relianceOn(state, id, other) > SUPPLIER_RELIANCE ? SUPPLIER_CAUTION : 0);
+
+/** Kendisine bağımlı bir rakibin tedarikini 180 gün kısıtlar (en kötü ilişkiden başlayarak, turda en çok bir kez). */
+function restrictRival(state: GameState, id: string, list: readonly string[]): GameState {
+  if (!state.trade) return state;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const rival = list[i];
+    if (getRelation(state, id, rival) >= RESTRICT_THRESHOLD) break;
+    if (rival === state.playerId && state.day < PLAYER_GRACE_DAYS) continue;
+    const cooldown = `restrict:${id}>${rival}`;
+    if ((state.cooldowns[cooldown] ?? -1) > state.day) continue;
+    const good = bestRestriction(state, id, rival);
+    if (!good) continue;
+    const next = restrictExport(state, id, rival, good, state.day + AI_RESTRICTION_DAYS);
+    return { ...next, cooldowns: { ...next.cooldowns, [cooldown]: state.day + RESTRICT_COOLDOWN_DAYS } };
+  }
+  return state;
+}
+
 function diplomacyAction(state: GameState, id: string, topByGdp: string[]): GameState {
   const aggro = difficultyOf(state).aiBalanceAggro;
   const hateCutoff = aggro > 1 ? HATE_THRESHOLD + Math.round((aggro - 1) * 20) : HATE_THRESHOLD;
   const list = candidates(state, id, topByGdp);
   const coolingDown = (c: string) => (state.cooldowns[sanctionKey(id, c)] ?? -1) > state.day;
-  const hated = list.find((c) => getRelation(state, id, c) < hateCutoff && !isSanctioning(state, id, c) && !coolingDown(c));
+  const hated = list.find((c) => {
+    const relation = getRelation(state, id, c);
+    return relation < hateCutoff && relation < hateCutoff - caution(state, id, c) && !isSanctioning(state, id, c) && !coolingDown(c);
+  });
   if (hated) return imposeSanction(state, id, hated);
+  const restricted = restrictRival(state, id, list);
+  if (restricted !== state) return restricted;
 
   // Büyük güçler saldırganlaşan oyuncunun komşularına karşı dengeleyici bağımsızlık garantisi verebilir
   if (state.playerId && state.day >= 90 && aggro >= 1) {
@@ -596,7 +628,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     // Kara hedefleri: öfke eşiği ve gereken güç üstünlüğü ülkenin tutumundan gelir (dengeli: −70 ve 3 kat)
     const temper = PERSONALITIES[personalityOf(next, id)];
     const targets = neighbors
-      .filter((n) => getRelation(next, id, n) < temper.warHate && !hasTreaty(next, id, n, 'nonAggression'))
+      .filter((n) => getRelation(next, id, n) < temper.warHate - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression'))
       .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
       .filter((n) => !canDeclareWar(next, id, n))
       .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
@@ -612,7 +644,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     if (me.coastal && me.forces.navy >= MIN_NAVY_FOR_OVERSEAS * 3) {
       const seaTargets = topByGdp
         .filter((n) => n !== id && !neighbors.includes(n) && next.countries[n]?.coastal)
-        .filter((n) => getRelation(next, id, n) < -75 && !hasTreaty(next, id, n, 'nonAggression'))
+        .filter((n) => getRelation(next, id, n) < OVERSEAS_HATE - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression'))
         .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
         .filter((n) => !canDeclareWar(next, id, n));
       for (const n of seaTargets) {

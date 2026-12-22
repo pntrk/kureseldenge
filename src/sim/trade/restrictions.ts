@@ -3,12 +3,17 @@ import { adjustRelation, treatyKey } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
 import type { GameState, GoodId } from '../types';
 import { CUT_CAUSE_NAMES, cutCause } from './cuts';
-import { GOODS, restrictionKey } from './goods';
+import { GOOD_IDS, GOODS, restrictionKey, sellerWeight } from './goods';
+import { dependency, importValue } from './network';
 
 export { restrictionKey } from './goods';
 
 const RELATION_ON_RESTRICT = -15;
 const RELATION_ON_LIFT = 5;
+const MIN_LEVERAGE = 0.15; // yapay zekâ, ihtiyacının bu kadarından fazlasını kesemeyeceği ülkeyle uğraşmaz
+
+/** İthalatı tümüyle kesilen alıcının yaklaşık yıllık büyüme kaybı (yapay zekânın hesabı). */
+const BUYER_WEIGHT: Record<GoodId, number> = { energy: 0.1, food: 0.06, industry: 0.04, chips: 0.03 };
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
 const goodName = (good: GoodId) => GOODS[good].label.toLocaleLowerCase('tr');
@@ -55,6 +60,42 @@ export function liftRestriction(state: GameState, by: string, target: string, go
     [by, target],
     by === state.playerId ? `${nameOf(state, target)} ülkesine ${goodName(good)} kısıtlamasını kaldırdın` : `${nameOf(state, by)} ${goodName(good)} kısıtlamasını kaldırdı`,
   );
+}
+
+/** Alıcının ihtiyacı içinde bu mal için bu satıcının payı. */
+function needShare(state: GameState, buyer: string, seller: string, good: GoodId): number {
+  const share = state.trade?.supply[buyer]?.[good].shares[seller];
+  return share ? dependency(state, buyer, good) * share : 0;
+}
+
+/** Alıcının bu satıcıya en bağımlı olduğu malda, ihtiyacının ondan gelen payı (0–1). */
+export function relianceOn(state: GameState, buyer: string, seller: string): number {
+  let most = 0;
+  for (const good of GOOD_IDS) most = Math.max(most, needShare(state, buyer, seller, good));
+  return most;
+}
+
+/** Kısıtlama kimi ne kadar vurur: satıcının (`own`) ve alıcının (`theirs`) yıllık büyüme eşdeğeri kaybı. */
+export function restrictionBalance(state: GameState, by: string, target: string, good: GoodId): { own: number; theirs: number } {
+  const need = needShare(state, target, by, good);
+  const total = state.trade?.exports[good][by] ?? 0;
+  if (need <= 0 || total <= 0) return { own: 0, theirs: BUYER_WEIGHT[good] * need };
+  const sold = importValue(state, target, good) * state.trade!.supply[target][good].shares[by];
+  return { own: sellerWeight(state.countries[by], good) * Math.min(1, sold / total), theirs: BUYER_WEIGHT[good] * need };
+}
+
+/** Bu ülkeye karşı en ağır basan kısıtlama; ihtiyaç payı MIN_LEVERAGE'ı aşmalı ve kendi kaybı karşınınkinin yarısından az olmalı. */
+export function bestRestriction(state: GameState, by: string, target: string): GoodId | null {
+  let best: GoodId | null = null;
+  let most = 0;
+  for (const good of GOOD_IDS) {
+    if (needShare(state, target, by, good) <= MIN_LEVERAGE) continue;
+    const { own, theirs } = restrictionBalance(state, by, target, good);
+    if (own >= theirs / 2 || theirs <= most || restrictionBlock(state, by, target, good)) continue;
+    best = good;
+    most = theirs;
+  }
+  return best;
 }
 
 /** Günü gelen kısıtlamalar kendiliğinden kalkar. */

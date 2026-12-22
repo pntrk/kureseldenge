@@ -2,7 +2,7 @@ import { modelDef } from '../military/models';
 import type { Country, GameState, GoodId, Reason } from '../types';
 import { CUT_CAUSE_NAMES, cutCause } from './cuts';
 import { needCut, shortage, substitution, unsettledCountries } from './flow';
-import { GOOD_IDS, GOODS, REROUTE_COST, SELLER_LOSS_MAIN, SELLER_LOSS_OTHER, SHOCK_CAP } from './goods';
+import { GOOD_IDS, GOODS, REROUTE_COST, sellerWeight, SHOCK_CAP } from './goods';
 
 // Eksikliğin (ihtiyacın karşılanamayan payı, 0–1) tam eksikteki etkileri
 const ENERGY_GROWTH = 0.1; // yıllık büyüme
@@ -31,10 +31,6 @@ export function cutLabel(state: GameState, id: string, good: GoodId): string {
 
 const NONE: Reason[] = [];
 
-function sellsMainly(c: Country, good: GoodId): boolean {
-  return GOODS[good].mainExports.some((r) => c.exports.includes(r));
-}
-
 /**
  * Kesintinin ve satıcı kaybının yıllık büyüme etkisi. `sanctionLoss` (≤ 0) maruz kalınan yaptırımların kaybıdır:
  * hepsinin toplamı SHOCK_CAP'i aşarsa ticaret nedenleri aynı oranda küçülür.
@@ -61,8 +57,7 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
     }
     const loss = losses?.[good];
     if (loss) {
-      const weight = sellsMainly(state.countries[id], good) ? SELLER_LOSS_MAIN : SELLER_LOSS_OTHER;
-      add(full ? `${GOODS[good].label} ihracat kaybı` : GOODS[good].label, -weight * loss.lost * (1 - substitution({ cut: loss.lost, adapt: loss.adapt })));
+      add(full ? `${GOODS[good].label} ihracat kaybı` : GOODS[good].label, -sellerWeight(state.countries[id], good) * loss.lost * (1 - substitution({ cut: loss.lost, adapt: loss.adapt })));
     }
   }
   const room = Math.max(0, SHOCK_CAP + sanctionLoss);

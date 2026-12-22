@@ -1,4 +1,4 @@
-import type { GoodId, ResourceId, StraitId } from '../types';
+import type { Country, GoodId, ResourceId, StraitId } from '../types';
 
 export interface GoodSpec {
   label: string;
@@ -48,6 +48,11 @@ export const MIN_SHARE = 0.005;
 // Satıcının kaybı (ihracatının tamamı kesilirse yıllık büyüme)
 export const SELLER_LOSS_MAIN = 0.04;
 export const SELLER_LOSS_OTHER = 0.01;
+
+/** Bu malın ihracatı tümüyle kesilirse satıcının yıllık büyüme kaybı. */
+export function sellerWeight(c: Country, good: GoodId): number {
+  return GOODS[good].mainExports.some((r) => c.exports.includes(r)) ? SELLER_LOSS_MAIN : SELLER_LOSS_OTHER;
+}
 
 /** Yaptırım, kesinti ve satıcı kaybının toplam yıllık büyüme etkisi en çok bu kadar olur. */
 export const SHOCK_CAP = 0.06;
