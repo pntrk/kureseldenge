@@ -21,7 +21,7 @@ export function raiseSelf(g: GoodSupply, by: number): GoodSupply {
   return { ...rest, self, shares: {}, blocked: [], cut: 0, adapt: 0 };
 }
 
-function withGood(state: GameState, id: string, good: GoodId, g: GoodSupply): GameState {
+export function withGood(state: GameState, id: string, good: GoodId, g: GoodSupply): GameState {
   const trade = state.trade!;
   return { ...state, trade: { ...trade, supply: { ...trade.supply, [id]: { ...trade.supply[id], [good]: g } } } };
 }

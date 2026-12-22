@@ -23,6 +23,7 @@ const EXPOSED = { hate: -10, ratio: 1.25 };
 const BYSTANDER = { hate: -8, ratio: 1.2 };
 const DRIVEN = { hate: 12, ratio: 0.88 };
 const BACKED_RATIO = 0.8;
+const BACKER_SHARE = 0.5; // korunmak isteyeni destekleyen oyuncunun gücünden sayılan pay
 const SLIPPED = 0.12; // öne geçmek isteyen bu kadar geriye düşerse vazgeçer
 const VOID: Measure = { progress: 0, done: false, void: true, detail: '' };
 
@@ -112,7 +113,7 @@ export function measure(state: GameState, id: string, a: Ambition): Measure {
     case 'contain':
       return relation >= FRIENDLY_ENOUGH ? VOID : counted('Komşu', containers(state, id, target).length - a.base + helped, CONTAIN_GAIN);
     case 'shelter': {
-      const ratio = protection(state, id, target);
+      const ratio = protection(state, id, target) + (a.backed && state.playerId && state.countries[state.playerId] ? (BACKER_SHARE * powerOf(state, state.playerId)) / Math.max(powerOf(state, target), 1) : 0);
       return { progress: unit(ratio), done: ratio >= 1, void: relation >= 0 && !(warKey(id, target) in state.wars), detail: `Koruma ${percent(unit(ratio))}` };
     }
     case 'surpass': {

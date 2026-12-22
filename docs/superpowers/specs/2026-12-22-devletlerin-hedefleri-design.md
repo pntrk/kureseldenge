@@ -44,7 +44,7 @@ Yapay zekâ ülkeleri bugün yalnız tepki veriyor: ilişki kötüyse yaptırım
 | **İfşa et** (gizli türden, bilinen hedef) | 14 | Ülkenin tehdidi +8; hedefiyle ilişkisi −10, komşularıyla −5; sana −12. Hedefteki ülke sana +10. Bir yıl boyunca o hedefe savaş açmak zorlaşır |
 | **Destekle** | 16 | Ülke sana +12, hedefteki ülke −12. Hedef kolaylaşır; ulaşınca sana +15 |
 
-- İttifak, istihbarat paylaşımı, ortak blok ya da orada bir elçin varsa niyet kendiliğinden bilinir. İstihbarat anlaşması böylece gerçek bir işe yarar.
+- İttifak, istihbarat paylaşımı ya da orada bir elçin varsa niyet kendiliğinden bilinir. İstihbarat anlaşması böylece gerçek bir işe yarar. Ortak blok yetmez: NATO'da 32 üye var, hepsinin gizlisi bedavaya açılmasın.
 - "Korunmak" isteyen ülke oyuncudan garanti isteyebilir: gelen teklif "Koruma isteği". Kabul, bugünkü garantiyle aynı yükümlülüktür.
 - Danışman iki şeyi söyler: bilinen bir ülke seni hedef aldıysa (uyarı) ve düşman, güçlü bir komşun niyetini gizliyorsa (bilgi).
 
@@ -68,3 +68,31 @@ Kendi yollarının altında "Dünya ne istiyor": seni ilgilendiren en çok altı
 ## Kapsam dışı
 
 Oyuncuya hedef dayatmak (kendi zafer yolları var); ülkeler arası gizli anlaşma; hedefe göre özel olay metinleri.
+
+## Uygulamada alınan kararlar
+
+1. **Zaferin biçimi hedefe bağlı.** Önceden tam zafer her zaman ilhaktı: 10 yılda ortalama 15 ülke silinirdi, 16 dünyanın hepsinde Rusya, çoğunda Almanya, Çin ya da Hindistan da. Artık yalnız boyun eğdirmek isteyen ilhak eder; hedefi kendi GSYİH'sinin %40'ından büyükse yutamaz, uydusu yapar. Ötekiler tazminat alır; yenilen saldırgan ve tehdidi 40'ı aşan ülke silahsızlandırılır. Oyuncu da aynı kurala uyar: onu gözüne kestirmemiş bir ülkeye yenilmek artık oyunun sonu değildir.
+2. **Savaşlar hedeften doğar.** Hedefi o komşu olmayan ülke eskisinden temkinlidir (öfke eşiği −8, gereken üstünlük ×1,2); hedefi olan daha atak (+12, ×0,88).
+3. **Garanti ve savunma bloğu caydırır.** Yapay zekâ saldırmadan önce garantörleri ve savunma bloğundan savaşa girecek dört üyeyi hesaba katar; uzaktakinin gücü yarım sayılır. Önceden görmüyordu.
+4. **Blok ortağına savaş açılmaz.** Aynı savunma ya da ekonomi bloğundaki ülkeler birbirini hedef almaz (önceden ABD Kanada'ya, Almanya Lüksemburg'a saldırabiliyordu). Türk Devletleri Teşkilatı ve Şanghay gibi gevşek ortaklıklar sayılmaz.
+5. **Blok üyelikleri tamamlandı:** NATO 32, AB 27, ASEAN 11 üye.
+6. **Çevrelemek** iki komşuyla biter (üç değil): büyük güçlerin çoğunun o kadar açık komşusu yok. Komşu soğuksa önce yanaşır, ısınınca garanti verir.
+7. **Öne geçmek** ilk 40 ekonomide dünya sırasına, ötekilerde bölgeye bakar; hedef, GSYİH'sinin %75–96'sına ulaşılmış en yakın ülkedir.
+8. **Destek** her türde hemen görülür: savaş üstünlüğü eşiği düşer, sayılan ortak bir artar, gücünün yarısı korumaya eklenir, GSYİH'ye %1 ya da öz yeterliliğe 3 puan katılır.
+9. Uygun hedef bulamayan 60 gün sonra yeniden bakar.
+10. Koruma isteğini kabul etmek, öteki gelen teklifler gibi bedelsizdir.
+
+## Ölçüm (16 tohum, 10 yıl, tabana göre)
+
+| | Taban | Yeni |
+|---|---|---|
+| Savaş kaydı | 63,7 (en çok 88) | 56,5 (en çok 92) |
+| Yaptırım | 174,7 | 142,4 |
+| İlhak | ~15 | 6,7 (en çok 9) |
+| Silinen büyük güç | her dünyada en az 1 | hiç |
+| Dünya GSYİH (T$) | 171 | 216 |
+| ms/yıl (dört süreç birlikte) | 2756 | 2922 (+%6) |
+
+Dünya ekonomisi ±%5 ölçütünü aşıyor, ama büyüme hızı değişmedi: savaşmayan ülkelerin on yıllık büyümesi 1,68 kata karşı 1,69 kat. Fark, büyük ekonomilerin artık silinmemesinden gelir; ölçüt bu yüzden "barışta büyüme aynı kalır" olarak okunur.
+
+Hedefler: biten hedeflerin %43'ü ulaşılarak bitiyor; altı türün hepsi her dünyada seçiliyor.

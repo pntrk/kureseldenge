@@ -10,7 +10,7 @@ import { hash01, personalityOf } from '../personality';
 import { GOOD_IDS, GOODS } from '../trade/goods';
 import { exposures } from '../trade/selfReliance';
 import { clamp, type Ambition, type AmbitionKind, type AmbitionState, type GameState } from '../types';
-import { AMBITION_BIAS, AMBITION_DAYS, AMBITION_KINDS, CIRCLE_GAIN, CONTAIN_GAIN, GRUDGE, REST_DAYS, REWARD } from './catalog';
+import { AMBITION_BIAS, AMBITION_DAYS, AMBITION_KINDS, CIRCLE_GAIN, CONTAIN_GAIN, GRATITUDE, GRUDGE, REST_DAYS, REWARD } from './catalog';
 import { containers, measure, protection, regionOf, regionPartners } from './measure';
 
 const DISLIKED = -25;
@@ -146,6 +146,7 @@ function fulfil(state: GameState, id: string, a: Ambition): GameState {
   const c = state.countries[id];
   let next = withState(state, id, null, state.day + REST_DAYS);
   next = { ...next, countries: { ...next.countries, [id]: { ...c, stability: clamp(c.stability + REWARD, 0, 100), support: clamp(c.support + REWARD, 0, 100) } } };
+  if (a.backed && state.playerId && state.countries[state.playerId]) next = adjustRelation(next, id, state.playerId, GRATITUDE);
   if (a.target && (a.kind === 'surpass' || a.kind === 'contain')) next = adjustRelation(next, id, a.target, GRUDGE);
   return isNews(state, id, a) ? appendLog(next, [{ day: state.day, countryId: id, text: newsOf(state, id, a) }]) : next;
 }

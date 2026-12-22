@@ -31,4 +31,5 @@ export const CIRCLE_GAIN = 3; // bölgede bulunacak yeni ortak sayısı
 export const SELF_RELY_NEED = 0.2; // soğuk satıcıdan gelen ihtiyaç buna inince yeter
 export const REWARD = 4; // ulaşan ülkenin istikrar ve destek kazancı
 export const GRUDGE = -8; // geçilen ya da çevrelenen ülkenin kırgınlığı
+export const GRATITUDE = 15; // oyuncunun desteğiyle hedefine ulaşan ülkenin ilişkisi
 export const EXPOSED_DAYS = 365; // ifşanın savaşı zorlaştırdığı süre
