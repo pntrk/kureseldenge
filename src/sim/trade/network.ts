@@ -266,6 +266,7 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
     restrictions: Object.fromEntries(Object.entries(trade.restrictions).filter(([, r]) => r.by !== victim && r.target !== victim)),
     alerts: Object.fromEntries(Object.entries(trade.alerts).filter(([k]) => !k.split(':').includes(victim))),
     ...(trade.closures ? { closures: closuresWithout(trade.closures, victim) } : {}),
+    ...(trade.blockades ? { blockades: Object.fromEntries(Object.entries(trade.blockades).filter(([, b]) => b.by !== victim && b.target !== victim)) } : {}),
     ...(trade.forced ? { forced: Object.fromEntries(Object.entries(trade.forced).filter(([, f]) => f.by !== victim && f.against !== victim)) } : {}),
   };
 }

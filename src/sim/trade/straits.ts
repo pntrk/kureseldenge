@@ -2,11 +2,11 @@ import { STRAITS } from '../../data/trade';
 import { adjustCredibility, canAffordCapital, spendCapital } from '../diplomacy/geopolitics';
 import { adjustRelation } from '../diplomacy/relations';
 import { appendLog, logForPlayer } from '../log';
-import { navalPower } from '../military/forces';
+import { MIN_NAVY_FOR_OVERSEAS, navalPower } from '../military/forces';
 import { addThreat } from '../military/strategy';
 import { isAtWar, warsOf } from '../military/war';
-import type { GameState, GoodId, StraitClosure, StraitId } from '../types';
-import { closureKey, GOOD_IDS, STRAIT_NAMES } from './goods';
+import type { Blockade, GameState, GoodId, StraitClosure, StraitId } from '../types';
+import { blockadeKey, closureKey, GOOD_IDS, STRAIT_NAMES } from './goods';
 import { needFrom } from './network';
 import { peaceRoute } from './routes';
 
@@ -23,9 +23,11 @@ const THREAT_ON_CLOSE = 15;
 const FORCE_RATIO = 1.5;
 const RELATION_ON_FORCE = -40;
 export const FORCED_DAYS = 90;
+const BLOCKADE_RATIO = 2; // kurmak için
+const HOLD_RATIO = 1.5; // sürdürmek için
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
-const ratioText = (ratio: number) => `×${ratio.toFixed(1).replace('.', ',')}`;
+const ratioText = (ratio: number) => `×${ratio.toFixed(1).replace('.0', '').replace('.', ',')}`;
 /** Herkesi ilgilendiren geçit olayı: kimin yaptığına bakılmadan günlüğe yazılır. */
 const announce = (state: GameState, by: string, text: string) => appendLog(state, [{ day: state.day, countryId: by, text }]);
 
@@ -171,6 +173,57 @@ export function forceOpen(state: GameState, strait: StraitId, by: string): GameS
   return announce(next, by, text);
 }
 
+const blockadesBy = (state: GameState, by: string): Blockade[] => Object.values(state.trade?.blockades ?? {}).filter((b) => b.by === by);
+
+/** Bu hedefe düşen donanma gücünün hedefinkine oranı: güç, `by`'ın (bu hedefle birlikte) bütün ablukalarına eşit bölünür. */
+export function blockadeRatio(state: GameState, by: string, target: string): number {
+  const fronts = 1 + blockadesBy(state, by).filter((b) => b.target !== target).length;
+  return seaPower(state, by) / fronts / Math.max(1, seaPower(state, target));
+}
+
+/** Ablukanın neden kurulamayacağı; kurulabiliyorsa null. */
+export function blockadeBlock(state: GameState, by: string, target: string): string | null {
+  if (!state.trade || !isAtWar(state, by, target)) return 'Savaşta değilsiniz';
+  if (blockadeKey(by, target) in (state.trade.blockades ?? {})) return 'Abluka sürüyor';
+  if (!state.countries[by].coastal) return 'Kıyın yok';
+  if (!state.countries[target].coastal) return 'Hedefin kıyısı yok';
+  if ((state.countries[by].forces.navy ?? 0) < MIN_NAVY_FOR_OVERSEAS) return `En az ${MIN_NAVY_FOR_OVERSEAS} savaş gemisi gerekir`;
+  const ratio = blockadeRatio(state, by, target);
+  return ratio >= BLOCKADE_RATIO ? null : `Donanman yetersiz (${ratioText(ratio)} · gereken ${ratioText(BLOCKADE_RATIO)})`;
+}
+
+function withoutBlockade(state: GameState, { by, target }: Blockade): GameState {
+  const { [blockadeKey(by, target)]: _over, ...blockades } = state.trade!.blockades!;
+  return logForPlayer({ ...state, trade: { ...state.trade!, blockades } }, [by, target], `${nameOf(state, by)} → ${nameOf(state, target)}: abluka kalktı`);
+}
+
+/** Savaştaki düşmanın kıyılarını ablukaya alır (`on`) ya da ablukayı kaldırır. Engel varsa durum değişmez. */
+export function setBlockade(state: GameState, by: string, target: string, on: boolean): GameState {
+  const key = blockadeKey(by, target);
+  const current = state.trade?.blockades?.[key];
+  if (!on) return current ? withoutBlockade(state, current) : state;
+  if (blockadeBlock(state, by, target)) return state;
+  const next: GameState = { ...state, trade: { ...state.trade!, blockades: { ...state.trade!.blockades, [key]: { by, target, since: state.day } } } };
+  return logForPlayer(next, [by, target], by === state.playerId ? `${nameOf(state, target)} kıyılarını ablukaya aldın` : `${nameOf(state, by)} sana deniz ablukası kurdu`);
+}
+
+/** Savaşı biten ablukalar kalkar; gücü yetmeyen ülke önce en zor tuttuğunu bırakır, kalanlar için güç yeniden bölünür. */
+function stepBlockades(state: GameState): GameState {
+  const blockades = Object.values(state.trade?.blockades ?? {});
+  let next = state;
+  for (const b of blockades) if (!isAtWar(next, b.by, b.target)) next = withoutBlockade(next, b);
+  for (const by of new Set(blockades.map((b) => b.by))) {
+    for (;;) {
+      const held = blockadesBy(next, by).map((b) => ({ b, ratio: blockadeRatio(next, by, b.target) }));
+      if (held.length === 0) break;
+      const weakest = held.reduce((low, x) => (x.ratio < low.ratio ? x : low));
+      if (weakest.ratio >= HOLD_RATIO) break;
+      next = withoutBlockade(next, weakest.b);
+    }
+  }
+  return next;
+}
+
 /** Süresi dolan zorla açmaları siler. */
 function expireForced(state: GameState): GameState {
   const forced = Object.entries(state.trade?.forced ?? {});
@@ -186,10 +239,10 @@ function dropTargets(state: GameState, key: string, closure: StraitClosure): Gam
   return kept.length > 0 ? withClosures(state, { ...state.trade!.closures, [key]: { ...closure, targets: Object.fromEntries(kept) } }) : withoutClosure(state, key);
 }
 
-/** Günlük adım: süresi dolan, sahibi ya da nedeni kalmayan kapatmalar kalkar; oyuncu 30 günde bir bedel öder. */
+/** Günlük adım: süresi dolan, sahibi ya da nedeni kalmayan kapatma ve ablukalar kalkar; oyuncu 30 günde bir bedel öder. */
 export function stepStraits(state: GameState): GameState {
   const closures = Object.entries(state.trade?.closures ?? {});
-  let next = expireForced(state);
+  let next = stepBlockades(expireForced(state));
   for (const [key, closure] of closures) {
     const { strait, by, targets, since } = closure;
     if (!canControl(next, strait, by)) {
