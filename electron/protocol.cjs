@@ -41,7 +41,7 @@ function resolveAppPath(rootDir, requestUrl) {
   } catch {
     return null;
   }
-  if (pathname.includes('\0')) return null;
+  if (pathname.includes('\0') || pathname.includes('\\')) return null; // ters bölü: Windows'ta yol ayırıcı, her platformda reddedilir
   if (pathname === '' || pathname === '/') pathname = '/index.html';
   const root = path.resolve(rootDir);
   const full = path.resolve(root, `.${pathname.startsWith('/') ? pathname : `/${pathname}`}`);
