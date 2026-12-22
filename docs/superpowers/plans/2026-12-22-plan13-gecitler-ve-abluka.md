@@ -291,7 +291,7 @@ Bildirim: tam kapatma, zorla açma ve oyuncuya konan abluka için bir kart (`str
 
 - [ ] **Step 1: 16 tohum** (1–8, 11, 13, 17, 23, 31, 42, 64, 99), 4 süreçte; her çağrıda süreç başına 2 tohum, iki çağrı. Expected:
   - Ortalama dünya GSYİH'sı 162,7–179,9 trilyon $ (prototip 169,5); ağırlıklı ticaret kaybı her tohumda ≤ 0,3 puan (prototip ort. 0,23, en çok 0,29).
-  - Her tohumda `tam ≤ 3`; `stokCezasiGun ≤ 365` (onaylanırsa; onaylanmazsa eski ölçüt: en çok 1 takvim yılı, aşan tohum için yapay zekâ abluka oranı 2'den 2,5'e çıkarılır).
+  - Her tohumda `tam ≤ 3`; `stokCezasiGun ≤ 365`.
   - Kayıt ≤ 750 KB.
 - [ ] **Step 2: Hız.** `b4551be` (scratchpad'de `git worktree`) ile yeni kod, tohum 1 ve 42, aynı anda birer süreç, üçer tur; tohum başına medyanların oranı ≤ 1,10. Tek tur güvenilmez: prototipte aynı ikili 1,08 ile 1,25 arasında çıktı, üç turun toplamı 1,10. Aşarsa sırayla, her adımdan sonra üç tohumun durum özeti aynı kalarak:
   1. `countries` ve `supply` için `copyTable` yerine `{ ...tablo }`, `tick`'te `{}` yerine `{ ...state.countries }` (prototipte sonuç birebir aynı; kazanç %0–11, ölçüme göre değişiyor). `copyTable` `relations` için kalır.
