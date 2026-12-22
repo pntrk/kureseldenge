@@ -26,3 +26,48 @@
 .battery input::-moz-range-thumb { width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; pointer-events: auto; cursor: ew-resize; }
 .battery input:focus-visible { outline: none; }
 .battery:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Ortak panel parçaları */
+.panel-rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.panel-rings .ring { min-height: 52px; padding: 0 2px; gap: 7px; }
+.details-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; margin: 0; }
+.details-toggle .icon { transform: rotate(90deg); }
+.details-toggle[aria-expanded='true'] .icon { transform: rotate(-90deg); }
+.details-body { display: grid; gap: 12px; }
+.details-body h3 { margin: 4px 0 0; }
+.details-list { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 0; font-size: 12.5px; }
+.details-list dt { color: var(--muted); }
+.details-list dd { margin: 0; text-align: right; }
+
+/* Ekonomi */
+.economy-panel { display: grid; gap: 14px; }
+.budget { display: grid; gap: 7px; padding: 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; }
+.budget-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.budget-head .pos, .budget-head .neg { font-weight: 700; }
+.budget-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.budget-side { display: flex; height: 16px; overflow: hidden; border-radius: 0 5px 5px 0; background: var(--track); }
+.budget-side.is-left { justify-content: flex-end; border-radius: 5px 0 0 5px; }
+.budget-side i { height: 100%; }
+.budget-revenue { background: var(--pos); }
+.budget-net { text-align: center; font-size: 19px; font-variant-numeric: tabular-nums; }
+.levers { display: grid; gap: 6px; }
+.lever { display: grid; gap: 0; }
+.lever:first-child { padding-bottom: 8px; border-bottom: 1px solid #18304a; }
+.lever-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.lever-swatch { width: 11px; height: 11px; border-radius: 3px; }
+.lever-label { font-size: 13.5px; font-weight: 600; }
+.lever-chips { display: flex; gap: 4px; margin-left: auto; }
+.lever-chips .chip { padding: 1px 6px; }
+.lever-value { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.lever input { width: 100%; height: 30px; margin: 0; padding: 0; appearance: none; background: transparent; cursor: pointer; }
+.lever input::-webkit-slider-runnable-track { height: 6px; border: 0; border-radius: 3px; background: var(--track); }
+.lever input::-moz-range-track { height: 6px; border: 0; border-radius: 3px; background: var(--track); }
+.lever input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 3px solid #0b1726; border-radius: 50%; background: var(--accent); }
+.lever input::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid #0b1726; border-radius: 50%; background: var(--accent); }
+@media (pointer: coarse) {
+  .details-toggle { min-height: 44px; }
+  /* Yalnız tutamak dokunma alır: sayfayı kaydıran parmak ayarı değiştirmez */
+  .lever input { height: 44px; pointer-events: none; touch-action: pan-y; }
+  .lever input::-webkit-slider-thumb { pointer-events: auto; width: 32px; height: 32px; margin-top: -13px; }
+  .lever input::-moz-range-thumb { pointer-events: auto; width: 28px; height: 28px; }
+}

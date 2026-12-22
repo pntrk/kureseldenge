@@ -63,7 +63,6 @@ import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } fr
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
-import { supplyRows } from './sim/trade/view';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { closeStrait, forceOpen, openStrait, setBlockade } from './sim/trade/straits';
 import { createActionCards } from './ui/actionCards';
@@ -973,13 +972,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   function refreshPanels(): void {
     const shown = (id: MobileTab): boolean =>
       mobileShell.attached ? mobileShell.current === id : id === 'country' || (id === 'log' ? news.open : drawer.current === id);
-    const me = state.countries[playerId];
     if (shown('country')) {
       const id = selectedId ?? playerId;
       countryCard.update(state, id);
       if (countryCard.detailsOpen) countryPanel.update(state, id, history);
     }
-    if (shown('economy') && me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
+    if (shown('economy')) economy.update(state);
     if (shown('diplomacy')) diplomacy.update(state);
     if (shown('military')) military.update(state);
     if (shown('tech')) techPanel.update(state);

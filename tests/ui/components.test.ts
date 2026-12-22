@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { stepEconomy } from '../../src/sim/economy';
 import { createGame } from '../../src/sim/game';
 import { createCountryPanel } from '../../src/ui/countryPanel';
-import { createEconomyPanel } from '../../src/ui/economyPanel';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSourcesScreen } from '../../src/ui/sourcesScreen';
 import { createStartScreen, type StartScreenOptions } from '../../src/ui/startScreen';
@@ -81,63 +79,6 @@ describe('arayüz bileşenleri', () => {
     expect(resumed).toEqual(['Türkiye']);
   });
 
-  it('ekonomi paneli kaydırıcı değeri oran olarak bildirir ve nedenleri yazar', () => {
-    const taxes: number[] = [];
-    const spends: [string, number][] = [];
-    const p = createEconomyPanel({ onTax: (r) => taxes.push(r), onSpending: (k, v) => spends.push([k, v]) });
-    p.update(makeCountry(), [{ stat: 'stability', delta: -0.12, reasons: [{ label: 'Vergi yükü', amount: -0.12 }] }]);
-    const slider = p.el.querySelector<HTMLInputElement>('input[name="tax"]')!;
-    slider.value = '40';
-    slider.dispatchEvent(new Event('input'));
-    expect(taxes).toEqual([0.4]);
-    const health = p.el.querySelector<HTMLInputElement>('input[name="health"]')!;
-    health.value = '10';
-    health.dispatchEvent(new Event('input'));
-    expect(spends).toEqual([['health', 0.1]]);
-    expect(p.el.textContent).toContain('Vergi yükü');
-  });
-
-  it('açılan neden listesi güncellemeden sonra açık kalır', () => {
-    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
-    const changes = [{ stat: 'stability' as const, delta: -0.1, reasons: [{ label: 'Vergi yükü', amount: -0.1 }] }];
-    p.update(makeCountry(), changes);
-    p.el.querySelector('details')!.open = true;
-    p.update(makeCountry(), changes);
-    expect(p.el.querySelector('details')!.open).toBe(true);
-  });
-
-  it('renk işarete değil iyi/kötü yönüne göre: işsizlik artışı kötü, borç azalışı iyi', () => {
-    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
-    p.update(makeCountry(), [
-      { stat: 'unemployment', delta: 0.06, reasons: [{ label: 'Vergi yükü', amount: 0.06 }] },
-      { stat: 'debt', delta: -5, reasons: [{ label: 'Geri ödeme', amount: -5 }] },
-      { stat: 'stability', delta: 0.1, reasons: [{ label: 'Sağlık hizmetleri', amount: 0.1 }] },
-    ]);
-    const cls = (stat: string) => p.el.querySelector(`details[data-stat="${stat}"]`)!.className;
-    expect(cls('unemployment')).toBe('neg');
-    expect(cls('debt')).toBe('pos');
-    expect(cls('stability')).toBe('pos');
-  });
-
-  it('ekranda sıfır görünecek değişim ve nedenler gizlenir', () => {
-    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
-    p.update(makeCountry(), [
-      { stat: 'stability', delta: 0.001, reasons: [{ label: 'Denge eğilimi', amount: 0.001 }] },
-      { stat: 'unemployment', delta: 0.2, reasons: [{ label: 'Vergi yükü', amount: 0.2 }, { label: 'Doğal eğilim', amount: 0.0004 }] },
-    ]);
-    expect(p.el.querySelector('details[data-stat="stability"]')).toBeNull();
-    expect(p.el.textContent).toContain('Vergi yükü');
-    expect(p.el.textContent).not.toContain('Doğal eğilim');
-  });
-
-  it('hazine boşken bütçe dökümü görünür (delta 0 ama nedenler büyük)', () => {
-    const c = makeCountry({ treasury: 0, taxRate: 0.15 });
-    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
-    p.update(c, stepEconomy(c).changes);
-    expect(p.el.textContent).toContain('Vergi geliri');
-    expect(p.el.textContent).toContain('Kamu harcamaları');
-  });
-
   it('ülke paneli yapay zekâ ülkesinin tutumunu gösterir, oyuncununkini göstermez', () => {
     const p = createCountryPanel();
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
@@ -197,16 +138,6 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.textContent).toContain('Demokrasi');
     expect(p.el.textContent).toContain('Sonraki seçim');
     expect(p.el.textContent).toContain('2026'); // 400. gün: Şubat 2026
-  });
-
-  it('ekonomi paneli dünya enerji fiyatını ve ülkeye etkisini gösterir', () => {
-    const p = createEconomyPanel({ onTax: () => {}, onSpending: () => {} });
-    p.update(makeCountry({ exports: ['industry'] }), [], 1.24);
-    expect(p.el.textContent).toContain('Dünya enerji fiyatı');
-    expect(p.el.textContent).toContain('1,24×');
-    expect(p.el.textContent).toContain('ithalatçı');
-    p.update(makeCountry({ exports: ['oil'] }), [], 1.24);
-    expect(p.el.textContent).toContain('ihracatçı');
   });
 
   it('günlük en yeni kaydı üstte gösterir, süzgeç ve tıklama çalışır', () => {

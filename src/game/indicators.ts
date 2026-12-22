@@ -141,7 +141,7 @@ function treasuryGauge(c: Country): Pick<Gauge, 'fill' | 'tone'> {
   return { fill: ratio(months / FULL_TREASURY_MONTHS), tone: bad ? 'bad' : net >= 0 ? 'good' : 'mid' };
 }
 
-function supplyGauge(state: GameState, id: string): Pick<Gauge, 'fill' | 'tone' | 'text'> {
+export function supplyGauge(state: GameState, id: string): Pick<Gauge, 'fill' | 'tone' | 'text'> {
   const alert = supplyAlert(state, id);
   if (!alert) return { fill: 1, tone: 'good', text: 'Açık' };
   if (alert.days <= 0) return { fill: 0, tone: 'bad', text: 'Bitti' };

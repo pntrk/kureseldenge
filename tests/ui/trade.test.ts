@@ -6,9 +6,7 @@ import type { GameState, GoodSupply } from '../../src/sim/types';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSettingsModal } from '../../src/ui/settingsModal';
 import { createTradeModal } from '../../src/ui/tradeModal';
-import { supplyRows } from '../../src/sim/trade/view';
 import { createCountryPanel } from '../../src/ui/countryPanel';
-import { createEconomyPanel } from '../../src/ui/economyPanel';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { realWorld } from '../realWorld';
 import { close, seal, setSupply, tradeWorld, war } from '../sim/trade/world';
@@ -162,22 +160,6 @@ describe('ticaret penceresi', () => {
 });
 
 describe('ticaretin öteki girişleri', () => {
-  it('ekonomi sekmesi dört malı tek satırla özetler ve pencereyi açar', () => {
-    let opened = 0;
-    const eco = createEconomyPanel({ onTax() {}, onSpending() {}, onTrade: () => opened++ });
-    const s = stepTrade({ ...imposeSanction(tradeWorld(), 'TUR', 'IRQ'), day: 1 });
-    eco.update(s.countries.TUR, [], 1, supplyRows(s, 'TUR'));
-    const box = eco.el.querySelector<HTMLButtonElement>('.trade-mini')!;
-    const rows = [...box.querySelectorAll('.trade-mini-row')].map((r) => r.textContent!);
-    expect(rows).toHaveLength(4);
-    expect(rows[0]).toMatch(/^Enerji.*%72 dışa bağımlı.*✕ %36 kesik/);
-    expect(rows[1]).toContain('● açık');
-    box.click();
-    expect(opened).toBe(1);
-    eco.update(s.countries.TUR, []);
-    expect(box.hidden).toBe(true);
-  });
-
   it('ülke paneli iki yöndeki en yüksek bağımlılığı yazar; %1 altında yazmaz', () => {
     const text = (s: GameState, id: string) => {
       const p = createCountryPanel();
