@@ -135,6 +135,37 @@ describe('stok ve kıtlık', () => {
     expect(energy(days(setStockTarget(world, 'TUR', 'energy', 10), 5)).stock).toBe(45);
   });
 
+  it('hedefin üstünde kalan stok bedelsizdir ve kullanıldıkça azalır; başlangıç düzeyinin altına inmez', () => {
+    const over = setSupply(world, 'TUR', { energy: { stock: 100, target: 45 } });
+    const next = days(over, 10);
+    expect(energy(next).stock).toBe(90);
+    expect(next.countries).toBe(over.countries); // bedel yok
+    expect(energy(days(over, 80)).stock).toBe(45);
+    // hedef de başlangıcın üstündeyse yalnız hedefe kadarki bölümün tutma bedeli ödenir
+    const held = days(setSupply(world, 'TUR', { energy: { stock: 100, target: 60 } }), 1);
+    const daily = importValue(world, 'TUR', 'energy') / 365;
+    expect(world.countries.TUR.treasury - held.countries.TUR.treasury).toBeCloseTo((0.02 * 15 * daily) / 365, 0);
+    // kesintide fazla stok boşa gitmez
+    const cut = days(sanction(over, 'TUR', 'IRQ'), 1);
+    expect(energy(cut).stock).toBeCloseTo(100 - 0.5 * 0.75, 1);
+  });
+
+  it('küçük kesinti stok doldurmayı durdurmaz; ithalatın %10u kesilince dolum durur', () => {
+    const mix = (IRQ: number) => setSupply(world, 'TUR', { energy: { shares: { IRQ, RUS: 1 - IRQ } } });
+    const after = (IRQ: number, n: number) => energy(days(setStockTarget(sanction(mix(IRQ), 'TUR', 'IRQ'), 'TUR', 'energy', 90), n)).stock;
+    expect(after(0.01, 10)).toBeGreaterThan(53);
+    expect(after(0.01, 80)).toBe(90);
+    expect(after(0.05, 10)).toBeGreaterThan(49);
+    expect(after(0.1, 10)).toBeLessThan(45);
+    // hedefe dokunmayanda küçük kesinti stoku eritmez, eksik stok da dolar
+    const calm = sanction(mix(0.01), 'TUR', 'IRQ');
+    expect(energy(days(calm, 30)).stock).toBe(45);
+    expect(energy(days(setSupply(calm, 'TUR', { energy: { stock: 20 } }), 10)).stock).toBeGreaterThan(22);
+    // stok biterken damla damla dolum eksikliği gizlemez
+    const dry = days(setSupply(sanction(mix(0.095), 'TUR', 'IRQ'), 'TUR', { energy: { stock: 0 } }), 1);
+    expect(shortage(dry, 'TUR', 'energy')).toBeGreaterThan(0);
+  });
+
   it('hazine yetmezse doldurma durur, borç yazılmaz', () => {
     const poor = { ...world, countries: { ...world.countries, TUR: { ...world.countries.TUR, treasury: 0 } } };
     const next = days(setStockTarget(poor, 'TUR', 'energy', 90), 10);

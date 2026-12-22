@@ -2,8 +2,8 @@ import { logForPlayer } from '../log';
 import type { GameState, GoodId } from '../types';
 import { cutCause, type CutCause } from './cuts';
 import { cutGrowth } from './effects';
-import { shortage, stockDays } from './flow';
-import { ALERT_DAYS, ALERT_NEED, GOOD_IDS, GOODS } from './goods';
+import { needCut, shortage, stockDays } from './flow';
+import { ALERT_DAYS, ALERT_NEED, GOOD_IDS, GOODS, NOTABLE_NEED } from './goods';
 import { dependency } from './network';
 
 const REASONS: Record<CutCause, (name: string) => string> = {
@@ -53,11 +53,13 @@ export function noteTradeAlerts(before: GameState, after: GameState): GameState 
     if (g === was[good] || g.cut <= 0) continue;
     const fresh = g.blocked.filter((x) => !was[good].blocked.includes(x)).sort((a, b) => g.shares[b] - g.shares[a] || (a < b ? -1 : 1));
     const need = dependency(after, id, good) * fresh.reduce((sum, x) => sum + g.shares[x], 0);
-    if (need > ALERT_NEED) {
+    // Küçük kesintiler ayrı günlerde birikebilir: toplam eşiği ilk aşan da uyarır
+    const total = needCut(after, id, good);
+    if (need > ALERT_NEED || (need > 0 && total > ALERT_NEED && needCut(before, id, good) <= ALERT_NEED)) {
       const [top] = fresh;
       const why = REASONS[cutCause(after, top, id, good) ?? 'route'](after.countries[top]?.name ?? top);
       const more = fresh.length > 1 ? ` (${fresh.length - 1} satıcı daha)` : '';
-      raise(`cut:${good}:${top}`, `${why}${more} ihtiyacının ${pct(need)} kadarı kesildi. ${stockText(stockDays(g) ?? 0)}`);
+      raise(`cut:${good}:${top}`, `${why}${more} ihtiyacının ${pct(need)} kadarı kesildi${total - need >= NOTABLE_NEED ? `; toplam kesinti ${pct(total)}` : ''}. ${stockText(stockDays(g) ?? 0)}`);
     }
     if (was[good].stock > 0 && g.stock <= 0) {
       raise(`stock:${good}`, `ihtiyacının ${pct(shortage(after, id, good))} kadarı karşılanamıyor; ${impactText(after, id, good)}.`);

@@ -112,6 +112,14 @@ function playerEvents(day: number, before: Country, after: Country): LogEntry[] 
   return texts.map((text) => ({ day, countryId: after.id, text }));
 }
 
+/** Ticaret adımında ödenen stok bedelini hazinenin günlük değişimine adıyla ekler. */
+function withStockCost(changes: Change[], cost: number): Change[] {
+  if (cost <= 0) return changes;
+  const reason = { label: 'Stok doldurma ve tutma', amount: -cost };
+  if (!changes.some((c) => c.stat === 'treasury')) return [...changes, { stat: 'treasury', delta: -cost, reasons: [reason] }];
+  return changes.map((c) => (c.stat === 'treasury' ? { ...c, delta: c.delta - cost, reasons: [...c.reasons, reason] } : c));
+}
+
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
@@ -149,7 +157,7 @@ export function tick(previous: GameState): GameState {
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
     if (isPlayer) {
-      lastChanges = changes;
+      lastChanges = withStockCost(changes, previous.countries[id].treasury - country.treasury);
       events = playerEvents(day, country, next);
     }
   }

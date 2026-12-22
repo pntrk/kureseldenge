@@ -1,8 +1,9 @@
-import { getRelation } from '../diplomacy/relations';
+import { getRelation, isSanctioning } from '../diplomacy/relations';
+import { isAtWar } from '../military/war';
 import type { GameState, GoodId } from '../types';
 import { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
-import { needCut, shortage, stockDays } from './flow';
-import { GOOD_IDS, GOODS, restrictionKey, STOCK_HOLDING, STRAIT_NAMES } from './goods';
+import { fillRate, needCut, shortage, stockDays, substitution } from './flow';
+import { GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
 import { dependency, importValue, needFrom } from './network';
 import { restrictionBlock } from './restrictions';
 import { routeBetween } from './routes';
@@ -12,8 +13,6 @@ import { routeBetween } from './routes';
 const MAX_ROWS = 6;
 const TENSE_RELATION = -25;
 const MIN_DEPENDENT = 0.01;
-/** Bunun altındaki paylar ekranda anılmaz. */
-export const NOTABLE_NEED = 0.005;
 
 export interface GoodNeed {
   good: GoodId;
@@ -33,6 +32,7 @@ export interface SupplierRow {
 export interface SupplyRow extends GoodNeed {
   stock: number;
   target: number;
+  startStock: number; // buraya kadarı bedelsiz
   daysLeft: number | null; // stokun bugünkü kesintiye kaç gün yeteceği; kesinti yoksa null
   cutNeed: number; // kesik pay (telafiden önce)
   shortage: number; // karşılanamayan pay
@@ -40,6 +40,7 @@ export interface SupplyRow extends GoodNeed {
   other: number; // listelenmeyen tedarikçilerin toplamı
   fillCost: number; // hedefe ulaşmanın bedeli ($); başlangıç stokuna kadar 0
   holdCost: number; // hedefteki stoku tutmanın yıllık bedeli ($)
+  filling: boolean; // kesinti, dolumu durduracak kadar büyük değil
 }
 
 export interface DependentRow {
@@ -94,6 +95,7 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
       need,
       stock: g.stock,
       target: g.target,
+      startStock: GOODS[good].startStock,
       daysLeft: stockDays(g),
       cutNeed: needCut(state, id, good),
       shortage: shortage(state, id, good),
@@ -101,6 +103,7 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
       other: Math.max(0, need - suppliers.reduce((sum, s) => sum + s.need, 0)),
       fillCost: day * Math.max(0, g.target - Math.max(g.stock, GOODS[good].startStock)),
       holdCost: day * STOCK_HOLDING * extra,
+      filling: fillRate(g.cut) > 0,
     };
   });
 }
@@ -148,9 +151,38 @@ function openNeeds(state: GameState, buyer: string, seller: string): GoodNeed[] 
   return out;
 }
 
-/** Yaptırımın iki tarafta açacağı yeni kesinti. */
-export function sanctionImpact(state: GameState, by: string, target: string): { theirs: GoodNeed[]; ours: GoodNeed[] } {
-  return { theirs: openNeeds(state, target, by), ours: openNeeds(state, by, target) };
+/** Satıcının, bu alıcıya bugün açık olan satışları kesilince ilk günkü yıllık büyüme kaybı (0–1). */
+function salesLoss(state: GameState, seller: string, needs: GoodNeed[], buyer: string): number {
+  let loss = 0;
+  for (const { good } of needs) {
+    const total = state.trade!.exports[good][seller] ?? 0;
+    if (total <= 0) continue;
+    const share = Math.min(1, (importValue(state, buyer, good) * state.trade!.supply[buyer][good].shares[seller]) / total);
+    const lost = Math.min(1, share + (state.trade!.losses[seller]?.[good]?.lost ?? 0));
+    loss += sellerWeight(state.countries[seller], good) * share * (1 - substitution({ cut: lost, adapt: 0 }));
+  }
+  return Math.min(SHOCK_CAP, loss);
+}
+
+export interface SanctionImpact {
+  theirs: GoodNeed[]; // hedefin ihtiyacında açılacak kesinti
+  ours: GoodNeed[];
+  theirLoss: number; // kesilen satışların yıllık büyüme kaybı (0–1)
+  ourLoss: number;
+  cutAlready: boolean; // savaş ya da karşı yaptırım yüzünden aradaki ticaret bugün de kapalı
+}
+
+/** Yaptırımın iki tarafta açacağı yeni kesinti ve satış kaybı. */
+export function sanctionImpact(state: GameState, by: string, target: string): SanctionImpact {
+  const theirs = openNeeds(state, target, by);
+  const ours = openNeeds(state, by, target);
+  return {
+    theirs,
+    ours,
+    theirLoss: salesLoss(state, target, ours, by),
+    ourLoss: salesLoss(state, by, theirs, target),
+    cutAlready: isAtWar(state, by, target) || isSanctioning(state, target, by),
+  };
 }
 
 function mainNeed(state: GameState, buyer: string, seller: string): GoodNeed | null {

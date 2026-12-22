@@ -36,6 +36,7 @@ export const REROUTE_COST = 0.005; // kesilen ihtiyaç payı başına yıllık b
 // Stok
 export const STOCK_REFILL = 0.25; // günde, başlangıç stokuna kadar bedelsiz
 export const STOCK_MAX = 180; // gün
+export const FILL_CUT_LIMIT = 0.1; // ithalatın bu kadarı kesilince dolum durur; daha küçük kesinti dolumu o oranda yavaşlatır
 export const STOCK_HOLDING = 0.02; // başlangıç stokunun üstündeki bölüm için yıllık tutma bedeli
 
 // Tedarikçi payları
@@ -56,6 +57,9 @@ export function sellerWeight(c: Country, good: GoodId): number {
 
 /** Yaptırım, kesinti ve satıcı kaybının toplam yıllık büyüme etkisi en çok bu kadar olur. */
 export const SHOCK_CAP = 0.06;
+
+/** Bunun altındaki paylar ekranda anılmaz. */
+export const NOTABLE_NEED = 0.005;
 
 // Oyuncu uyarıları
 export const ALERT_NEED = 0.05; // ihtiyacın bu kadarından fazlası kesilince

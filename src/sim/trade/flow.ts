@@ -2,7 +2,7 @@ import { PRODUCTION } from '../../data/trade';
 import { dayOffset } from '../stagger';
 import { clamp, type GameState, type GoodId, type GoodSupply, type SellerLoss, type TradeState } from '../types';
 import { link, restrictedSellers, sanctionPartners, warPartners, type Partners } from './cuts';
-import { ADAPT_DAYS, GOOD_IDS, GOODS, AI_REFRESH_MONTHS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
+import { ADAPT_DAYS, AI_REFRESH_MONTHS, FILL_CUT_LIMIT, GOOD_IDS, GOODS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
 import { dependency, exportTotals, importValue, refreshShares } from './network';
 import { expireRestrictions } from './restrictions';
 import { basinsOf, peaceRoute, routeBetween, warSignature } from './routes';
@@ -98,6 +98,33 @@ function blockedSellers(g: GoodSupply, sets: readonly (Set<string> | undefined)[
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** Kesintideyken stokun ne hızla doldurulabileceği (0–1). */
+export function fillRate(cut: number): number {
+  return Math.max(0, 1 - cut / FILL_CUT_LIMIT);
+}
+
+/** Stokun günü: kesintinin yediği, dolan ve hedefin üstünde kaldığı için kullanılıp azalan bölüm. */
+function stepStock(state: GameState, id: string, good: GoodId, g: GoodSupply, treasury: number): { stock: number; cost: number } {
+  const { startStock } = GOODS[good];
+  const level = Math.max(startStock, g.target); // bunun üstü fazladır: bedeli yoktur, kesinti yokken kullanılıp azalır
+  let left = g.stock - (g.cut > 0 ? g.cut * (1 - substitution(g)) : 0);
+  let cost = 0;
+  if (g.stock > level && g.cut === 0) left = Math.max(level, g.stock - 1);
+  if (g.stock >= startStock && g.target > startStock) {
+    const day = importValue(state, id, good) / 365;
+    const holding = (STOCK_HOLDING * (Math.min(g.stock, g.target) - startStock) * day) / 365;
+    const fill = clamp(g.target - left, 0, fillRate(g.cut));
+    if (holding + fill * day <= treasury) {
+      cost = holding + fill * day;
+      left += fill;
+    }
+  } else {
+    const free = Math.min(startStock, g.target);
+    if (left < free) left = Math.min(free, left + STOCK_REFILL * fillRate(g.cut));
+  }
+  return { stock: left < 1e-6 ? 0 : left, cost };
+}
+
 /** Bir malın günü: kesinti, telafi, payların yenilenmesi (`months` > 0 ise o kadar aylık) ve stok. `cost` hazineden çıkan paradır. */
 function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blocked: readonly string[], months: number, treasury: number): { next: GoodSupply; cost: number } {
   let next = g;
@@ -115,23 +142,7 @@ function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blo
     }
   }
 
-  const { startStock } = GOODS[good];
-  let { stock } = next;
-  let cost = 0;
-  if (cut > 0) {
-    const left = stock - cut * (1 - substitution(next));
-    stock = left < 1e-6 ? 0 : left;
-  } else if (stock < Math.min(startStock, next.target)) {
-    stock = Math.min(startStock, next.target, stock + STOCK_REFILL);
-  } else if (stock >= startStock && (stock > startStock || next.target > startStock)) {
-    const day = importValue(state, id, good) / 365;
-    const holding = (STOCK_HOLDING * (stock - startStock) * day) / 365;
-    const fill = Math.min(1, Math.max(0, next.target - stock));
-    if (holding + fill * day <= treasury) {
-      cost = holding + fill * day;
-      stock += fill;
-    }
-  }
+  const { stock, cost } = stepStock(state, id, good, next, treasury);
   return { next: stock === next.stock ? next : { ...next, stock }, cost };
 }
 

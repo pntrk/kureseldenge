@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { tick } from '../../../src/sim/game';
 import { noteTradeAlerts } from '../../../src/sim/trade/alerts';
-import { stepTrade } from '../../../src/sim/trade/flow';
+import { setStockTarget, stepTrade } from '../../../src/sim/trade/flow';
+import { importValue } from '../../../src/sim/trade/network';
 import type { GameState } from '../../../src/sim/types';
 import { restrict, sanction, setSupply, tradeWorld, war } from './world';
 
@@ -42,6 +43,26 @@ describe('tedarik uyarıları', () => {
     expect(at(first, 61).trade!.alerts['cut:energy:RUS']).toEqual({ day: 61, shown: 1 });
     expect(at(first, 91).trade!.alerts['cut:energy:RUS']).toEqual({ day: 91, shown: 1 });
     expect(at(first, 92).trade!.alerts['cut:energy:RUS']).toEqual({ day: 92, shown: 92 });
+  });
+
+  it('adım adım büyüyen kesinti, toplamı %5i aşınca bir kez uyarır', () => {
+    const three = { self: 0, shares: { IRQ: 0.04, DEU: 0.03, RUS: 0.93 } };
+    const one = step(sanction(energyOnly(three), 'TUR', 'IRQ'));
+    expect(one.trade!.alerts).toEqual({});
+    const two = step(sanction(one, 'TUR', 'DEU'));
+    expect(two.trade!.alerts).toEqual({ 'cut:energy:DEU': { day: 2, shown: 2 } });
+    expect(texts(two).at(-1)).toContain('DEU ile aradaki yaptırım yüzünden ihtiyacının %3 kadarı kesildi; toplam kesinti %7.');
+    expect(step(two).trade!.alerts).toEqual(two.trade!.alerts);
+  });
+
+  it('stok bedeli hazine değişiminin nedenleri arasında yazar', () => {
+    const s = setStockTarget(energyOnly(), 'TUR', 'energy', 180);
+    const next = tick(s);
+    const change = next.lastChanges.find((c) => c.stat === 'treasury')!;
+    const cost = change.reasons.find((r) => r.label === 'Stok doldurma ve tutma')!;
+    expect(cost.amount).toBeCloseTo(-importValue(s, 'TUR', 'energy') / 365, 0);
+    expect(change.delta).toBeCloseTo(next.countries.TUR.treasury - s.countries.TUR.treasury, 0);
+    expect(tick(energyOnly()).lastChanges.flatMap((c) => c.reasons).some((r) => r.label === cost.label)).toBe(false);
   });
 
   it('stok bitince ayrı uyarı ve etkisi yazılır', () => {

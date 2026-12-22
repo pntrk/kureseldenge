@@ -5555,6 +5555,7 @@ button.active {
 
 .trade-mini { display: block; width: 100%; margin: 10px 0; padding: 10px 12px; text-align: left; border: 1px solid var(--border, #2a3a4c); border-radius: 8px; background: var(--surface-elevated, #13202e); color: inherit; font: inherit; cursor: pointer; }
 .trade-mini[hidden] { display: none; }
+.trade-mini * { pointer-events: none; } /* satırlar her gün yenilenir: basış hep düğmenin kendisinde kalsın */
 .trade-mini:hover, .trade-mini:focus-visible { background: var(--surface-hover, #16263a); }
 .trade-mini-title { display: block; margin-bottom: 4px; font-size: 0.76rem; color: var(--muted, #8fa1b3); }
 .trade-mini-rows { display: flex; flex-direction: column; gap: 3px; }

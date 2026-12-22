@@ -42,20 +42,25 @@ import { RESOURCE_LABELS } from '../sim/identity';
 import { strength } from '../sim/military/forces';
 import { coalitionAgainst, truceUntil, vassalsOf } from '../sim/military/strategy';
 import { UNITS } from '../sim/military/units';
-import { NOTABLE_NEED, sanctionImpact, type GoodNeed } from '../sim/trade/view';
+import { NOTABLE_NEED } from '../sim/trade/goods';
+import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
 import type { BlocKind, EnvoyMission, GameState, TreatyType, UltimatumDemand } from '../sim/types';
 import { h } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
 import { formatDate, formatInt, formatMoney, formatScore, formatShare, roundParts } from './format';
 
-/** Yaptırımın iki tarafta açacağı ticaret açığı (uygulanınca kesilecek gerçek paylar). */
+const NOTABLE_LOSS = 0.0005; // yılda %0,05
+
+/** Yaptırımın iki tarafta açacağı ticaret açığı ve satış kaybı (uygulanınca kesilecek gerçek paylar). */
 function sanctionText(state: GameState, player: string, target: string): string {
-  const { theirs, ours } = sanctionImpact(state, player, target);
-  const side = (who: string, needs: GoodNeed[]) => {
+  const { theirs, ours, theirLoss, ourLoss, cutAlready } = sanctionImpact(state, player, target);
+  if (cutAlready) return 'Aranızdaki ticaret zaten kesik; yaptırım yeni açık doğurmaz.';
+  const side = (who: string, needs: GoodNeed[], loss: number) => {
     const parts = needs.filter((n) => n.need >= NOTABLE_NEED).map((n) => `${n.label.toLocaleLowerCase('tr')} ${formatShare(n.need)} açık`);
+    if (loss >= NOTABLE_LOSS) parts.push(`satış kaybı yılda −${formatShare(loss)}`);
     return parts.length > 0 ? [`${who}: ${parts.join(', ')}`] : [];
   };
-  const text = [...side('Onlara', theirs), ...side('Sana', ours)].join(' · ');
+  const text = [...side('Onlara', theirs, theirLoss), ...side('Sana', ours, ourLoss)].join(' · ');
   return text || 'Aranızda kayda değer ticaret yok.';
 }
 

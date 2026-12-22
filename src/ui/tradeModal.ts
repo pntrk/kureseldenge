@@ -20,6 +20,15 @@ export interface TradeModal {
 const STATUS_ICONS: Record<SupplierRow['status'], string> = { open: '●', risk: '▲', cut: '✕' };
 const STOCK_STEP = 5;
 
+/** Stok kaydırıcısının altındaki açıklama: dolumun bedeli ya da neden dolmadığı. */
+function stockHint(row: SupplyRow): string {
+  if (row.stock < row.target && !row.filling) return 'Kesinti ithalatın %10’unu bulduğu için stok şimdi dolmuyor.';
+  if (row.holdCost > 0) return `Doldurma ${formatMoney(row.fillCost)} · tutma yılda ${formatMoney(row.holdCost)}`;
+  return row.stock > row.startStock
+    ? 'Stok hedefin üstünde: fazlası kullanıldıkça azalır, bedeli yoktur.'
+    : 'Bu düzeye kadar stok kendiliğinden dolar, bedeli yoktur.';
+}
+
 /** Ticaret penceresi: neyi kimden aldığın ve kimin sana muhtaç olduğu. Açıkken her gün `update` ile yenilenir. */
 export function createTradeModal(state: GameState, handlers: TradeHandlers): TradeModal {
   const countryButton = (id: string, name: string) => {
@@ -63,10 +72,7 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers): Tra
       if (document.activeElement !== input) input.value = String(row.target);
       input.setAttribute('aria-label', `${row.label} stok hedefi (gün)`);
       target.textContent = `Hedef ${document.activeElement === input ? input.value : row.target} gün`;
-      cost.textContent =
-        row.holdCost > 0
-          ? `Doldurma ${formatMoney(row.fillCost)} · tutma yılda ${formatMoney(row.holdCost)}`
-          : 'Bu düzeye kadar stok kendiliğinden dolar, bedeli yoktur.';
+      cost.textContent = stockHint(row);
 
       const signature = JSON.stringify([row.suppliers, row.other]);
       if (signature === shown) return;
@@ -91,31 +97,46 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers): Tra
 
   // Bana bağımlı olanlar
   const dependents = h('ul', { className: 'clean-list' });
-  let shownDependents: string | null = null;
-  const dependentItem = (row: DependentRow) => {
-    const action = h('button', {
-      className: row.restricted ? 'btn-subtle' : 'btn-danger-subtle',
-      text: row.restricted ? 'Kısıtlamayı kaldır' : 'İhracatı kısıtla',
-      'data-key': `cut:${row.id}:${row.good}`,
-    });
-    action.disabled = row.block !== null;
+  let shownOrder: string | null = null;
+  const dependentItem = (first: DependentRow) => {
+    let row = first;
+    const need = h('span');
+    const sold = h('p', { className: 'hint trade-sold' });
+    const block = h('p', { className: 'hint trade-block' });
+    const action = h('button', { 'data-key': `cut:${row.id}:${row.good}` });
     action.addEventListener('click', () => handlers.onRestrict(row.id, row.good, !row.restricted));
-    return h('li', { className: 'trade-dependent' }, [
-      h('div', { className: 'trade-dependent-text' }, [
-        countryButton(row.id, row.name),
-        h('span', { text: ` · ${row.label}: ihtiyacının ${formatShare(row.need)} kadarı senden` }),
-        h('p', { className: 'hint trade-sold', text: `Senin bu maldaki satışının ${formatShare(row.exportShare)} kadarı` }),
-        ...(row.block ? [h('p', { className: 'hint trade-block', text: row.block })] : []),
-      ]),
+    const el = h('li', { className: 'trade-dependent' }, [
+      h('div', { className: 'trade-dependent-text' }, [countryButton(row.id, row.name), need, sold, block]),
       action,
     ]);
+    const update = (next: DependentRow) => {
+      row = next;
+      need.textContent = ` · ${row.label}: ihtiyacının ${formatShare(row.need)} kadarı senden`;
+      sold.textContent = `Senin bu maldaki satışının ${formatShare(row.exportShare)} kadarı`;
+      block.textContent = row.block ?? '';
+      block.hidden = row.block === null;
+      action.className = row.restricted ? 'btn-subtle' : 'btn-danger-subtle';
+      action.textContent = row.restricted ? 'Kısıtlamayı kaldır' : 'İhracatı kısıtla';
+      action.disabled = row.block !== null;
+    };
+    update(first);
+    return { el, update };
   };
+  // Satırlar kalıcıdır: oran her gün değişir, yeniden kurulan düğme süren tıklamayı yutar
+  const items = new Map<string, ReturnType<typeof dependentItem>>();
   const updateDependents = (rows: DependentRow[]) => {
-    const signature = JSON.stringify(rows);
-    if (signature === shownDependents) return;
-    shownDependents = signature;
+    const keys = rows.map((r) => `${r.id}:${r.good}`);
+    for (const key of items.keys()) if (!keys.includes(key)) items.delete(key);
+    rows.forEach((row, i) => {
+      const item = items.get(keys[i]);
+      if (item) item.update(row);
+      else items.set(keys[i], dependentItem(row));
+    });
+    const order = keys.join(' ');
+    if (order === shownOrder) return;
+    shownOrder = order;
     keepFocus(dependents, () =>
-      dependents.replaceChildren(...(rows.length > 0 ? rows.map(dependentItem) : [h('li', { className: 'hint', text: 'Kimse sana kayda değer ölçüde bağımlı değil.' })])),
+      dependents.replaceChildren(...(keys.length > 0 ? keys.map((k) => items.get(k)!.el) : [h('li', { className: 'hint', text: 'Kimse sana kayda değer ölçüde bağımlı değil.' })])),
     );
   };
 

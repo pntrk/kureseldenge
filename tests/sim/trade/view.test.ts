@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relations';
 import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
-import { needCut, setStockTarget, stepTrade } from '../../../src/sim/trade/flow';
-import { GOOD_IDS } from '../../../src/sim/trade/goods';
+import { needCut, setStockTarget, stepTrade, substitution } from '../../../src/sim/trade/flow';
+import { GOOD_IDS, sellerWeight } from '../../../src/sim/trade/goods';
 import { dependency, importValue } from '../../../src/sim/trade/network';
 import { dependentRows, mutualDependency, sanctionImpact, supplyRows, type GoodNeed } from '../../../src/sim/trade/view';
 import type { GameState, GoodId } from '../../../src/sim/types';
@@ -34,7 +34,7 @@ describe('yaptırım önizlemesi', () => {
     const s = tradeWorld();
     expect(sanctionImpact(s, 'TUR', 'IRQ').ours.find((x) => x.good === 'energy')!.need).toBeCloseTo(0.36, 9);
     expect(sanctionImpact(restrict(s, 'IRQ', 'TUR', 'energy'), 'TUR', 'IRQ').ours.some((x) => x.good === 'energy')).toBe(false);
-    expect(sanctionImpact(war(s, 'TUR', 'IRQ'), 'TUR', 'IRQ')).toEqual({ theirs: [], ours: [] });
+    expect(sanctionImpact(war(s, 'TUR', 'IRQ'), 'TUR', 'IRQ')).toMatchObject({ theirs: [], ours: [], theirLoss: 0, ourLoss: 0 });
   });
 });
 
@@ -91,7 +91,7 @@ describe('tedarik satırları', () => {
     const s = { ...tradeWorld(), trade: undefined };
     expect(supplyRows(s, 'TUR')).toEqual([]);
     expect(dependentRows(s, 'TUR')).toEqual([]);
-    expect(sanctionImpact(s, 'TUR', 'IRQ')).toEqual({ theirs: [], ours: [] });
+    expect(sanctionImpact(s, 'TUR', 'IRQ')).toMatchObject({ theirs: [], ours: [], theirLoss: 0, ourLoss: 0 });
     expect(mutualDependency(s, 'TUR', 'IRQ')).toEqual({ aOnB: null, bOnA: null });
   });
 });
@@ -120,6 +120,28 @@ describe('bana bağımlı olanlar', () => {
     const find = (x: GameState) => dependentRows(x, 'IRQ').find((r) => r.id === 'TUR' && r.good === 'energy')!;
     expect(find(s)).toMatchObject({ need: 0.36, restricted: false, cause: null, block: null });
     expect(find(sanction(s, 'TUR', 'IRQ'))).toMatchObject({ cause: 'sanction', block: expect.stringContaining('yaptırım') });
+  });
+});
+
+describe('yaptırımın satış kaybı', () => {
+  it('önizlemedeki kayıp ilk günkü gerçek kayıpla aynıdır (gerçek dünya, iki yön)', () => {
+    const s = realWorld();
+    for (const target of ['GRC', 'RUS', 'DEU', 'AZE']) {
+      const { ourLoss, theirLoss } = sanctionImpact(s, 'TUR', target);
+      const next = day(sanction(s, 'TUR', target));
+      const lost = (id: string) =>
+        GOOD_IDS.reduce((sum, good) => {
+          const l = next.trade!.losses[id]?.[good];
+          return sum + (l ? sellerWeight(s.countries[id], good) * l.lost * (1 - substitution({ cut: l.lost, adapt: 0 })) : 0);
+        }, 0);
+      expect(ourLoss).toBeCloseTo(lost('TUR'), 4);
+      expect(theirLoss).toBeCloseTo(lost(target), 4);
+    }
+    expect(sanctionImpact(s, 'TUR', 'GRC').ourLoss).toBeGreaterThan(0.0005);
+  });
+
+  it('akış zaten kesikse yeni açık ve kayıp yoktur', () => {
+    expect(sanctionImpact(sanction(tradeWorld(), 'IRQ', 'TUR'), 'TUR', 'IRQ')).toEqual({ theirs: [], ours: [], theirLoss: 0, ourLoss: 0, cutAlready: true });
   });
 });
 
