@@ -42,10 +42,22 @@ import { RESOURCE_LABELS } from '../sim/identity';
 import { strength } from '../sim/military/forces';
 import { coalitionAgainst, truceUntil, vassalsOf } from '../sim/military/strategy';
 import { UNITS } from '../sim/military/units';
+import { NOTABLE_NEED, sanctionImpact, type GoodNeed } from '../sim/trade/view';
 import type { BlocKind, EnvoyMission, GameState, TreatyType, UltimatumDemand } from '../sim/types';
 import { h } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
-import { formatDate, formatInt, formatMoney, formatScore, roundParts } from './format';
+import { formatDate, formatInt, formatMoney, formatScore, formatShare, roundParts } from './format';
+
+/** Yaptırımın iki tarafta açacağı ticaret açığı (uygulanınca kesilecek gerçek paylar). */
+function sanctionText(state: GameState, player: string, target: string): string {
+  const { theirs, ours } = sanctionImpact(state, player, target);
+  const side = (who: string, needs: GoodNeed[]) => {
+    const parts = needs.filter((n) => n.need >= NOTABLE_NEED).map((n) => `${n.label.toLocaleLowerCase('tr')} ${formatShare(n.need)} açık`);
+    return parts.length > 0 ? [`${who}: ${parts.join(', ')}`] : [];
+  };
+  const text = [...side('Onlara', theirs), ...side('Sana', ours)].join(' · ');
+  return text || 'Aranızda kayda değer ticaret yok.';
+}
 
 export interface DiplomacyHandlers {
   onPropose(target: string, type: TreatyType): ProposalResult;
@@ -126,6 +138,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
   let relationFill: HTMLElement | null = null;
   let previewNodes: { type: TreatyType; badge: HTMLElement }[] = [];
   let riskPreviewHost: HTMLElement | null = null;
+  let sanctionPreview: HTMLElement | null = null;
   let inspectedAction: { kind: DiplomaticActionKind; label: string } | null = null;
 
   function forceRerender(): void {
@@ -947,6 +960,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       sections.push(
         h('h3', { text: 'Diplomatik Baskı ve Ültimatom' }),
         h('div', { className: 'actions' }, pressureBtns),
+        ...(sanctioning ? [] : [(sanctionPreview = h('p', { className: 'hint sanction-preview', text: sanctionText(state, player, target) }))]),
         ...(ultButtons.length > 0 ? [h('div', { className: 'action-stack' }, ultButtons)] : []),
       );
     }
@@ -990,11 +1004,13 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       relationText = null;
       relationFill = null;
       riskPreviewHost = null;
+      sanctionPreview = null;
       previewNodes = [];
       if (isOther) renderOther(state, player, selectedId!);
       else renderPlayer(state, player);
     } else if (isOther) {
       updateRelationGauge(state, player, selectedId!);
+      if (sanctionPreview) sanctionPreview.textContent = sanctionText(state, player, selectedId!);
     }
   }
 

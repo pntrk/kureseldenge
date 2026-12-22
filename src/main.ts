@@ -63,6 +63,9 @@ import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
+import { createTradeModal } from './ui/tradeModal';
+import { setStockTarget } from './sim/trade/flow';
+import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { createAdvisorCard } from './ui/advisorCard';
 import { adviseFor } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
@@ -267,6 +270,20 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     sound.click();
     const goals = createGoalsModal(state, history, { onClose: closeModal });
     openModal(goals.el, () => goals.update(state, history));
+  };
+
+  const openTrade = () => {
+    sound.click();
+    const trade = createTradeModal(state, {
+      onStockTarget: (good, days) => act((s) => setStockTarget(s, playerId, good, days)),
+      onRestrict: (target, good, on) => {
+        sound.click();
+        act((s) => (on ? restrictExport(s, playerId, target, good) : liftRestriction(s, playerId, target, good)));
+      },
+      onSelectCountry: selectAndFocus,
+      onClose: closeModal,
+    });
+    openModal(trade.el, () => trade.update(state));
   };
 
   const openTechTree = () => {
@@ -486,6 +503,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onOpenHq: () => openArmyHq('groups'),
     onOpenTech: openTechTree,
     onGoals: openGoals,
+    onTrade: openTrade,
     onRankings: () => {
       sound.click();
       openModal(createRankingsModal(state, { onSelectCountry: selectAndFocus, onClose: closeModal }));
@@ -1065,6 +1083,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (event.key === 't' || event.key === 'T') {
       event.preventDefault();
       openTechTree();
+      return;
+    }
+    if (event.key === 'b' || event.key === 'B') {
+      event.preventDefault();
+      openTrade();
       return;
     }
     if (event.key === 'h' || event.key === 'H') {

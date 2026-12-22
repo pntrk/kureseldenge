@@ -4,7 +4,7 @@ import { logForPlayer } from '../log';
 import type { GameState, GoodId } from '../types';
 import { CUT_CAUSE_NAMES, cutCause } from './cuts';
 import { GOOD_IDS, GOODS, restrictionKey, sellerWeight } from './goods';
-import { dependency, importValue } from './network';
+import { importValue, needFrom } from './network';
 
 export { restrictionKey } from './goods';
 
@@ -62,22 +62,16 @@ export function liftRestriction(state: GameState, by: string, target: string, go
   );
 }
 
-/** Alıcının ihtiyacı içinde bu mal için bu satıcının payı. */
-function needShare(state: GameState, buyer: string, seller: string, good: GoodId): number {
-  const share = state.trade?.supply[buyer]?.[good].shares[seller];
-  return share ? dependency(state, buyer, good) * share : 0;
-}
-
 /** Alıcının bu satıcıya en bağımlı olduğu malda, ihtiyacının ondan gelen payı (0–1). */
 export function relianceOn(state: GameState, buyer: string, seller: string): number {
   let most = 0;
-  for (const good of GOOD_IDS) most = Math.max(most, needShare(state, buyer, seller, good));
+  for (const good of GOOD_IDS) most = Math.max(most, needFrom(state, buyer, seller, good));
   return most;
 }
 
 /** Kısıtlama kimi ne kadar vurur: satıcının (`own`) ve alıcının (`theirs`) yıllık büyüme eşdeğeri kaybı. */
 export function restrictionBalance(state: GameState, by: string, target: string, good: GoodId): { own: number; theirs: number } {
-  const need = needShare(state, target, by, good);
+  const need = needFrom(state, target, by, good);
   const total = state.trade?.exports[good][by] ?? 0;
   if (need <= 0 || total <= 0) return { own: 0, theirs: BUYER_WEIGHT[good] * need };
   const sold = importValue(state, target, good) * state.trade!.supply[target][good].shares[by];
@@ -89,7 +83,7 @@ export function bestRestriction(state: GameState, by: string, target: string): G
   let best: GoodId | null = null;
   let most = 0;
   for (const good of GOOD_IDS) {
-    if (needShare(state, target, by, good) <= MIN_LEVERAGE) continue;
+    if (needFrom(state, target, by, good) <= MIN_LEVERAGE) continue;
     const { own, theirs } = restrictionBalance(state, by, target, good);
     if (own >= theirs / 2 || theirs <= most || restrictionBlock(state, by, target, good)) continue;
     best = good;

@@ -6,6 +6,7 @@ const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'lo
 const shortDateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const twoDecimals = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const oneDecimal = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const scoreFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 
 const MONEY_UNITS: [number, string][] = [
@@ -41,6 +42,12 @@ export function formatPct(ratio: number): string {
   return `%${oneDecimal.format(ratio * 100)}`;
 }
 
+/** İhtiyaç payı: %10'un altında bir ondalık, üstünde tam sayı ("%7,5", "%36"). */
+export function formatShare(ratio: number): string {
+  const pct = ratio * 100;
+  return `%${pct >= 9.95 ? integer.format(pct) : scoreFormat.format(pct)}`;
+}
+
 export function formatDecimal(n: number): string {
   return twoDecimals.format(n);
 }
@@ -52,8 +59,6 @@ export function normalizeSearch(s: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 }
-
-const scoreFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 
 /** Puanı en fazla bir ondalıkla gösterir (5 → "5", 39,64 → "39,6"). */
 export function formatScore(n: number): string {

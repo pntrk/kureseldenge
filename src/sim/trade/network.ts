@@ -177,6 +177,12 @@ export function dependency(state: GameState, id: string, good: GoodId): number {
   return g ? Math.max(0, 1 - g.self) : 0;
 }
 
+/** Alıcının bu maldaki ihtiyacı içinde bu satıcının payı (0–1). */
+export function needFrom(state: GameState, buyer: string, seller: string, good: GoodId): number {
+  const share = state.trade?.supply[buyer]?.[good].shares[seller];
+  return share ? dependency(state, buyer, good) * share : 0;
+}
+
 /** Yıllık ithalatın dolar değeri. */
 export function importValue(state: GameState, id: string, good: GoodId): number {
   return GOODS[good].importShare * dependency(state, id, good) * (state.countries[id]?.gdp ?? 0);

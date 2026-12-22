@@ -6,6 +6,7 @@ const SHORTCUTS: [string, string][] = [
   ['Boşluk', 'Duraklat / devam et'],
   ['1–8', 'Harita modları'],
   ['H', 'Hedefler'],
+  ['B', 'Ticaret'],
   ['O', 'Ordu karargâhı'],
   ['T', 'Teknoloji ağacı'],
   ['/', 'Ülke ara'],
