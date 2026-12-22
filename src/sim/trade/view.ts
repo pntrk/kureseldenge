@@ -10,6 +10,7 @@ import { ALERT_NEED, blockadeKey, closureKey, GOOD_IDS, GOODS, NOTABLE_NEED, res
 import { dependency, importValue, needFrom } from './network';
 import { restrictionBlock } from './restrictions';
 import { routeBetween } from './routes';
+import { COLD_RELATION } from './selfReliance';
 import { blockadeBlock, blockadeRatio, canControl, closeBlock, closureCredibility, closureRelationLoss, closuresAgainst, controllersOf, forceBlock, straitNeed, THREAT_ON_CLOSE } from './straits';
 
 /** Arayüzün okuduğu ticaret özetleri. Bütün paylar ihtiyacın payıdır (0–1). */
@@ -17,6 +18,10 @@ import { blockadeBlock, blockadeRatio, canControl, closeBlock, closureCredibilit
 const MAX_ROWS = 6;
 const TENSE_RELATION = -25;
 const MIN_DEPENDENT = 0.01;
+const LOSING_CONTROL = -25; // savaşta hâkimiyeti buna inen kıyıdaş, geçidi herkese kapatmaya yaklaşmıştır
+const RELIANT_NEED = 0.4;
+const LOW_STOCK = 30; // gün
+const RISKY_ROUTE_NEED = 0.1;
 
 export interface GoodNeed {
   good: GoodId;
@@ -72,16 +77,41 @@ function routeText(state: GameState, buyer: string, seller: string, good: GoodId
   return extra.length > 0 ? `${way} (${extra.join(', ')})` : way;
 }
 
+export interface RouteRisk {
+  note: string;
+  strait: StraitId | null;
+}
+
+const losing = (state: GameState, id: string) => warsOf(state, id).some((w) => (w.attacker === id ? w.control : -w.control) <= LOSING_CONTROL);
+
+/** Bugün açık olan yolu yarın kesebilecek şey: arası açık ara ülke, geçidi denetleyen gergin ya da savaşı kaybeden ülke. */
+export function routeRisk(state: GameState, buyer: string, seller: string, good: GoodId): RouteRisk | null {
+  const route = routeBetween(state, buyer, seller, good);
+  if (!route) return null;
+  const tense = (id: string) => getRelation(state, buyer, id) < TENSE_RELATION;
+  const transit = route.transits.find(tense);
+  if (transit) return { note: `${nameOf(state, transit)} ile ilişki gergin`, strait: null };
+  if (good === 'chips') return null; // uçakla taşınır
+  for (const strait of route.straits) {
+    for (const id of controllersOf(state, strait)) {
+      if (id === buyer) continue;
+      if (tense(id)) return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} ile ilişki gergin`, strait };
+      if (losing(state, id)) return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} savaşı kaybediyor`, strait };
+    }
+  }
+  return null;
+}
+
 function supplierRow(state: GameState, buyer: string, seller: string, good: GoodId): SupplierRow {
   const cause = cutCause(state, seller, buyer, good);
-  const risk = !cause && getRelation(state, buyer, seller) < TENSE_RELATION;
+  const risk = cause ? null : getRelation(state, buyer, seller) < TENSE_RELATION ? 'ilişki gergin' : (routeRisk(state, buyer, seller, good)?.note ?? null);
   return {
     id: seller,
     name: nameOf(state, seller),
     need: needFrom(state, buyer, seller, good),
     route: routeText(state, buyer, seller, good),
     status: cause ? 'cut' : risk ? 'risk' : 'open',
-    note: cause ? cutNote(state, seller, buyer, good)! : risk ? 'ilişki gergin' : 'açık',
+    note: cause ? cutNote(state, seller, buyer, good)! : (risk ?? 'açık'),
   };
 }
 
@@ -148,6 +178,30 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
 
 /** Tedariki kesik mallar; %5'in altındaki kesinti sayılmaz. */
 export const cutGoods = (state: GameState, id: string): GoodId[] => GOOD_IDS.filter((good) => needCut(state, id, good) >= ALERT_NEED);
+
+export interface SupplyRisks {
+  reliance: { row: SupplyRow; seller: SupplierRow } | null; // soğuk ilişkili tek satıcı
+  low: SupplyRow | null; // azalmış stok
+  route: ({ row: SupplyRow; need: number } & RouteRisk) | null; // aynı nedene bağlı riskli yollar
+}
+
+/** Henüz kesilmemiş tedarikin zayıf yerleri; kesik mallar burada sayılmaz. */
+export function supplyRisks(state: GameState, id: string): SupplyRisks {
+  const out: SupplyRisks = { reliance: null, low: null, route: null };
+  for (const row of supplyRows(state, id)) {
+    if (row.need <= 0 || row.cutNeed >= ALERT_NEED) continue;
+    const [top] = row.suppliers;
+    if (top && top.status !== 'cut' && top.need > RELIANT_NEED && top.need > (out.reliance?.seller.need ?? 0) && getRelation(state, id, top.id) < COLD_RELATION) out.reliance = { row, seller: top };
+    if (row.need >= ALERT_NEED && row.stock < Math.min(LOW_STOCK, row.target) && row.stock < (out.low?.stock ?? Infinity)) out.low = row;
+    const causes = new Map<string, { need: number } & RouteRisk>();
+    for (const s of row.suppliers) {
+      const risk = s.status === 'risk' ? routeRisk(state, id, s.id, row.good) : null;
+      if (risk) causes.set(risk.note, { ...risk, need: (causes.get(risk.note)?.need ?? 0) + s.need });
+    }
+    for (const cause of causes.values()) if (cause.need >= RISKY_ROUTE_NEED && cause.need > (out.route?.need ?? 0)) out.route = { row, ...cause };
+  }
+  return out;
+}
 
 export const SHORT_SUPPLY_DAYS = 15;
 

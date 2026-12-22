@@ -5,7 +5,7 @@ import { ELECTION_WIN } from '../sim/politics';
 import { warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { canStartResearch } from '../sim/tech/engine';
-import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
+import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
 import type { GameState } from '../sim/types';
 import { victoryProgress } from '../sim/victory';
 
@@ -109,6 +109,36 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       title: `${row.label} kesik`,
       text: `${row.label} ihtiyacının %${num(row.cutNeed * 100)} kadarı gelmiyor (${cut.note}). ${days > 0 ? `Stok ${num(Math.max(1, days))} gün yeter.` : 'Stok bitti.'}`,
       action: { kind: 'trade', tab: cut.cause === 'strait' || cut.cause === 'blockade' ? 'straits' : 'supply' },
+    });
+  }
+  // Uyarı: henüz kesilmemiş tedarikin zayıf yerleri
+  const { reliance, low, route } = supplyRisks(state, player);
+  if (reliance) {
+    const { row, seller } = reliance;
+    out.push({
+      id: `reliance-${row.good}`,
+      severity: 'warning',
+      title: 'Tek satıcıya bağlısın',
+      text: `${row.label} ihtiyacının %${num(seller.need * 100)} kadarı ${seller.name} ülkesinden geliyor ve aranız soğuk. Başka bir satıcıya yıldız ver, stok yap ya da yerli üretime başla.`,
+      action: { kind: 'trade', tab: 'supply' },
+    });
+  }
+  if (route) {
+    out.push({
+      id: `route-${route.row.good}`,
+      severity: 'warning',
+      title: 'Riskli yol',
+      text: `${route.row.label} ihtiyacının %${num(route.need * 100)} kadarı riskli bir yoldan geliyor (${route.note}). Yolu farklı bir satıcıya yıldız ver ya da stok yap.`,
+      action: { kind: 'trade', tab: route.strait ? 'straits' : 'supply' },
+    });
+  }
+  if (low) {
+    out.push({
+      id: `lowstock-${low.good}`,
+      severity: 'warning',
+      title: 'Stok azaldı',
+      text: `${low.label} stoku ${num(low.stock)} güne indi. Yeni bir kesintide çabuk biter.`,
+      action: { kind: 'trade', tab: 'supply' },
     });
   }
   // Uyarı: düşman ve güçlü komşu (en güçlüsü)

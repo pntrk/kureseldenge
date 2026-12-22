@@ -10,7 +10,7 @@ import { rankResearch } from '../sim/tech/choice';
 import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tech/engine';
 import { chipSpeed } from '../sim/trade/effects';
 import { GOOD_IDS } from '../sim/trade/goods';
-import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
+import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
 import type { Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
 import { victoryProgress } from '../sim/victory';
 import { formatMoney } from '../ui/format';
@@ -231,6 +231,18 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
     }
     case 'supply':
       return supplyCard(state, me, action);
+    case 'reliance': {
+      const { row, seller } = supplyRisks(state, me.id).reliance!;
+      return { ...plain, icon: GOOD_ICONS[row.good], title: 'Tek satıcıya bağlısın', flags: [seller.id], chips: [{ icon: GOOD_ICONS[row.good], text: `%${Math.round(seller.need * 100)}`, tone: 'bad' }], note: seller.name, main: open('Ticareti aç', action) };
+    }
+    case 'route': {
+      const { row, need, note } = supplyRisks(state, me.id).route!;
+      return { ...plain, icon: GOOD_ICONS[row.good], title: 'Riskli yol', chips: [{ icon: GOOD_ICONS[row.good], text: `%${Math.round(need * 100)}`, tone: 'bad' }], note, main: open('Ticareti aç', action) };
+    }
+    case 'lowstock': {
+      const row = supplyRisks(state, me.id).low!;
+      return { ...plain, icon: GOOD_ICONS[row.good], title: 'Stok azaldı', chips: [{ icon: 'supply', text: `${Math.round(row.stock)} gün`, tone: 'bad' }], note: row.label, main: open('Ticareti aç', action) };
+    }
     case 'threat':
       return {
         icon: 'threat',

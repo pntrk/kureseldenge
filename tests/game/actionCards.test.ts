@@ -194,6 +194,9 @@ describe('eylem kartları', () => {
       ['debt', patch(base, 'TUR', { treasury: 0, debt: 0.3e12 })],
       ['supply-', cutBy(sanction(tradeWorld(), 'IRQ', 'TUR'))],
       ['threat-', adjustRelation(strong(base, 'GRC'), 'TUR', 'GRC', -60)],
+      ['reliance-', setSupply(tradeWorld(), 'TUR', { energy: { shares: { IRQ: 0.6, RUS: 0.4 } }, chips: { self: 1, shares: {} } })],
+      ['lowstock-', setSupply(tradeWorld(), 'TUR', { energy: { stock: 12 } })],
+      ['route-', adjustRelation(setSupply(tradeWorld(), 'TUR', { chips: { self: 1, shares: {} } }), 'TUR', 'GEO', -40)],
       ['election', patch(base, 'TUR', { nextElection: 62, support: 41 })],
       ['proposals', withOffers(base, offer('GRC', 'trade'))],
       ['research', base],
@@ -212,7 +215,10 @@ describe('eylem kartları', () => {
     expect(card(states[1][1], 'stability').note).toBe('Vergi');
     expect(card(states[2][1], 'debt')).toMatchObject({ title: 'Borç ağır', chips: [{ text: '%95' }] });
     expect(card(states[3][1], 'debt').title).toBe('Hazine boş');
-    expect(card(states[6][1], 'election')).toMatchObject({ note: '62 gün', chips: [{ icon: 'people', text: expect.stringMatching(/^41\/\d+$/) }] });
+    expect(card(states[6][1], 'reliance-')).toMatchObject({ icon: 'energy', flags: ['IRQ'], chips: [{ icon: 'energy', text: '%43', tone: 'bad' }], main: { label: 'Ticareti aç' } });
+    expect(card(states[7][1], 'lowstock-')).toMatchObject({ icon: 'energy', chips: [{ icon: 'supply', text: '12 gün', tone: 'bad' }] });
+    expect(card(states[8][1], 'route-')).toMatchObject({ icon: 'energy', chips: [{ text: '%36' }], note: 'GEO ile ilişki gergin' });
+    expect(card(states[9][1], 'election')).toMatchObject({ note: '62 gün', chips: [{ icon: 'people', text: expect.stringMatching(/^41\/\d+$/) }] });
   });
 
   it('komut durumu yerinde değiştirmez ve rng ilerlemez', () => {

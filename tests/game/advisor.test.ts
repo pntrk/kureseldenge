@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adviseFor } from '../../src/game/advisor';
-import { adjustRelation, treatyKey } from '../../src/sim/diplomacy/relations';
+import { adjustRelation, getRelation, treatyKey } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
 import { declareWar } from '../../src/sim/military/war';
 import { stepTrade } from '../../src/sim/trade/flow';
@@ -18,6 +18,26 @@ const patch = (g: GameState, id: string, c: Partial<Country>): GameState => ({ .
 const busy = (g: GameState): GameState => patch(g, 'TUR', { research: [{ techId: 'mil_infantry', progress: 0, cost: 100 }] });
 const find = (g: GameState, id: string) => adviseFor(g, 10).find((a) => a.id === id);
 const proposal: IncomingProposal = { id: 'p1', from: 'GRC', kind: 'treaty', treatyType: 'trade', createdDay: 0, expiresDay: 30, summary: 'Ticaret' } as IncomingProposal;
+
+describe('danışmanın tedarik uyarıları', () => {
+  const at = (s: GameState, id: string, relation: number) => adjustRelation(s, 'TUR', id, relation - getRelation(s, 'TUR', id));
+  const base = () => at(at(at(setSupply(tradeWorld(), 'TUR', { energy: { shares: { IRQ: 0.6, RUS: 0.4 } }, industry: { self: 1, shares: {} }, chips: { self: 1, shares: {} }, food: { self: 1, shares: {} } }), 'IRQ', 30), 'RUS', 30), 'GEO', 30);
+  const ids = (g: GameState) => adviseFor(g, Infinity).map((a) => a.id).filter((id) => /^(reliance|lowstock|route)-/.test(id));
+
+  it('tek satıcı, düşük stok ve riskli yol; hepsi Ticaret penceresini açar', () => {
+    expect(ids(base())).toEqual([]);
+    const cold = at(base(), 'IRQ', 5);
+    expect(find(cold, 'reliance-energy')).toMatchObject({ severity: 'warning', action: { kind: 'trade', tab: 'supply' }, text: expect.stringContaining('%43') });
+    expect(find(setSupply(base(), 'TUR', { energy: { stock: 12 } }), 'lowstock-energy')).toMatchObject({ severity: 'warning', text: expect.stringContaining('12 gün') });
+    expect(find(at(base(), 'GEO', -30), 'route-energy')).toMatchObject({ severity: 'warning', text: expect.stringContaining('GEO ile ilişki gergin') });
+  });
+
+  it('kesinti varken yalnız kesinti uyarısı konuşur', () => {
+    const cut = stepTrade({ ...sanction(at(at(base(), 'IRQ', -30), 'GEO', -30), 'IRQ', 'TUR'), day: 1 });
+    expect(find(cut, 'supply-energy')).toBeDefined();
+    expect(ids(cut)).toEqual([]);
+  });
+});
 
 describe('danışman', () => {
   it('kaybedilen savaş kritik öneri verir ve askeri sekmeye götürür', () => {
