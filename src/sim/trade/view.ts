@@ -6,10 +6,10 @@ import { clamp, type GameState, type GoodId, type StraitId } from '../types';
 import { barriersOf } from './barriers';
 import { cutCause, cutNote, type CutCause } from './cuts';
 import { fillRate, needCut, shortage, stockDays, substitution } from './flow';
-import { ALERT_NEED, blockadeKey, closureKey, DOMESTIC_STEP, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
+import { AI_STOCK_DAYS, ALERT_NEED, blockadeKey, closureKey, DOMESTIC_STEP, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
 import { dependency, importValue, needFrom, targetShares } from './network';
 import { restrictionBlock } from './restrictions';
-import { routeBetween } from './routes';
+import { routeBetween, survivesWithout } from './routes';
 import { COLD_RELATION, domesticBlock, domesticCost, domesticGain } from './selfReliance';
 import { blockadeBlock, blockadeRatio, canControl, closeBlock, closureCredibility, closureRelationLoss, closuresAgainst, controllersOf, forceBlock, straitNeed, THREAT_ON_CLOSE } from './straits';
 
@@ -85,19 +85,26 @@ export interface RouteRisk {
 
 const losing = (state: GameState, id: string) => warsOf(state, id).some((w) => (w.attacker === id ? w.control : -w.control) <= LOSING_CONTROL);
 
-/** Bugün açık olan yolu yarın kesebilecek şey: arası açık ara ülke, geçidi denetleyen gergin ya da savaşı kaybeden ülke. */
+/** Geçidi kapatabilecekler: kıyıdaşlar ve bağlı oldukları güç. */
+function closersOf(state: GameState, strait: StraitId): string[] {
+  const owners = controllersOf(state, strait);
+  return [...new Set(owners.flatMap((id) => [id, state.countries[id].overlordId ?? id]))].filter((id) => state.countries[id]);
+}
+
+/** Yarın gerçekten kesebilecek şey: arası açık ara ülke, geçidi kapatabilecek gergin ya da savaşı kaybeden ülke. Dolaşılabiliyorsa risk yoktur. */
 export function routeRisk(state: GameState, buyer: string, seller: string, good: GoodId): RouteRisk | null {
   const route = routeBetween(state, buyer, seller, good);
   if (!route) return null;
   const tense = (id: string) => getRelation(state, buyer, id) < TENSE_RELATION;
-  const transit = route.transits.find(tense);
+  const transit = route.transits.find((id) => tense(id) && !survivesWithout(state, buyer, seller, good, { transit: id }));
   if (transit) return { note: `${nameOf(state, transit)} ile ilişki gergin`, strait: null };
   if (good === 'chips') return null; // uçakla taşınır
   for (const strait of route.straits) {
-    for (const id of controllersOf(state, strait)) {
-      if (id === buyer) continue;
+    const threats = closersOf(state, strait).filter((id) => id !== buyer && (tense(id) || losing(state, id)));
+    if (threats.length === 0 || survivesWithout(state, buyer, seller, good, { strait })) continue;
+    for (const id of threats) {
       if (tense(id)) return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} ile ilişki gergin`, strait };
-      if (losing(state, id)) return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} savaşı kaybediyor`, strait };
+      return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} savaşı kaybediyor`, strait };
     }
   }
   return null;
@@ -231,18 +238,24 @@ export function domesticView(state: GameState, id: string, good: GoodId): Domest
 
 export interface SupplyRisks {
   reliance: { row: SupplyRow; seller: SupplierRow } | null; // soğuk ilişkili tek satıcı
-  low: SupplyRow | null; // azalmış stok
+  low: SupplyRow | null; // satıcılarından biri riskliyken azalmış stok
   route: ({ row: SupplyRow; need: number } & RouteRisk) | null; // aynı nedene bağlı riskli yollar
 }
 
-/** Henüz kesilmemiş tedarikin zayıf yerleri; kesik mallar burada sayılmaz. */
+/** Oyuncu bu malda önlemini almış: satıcısını seçmiş, yüksek stok hedefi koymuş ya da yerli üretime başlamış. */
+function handled(state: GameState, id: string, good: GoodId): boolean {
+  const g = state.trade!.supply[id][good];
+  return (g.preferred?.length ?? 0) > 0 || g.target >= AI_STOCK_DAYS || state.trade!.programs?.[id]?.good === good;
+}
+
+/** Henüz kesilmemiş tedarikin zayıf yerleri; kesik mallar ve önlemi alınmış olanlar burada sayılmaz. */
 export function supplyRisks(state: GameState, id: string): SupplyRisks {
   const out: SupplyRisks = { reliance: null, low: null, route: null };
   for (const row of supplyRows(state, id)) {
-    if (row.need <= 0 || row.cutNeed >= ALERT_NEED) continue;
+    if (row.need <= 0 || row.cutNeed >= ALERT_NEED || handled(state, id, row.good)) continue;
     const [top] = row.suppliers;
     if (top && top.status !== 'cut' && top.need > RELIANT_NEED && top.need > (out.reliance?.seller.need ?? 0) && getRelation(state, id, top.id) < COLD_RELATION) out.reliance = { row, seller: top };
-    if (row.need >= ALERT_NEED && row.stock < Math.min(LOW_STOCK, row.target) && row.stock < (out.low?.stock ?? Infinity)) out.low = row;
+    if (row.need >= ALERT_NEED && row.stock < Math.min(LOW_STOCK, row.target) && row.stock < (out.low?.stock ?? Infinity) && row.suppliers.some((s) => s.status === 'risk')) out.low = row;
     const causes = new Map<string, { need: number } & RouteRisk>();
     for (const s of row.suppliers) {
       const risk = s.status === 'risk' ? routeRisk(state, id, s.id, row.good) : null;

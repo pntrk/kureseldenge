@@ -103,6 +103,8 @@ describe('kayıt sistemi', () => {
     it.each([
       ['olmayan ülkeye yıldız', { preferred: ['YOK'] }],
       ['üç yıldız', { preferred: ['AZE', 'IRQ', 'RUS'] }],
+      ['aynı ülkeye iki yıldız', { preferred: ['IRQ', 'IRQ'] }],
+      ['kendine yıldız', { preferred: ['TUR'] }],
       ['sınırı aşan üretim', { built: 9 }],
       ['sayı olmayan teknoloji payı', { tech: 'x' }],
     ])('bozuk mal alanı (%s) düşer, ağ korunur', (_label, patch) => {
@@ -114,7 +116,7 @@ describe('kayıt sistemi', () => {
       expect(trade!.programs).toEqual(g.trade!.programs);
     });
 
-    it.each([['metin', 'x'], ['olmayan ülke', { YOK: { good: 'energy', since: 0, until: 9 } }], ['olmayan mal', { TUR: { good: 'su', since: 0, until: 9 } }], ['bitişsiz', { TUR: { good: 'energy', since: 0, until: null } }]])(
+    it.each([['metin', 'x'], ['olmayan ülke', { YOK: { good: 'energy', since: 0, until: 9 } }], ['olmayan mal', { TUR: { good: 'su', since: 0, until: 9 } }], ['bitişsiz', { TUR: { good: 'energy', since: 0, until: null } }], ['yüzyıllık', { TUR: { good: 'energy', since: 0, until: 1e300 } }], ['başladığı gün biten', { TUR: { good: 'energy', since: 5, until: 5 } }]])(
       'bozuk program (%s) düşer, ağ korunur',
       (_label, programs) => {
         const g = base();

@@ -270,3 +270,13 @@ export function routeBetween(state: GameState, buyer: string, seller: string, go
   }
   return now;
 }
+
+/** Ara ülke ya da geçit bugün bu çifte kapansa mal başka yoldan yine gelir mi? */
+export function survivesWithout(state: GameState, buyer: string, seller: string, good: GoodId, lost: { transit?: string; strait?: StraitId }): boolean {
+  const barriers = good === 'chips' ? null : barriersOf(state);
+  const usable: Usable = (n) => n !== lost.transit && !isAtWar(state, n, buyer) && !isAtWar(state, n, seller);
+  const port: Usable = (n) => usable(n) && !barriers?.sealed.has(n);
+  const shut = barriers ? closedStraits(barriers, buyer, seller) : ALL_OPEN;
+  const closed = barriers?.sealed.has(buyer) || barriers?.sealed.has(seller) ? null : lost.strait ? [...shut, lost.strait] : shut;
+  return findRoute(state, buyer, seller, usable, (id) => harbours(state, id, port), closed) !== null;
+}

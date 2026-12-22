@@ -3,7 +3,7 @@ import { advanceDays } from '../../../src/sim/game';
 import { tradeGrowth } from '../../../src/sim/trade/effects';
 import { stepTrade } from '../../../src/sim/trade/flow';
 import { dependency, mergeTrade, targetShares } from '../../../src/sim/trade/network';
-import { domesticBlock, domesticCost, setPreferred, startDomestic } from '../../../src/sim/trade/selfReliance';
+import { domesticBlock, domesticCost, finishDomestic, setPreferred, startDomestic } from '../../../src/sim/trade/selfReliance';
 import type { Country, GameState, GoodId } from '../../../src/sim/types';
 import { realWorld } from '../../realWorld';
 import { restrict, setSupply, tradeWorld } from './world';
@@ -79,6 +79,14 @@ describe('yerli üretim', () => {
     expect(done.trade).not.toHaveProperty('programs');
     expect(done.log.at(-1)!.text).toBe('Yerli üretim tamamlandı: enerji bağımlılığın 5 puan azaldı');
     expect(need(at(done, 800))).toBeCloseTo(0.67, 6);
+  });
+
+  it('ihtiyaç kalmayınca program beklemeden biter, haber verir ve yer açar', () => {
+    const s = startDomestic(rich(), 'TUR', 'energy');
+    const free = finishDomestic({ ...setSupply(s, 'TUR', { energy: { self: 1, shares: {} } }), day: 30 });
+    expect(free.trade!.programs).toBeUndefined();
+    expect(free.log.at(-1)!.text).toBe('Yerli üretim programı kapandı: enerji artık tümüyle kendi üretiminden');
+    expect(domesticBlock(free, 'TUR', 'chips')).toBeNull();
   });
 
   it.each([

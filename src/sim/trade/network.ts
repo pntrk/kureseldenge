@@ -4,7 +4,7 @@ import { pairKey, relationByKey } from '../diplomacy/relations';
 import type { Country, GameState, GoodId, GoodSupply, StraitClosure, StraitId, TradeState } from '../types';
 import { barriersOf, blocksRoute } from './barriers';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
-import { blockadeKey, closureKey, GOOD_IDS, GOODS, MAX_PREFERRED, MAX_SUPPLIERS, MIN_SHARE, PRIORITY_MULT, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
+import { blockadeKey, closureKey, DOMESTIC_DAYS, GOOD_IDS, GOODS, MAX_PREFERRED, MAX_SUPPLIERS, MIN_SHARE, PRIORITY_MULT, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
 import { peaceRoute, routeBetween, type Found } from './routes';
 
 const NO_ONE: readonly string[] = [];
@@ -360,15 +360,16 @@ function hasValidGates(trade: unknown, state: GameState): boolean {
 /** Yıldız, yerli üretim ve teknoloji kayıtları; bozuk olan atılır, ağ korunur. */
 function withValidPlans(trade: TradeState, state: GameState): TradeState {
   const known = (id: unknown) => typeof id === 'string' && id in state.countries;
-  const validGood = (g: GoodSupply, good: GoodId) =>
-    (g.preferred === undefined || (Array.isArray(g.preferred) && g.preferred.length <= MAX_PREFERRED && g.preferred.every(known))) &&
+  const validStars = (stars: unknown, id: string) => Array.isArray(stars) && stars.length <= MAX_PREFERRED && new Set(stars).size === stars.length && stars.every((x) => known(x) && x !== id);
+  const validGood = (g: GoodSupply, good: GoodId, id: string) =>
+    (g.preferred === undefined || validStars(g.preferred, id)) &&
     (g.built === undefined || isAmount(g.built, GOODS[good].domesticMax)) &&
     (g.tech === undefined || isAmount(g.tech, 1));
   let { supply } = trade;
   for (const id in trade.supply) {
     for (const good of GOOD_IDS) {
       const g = supply[id][good];
-      if (validGood(g, good)) continue;
+      if (validGood(g, good, id)) continue;
       const { preferred: _p, built: _b, tech: _t, ...core } = g;
       supply = { ...supply, [id]: { ...supply[id], [good]: core } };
     }
@@ -376,7 +377,7 @@ function withValidPlans(trade: TradeState, state: GameState): TradeState {
   const { programs, ...rest } = trade;
   const validPrograms =
     programs === undefined ||
-    (isRecord(programs) && Object.entries(programs).every(([id, p]) => known(id) && isRecord(p) && GOOD_IDS.includes(p.good as GoodId) && isAmount(p.since) && isAmount(p.until)));
+    (isRecord(programs) && Object.entries(programs).every(([id, p]) => known(id) && isRecord(p) && GOOD_IDS.includes(p.good as GoodId) && isAmount(p.since) && isAmount(p.until) && p.since < p.until && p.until <= p.since + DOMESTIC_DAYS));
   if (validPrograms) return supply === trade.supply ? trade : { ...trade, supply };
   return { ...rest, supply };
 }

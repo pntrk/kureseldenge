@@ -6,6 +6,7 @@ import { declareWar } from '../../src/sim/military/war';
 import { stepTrade } from '../../src/sim/trade/flow';
 import type { Country, GameState, IncomingProposal } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
+import { realWorld } from '../realWorld';
 import { sanction, setSupply, tradeWorld } from '../sim/trade/world';
 
 const world = () =>
@@ -28,8 +29,18 @@ describe('danışmanın tedarik uyarıları', () => {
     expect(ids(base())).toEqual([]);
     const cold = at(base(), 'IRQ', 5);
     expect(find(cold, 'reliance-energy')).toMatchObject({ severity: 'warning', action: { kind: 'trade', tab: 'supply' }, text: expect.stringContaining('%43') });
-    expect(find(setSupply(base(), 'TUR', { energy: { stock: 12 } }), 'lowstock-energy')).toMatchObject({ severity: 'warning', text: expect.stringContaining('12 gün') });
-    expect(find(at(base(), 'GEO', -30), 'route-energy')).toMatchObject({ severity: 'warning', text: expect.stringContaining('GEO ile ilişki gergin') });
+    expect(find(at(setSupply(base(), 'TUR', { energy: { stock: 12 } }), 'RUS', -30), 'lowstock-energy')).toMatchObject({ severity: 'warning', text: expect.stringContaining('12 gün') });
+    const inland = { ...realWorld(), playerId: 'LSO' };
+    const lso = setSupply(inland, 'LSO', { energy: { self: 0.28, stock: 60, target: 60, shares: { SAU: 1 } }, industry: { self: 1, shares: {} }, chips: { self: 1, shares: {} }, food: { self: 1, shares: {} } });
+    const tense = adjustRelation(adjustRelation(lso, 'LSO', 'SAU', 40), 'LSO', 'ZAF', -30 - getRelation(lso, 'LSO', 'ZAF'));
+    expect(find(tense, 'route-energy')).toMatchObject({ severity: 'warning', text: expect.stringContaining('ile ilişki gergin') });
+  });
+
+  it('aynı anda en çok biri konuşur; yaklaşan seçimi ve tehlikeli komşuyu ekrandan itmez', () => {
+    const cold = at(at(setSupply(base(), 'TUR', { energy: { stock: 12 } }), 'IRQ', -30), 'RUS', -30);
+    expect(ids(cold)).toEqual(['reliance-energy']);
+    const voting = patch(patch(at(cold, 'GEO', -60), 'GEO', { troops: 4_000_000, forces: { ...cold.countries.GEO.forces, infantry: 4_000_000 } }), 'TUR', { nextElection: cold.day + 10, support: 41 });
+    expect(adviseFor(voting).map((a) => a.id)).toEqual(['threat-GEO', 'election', 'reliance-energy']);
   });
 
   it('kesinti varken yalnız kesinti uyarısı konuşur', () => {

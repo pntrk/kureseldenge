@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relations';
 import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
+import { cutCause } from '../../../src/sim/trade/cuts';
 import { needCut, setStockTarget, stepTrade, substitution } from '../../../src/sim/trade/flow';
 import { GOOD_IDS, sellerWeight } from '../../../src/sim/trade/goods';
 import { dependency, importValue, needFrom } from '../../../src/sim/trade/network';
+import { routeBetween } from '../../../src/sim/trade/routes';
 import { domesticCost, setPreferred, startDomestic } from '../../../src/sim/trade/selfReliance';
 import { blockadeRows, closureImpact, dependentRows, domesticView, mutualDependency, routeRisk, sanctionImpact, sellerChoices, straitRows, straitStatus, straitTargets, supplyRisks, supplyRows, type GoodNeed } from '../../../src/sim/trade/view';
 import { closeStrait, forceOpen, seaPower, setBlockade } from '../../../src/sim/trade/straits';
@@ -86,14 +88,52 @@ describe('tedarik riskleri', () => {
   /** Türkiye'nin enerjisi: %72 dış; Irak kara komşusu, Rusya'ya yol Gürcistan'dan. */
   const world = (energy: object = {}) => at(at(at(setSupply(tradeWorld(), 'TUR', { energy: { shares: { IRQ: 0.6, RUS: 0.4 }, ...energy }, ...quiet }), 'TUR', 'IRQ', 30), 'TUR', 'RUS', 30), 'TUR', 'GEO', 30);
 
-  it('ara ülkeyle gerginlik yolu riskli yapar; satıcının satırında nedeni yazar', () => {
-    expect(routeRisk(world(), 'TUR', 'RUS', 'energy')).toBeNull();
-    const tense = at(world(), 'TUR', 'GEO', -26);
-    expect(routeRisk(tense, 'TUR', 'RUS', 'energy')).toEqual({ note: 'GEO ile ilişki gergin', strait: null });
-    expect(supplier(tense, 'energy', 'RUS')).toMatchObject({ status: 'risk', note: 'GEO ile ilişki gergin' });
-    expect(supplier(tense, 'energy', 'IRQ').status).toBe('open');
-    expect(risks(tense).route).toEqual(['energy', 'GEO ile ilişki gergin']);
-    expect(risks(at(world({ shares: { IRQ: 0.87, RUS: 0.13 } }), 'TUR', 'GEO', -26)).route).toBeNull();
+  /** Lesotho'nun denize tek çıkışı Güney Afrika: orası kapanınca yol kalmaz. */
+  const landlocked = (relation: number, shares: Record<string, number> = { SAU: 0.6, RUS: 0.4 }) => {
+    const g = setSupply({ ...realWorld(), playerId: 'LSO' }, 'LSO', { energy: { self: 0.28, stock: 60, target: 60, shares }, ...quiet });
+    return at(Object.keys(shares).reduce((s, id) => at(s, 'LSO', id, 30), g), 'LSO', 'ZAF', relation);
+  };
+
+  it('tek ara ülkeyle gerginlik yolu riskli yapar; satıcının satırında nedeni yazar', () => {
+    const note = `${realWorld().countries.ZAF.name} ile ilişki gergin`;
+    expect(routeRisk(landlocked(0), 'LSO', 'SAU', 'energy')).toBeNull();
+    const tense = landlocked(-26);
+    expect(routeRisk(tense, 'LSO', 'SAU', 'energy')).toEqual({ note, strait: null });
+    expect(supplyRows(tense, 'LSO')[0].suppliers.find((s) => s.id === 'SAU')).toMatchObject({ status: 'risk', note });
+    expect(risks(tense).route).toEqual(['energy', note]);
+    expect(risks(landlocked(-26, { ZAF: 0.87, SAU: 0.13 })).route).toBeNull(); // ihtiyacın %10'undan azı
+    expect(cutCause(war(tense, 'ZAF', 'LSO'), 'SAU', 'LSO', 'energy')).not.toBeNull(); // korkulan olunca gerçekten kesilir
+  });
+
+  it('dolaşılabilen ülke ve geçit risk sayılmaz: korkulan olsa da mal gelir', () => {
+    const tense = at(world(), 'TUR', 'GEO', -60); // Rusya'dan deniz yolu da var
+    expect(routeRisk(tense, 'TUR', 'RUS', 'energy')).toBeNull();
+    expect(supplier(tense, 'energy', 'RUS').status).toBe('open');
+    expect(cutCause(war(tense, 'TUR', 'GEO'), 'RUS', 'TUR', 'energy')).toBeNull();
+    const g = realWorld();
+    expect(routeBetween(g, 'DEU', 'SAU', 'energy')!.straits).toContain('suez');
+    const egypt = at(g, 'DEU', 'EGY', -60);
+    expect(routeRisk(egypt, 'DEU', 'SAU', 'energy')).toBeNull();
+    expect(cutCause(close(egypt, 'suez', 'EGY'), 'SAU', 'DEU', 'energy')).toBeNull();
+  });
+
+  it('geçidi kapatabilecek üst güçle gerginlik de risktir', () => {
+    const g = at(at(realWorld(), 'JPN', 'IRN', 10), 'JPN', 'OMN', 10);
+    const vassal = at({ ...g, countries: { ...g.countries, OMN: { ...g.countries.OMN, overlordId: 'RUS' } } }, 'JPN', 'RUS', -60);
+    expect(routeRisk(vassal, 'JPN', 'QAT', 'energy')).toEqual({ note: `Hürmüz: ${g.countries.RUS.name} ile ilişki gergin`, strait: 'hormuz' });
+  });
+
+  it('önlemini alan oyuncuya söylenmez: yıldız, yüksek stok hedefi ya da süren program', () => {
+    const cold = at(world(), 'TUR', 'IRQ', 5);
+    expect(risks(cold).reliance).toEqual(['energy', 'IRQ']);
+    expect(risks(setPreferred(cold, 'TUR', 'energy', 'RUS', true)).reliance).toBeNull();
+    expect(risks(setPreferred(cold, 'TUR', 'energy', 'IRQ', true)).reliance).toBeNull(); // bilerek seçti
+    expect(risks(setSupply(cold, 'TUR', { energy: { target: 90 } })).reliance).toBeNull();
+    expect(risks(setSupply(cold, 'TUR', { energy: { target: 60 } })).reliance).not.toBeNull();
+    const rich = { ...cold, countries: { ...cold.countries, TUR: { ...cold.countries.TUR, treasury: 1e12 } } };
+    expect(risks(startDomestic(rich, 'TUR', 'energy')).reliance).toBeNull();
+    expect(risks(startDomestic(rich, 'TUR', 'food')).reliance).not.toBeNull();
+    expect(risks(setSupply(landlocked(-26), 'LSO', { energy: { target: 90 } })).route).toBeNull();
   });
 
   it('geçidi denetleyenle gerginlik ya da onun yenilgisi risktir; çipte ve kendi geçidinde değildir', () => {
@@ -120,10 +160,12 @@ describe('tedarik riskleri', () => {
   });
 
   it('düşük stok: 30 günün ve hedefin altı; oyuncunun seçtiği düşük hedefte susar', () => {
-    expect(risks(world({ stock: 29 })).low).toBe('energy');
-    expect(risks(world({ stock: 30 })).low).toBeNull();
-    expect(risks(world({ stock: 10, target: 10 })).low).toBeNull();
-    expect(risks(world({ stock: 5, self: 0.96 })).low).toBeNull();
+    const risky = (energy: object) => at(world(energy), 'TUR', 'RUS', -30);
+    expect(risks(risky({ stock: 29 })).low).toBe('energy');
+    expect(risks(risky({ stock: 30 })).low).toBeNull();
+    expect(risks(risky({ stock: 10, target: 10 })).low).toBeNull();
+    expect(risks(risky({ stock: 5, self: 0.96 })).low).toBeNull();
+    expect(risks(world({ stock: 5 })).low).toBeNull(); // satıcıların hepsi güvende: stok kendiliğinden dolar
   });
 
   it('kesik malda ve kendine yeten ülkede üçü de susar', () => {
