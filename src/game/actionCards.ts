@@ -3,6 +3,7 @@ import { envoysOf, MAX_ENVOYS, proposalStillValid, respondToProposal, sendEnvoy 
 import { getRelation, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, liftSanction, proposeTreaty } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
+import { evaluatePeaceOption, PEACE_OPTION_IDS } from '../sim/military/strategy';
 import { ELECTION_WIN } from '../sim/politics';
 import { TECHS, type TechEffects } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
@@ -131,6 +132,12 @@ const powerRatio = (state: GameState, them: string[], me: Country): Chip => {
   return { icon: 'army', text: `${decimal(power / Math.max(strength(me, state.customModels), 1))}×`, tone: 'bad' };
 };
 
+/** Konuşulacak bir koşul varsa barış masası, yoksa ordu paneli. `enemies` önem sırasındadır. */
+function warAnswer(state: GameState, enemies: string[]): CardBody['main'] {
+  const ready = enemies.find((id) => PEACE_OPTION_IDS.some((o) => evaluatePeaceOption(state, state.playerId!, id, o).available));
+  return ready ? { label: 'Barış masası', command: { kind: 'peaceTable', id: ready }, blocked: null } : open('Orduyu aç', { kind: 'tab', tab: 'military' });
+}
+
 function supplyCard(state: GameState, me: Country, action: AdviceAction): CardBody {
   const { row, days } = supplyAlert(state, me.id)!;
   const { seller, cause, note } = mainCut(state, me.id, row.good)!;
@@ -138,7 +145,7 @@ function supplyCard(state: GameState, me: Country, action: AdviceAction): CardBo
   const main: CardBody['main'] = own
     ? { label: 'Yaptırımı kaldır', command: { kind: 'liftSanction', id: seller }, blocked: null }
     : cause === 'war'
-      ? { label: 'Barış masası', command: { kind: 'peaceTable', id: seller }, blocked: null }
+      ? warAnswer(state, [seller])
       : open(action.kind === 'trade' && action.tab === 'straits' ? 'Geçitleri aç' : 'Ticareti aç', action);
   return {
     icon: 'supply',
@@ -191,14 +198,15 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
   switch (kind) {
     case 'war': {
       const enemies = enemiesOf(state, me.id).sort((a, b) => strength(state.countries[b], state.customModels) - strength(state.countries[a], state.customModels));
+      const main = warAnswer(state, enemies);
       return {
         icon: 'war',
         title: 'Savaş kaybediliyor',
         flags: enemies.slice(0, MAX_FLAGS),
         chips: [powerRatio(state, enemies, me)],
         note: '',
-        main: { label: 'Barış masası', command: { kind: 'peaceTable', id: enemies[0] }, blocked: null },
-        look: action,
+        main,
+        look: main.command.kind === 'open' ? null : action,
       };
     }
     case 'stability': {

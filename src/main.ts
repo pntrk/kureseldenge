@@ -3,7 +3,7 @@ import { loadGameData } from './data/load';
 import { sound } from './game/audio';
 import { recordHistory, samplePlayer, type HistorySample } from './game/history';
 import { menuBadges, type MenuId, type PanelId } from './game/indicators';
-import { firstHandled, isTextEntry } from './game/keys';
+import { firstHandled, isShortcut, isTextEntry } from './game/keys';
 import { GameLoop, runClock, type Speed } from './game/loop';
 import { getLatestSave, saveGame, type SaveRecord } from './game/storage';
 import { extractSharedBorders, joinFeatures, type MapCountry } from './map/geo';
@@ -102,6 +102,8 @@ const settingsModal = (onClose: () => void, extra: Partial<Pick<SettingsModalOpt
     onQuit: () => getDesktop()?.quit(),
   });
 
+/** Sağ kenardaki harita düğmeleri sütununun kapladığı pay (piksel). */
+const MAP_COLUMN = 54;
 const AUTOSAVE_INTERVAL_DAYS = 30;
 /** Karo komutlarından olumlu ses verenler; imzası, bitişi ya da başlangıcı zaten bildirilenler. */
 const PLEASANT: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'envoy', 'guarantee', 'aid', 'techTransfer', 'buyArms', 'sellArms', 'inviteBloc', 'liftSanction']);
@@ -488,7 +490,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       { el: logBar, side: 'bottom' },
     ]);
     insets.bottom = Math.max(insets.bottom, mobileShell.covers); // telefonda ülke, açık sayfanın üstünde kalan haritada ortalanır
-    mapView.setInsets(insets);
+    mapView.setInsets(isMobileLayout() ? insets : { ...insets, right: insets.right + MAP_COLUMN });
     for (const [side, px] of Object.entries(insets)) mapArea.style.setProperty(`--in-${side}`, `${px}px`);
   };
   const updateTooltip = () => mapControls.updateTooltip(state, lastHover, mapArea.clientWidth - insets.right, mapArea.clientHeight - insets.bottom);
@@ -514,8 +516,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
   };
 
+  const showModes = (open: boolean) => {
+    gameEl.classList.toggle('show-modes', open);
+    mapControls.setListOpen(open);
+  };
+
   const setMapMode = (mode: MapMode) => {
-    gameEl.classList.remove('show-modes'); // telefonda seçim listeyi kapatır
+    showModes(false); // telefonda seçim listeyi kapatır
     if (mapMode === mode) return;
     mapMode = mode;
     mapControls.setMode(mode);
@@ -607,7 +614,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         focusPlayer();
       } else if (id === 'goals') openGoals();
       else if (id === 'news') mobileShell.show('log');
-      else if (id === 'modes') gameEl.classList.toggle('show-modes');
+      else if (id === 'modes') showModes(!gameEl.classList.contains('show-modes'));
       else if (id === 'search') hud.focusSearch();
       else if (id === 'ranking') openRankings();
       else openSettings();
@@ -780,6 +787,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     panels: { country: countryCard.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
     onTrade: () => openTrade(),
     onDetach: () => {
+      mobileMenu.close(); // masaüstünde görünmeyen açık liste Esc'i yutmasın
+      showModes(false);
       drawer.restore();
       refreshPanels();
     },
@@ -1124,6 +1133,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeCardView, closeSheet, drawer.close, clearSelection])) openSettings();
       return;
     }
+
+    if (!isShortcut(event)) return;
 
     if (event.code === 'Space') {
       event.preventDefault();

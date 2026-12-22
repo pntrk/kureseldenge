@@ -46,6 +46,15 @@ describe('harita sütunu', () => {
     expect(legend.hidden).toBe(false);
   });
 
+  it('telefonda mod listesi açıkken siyasi haritanın açıklaması da görünür', () => {
+    const { c, legend } = setup();
+    c.setListOpen(true);
+    expect(legend.hidden).toBe(false);
+    expect(legend.textContent).not.toBe('');
+    c.setListOpen(false);
+    expect(legend.hidden).toBe(true);
+  });
+
   it('Ticaret açıklaması yol türlerini ve dört geçit işaretini adıyla yazar', () => {
     const { c, legend } = setup();
     c.setMode('trade');

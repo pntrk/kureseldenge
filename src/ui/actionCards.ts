@@ -13,7 +13,7 @@ interface Options {
   now?: () => number;
 }
 
-function createCard(first: ActionCard, accept: () => boolean, o: Options): { el: HTMLElement; update(card: ActionCard, place: string): void } {
+function createCard(first: ActionCard, accept: () => boolean, o: Options): { el: HTMLElement; update(card: ActionCard, place: string): void; focus(): void } {
   let card = first;
   let shown = '';
   const icon = h('span', { className: 'action-icon' });
@@ -34,6 +34,7 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
 
   return {
     el,
+    focus: () => (main.disabled ? later : main).focus(),
     update(next, place) {
       card = next;
       count.textContent = place;
@@ -74,9 +75,11 @@ export function createActionCards(o: Options): { el: HTMLElement; update(cards: 
         next.set(card.id, { view, at, since: old && old.at === at ? old.since : now() });
         view.update(card, cards.length > 1 ? `${at + 1}/${cards.length}` : '');
       });
+      const focused = [...shown].find(([id, { view }]) => !next.has(id) && view.el.contains(document.activeElement));
       shown = next;
       syncChildren(el, [...shown.values()].map((x) => x.view.el));
       el.hidden = cards.length === 0;
+      if (focused && cards.length > 0) [...shown.values()][Math.min(focused[1].at, cards.length - 1)].view.focus(); // klavyeyle gezen başa dönmesin
     },
   };
 }

@@ -4621,8 +4621,6 @@ button.active {
 .trade-mini-row .trade-status.neg { color: var(--neg, #e05d5d); font-weight: 700; }
 ul.event-notice-effects { padding-left: 1.2em; line-height: 1.5; }
 
-/* Danışman kartı: haritanın sol üstü */
-
 /* Bildirim kartları: haritanın sağ altı */
 .toast-host { position: absolute; right: 14px; bottom: 64px; z-index: 7; display: flex; flex-direction: column; gap: 8px; width: min(280px, 40%); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 9px; background: rgba(10, 18, 28, 0.94); border: 1px solid var(--border, #2a3a4c); border-left: 3px solid var(--info, #4aa3df); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); animation: toast-in 0.25s ease-out; }

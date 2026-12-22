@@ -331,9 +331,9 @@
   .map-dock { top: 92px; right: calc(var(--in-right, 0px) + 12px); }
   /* Açıklama kutusu cephe şeridinin altında, bildirimler açıklamanın solunda durur */
   .map-area:has(.war-strip:not([hidden])) .map-legend { margin-top: 84px; }
-  .toast-host { top: 146px; bottom: auto; right: calc(var(--in-right, 0px) + 68px); z-index: 14; }
+  .toast-host { --beside: 68px; top: 146px; bottom: auto; right: calc(var(--in-right, 0px) + var(--beside)); max-width: max(150px, calc(100% - var(--in-left, 0px) - var(--in-right, 0px) - var(--beside) - 12px)); z-index: 14; }
   .map-area:has(.war-strip:not([hidden])) .toast-host { top: 176px; }
-  .map-area:has(.map-legend:not([hidden])) .toast-host { right: calc(var(--in-right, 0px) + 306px); }
+  .map-area:has(.map-legend:not([hidden])) .toast-host { --beside: 306px; }
   .log { left: 14px; right: 14px; bottom: 12px; height: 42px; overflow: visible; z-index: 23; }
 }
 .map-dock { position: absolute; z-index: 11; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }

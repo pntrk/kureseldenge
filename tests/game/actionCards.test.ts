@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { cardsFor, runCardCommand, safeOffers, SNOOZE_DAYS, type ActionCard, type StateCommand } from '../../src/game/actionCards';
 import { adviseFor } from '../../src/game/advisor';
-import { adjustRelation, getRelation, hasTreaty } from '../../src/sim/diplomacy/relations';
+import { adjustRelation, getRelation, hasTreaty, pairKey } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
+import { evaluatePeaceOption, PEACE_OPTION_IDS } from '../../src/sim/military/strategy';
 import { rankResearch } from '../../src/sim/tech/choice';
 import { TECHS } from '../../src/sim/tech/catalog';
 import { stepTrade } from '../../src/sim/trade/flow';
@@ -132,6 +133,21 @@ describe('eylem kartları', () => {
     expect(card(sent.state, 'threat-').main.blocked).toBe('Elçi görevde');
     const full = { ...g, envoys: ['BGR', 'ITA', 'ESP'].map((to) => ({ from: 'TUR', to, mission: 'improve' as const, since: 0 })) };
     expect(card(full, 'threat-').main.blocked).toBe('Elçi yuvası dolu');
+  });
+
+  it('barış masasının bütün seçenekleri kapalıysa savaş kartı orduyu açar', () => {
+    const locked = (g: GameState, enemy: string) => PEACE_OPTION_IDS.every((o) => !evaluatePeaceOption(g, 'TUR', enemy, o).available);
+    const lost = (g: GameState, enemy: string): GameState => {
+      const key = pairKey('TUR', enemy);
+      const w = g.wars[key];
+      return { ...g, wars: { ...g.wars, [key]: { ...w, since: g.day, control: w.attacker === 'TUR' ? -60 : 60 } } };
+    };
+    const g = lost(war(strong(world(), 'GRC'), 'GRC', 'TUR'), 'GRC');
+    expect(locked(g, 'GRC')).toBe(true);
+    expect(card(g, 'war-losing')).toMatchObject({ main: { label: 'Orduyu aç', command: { kind: 'open', action: { kind: 'tab', tab: 'military' } } }, look: null });
+    const s = lost(cutBy(war(tradeWorld(), 'IRQ', 'TUR')), 'IRQ');
+    expect(locked(s, 'IRQ')).toBe(true);
+    expect(card(s, 'supply-').main).toMatchObject({ label: 'Orduyu aç', command: { kind: 'open', action: { kind: 'tab', tab: 'military' } } });
   });
 
   it.each<[string, GameState, string, object]>([

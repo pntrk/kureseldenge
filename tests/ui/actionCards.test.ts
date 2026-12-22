@@ -126,4 +126,27 @@ describe('eylem kartları', () => {
     show();
     expect(c.el.hidden).toBe(true);
   });
+
+  it('odaktaki kart kalkınca odak sıradaki kartın ana düğmesine geçer; kart kalmadıysa taşınmaz', () => {
+    const { c, show } = setup();
+    document.body.replaceChildren(c.el);
+    show(unrest, offers, research);
+    main(c, 1).focus();
+    show(unrest, research);
+    expect(document.activeElement).toBe(main(c, 1));
+    show(unrest);
+    expect(document.activeElement).toBe(main(c, 0));
+    show();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('odak kartların dışındaysa kart kalkınca yerinde kalır', () => {
+    const { c, show } = setup();
+    const outside = document.createElement('button');
+    document.body.replaceChildren(c.el, outside);
+    show(offers, research);
+    outside.focus();
+    show(research);
+    expect(document.activeElement).toBe(outside);
+  });
 });

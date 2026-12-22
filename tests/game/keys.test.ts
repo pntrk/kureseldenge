@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { firstHandled, isTextEntry } from '../../src/game/keys';
+import { firstHandled, isShortcut, isTextEntry } from '../../src/game/keys';
 
 describe('isTextEntry', () => {
   it('kaydırıcı ve düğme metin girişi değildir; arama kutusu ve textarea öyledir', () => {
@@ -11,6 +11,15 @@ describe('isTextEntry', () => {
     expect(isTextEntry(input('search'))).toBe(true);
     expect(isTextEntry(input('text'))).toBe(true);
     expect(isTextEntry(document.createElement('textarea'))).toBe(true);
+  });
+});
+
+describe('kısayol tuşları', () => {
+  it('Ctrl, Cmd ya da Alt basılıyken tuş tarayıcınındır; Shift oyunu engellemez', () => {
+    const key = (init: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: 'd', ...init });
+    expect(isShortcut(key())).toBe(true);
+    expect(isShortcut(key({ shiftKey: true }))).toBe(true);
+    for (const held of ['ctrlKey', 'metaKey', 'altKey']) expect(isShortcut(key({ [held]: true }))).toBe(false);
   });
 });
 

@@ -139,6 +139,8 @@ const MODE_ICONS: Record<MapMode, IconId> = {
 export interface MapOverlayControls {
   elements: HTMLElement[];
   setMode(mode: MapMode): void;
+  /** Telefonda mod listesi açıkken siyasi haritanın açıklaması da görünür. */
+  setListOpen(open: boolean): void;
   updateTooltip(state: GameState, info: HoverInfo | null, containerWidth: number, containerHeight: number): void;
 }
 
@@ -176,6 +178,7 @@ export function createMapControls(handlers: {
     ]),
   ]);
   let expanded = false;
+  let listOpen = false;
   let mode: MapMode = 'political';
 
   function sync(): void {
@@ -184,7 +187,7 @@ export function createMapControls(handlers: {
       b.el.setAttribute('aria-pressed', String(b.id === mode));
     }
     more.setAttribute('aria-expanded', String(expanded));
-    legendEl.hidden = mode === 'political' && !expanded;
+    legendEl.hidden = mode === 'political' && !expanded && !listOpen;
   }
 
   // Zengin Hover Bilgi Kartı
@@ -224,6 +227,7 @@ export function createMapControls(handlers: {
     renderLegend(next);
     sync();
   }
+  renderLegend(mode);
 
   let lastKey = '';
   function updateTooltip(state: GameState, info: HoverInfo | null, containerWidth: number, containerHeight: number): void {
@@ -347,6 +351,10 @@ export function createMapControls(handlers: {
   return {
     elements: [dock, tooltip],
     setMode,
+    setListOpen(open) {
+      listOpen = open;
+      sync();
+    },
     updateTooltip,
   };
 }
