@@ -229,6 +229,7 @@ const DEMANDS: Record<UltimatumDemand, { label: string; gain: Chip }> = {
   openTrade: { label: 'Ticarete zorla', gain: up('trade') },
   reparations: { label: 'Haraç iste', gain: up('money') },
   vassalize: { label: 'Uydu yap', gain: up('vassal') },
+  endProgram: { label: 'Bıraktır', gain: up('relation') },
 };
 
 const ultimatumTile = (state: GameState, target: string, demand: UltimatumDemand): Tile =>

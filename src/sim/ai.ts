@@ -13,6 +13,7 @@ import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTr
 import { isEnergyExporter } from './identity';
 import { settlePeace, victoryAim } from './military/combat';
 import { attackOdds } from './military/odds';
+import { nuclearAction } from './nuclear/program';
 import { dares, isArmed } from './nuclear/shield';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
@@ -746,7 +747,7 @@ export function straitAction(state: GameState, id: string): GameState {
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const top = topByGdp ?? topCountriesByGdp(state);
-  const afterEconomy = economyAction(pursueAmbition(stepAmbition(state, countryId), countryId), countryId);
+  const afterEconomy = economyAction(nuclearAction(pursueAmbition(stepAmbition(state, countryId), countryId), countryId), countryId);
   const afterResearch = researchAction(afterEconomy, countryId);
   const afterDiplomacy = diplomacyAction(supplyAction(afterResearch, countryId), countryId, top);
   return militaryAction(straitAction(afterDiplomacy, countryId), countryId, top);

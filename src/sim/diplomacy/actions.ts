@@ -25,6 +25,7 @@ import {
   spendCapital,
   stepGeopoliticalBalance,
 } from './geopolitics';
+import { abandonNuclear, programKnown } from '../nuclear/program';
 import { isArmed } from '../nuclear/shield';
 import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, isSanctioning, pairKey } from './relations';
 import { evaluateProposal, grantTreatyDirect, liftSanction, TREATY_NAMES, TREATY_SPECS, type ProposalResult } from './treaties';
@@ -81,8 +82,16 @@ export const ULTIMATUM_SPECS: Record<
     baseDifficulty: 72,
     threatCost: 22,
   },
+  endProgram: {
+    id: 'endProgram',
+    label: 'Nükleer Programı Bırak',
+    summary: 'Hedefin bilinen nükleer programını bırakmasını talep eder',
+    baseDifficulty: 45,
+    threatCost: 5,
+  },
 };
 
+/** Her ülkeye yöneltilebilen talepler; `endProgram` yalnız nükleer programı bilinen ülkeye. */
 export const ULTIMATUM_DEMANDS: readonly UltimatumDemand[] = ['liftSanctions', 'openTrade', 'reparations', 'vassalize'];
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
@@ -696,6 +705,11 @@ export function evaluateUltimatum(state: GameState, from: string, target: string
     return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label: 'Nükleer güç uydu olmaz', amount: 0 }] };
   }
 
+  const program = state.nuclear?.programs[target];
+  if (demand === 'endProgram' && !(from === state.playerId ? programKnown(state, target) : program?.known)) {
+    return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label: 'Bilinen bir programı yok', amount: 0 }] };
+  }
+
   const myStr = Math.max(1, strength(cFrom, state.customModels));
   const enAllies = (alliesIndex(state)[target] ?? [])
     .filter((a) => a !== from && state.countries[a])
@@ -711,6 +725,7 @@ export function evaluateUltimatum(state: GameState, from: string, target: string
   if ((cTo.warExhaustion ?? 0) >= 25) reasons.push({ label: 'Hedefte savaş yorgunluğu', amount: 12 });
   if (enAllies > myStr * 0.5) reasons.push({ label: 'Hedefin güçlü müttefikleri', amount: -25 });
   if (coalitionAgainst(state, from)) reasons.push({ label: 'Sana karşı aktif koalisyon', amount: -20 });
+  if (demand === 'endProgram') reasons.push({ label: 'Programın ilerlemesi', amount: -Math.round(program!.progress * 30) });
 
   const score = reasons.reduce((s, r) => s + r.amount, 0);
   return { accepted: score >= threshold, score, threshold, reasons };
@@ -769,6 +784,8 @@ export function sendUltimatum(
       ],
     };
     next = logForPlayer(next, [from, target], `${nameOf(state, target)} ültimatomu kabul etti: 2 yıllık ekonomik tazminat ödeyecek`);
+  } else if (demand === 'endProgram') {
+    next = abandonNuclear(next, target);
   } else {
     const cTo = next.countries[target];
     next = {

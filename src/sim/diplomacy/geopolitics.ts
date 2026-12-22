@@ -296,7 +296,8 @@ export type DiplomaticActionKind =
   | 'holdStrait'
   | 'probe'
   | 'expose'
-  | 'back';
+  | 'back'
+  | 'strikeSite';
 
 const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   trade: 8,
@@ -326,6 +327,7 @@ const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   probe: 10,
   expose: 14,
   back: 16,
+  strikeSite: 18,
 };
 
 export function capitalCostFor(state: GameState, action: DiplomaticActionKind): number {

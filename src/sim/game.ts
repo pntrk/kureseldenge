@@ -1,4 +1,5 @@
 import { createNuclear } from './nuclear/catalog';
+import { stepNuclear } from './nuclear/program';
 import { standoffOf } from './nuclear/standoff';
 import { assignPersonalities } from './personality';
 import { initVictory, stepVictory } from './victory';
@@ -168,7 +169,7 @@ export function tick(previous: GameState): GameState {
   let next = stepDiplomacyMaintenance(
     stepCoalitionsAndProxyAid(
       stepStrategicDynamics(
-        stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, countries, lastChanges }, events)), index)))))),
+        stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepNuclear(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, countries, lastChanges }, events)), index))))))),
       ),
     ),
   );

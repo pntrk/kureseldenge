@@ -251,7 +251,7 @@ export interface DiplomaticBloc {
   formedDay: number;
 }
 
-export type UltimatumDemand = 'liftSanctions' | 'openTrade' | 'reparations' | 'vassalize';
+export type UltimatumDemand = 'liftSanctions' | 'openTrade' | 'reparations' | 'vassalize' | 'endProgram';
 
 export type IncomingProposalKind = 'treaty' | 'blocInvite' | 'guarantee' | 'protect'; // protect: gönderen, oyuncunun garantisini ister
 

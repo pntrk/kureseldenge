@@ -38,15 +38,15 @@ Kriz kontrolden çıkarsa savaş biter; iki ülkenin GSYİH'si %45, istikrarı 4
 
 ### 4. Program
 
-- Koşul: silahı ve bağlı olduğu güç yok, GSYİH ≥ 100 milyar $, teknoloji puanı ≥ 25.
-- Süre yaklaşık 4 yıl, teknolojiyle kısalır (en az 2,5 yıl). Yıllık bedel GSYİH'nin %0,4'ü; hazine yetmezse durur.
+- Koşul: silahı ve bağlı olduğu güç yok, GSYİH ≥ 200 milyar $. (İlk hâli teknoloji puanı da istiyordu; başlangıçta yalnız 11 ülke o puana ulaşıyor, İran'ınki 0.)
+- Süre yaklaşık 4 yıl, teknolojiyle kısalır (en az 2,5 yıl). Yıllık bedel GSYİH'nin %0,4'ü; hazine yetmezse durur. Silahlı bir ülkenin yaptırımı hızı %60'a düşürür.
 - Gizli başlar. Her program %25–75 ilerleme arasında bir noktada ortaya çıkar (ülkeden ve başlangıç gününden türeyen sabit nokta).
 - Ortaya çıkınca: silahlı ülkelerle ve komşularla ilişki −12, tehdit +12; arası bozuk silahlılar yaptırım uygular.
-- **Tesise baskın:** arası çok bozuk (−50 altı) ve hava gücü üstün olan ülke, ortaya çıkmış programı vurabilir: ilerleme yarıya iner, ilişki −35, vuranın tehdidi +10. Yılda en çok bir kez. Oyuncu da yapabilir, oyuncuya da yapılabilir.
+- **Tesise baskın:** arası çok bozuk (−50 altı) ve hava gücü üstün olan ülke, ortaya çıkmış programı vurabilir: ilerleme yarıya iner, ilişki −35, vuranın tehdidi +10. Yılda en çok bir kez; yapay zekâ ancak %50'yi geçmiş programı ve iki yılda bir vurur. Oyuncu da yapabilir, oyuncuya da yapılabilir.
 - **Bırak:** itibar +6, silahlı ülkelerle ilişki +8.
 - Bitince 8 başlıkla silahlı ülke olur; dünya haberi. Envanter yılda 6 artar (en çok 200).
 - İran %35 ilerlemiş ve bilinen bir programla başlar.
-- Yapay zekâ program başlatır: korunmak hedefi iki yıldır ulaşılmamışsa ya da düşman komşusu silahlıysa ve kalkanı yoksa. Barışsever başlatmaz. Aynı anda en çok iki yapay zekâ programı.
+- Yapay zekâ program başlatır: korunmak hedefi iki yıldır ulaşılmamışsa ya da düşman komşusu silahlıysa ve kalkanı yoksa. Barışsever ve nüfusu 20 milyonun altındaki ülke başlatmaz. Aynı anda en çok iki yapay zekâ programı. Şemsiye bulan programı bırakır.
 - Ültimatoma "Programı bırak" talebi eklenir.
 
 ### 5. Ekran

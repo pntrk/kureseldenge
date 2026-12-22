@@ -87,7 +87,7 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
     case 'inviteBloc':
       return { gains: [good('bloc', '+1 üye')] };
     case 'ultimatum':
-      return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')] }[c.demand] };
+      return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')], endProgram: [good('war', 'Program biter')] }[c.demand] };
     case 'expose': {
       const aimed = ambitionOf(state, c.target)?.target;
       return {
