@@ -28,7 +28,7 @@ describe('onay özeti', () => {
     const after = declareWar(g, 'TUR', 'GRC');
     expect(o.headings).toEqual(['Kazanç', 'Kayıp']);
     expect(o.enemies).toEqual(['BGR']);
-    expect(o.dropped).toEqual(['nonAggression']);
+    expect(o.dropped).toEqual(['Saldırmazlık']);
     expect(o.losses).toContainEqual({ icon: 'stability', text: '−10', tone: 'bad' });
     expect(o.losses).toContainEqual({ icon: 'credibility', text: `−${g.countries.TUR.credibility - after.countries.TUR.credibility}`, tone: 'bad' });
     expect(chip(o.losses, 'threat')).toBe(`+${after.countries.TUR.threat - g.countries.TUR.threat}`);
@@ -102,7 +102,7 @@ describe('onay özeti', () => {
     expect(o.losses.some((c) => c.icon === 'supply' && c.text.startsWith('Enerji %36'))).toBe(true);
     expect(o.gains.length).toBeGreaterThan(0);
     expect(chip(o.losses, 'relation')).toBe('−30');
-    expect(o.dropped).toEqual(['trade']);
+    expect(o.dropped).toEqual(['Ticaret']);
     expect(outcomeOf({ ...g, sanctions: { 'IRQ>TUR': { by: 'IRQ', target: 'TUR', since: 0 } } }, { kind: 'sanction', target: 'IRQ' }).notes[0]).toContain('zaten kesik');
   });
 
@@ -128,6 +128,29 @@ describe('onay özeti', () => {
     expect(chip(o.gains, 'war')).toBe('Yükümlülük biter');
     expect(o.dropped).toEqual([]);
     expect(outcomeOf(g, { kind: 'recallEnvoy', target: 'GRC' }).notes[0]).toContain('ermaye geri gelmez');
+  });
+
+  it('savaş ortak savunma bloğunu ve hedefe verilen garantiyi de bozar', () => {
+    const nato = { id: 'nato', name: 'NATO', short: 'NATO', kind: 'defense' as const, leaderId: 'USA', members: ['USA', 'TUR', 'GRC', 'ITA'], formedDay: 0 };
+    const g: GameState = { ...base, blocs: { nato }, guarantees: { [guaranteeKey('TUR', 'GRC')]: { guarantor: 'TUR', target: 'GRC', since: 0 } } };
+    expect(declareWar(g, 'TUR', 'GRC').blocs.nato?.members ?? []).not.toContain('TUR');
+    expect(outcomeOf(g, war).dropped).toEqual(['NATO üyeliği', 'Garanti']);
+    expect(outcomeOf(g, { kind: 'revokeGuarantee', target: 'GRC' }).dropped).toEqual([]);
+  });
+
+  it('hedef dışındaki ülkeyle bozulan anlaşma ülkenin adıyla yazar', () => {
+    // GRC'nin müttefiki BGR savaşa girer; onunla ticaret de biter
+    const g = grantTreatyDirect(grantTreatyDirect(base, 'GRC', 'BGR', 'alliance'), 'TUR', 'BGR', 'trade');
+    expect(outcomeOf(g, war)).toMatchObject({ enemies: ['BGR'], dropped: ['Ticaret (BGR)'] });
+  });
+
+  it('silah satışı ordu kaybı yazmaz: satıcının birlikleri azalmaz', () => {
+    const sale = { kind: 'sellArms', target: 'GRC', unit: 'armor' } as const;
+    const g = adjustRelation(base, 'TUR', 'GRC', 60);
+    const after = runTile(g, sale);
+    expect(after.ok).toBe(true);
+    expect(after.state.countries.TUR.forces).toEqual(g.countries.TUR.forces);
+    expect(chip(outcomeOf(g, sale).losses, 'army')).toBeUndefined();
   });
 
   it('nota ve ültimatom hedefin kaybını kazanç sütununda gösterir', () => {

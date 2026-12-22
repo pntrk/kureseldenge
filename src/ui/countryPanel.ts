@@ -2,7 +2,7 @@ import { PERSONALITIES, personalityOf } from '../sim/personality';
 import { RECENT_HISTORY_SAMPLES, computeRankings, type HistorySample } from '../game/history';
 import { countryBars, type PowerBar } from '../game/indicators';
 import { blocsOf } from '../sim/diplomacy/actions';
-import { analyzeDiplomaticAction, nationalInterestProfile } from '../sim/diplomacy/geopolitics';
+import { analyzeDiplomaticAction, difficultyOf, nationalInterestProfile } from '../sim/diplomacy/geopolitics';
 import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, relationLabel, treatyKey } from '../sim/diplomacy/relations';
 import { ALL_TREATY_TYPES, TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { quality, strength } from '../sim/military/forces';
@@ -113,9 +113,10 @@ export function createCountryPanel(): {
                 ? 'Ticaret ortağı'
                 : relationLabel(rel);
         metaParts.push(`${status} (${Math.round(rel)})`);
-        const profile = nationalInterestProfile(state, id);
-        metaParts.push(profile.axisLabel, profile.energyLabel);
       }
+      const profile = nationalInterestProfile(state, id);
+      metaParts.push(profile.axisLabel, profile.energyLabel);
+      if (isPlayer) metaParts.push(`Zorluk: ${difficultyOf(state).label}`);
 
       const featured = UNIT_TYPES.filter((u): u is ModelBranch => u !== 'infantry' && (country.forces[u] ?? 0) > 0)
         .map((u) => topModels(country, u, 1, state.customModels)[0])

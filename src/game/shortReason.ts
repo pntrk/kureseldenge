@@ -40,10 +40,10 @@ export function shortReason(label: string): string {
   return label.length <= MAX_LENGTH ? lower(label) : `${lower(label).slice(0, MAX_LENGTH - 1).trimEnd()}…`;
 }
 
-/** Değerlendirmenin asıl engeli: puan taşımayan son neden. İlişki sıfırken de listededir ama engel değildir. */
+/** Değerlendirmenin asıl engeli: puan taşımayan son neden, yoksa son neden. İlişki sıfırken de listededir ama engel değildir. */
 export function lockReason(ev: { reasons: readonly Reason[] }): string {
-  const blocks = ev.reasons.filter((r) => r.amount === 0 && r.label !== 'İlişki');
-  return blocks[blocks.length - 1]?.label ?? 'Şimdi yapılamaz';
+  const known = ev.reasons.filter((r) => r.label !== 'İlişki');
+  return (known.filter((r) => r.amount === 0).at(-1) ?? known.at(-1))?.label ?? 'Şimdi yapılamaz';
 }
 
 /** Güçlerin bir bakışta karşılaştırması: "½ sen", "denk", "2 kat". */

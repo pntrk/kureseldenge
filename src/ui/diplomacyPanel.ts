@@ -191,10 +191,10 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
         }, { title: 'Boş elçi yuvası', 'aria-label': 'Boş elçi yuvası' });
       }
       const improves = e.mission === 'improve';
-      const work = improves ? 'ilişki geliştiriyor' : 'baskı yapıyor';
+      const work = improves ? 'ilişki günde +0,35' : 'baskı, ilişki günde −0,30';
       return button(`envoy-${e.to}`, 'dip-slot', [createCountryFlag(e.to, { size: 'sm' }), h('b', { className: improves ? 'pos' : 'neg', text: improves ? '▲' : '▼' })], () => ask(`envoy-${e.to}`), {
         title: `${nameOf(e.to)}: ${work}`,
-        'aria-label': `${nameOf(e.to)}, elçi ${work}. Geri çağır`,
+        'aria-label': `${nameOf(e.to)} elçin: ${work}. Geri çağır`,
       });
     });
     const recalled = d.envoys.find((e) => asking === `envoy-${e.to}`);
@@ -265,6 +265,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
       blocNotice.replaceChildren(...(notice ? [notice] : []));
     }
     loyalty.update({ segments: Math.round(d.loyalty / 10), word: d.loyalty >= 70 ? 'Sadık' : d.loyalty >= 40 ? 'Kararsız' : 'Kopuyor', tone: d.loyalty >= 70 ? 'good' : d.loyalty >= 40 ? 'mid' : 'bad' });
+    loyalty.el.title = `Blok sadakati: ${d.loyalty}/100`;
     if (!blocsOpen) return;
     for (const tick of ticks.blocs) tick(state);
     for (const k of kinds) {

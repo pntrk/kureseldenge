@@ -114,6 +114,24 @@ describe('bütün eylemler', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('uyduyla ittifak kurulabilir ve bozulabilir; uydu durumu da görünür', () => {
+    const g = patch(friendly, 'GRC', { overlordId: 'TUR' });
+    expect(findTile(g, 'GRC', 'alliance')?.command).toMatchObject({ kind: 'treaty', type: 'alliance' });
+    expect(findTile(g, 'GRC', 'vassal')?.state).toBe('info');
+    expect(findTile(grantTreatyDirect(g, 'TUR', 'GRC', 'alliance'), 'GRC', 'alliance')).toMatchObject({ state: 'active', command: { kind: 'cancelTreaty' } });
+  });
+
+  it('teknoloji transferi alınacak teknolojiyi karoda yazar; yaptırım varken nedenini', () => {
+    const g = patch(patch(friendly, 'TUR', { techs: [], treasury: 1e12 }), 'GRC', { techs: ['eco_digital'] });
+    expect(findTile(g, 'GRC', 'techTransfer')).toMatchObject({ state: 'ready', note: 'Dijital Maliye' });
+    expect(findTile(sanction(g, 'TUR', 'GRC'), 'GRC', 'techTransfer')).toMatchObject({ state: 'locked', note: 'yaptırım var' });
+  });
+
+  it('elçi karoları günlük etkiyi sayıyla söyler', () => {
+    expect(findTile(friendly, 'GRC', 'envoy')!.hint).toContain('0,35');
+    expect(findTile(friendly, 'GRC', 'undermine')!.hint).toContain('0,30');
+  });
+
   it('ad en çok üç kelime, not en çok 24 karakter ve kesilmemiş', () => {
     const poor = patch(friendly, 'TUR', { diplomaticCapital: 0, treasury: 0 });
     const worlds = [friendly, poor, war(friendly, 'TUR', 'GRC'), patch(friendly, 'GRC', { overlordId: 'TUR' }), patch(friendly, 'GRC', { overlordId: 'BGR' }), patch(friendly, 'TUR', { overlordId: 'GRC' }), sanction(friendly, 'GRC', 'TUR'), relation(friendly, 'GRC', -100), withBloc(friendly, ['TUR'])];

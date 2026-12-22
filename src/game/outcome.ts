@@ -1,16 +1,17 @@
+import { blocsOf } from '../sim/diplomacy/actions';
 import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
 import { getRelation } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
 import { coalitionAgainst, estimateWarThreat, TERRAIN_DEFS } from '../sim/military/strategy';
 import { warKindBetween } from '../sim/military/war';
 import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
-import type { Country, GameState, TreatyType } from '../sim/types';
+import type { Country, GameState } from '../sim/types';
 import { formatMoney, formatScore, formatShare } from '../ui/format';
-import { down, TREATY_CHIPS, up } from './actionCards';
+import { TREATY_CHIPS, up } from './actionCards';
 import type { Chip, IconId } from './indicators';
 import { powerText } from './shortReason';
 import { runTile } from './tileCommands';
-import type { StateTileCommand } from './tiles';
+import { TREATY_TILES, type StateTileCommand } from './tiles';
 
 /** Onaydan önce gösterilen özet: komutun gerçekte yapacağı değişiklikler ve süreğen etkileri. */
 export interface Outcome {
@@ -20,12 +21,13 @@ export interface Outcome {
   angry: { id: string; delta: number }[]; // ilişkisi düşen öteki ülkeler, en büyük düşüş önde
   angryTotal: number;
   enemies: string[]; // bu komutla sana karşı savaşa girecek ülkeler
-  dropped: TreatyType[]; // yan sonuç olarak bozulacak anlaşmalar
+  dropped: string[]; // yan sonuç olarak bozulacak anlaşma, garanti ve blok üyelikleri; hedef dışındakiler ülke adıyla
   notes: string[];
 }
 
 const MAX_ANGRY = 6;
 const MAX_NOTES = 3;
+const MAX_DROPPED_NAMES = 3;
 const MIN_CHANGE = 0.5;
 const NOTABLE_NEED = 0.01;
 const NOTABLE_LOSS = 0.0005;
@@ -80,8 +82,6 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
       return { notes: ['Denizden ticareti yeniden açılır'] };
     case 'buyArms':
       return { gains: [up('army')] };
-    case 'sellArms':
-      return { losses: [down('army')] };
     case 'inviteBloc':
       return { gains: [good('bloc', '+1 üye')] };
     case 'ultimatum':
@@ -127,6 +127,27 @@ function sanctionEffects(state: GameState, target: string): { gains: Chip[]; los
   return { gains, losses, notes: gains.length + losses.length === 0 ? ['Aranızda kayda değer ticaret yok'] : [] };
 }
 
+/** Komutun kendisi dışında bozduğu bağlar. */
+function droppedTies(state: GameState, after: GameState, c: StateTileCommand): string[] {
+  const me = state.playerId!;
+  const ties = new Map<string, string[]>(); // bağın adı → karşı taraflar
+  const lose = (label: string, other: string) => ties.set(label, [...(ties.get(label) ?? []), other]);
+  const cancelled = c.kind === 'cancelTreaty' ? c.type : null;
+  for (const [key, t] of Object.entries(state.treaties)) {
+    if (!(key in after.treaties) && (t.a === me || t.b === me) && t.type !== cancelled) lose(TREATY_TILES[t.type].label, t.a === me ? t.b : t.a);
+  }
+  for (const [key, g] of Object.entries(state.guarantees ?? {})) {
+    if (!(key in (after.guarantees ?? {})) && (g.guarantor === me || g.target === me) && c.kind !== 'revokeGuarantee') lose('Garanti', g.guarantor === me ? g.target : g.guarantor);
+  }
+  const blocs = blocsOf(state, me).filter((b) => !after.blocs[b.id]?.members.includes(me));
+  const named = [...ties].map(([label, ids]) => {
+    if (ids.every((id) => id === c.target)) return label;
+    const names = ids.slice(0, MAX_DROPPED_NAMES).map((id) => state.countries[id]?.name ?? id);
+    return `${label} (${names.join(', ')}${ids.length > names.length ? ` +${ids.length - names.length}` : ''})`;
+  });
+  return [...blocs.map((b) => `${b.short} üyeliği`), ...named];
+}
+
 /** Komutu kopya durumda çalıştırır; öncesiyle sonrasını karşılaştırır. Verilen durum değişmez. */
 export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
   const me = state.playerId!;
@@ -168,13 +189,6 @@ export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
     .map((id) => ({ id, delta: getRelation(after, me, id) - getRelation(state, me, id) }))
     .filter((x) => x.delta <= -MIN_CHANGE)
     .sort((a, b) => a.delta - b.delta);
-  const cancelled = c.kind === 'cancelTreaty' ? c.type : null;
-  const dropped = new Set(
-    Object.entries(state.treaties)
-      .filter(([key, t]) => !(key in after.treaties) && (t.a === me || t.b === me) && t.type !== cancelled)
-      .map(([, t]) => t.type),
-  );
-
   const kind = actionKind(c);
   const fx = kind ? analyzeDiplomaticAction(state, me, target, kind) : null;
   const notes = [
@@ -191,7 +205,7 @@ export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
     angry: angry.slice(0, MAX_ANGRY),
     angryTotal: angry.length,
     enemies,
-    dropped: [...dropped],
+    dropped: droppedTies(state, after, c),
     notes: notes.slice(0, MAX_NOTES),
   };
 }

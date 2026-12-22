@@ -91,8 +91,8 @@ export function treatyTile(state: GameState, target: string, type: TreatyType): 
 }
 
 const MISSIONS: Record<EnvoyMission, Pick<Tile, 'id' | 'icon' | 'label' | 'effects' | 'hint'> & { working: string }> = {
-  improve: { id: 'envoy', icon: 'envoy', label: 'Elçi', effects: [up('relation')], hint: 'İlişkiyi her gün biraz iyileştirir', working: 'Elçi ilişki geliştiriyor' },
-  undermine: { id: 'undermine', icon: 'pressure', label: 'Baskı elçisi', effects: [{ icon: 'stability', text: '▼', tone: 'good' }, down('relation')], hint: 'Hedefin istikrarını her gün biraz sarsar, ilişkiyi bozar', working: 'Elçi baskı yapıyor' },
+  improve: { id: 'envoy', icon: 'envoy', label: 'Elçi', effects: [up('relation')], hint: 'İlişkiyi her gün 0,35 artırır', working: 'Elçi ilişki geliştiriyor' },
+  undermine: { id: 'undermine', icon: 'pressure', label: 'Baskı elçisi', effects: [{ icon: 'stability', text: '▼', tone: 'good' }, down('relation')], hint: 'Hedefin istikrarını her gün biraz sarsar, ilişkiyi 0,30 düşürür', working: 'Elçi baskı yapıyor' },
 };
 
 function envoyTile(state: GameState, target: string, mission: EnvoyMission): Tile {
@@ -182,6 +182,7 @@ function techTransferTile(state: GameState, target: string): Tile {
   const ev = evaluateTechTransfer(state, state.playerId!, target);
   return judged(
     {
+      note: ev.techName ?? '',
       id: 'techTransfer',
       icon: 'tech',
       label: 'Teknoloji transferi',
@@ -307,7 +308,7 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
       id: 'defense',
       label: 'Savunma',
       sections: [
-        plain([...treaties('nonAggression'), ...(vassal ? [vassalTile] : treaties('alliance')), ...treaties('militaryAccess', 'militaryBase', 'intelSharing'), guaranteeTile(state, target)]),
+        plain([...treaties('nonAggression'), ...(vassal ? [vassalTile] : []), ...treaties('alliance'), ...treaties('militaryAccess', 'militaryBase', 'intelSharing'), guaranteeTile(state, target)]),
         { title: 'Silah al', tiles: arms('buy') },
         { title: 'Silah sat', tiles: arms('sell') },
       ],

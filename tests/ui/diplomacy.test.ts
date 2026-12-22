@@ -119,6 +119,12 @@ describe('diplomasi paneli', () => {
     expect(visibleText(panel.el)).toContain('Lider ile ilişki');
   });
 
+  it('sadakatin tam sayısı ve elçinin günlük etkisi ipucundadır', () => {
+    const { panel, find } = setup({ envoys: [{ from: 'TUR', to: 'IRQ', mission: 'undermine', since: 1 }] });
+    expect(panel.el.querySelector<HTMLElement>('.power-bar')!.title).toBe('Blok sadakati: 85/100');
+    expect(find('envoy-IRQ')!.title).toContain('0,30');
+  });
+
   it('boş elçi yuvası nereden elçi gönderileceğini söyler', () => {
     const { panel, press } = setup();
     expect(panel.el.querySelectorAll('.dip-slot')).toHaveLength(3);

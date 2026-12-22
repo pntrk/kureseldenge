@@ -33,6 +33,12 @@ describe('ülke kartının ayrıntısı', () => {
     expect(row('Ticaret anlaşması')).toBe('1 Şubat 2025');
   });
 
+  it('kendi ülkenin ayrıntısında eksen, enerji kimliği ve zorluk da yazar', () => {
+    const text = show({ ...base, difficulty: 'realistic' }, 'TUR').p.el.querySelector('.country-meta')!.textContent;
+    expect(text).toMatch(/Enerji İ/);
+    expect(text).toContain('Zorluk: Gerçekçi');
+  });
+
   it('garanti, ateşkes, yaptırım, koalisyon ve ikincil yaptırım uyarısı', () => {
     const g: GameState = {
       ...sanction(sanction(base, 'GRC', 'TUR'), 'BGR', 'GRC'),

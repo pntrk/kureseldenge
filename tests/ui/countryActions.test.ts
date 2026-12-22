@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TileCommand } from '../../src/game/tiles';
 import { adjustRelation, getRelation } from '../../src/sim/diplomacy/relations';
+import { grantTreatyDirect } from '../../src/sim/diplomacy/treaties';
 import { createGame } from '../../src/sim/game';
 import type { Country, GameState } from '../../src/sim/types';
 import { createCountryActions } from '../../src/ui/countryActions';
@@ -52,6 +53,26 @@ describe('ülke kartının eylemleri', () => {
     t.press('Savaş ilan et');
     expect(t.got).toEqual([{ kind: 'war', target: 'GRC' }]);
     expect(t.find('Ticaret')).toBeDefined(); // ana karolara döner
+  });
+
+  it('savaşa girecek ülkenin adı görünür metindir', () => {
+    const t = setup(grantTreatyDirect(friendly, 'GRC', 'BGR', 'alliance'));
+    t.press('Savaş');
+    expect(t.shown('.outcome-countries.neg')[0].textContent).toBe('Savaşa girerBGR');
+  });
+
+  it('seçili ülke ilhak edilip kart başka ülkeye geçince hemen gelen tıklama çalışmaz', () => {
+    const t = setup();
+    for (const from of ['ana', 'özet']) {
+      t.update(friendly);
+      if (from === 'özet') t.press('Savaş');
+      t.clock.t += 5000;
+      t.update(adjustRelation(friendly, 'TUR', 'BGR', 60), 'BGR');
+      t.find('Ticaret')!.click();
+      expect(t.got, from).toEqual([]);
+    }
+    t.press('Ticaret');
+    expect(t.got).toEqual([{ kind: 'treaty', target: 'BGR', type: 'trade' }]);
   });
 
   it('çift tıklama özeti geçemez; onaya çift basmak yerine gelen karoyu çalıştırmaz', () => {
