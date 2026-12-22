@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createBottomSheet, type SheetDetent } from '../../src/ui/bottomSheet';
 import { createMobileMenu } from '../../src/ui/mobileMenu';
 import { createMobileNav } from '../../src/ui/mobileNav';
+import { createDrawer } from '../../src/ui/drawer';
 import { createMobileShell } from '../../src/ui/mobileShell';
 
 const pointer = (el: Element, type: string, clientY: number) => el.dispatchEvent(new MouseEvent(type, { clientY, bubbles: true }));
@@ -56,22 +57,18 @@ describe('alt sayfa', () => {
 
 describe('alt sekme çubuğu', () => {
   const items = [
-    { id: 'country', label: 'Ülke' },
-    { id: 'economy', label: 'Ekonomi' },
-    { id: 'diplomacy', label: 'Diplomasi' },
-    { id: 'military', label: 'Askeri' },
-    { id: 'tech', label: 'Ar-Ge' },
-    { id: 'log', label: 'Günlük' },
+    { id: 'economy', label: 'Ekonomi', icon: 'money' as const },
+    { id: 'military', label: 'Ordu', icon: 'army' as const },
   ];
 
   it('sekmeleri sırasıyla gösterir, seçimi bildirir ve aktif olanı işaretler', () => {
     const picked: string[] = [];
     const nav = createMobileNav({ items, onSelect: (id) => picked.push(id) });
     const btns = [...nav.el.querySelectorAll<HTMLButtonElement>('button.mnav-btn')];
-    expect(btns.map((b) => b.textContent)).toEqual(['Ülke', 'Ekonomi', 'Diplomasi', 'Askeri', 'Ar-Ge', 'Günlük']);
+    expect(btns.map((b) => b.textContent)).toEqual(['Ekonomi', 'Ordu']);
     btns[1].click();
-    expect(picked).toEqual(['economy']);
-    nav.setActive('economy');
+    expect(picked).toEqual(['military']);
+    nav.setActive('military');
     expect(btns.filter((b) => b.classList.contains('active'))).toEqual([btns[1]]);
     expect(btns[1].getAttribute('aria-pressed')).toBe('true');
     nav.setActive(null);
@@ -121,7 +118,7 @@ describe('mobil kabuk', () => {
     logHost.append(panels.log);
     let detached = 0;
     const shown: string[] = [];
-    const shell = createMobileShell({ panels, onDetach: () => detached++, onShow: (tab) => shown.push(tab) });
+    const shell = createMobileShell({ panels, onDetach: () => detached++, onShow: (tab) => shown.push(tab), onTrade: () => shown.push('ticaret penceresi') });
     const sheetBody = () => shell.el.querySelector('.sheet-body')!;
     const ids = (el: Element) => [...el.children].map((c) => c.id);
     return { panels, side, tabsEl, logHost, shell, sheetBody, ids, shown, detached: () => detached };
@@ -174,6 +171,36 @@ describe('mobil kabuk', () => {
     t.shell.show('diplomacy');
     t.shell.onCountrySelected();
     expect(t.shell.current).toBe('diplomacy');
+  });
+
+  it('alt çubuk beş düğmedir; rozet gösterir; Ticaret pencereyi açar, sayfayı açmaz', () => {
+    const t = setup();
+    t.shell.attach();
+    const btns = [...t.shell.el.querySelectorAll<HTMLButtonElement>('.mnav-btn')];
+    expect(btns.map((b) => b.querySelector('.mnav-label')!.textContent)).toEqual(['Ekonomi', 'Diplomasi', 'Ordu', 'Ar-Ge', 'Ticaret']);
+    t.shell.setBadges({ economy: 0, diplomacy: 4, military: 0, tech: 1, trade: 0, goals: 0 });
+    expect(btns.map((b) => { const x = b.querySelector<HTMLElement>('.badge')!; return x.hidden ? '' : x.textContent; })).toEqual(['', '4', '', '1', '']);
+    btns[4].click();
+    expect(t.shown).toEqual(['ticaret penceresi']);
+    expect(t.shell.current).toBeNull();
+  });
+
+  it('masaüstüne dönünce açık panel çekmeceye, kart ve günlük yerine döner; boş yüzey kalmaz', () => {
+    const mk = () => document.createElement('section');
+    const drawerPanels = { economy: mk(), diplomacy: mk(), military: mk(), tech: mk() };
+    const drawer = createDrawer({ panels: drawerPanels, onChange() {} });
+    drawer.open('economy');
+    const [country, log] = [mk(), mk()];
+    const [side, foot] = [mk(), mk()];
+    side.append(country);
+    foot.append(log);
+    const shell = createMobileShell({ panels: { ...drawerPanels, country, log }, onTrade() {}, onDetach: () => drawer.restore() });
+    shell.attach();
+    for (const tab of ['military', 'country', 'log', 'tech'] as const) shell.show(tab);
+    shell.detach();
+    expect(side.contains(country) && foot.contains(log)).toBe(true);
+    expect(Object.values(drawerPanels).every((p) => drawer.el.contains(p))).toBe(true);
+    expect(Object.entries(drawerPanels).filter(([, p]) => !p.hidden).map(([id]) => id)).toEqual([drawer.current]);
   });
 
   it('bağlanmadan show etkisizdir', () => {

@@ -95,6 +95,15 @@ describe('eylem kartları', () => {
     expect(got).toEqual(['open']);
   });
 
+  it('kartlarda sıra numarası vardır; tek kartta gizlidir', () => {
+    const { c, show } = setup();
+    const counts = () => [...c.el.querySelectorAll<HTMLElement>('.action-count')].map((x) => (x.hidden ? '' : x.textContent));
+    show(offers, research);
+    expect(counts()).toEqual(['1/2', '2/2']);
+    show(research);
+    expect(counts()).toEqual(['']);
+  });
+
   it('kart yoksa kap gizlidir', () => {
     const { c, show } = setup();
     expect(c.el.hidden).toBe(true);

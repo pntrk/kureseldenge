@@ -15,18 +15,19 @@ interface Options {
   now?: () => number;
 }
 
-function createCard(first: ActionCard, settled: () => boolean, o: Options): { el: HTMLElement; update(card: ActionCard): void } {
+function createCard(first: ActionCard, settled: () => boolean, o: Options): { el: HTMLElement; update(card: ActionCard, place: string): void } {
   let card = first;
   let shown = '';
   const icon = h('span', { className: 'action-icon' });
   const title = h('h3');
+  const count = h('small', { className: 'action-count' }); // telefonda kartlar yana kayar
   const later = h('button', { className: 'icon-btn action-later', type: 'button', title: '30 gün sonra hatırlat', 'aria-label': 'Sonra' }, [createIcon('later')]);
   const flags = h('span', { className: 'action-flags' });
   const note = h('span', { className: 'action-note' });
   const chips = h('span', { className: 'action-chips' });
   const main = h('button', { className: 'btn-primary action-main', type: 'button' });
   const look = h('button', { className: 'btn-secondary action-look', type: 'button', title: 'İlgili yere git', 'aria-label': 'Bak' }, [createIcon('look')]);
-  const el = h('article', {}, [h('header', {}, [icon, title, later]), h('div', { className: 'action-row' }, [flags, note, chips]), h('footer', {}, [main, look])]);
+  const el = h('article', {}, [h('header', {}, [icon, title, count, later]), h('div', { className: 'action-row' }, [flags, note, chips]), h('footer', {}, [main, look])]);
 
   const press = (button: HTMLElement, run: () => void) => button.addEventListener('click', () => settled() && run());
   press(main, () => o.onCommand(card.main.command));
@@ -35,8 +36,10 @@ function createCard(first: ActionCard, settled: () => boolean, o: Options): { el
 
   return {
     el,
-    update(next) {
+    update(next, place) {
       card = next;
+      count.textContent = place;
+      count.hidden = place === '';
       const key = JSON.stringify(next);
       if (key === shown) return;
       shown = key;
@@ -70,7 +73,7 @@ export function createActionCards(o: Options): { el: HTMLElement; update(cards: 
         const old = shown.get(card.id);
         const view = old?.view ?? createCard(card, () => now() - (shown.get(card.id)?.since ?? 0) >= SETTLE_MS, o);
         next.set(card.id, { view, at, since: old && old.at === at ? old.since : now() });
-        view.update(card);
+        view.update(card, cards.length > 1 ? `${at + 1}/${cards.length}` : '');
       });
       shown = next;
       syncChildren(el, [...shown.values()].map((x) => x.view.el));

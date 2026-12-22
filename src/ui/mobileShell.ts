@@ -1,17 +1,13 @@
+import type { MenuId } from '../game/indicators';
 import { createBottomSheet } from './bottomSheet';
 import { h } from './dom';
 import { createMobileNav } from './mobileNav';
+import { MENU } from './sideMenu';
 
 export type MobileTab = 'country' | 'economy' | 'diplomacy' | 'military' | 'tech' | 'log';
 
-const TABS: { id: MobileTab; label: string }[] = [
-  { id: 'country', label: 'Ülke' },
-  { id: 'economy', label: 'Ekonomi' },
-  { id: 'diplomacy', label: 'Diplomasi' },
-  { id: 'military', label: 'Askeri' },
-  { id: 'tech', label: 'Ar-Ge' },
-  { id: 'log', label: 'Günlük' },
-];
+const TABS: readonly MobileTab[] = ['country', 'economy', 'diplomacy', 'military', 'tech', 'log'];
+const NAV = MENU.filter((m) => m.id !== 'goals'); // Hedefler, Haberler ve Ülkem üstteki menüdedir
 
 interface Home {
   parent: Node;
@@ -25,6 +21,8 @@ interface Home {
  */
 export function createMobileShell(opts: {
   panels: Record<MobileTab, HTMLElement>;
+  /** Ticaret bir panel değil penceredir; sayfayı açmaz. */
+  onTrade(): void;
   onDetach?(): void;
   onSheetChange?(open: boolean): void;
   /** Panel açılınca; kapalıyken yenilenmeyen panel güncel durumu o an alır. */
@@ -36,6 +34,7 @@ export function createMobileShell(opts: {
   show(tab: MobileTab): void;
   close(): void;
   onCountrySelected(): void;
+  setBadges(badges: Record<MenuId, number>): void;
   readonly current: MobileTab | null;
   readonly attached: boolean;
 } {
@@ -52,7 +51,7 @@ export function createMobileShell(opts: {
       opts.onSheetChange?.(d !== 'closed');
     },
   });
-  const nav = createMobileNav({ items: TABS, onSelect: (id) => show(id as MobileTab) });
+  const nav = createMobileNav({ items: NAV, onSelect: (id) => (id === 'trade' ? opts.onTrade() : show(id as MobileTab)) });
   const el = h('div', { className: 'mobile-shell' }, [sheet.el, nav.el]);
 
   function returnHome(tab: MobileTab): void {
@@ -70,7 +69,7 @@ export function createMobileShell(opts: {
       return;
     }
     if (current !== tab) {
-      for (const t of TABS) if (t.id !== tab) returnHome(t.id);
+      for (const t of TABS) if (t !== tab) returnHome(t);
       const panel = opts.panels[tab];
       panel.hidden = false;
       sheet.body.replaceChildren(panel);
@@ -90,20 +89,21 @@ export function createMobileShell(opts: {
 
   return {
     el,
+    setBadges: nav.setBadges,
     attach() {
       if (attached) return;
       homes.clear();
       for (const t of TABS) {
-        const panel = opts.panels[t.id];
+        const panel = opts.panels[t];
         const parent = panel.parentNode;
-        if (parent) homes.set(t.id, { parent, siblings: [...parent.childNodes] });
+        if (parent) homes.set(t, { parent, siblings: [...parent.childNodes] });
       }
       attached = true;
     },
     detach() {
       if (!attached) return;
       close();
-      for (const t of TABS) returnHome(t.id);
+      for (const t of TABS) returnHome(t);
       sheet.body.replaceChildren();
       attached = false;
       opts.onDetach?.();

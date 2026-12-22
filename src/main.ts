@@ -846,6 +846,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
   const mobileShell = createMobileShell({
     panels: { country: countryCard.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
+    onTrade: () => openTrade(),
     onDetach: () => {
       drawer.restore();
       refreshPanels();
@@ -1053,7 +1054,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     syncClock();
     mapView.render(state, selectedId, mapMode);
     warStrip.update(state);
-    sideMenu.setBadges(menuBadges(state));
+    const badges = menuBadges(state);
+    sideMenu.setBadges(badges);
+    mobileShell.setBadges(badges);
     if (lastHover) updateTooltip();
     actionCards.update(cardsFor(state, snoozed));
     const me = state.countries[playerId];

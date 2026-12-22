@@ -157,6 +157,7 @@ export function createMapControls(handlers: {
   };
   const byMain = [...MAP_MODES].sort((a, b) => Number(MAIN_MODES.includes(b.id)) - Number(MAIN_MODES.includes(a.id)));
   const modeButtons = byMain.map((m) => ({ id: m.id, el: mkButton('map-mode-btn', MODE_ICONS[m.id], `${m.label} haritası (${m.key})`, () => handlers.onMode(m.id)) }));
+  modeButtons.forEach((b, i) => b.el.append(h('span', { className: 'map-label', text: byMain[i].label }))); // yalnız telefondaki listede görünür
   const more = mkButton('map-more', 'chevron', 'Bütün harita modları', () => {
     expanded = !expanded;
     sync();

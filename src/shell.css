@@ -96,10 +96,22 @@
 .action-card footer { display: flex; gap: 8px; }
 .action-card .action-main { flex: 1; width: auto; min-width: 0; margin: 0; }
 .action-card .action-look { flex: none; width: 44px; margin: 0; padding: 0; display: grid; place-items: center; font-size: 18px; }
-@container (max-width: 815px) { .action-card:nth-child(n + 3) { display: none; } }
-@container (max-width: 539px) { .action-card:nth-child(n + 2) { display: none; } }
-@media (max-width: 1180px) { .action-card:nth-child(n + 3) { display: none; } }
-@media (max-width: 760px) { .action-cards { display: none; } } /* telefon düzeni gelene kadar */
+.action-count { flex: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+@media (min-width: 761px) {
+  .action-count { display: none; }
+  @container (max-width: 815px) { .action-card:nth-child(n + 3) { display: none; } }
+  @container (max-width: 539px) { .action-card:nth-child(n + 2) { display: none; } }
+}
+@media (min-width: 761px) and (max-width: 1180px) { .action-card:nth-child(n + 3) { display: none; } }
+/* Telefon: tek sıra, her kart ekran genişliğinde, yana kaydırılır */
+@media (max-width: 760px) {
+  .action-cards { left: 0; right: 0; bottom: 0; padding: 0 10px 10px; gap: 10px; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 10px; scrollbar-width: none; pointer-events: auto; }
+  .action-cards::-webkit-scrollbar { display: none; }
+  .action-card { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: start; box-shadow: none; }
+  .action-main, .action-card .action-look { min-height: 44px; }
+  .action-later { width: 44px; height: 44px; margin: -10px -12px -10px 0; }
+  .game.sheet-open .action-cards { display: none; }
+}
 
 /* Ayarlar: simge listesi */
 .icon-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 14px; margin: 10px 0 4px; }
@@ -208,6 +220,7 @@
 .map-btn { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #b7c8d9; font-size: 19px; }
 .map-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
 .map-btn[aria-pressed='true'], .map-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.map-label { display: none; }
 .map-more .icon { transform: rotate(90deg); transition: transform 120ms ease; font-size: 15px; }
 .map-more[aria-expanded='true'] .icon { transform: rotate(-90deg); }
 .map-dock .map-legend { width: 230px; min-width: 0; padding: 10px 12px; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: 12px; }
@@ -284,6 +297,18 @@
   .mobile-menu button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font-size: 15px; text-align: left; }
   .mobile-menu .icon { font-size: 20px; color: #b7c8d9; }
 
-  .game:not(.show-modes) .map-dock, .map-view { display: none; }
-  .map-dock { right: 10px; bottom: 10px; }
+  /* Harita modu: menüden açılan adlı liste; açıklama seçili modda üstte kalır */
+  .map-dock { top: 10px; left: 10px; right: 10px; flex-direction: column; align-items: flex-start; }
+  .war-strip:not([hidden]) ~ .map-dock, .war-strip:not([hidden]) ~ .toast-host { top: 66px; }
+  .map-column { width: 100%; }
+  .map-group { grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
+  .game:not(.show-modes) .map-column, .map-view, .map-more { display: none; }
+  .map-btn.map-mode-btn, .map-btn.map-mode-btn[hidden] { width: auto; height: 58px; display: grid !important; gap: 3px; align-content: center; }
+  .map-label { display: block; font-size: 12px; }
+  .toast-host { top: 10px; left: 10px; right: 10px; bottom: auto; width: auto; }
+  .toast:nth-last-child(n + 3) { display: none; }
+
+  .mnav-btn { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; font-size: 11px; }
+  .mnav-btn .icon { font-size: 22px; }
+  .mnav-btn .badge { top: 3px; right: calc(50% - 26px); }
 }
