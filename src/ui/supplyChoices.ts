@@ -48,12 +48,13 @@ export function createSupplyChoices(good: GoodId, o: ChoiceHandlers & { press():
         el.className = `seller-choice is-${next.status}`;
         el.disabled = full && !next.preferred;
         el.setAttribute('aria-pressed', String(next.preferred));
-        el.title = next.note;
+        const note = el.disabled ? 'İki yıldız dolu: önce birini kaldır' : next.note;
+        el.title = note;
         setText(mark, next.status === 'open' ? '' : STATUS_ICONS[next.status]);
         const [now, then] = [formatShare(next.now), formatShare(next.then)];
         setText(shift, now === then || el.disabled ? now : `${now} → ${then}`);
         setText(star, next.preferred ? '★' : '☆');
-        el.setAttribute('aria-label', `${next.name}: ${shift.textContent}, ${next.note}${next.preferred ? ', yıldızlı' : ''}`);
+        el.setAttribute('aria-label', `${next.name}: ${shift.textContent}, ${el.disabled ? 'iki yıldız dolu, önce birini kaldır' : next.note}${next.preferred ? ', yıldızlı' : ''}`);
       },
     };
   };
@@ -75,12 +76,13 @@ export function createSupplyChoices(good: GoodId, o: ChoiceHandlers & { press():
   const note = h('p', { className: 'supply-cost' });
   const start = h('button', { className: 'btn-primary', type: 'button', text: 'Başlat' });
   start.addEventListener('click', () => o.press() && o.onDomestic(good));
+  const domesticBack = backButton();
   const domesticEl = h('div', { className: 'action-view' }, [
     h('h4', { className: 'action-title' }, [createIcon('home'), h('span', { text: 'Yerli üretim' }), steps.el]),
     chips,
     progress,
     note,
-    h('div', { className: 'action-choice' }, [backButton(), start]),
+    h('div', { className: 'action-choice' }, [domesticBack, start]),
   ]);
 
   return {
@@ -109,7 +111,7 @@ export function createSupplyChoices(good: GoodId, o: ChoiceHandlers & { press():
         const facts: Chip[] = mine || v.gain <= 0
           ? []
           : [
-              { icon: GOOD_ICONS[good], text: `−${formatInt(v.gain * 100)} puan`, tone: 'good' },
+              { icon: GOOD_ICONS[good], text: `−${(v.gain * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} puan`, tone: 'good' },
               { icon: 'money', text: formatMoneyShort(v.cost), tone: 'cost' },
               { icon: 'later', text: `${DOMESTIC_DAYS / 365} yıl`, tone: 'plain' },
             ];
@@ -120,6 +122,7 @@ export function createSupplyChoices(good: GoodId, o: ChoiceHandlers & { press():
         }
         chips.hidden = facts.length === 0;
         progress.hidden = !mine;
+        if (mine && document.activeElement === start) domesticBack.focus({ preventScroll: true }); // düğme kaybolunca klavye pencerede kalsın
         start.hidden = mine !== null;
         start.disabled = v.block !== null;
         if (mine) {

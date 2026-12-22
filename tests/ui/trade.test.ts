@@ -270,6 +270,31 @@ describe('mal kartının kararları', () => {
     expect(visibleText(card(el))).toContain('%20'); // ana görünümdeki düğme ilerlemeyi yazar
   });
 
+  it('klavye: Satıcılar açılınca odak ilk satıcıda, Başlat kaybolunca Geri düğmesindedir', () => {
+    const { el, modal } = open(rich);
+    const by = (text: string) => shown(card(el)).find((b) => b.textContent!.includes(text))!;
+    by('Satıcılar').focus();
+    by('Satıcılar').click();
+    expect(document.activeElement!.className).toContain('seller-choice');
+    modal.back();
+    by('Yerli').focus();
+    by('Yerli').click();
+    by('Başlat').focus();
+    modal.update(startDomestic(rich, 'TUR', 'energy'));
+    expect(document.activeElement!.textContent).toBe('Geri');
+  });
+
+  it('kilitli satıcı nedenini, kazanç rozeti ondalığı söyler', () => {
+    const { el } = open(stepTrade({ ...starred(world, 'IRQ', 'AZE'), day: 1 }));
+    press(card(el), 'Satıcılar');
+    const locked = [...card(el).querySelectorAll<HTMLButtonElement>('.seller-choice')].find((r) => r.disabled)!;
+    expect(locked.title).toBe('İki yıldız dolu: önce birini kaldır');
+    expect(locked.getAttribute('aria-label')).toContain('iki yıldız dolu');
+    const nearly = open(setSupply(rich, 'TUR', { energy: { self: 0.996 } }));
+    press(card(nearly.el), 'Yerli');
+    expect(visibleText(card(nearly.el))).toContain('−0,4 puan');
+  });
+
   it('Esc önce açık görünümü kapatır; bir kart açılınca öteki kapanır; kendine yeten malda düğme yoktur', () => {
     const { el, modal } = open(tradeWorld());
     press(card(el), 'Satıcılar');

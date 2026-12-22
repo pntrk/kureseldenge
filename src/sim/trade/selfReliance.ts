@@ -72,17 +72,22 @@ export function startDomestic(state: GameState, id: string, good: GoodId): GameS
   return logForPlayer(next, [id], `Yerli üretim başladı: ${goodName(good)}`);
 }
 
-/** Süresi dolan programlar biter ve bağımlılığı düşürür. */
+/** Süresi dolan programlar biter ve bağımlılığı düşürür; ihtiyacı kalmayan malınki beklemeden kapanır. */
 export function finishDomestic(state: GameState): GameState {
   const { programs } = state.trade ?? {};
   if (!programs) return state;
   let next = state;
   for (const [id, { good, until }] of Object.entries(programs)) {
-    if (until > state.day) continue;
+    const idle = state.countries[id] !== undefined && dependency(state, id, good) <= 0;
+    if (until > state.day && !idle) continue;
     const { [id]: _over, ...left } = next.trade!.programs!;
     const { programs: _all, ...rest } = next.trade!;
     const trade: TradeState = Object.keys(left).length > 0 ? { ...rest, programs: left } : rest;
     next = { ...next, trade };
+    if (idle) {
+      next = logForPlayer(next, [id], `Yerli üretim programı kapandı: ${goodName(good)} artık tümüyle kendi üretiminden`);
+      continue;
+    }
     const g = trade.supply[id]?.[good];
     const gain = domesticGain(next, id, good);
     if (!g || gain <= 0) continue;

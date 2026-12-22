@@ -131,16 +131,16 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
     let shown = new Map<string, ReturnType<typeof createFlag>>();
     const choices = createSupplyChoices(good, { onPrefer: handlers.onPrefer, onDomestic: handlers.onDomestic, press: () => guard.accept(), onBack: () => views.back() });
     let last: GameState | null = null;
-    const drawChoice = () => {
-      if (last?.playerId && views.current !== 'main') choices[views.current].update(last, last.playerId);
+    const drawChoice = (view = views.current) => {
+      if (last?.playerId && view !== 'main') choices[view].update(last, last.playerId);
     };
     const opener = (view: 'sellers' | 'domestic', content: (Node | string)[]) => {
       const b = h('button', { className: 'btn-secondary supply-choice', type: 'button' }, content);
       b.addEventListener('click', () => {
         if (!guard.accept()) return;
         for (const c of cards) if (c.good !== good) c.reset();
+        drawChoice(view); // önce dolar: odak ilk satıcıya geçer
         views.show(view);
-        drawChoice();
       });
       return b;
     };
