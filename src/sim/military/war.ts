@@ -75,6 +75,8 @@ const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id
 
 /** Saldırılan ülkeye verilmiş sözün adı (yoksa null). Söz bozulunca saldırgan bedel öder. */
 function brokenPledge(state: GameState, attacker: string, defender: string): string | null {
+  // Kapattığı geçidi zorla açana savaş açmak söz bozmak sayılmaz
+  if (Object.values(state.trade?.forced ?? {}).some((f) => f.against === attacker && f.by === defender && f.until > state.day)) return null;
   if (hasTreaty(state, attacker, defender, 'alliance')) return 'İttifakı';
   if (hasTreaty(state, attacker, defender, 'nonAggression')) return 'Saldırmazlık paktını';
   if (isGuaranteeing(state, attacker, defender)) return 'Bağımsızlık garantini';

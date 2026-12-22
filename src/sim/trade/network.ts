@@ -1,7 +1,7 @@
 import { KNOWN_FLOWS, PRODUCTION, SELF_SUFFICIENCY } from '../../data/trade';
 import { buildDiplomacyIndex } from '../diplomacy/effects';
 import { pairKey, relationByKey } from '../diplomacy/relations';
-import type { Country, GameState, GoodId, GoodSupply, StraitId, TradeState } from '../types';
+import type { Country, GameState, GoodId, GoodSupply, StraitClosure, StraitId, TradeState } from '../types';
 import { barriersOf, blocksRoute } from './barriers';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
 import { blockadeKey, closureKey, GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
@@ -265,7 +265,24 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
     losses,
     restrictions: Object.fromEntries(Object.entries(trade.restrictions).filter(([, r]) => r.by !== victim && r.target !== victim)),
     alerts: Object.fromEntries(Object.entries(trade.alerts).filter(([k]) => !k.split(':').includes(victim))),
+    ...(trade.closures ? { closures: closuresWithout(trade.closures, victim) } : {}),
+    ...(trade.forced ? { forced: Object.fromEntries(Object.entries(trade.forced).filter(([, f]) => f.by !== victim && f.against !== victim)) } : {}),
   };
+}
+
+/** İlhak edilenin kapattığı geçitler açılır, adı hedeflerden çıkar. */
+function closuresWithout(closures: Record<string, StraitClosure>, victim: string): Record<string, StraitClosure> {
+  const kept: Record<string, StraitClosure> = {};
+  for (const [key, c] of Object.entries(closures)) {
+    if (c.by === victim) continue;
+    if (!c.targets || !(victim in c.targets)) {
+      kept[key] = c;
+      continue;
+    }
+    const { [victim]: _gone, ...targets } = c.targets;
+    if (Object.keys(targets).length > 0) kept[key] = { ...c, targets };
+  }
+  return kept;
 }
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);

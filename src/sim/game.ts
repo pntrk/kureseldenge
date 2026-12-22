@@ -24,6 +24,7 @@ import { noteTradeAlerts } from './trade/alerts';
 import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { stepTrade } from './trade/flow';
 import { buildTrade } from './trade/network';
+import { stepStraits } from './trade/straits';
 import type { Change, Country, DifficultyId, GameState, LogEntry, Reason } from './types';
 
 const UNREST_THRESHOLD = 30;
@@ -123,7 +124,7 @@ function withStockCost(changes: Change[], cost: number): Change[] {
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
-  const state = delayAdvancedOrders(noteTradeAlerts(today, stepTrade(today)));
+  const state = delayAdvancedOrders(noteTradeAlerts(today, stepTrade(stepStraits(today))));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];

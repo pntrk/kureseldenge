@@ -291,7 +291,9 @@ export type DiplomaticActionKind =
   | 'inviteBloc'
   | 'armsBuy'
   | 'armsExport'
-  | 'exportRestriction';
+  | 'exportRestriction'
+  | 'closeStrait'
+  | 'holdStrait';
 
 const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   trade: 8,
@@ -316,6 +318,8 @@ const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   armsBuy: 8,
   armsExport: 8,
   exportRestriction: 10,
+  closeStrait: 20,
+  holdStrait: 25,
 };
 
 export function capitalCostFor(state: GameState, action: DiplomaticActionKind): number {
