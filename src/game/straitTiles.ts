@@ -101,8 +101,8 @@ export function blockadeTiles(state: GameState): Tile<StateTileCommand>[] {
   const tiles = blockadeRows(state, me).map((row) => {
     const tile = blockadeTile(state, row.id) as Tile<StateTileCommand>;
     const power = seaPower(state, row.id) > 0 ? `donanman ${ratioText(row.ratio)}` : 'donanması yok';
-    const note = row.against ? 'seni ablukada tutuyor' : tile.state === 'ready' ? power : tile.note;
-    return { ...tile, id: `blockade:${row.id}`, label: row.name, note, hint: tile.state === 'locked' ? `${tile.hint} · ${power}` : tile.hint };
+    const note = row.against ? 'seni ablukada tutuyor' : tile.state === 'locked' ? tile.note : power;
+    return { ...tile, id: `blockade:${row.id}`, label: row.name, note, hint: `${tile.hint} · ${power}` };
   });
   return tiles.sort((a, b) => Number(a.state === 'locked') - Number(b.state === 'locked'));
 }

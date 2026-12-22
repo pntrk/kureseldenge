@@ -208,6 +208,11 @@ describe('geçit metinleri', () => {
     expect(texts(openStrait(named, 'hormuz', 'OMN', 'JPN')).at(-1)).toBe(`Hürmüz geçidini açtın (${g.countries.JPN.name})`);
   });
 
+  it('adıyla kapattıklarını topluca açınca biri başkasınca hâlâ engelliyse bunu yazar', () => {
+    const named = { ...close(close(g, 'hormuz', 'IRN', { IND: 'peace', CHN: 'peace' }), 'hormuz', 'OMN', { IND: 'peace' }), playerId: 'OMN' };
+    expect(texts(openStrait(named, 'hormuz', 'OMN')).at(-1)).toBe(`Hürmüz geçidindeki kapatmanı kaldırdın; ${g.countries.IRN.name} hâlâ kapalı tutuyor`);
+  });
+
   it('süresi dolan, sermayesi biten ve denetimi kalkan kapatmada da öteki yazar', () => {
     const both = close(close({ ...g, day: 10 }, 'hormuz', 'IRN'), 'hormuz', 'OMN');
     const expired = day({ ...both, day: 189, trade: { ...both.trade!, closures: { ...both.trade!.closures, 'hormuz:OMN': { ...both.trade!.closures!['hormuz:OMN'], since: 150 } } }, wars: war(war(g, 'IRN', 'IRQ'), 'OMN', 'YEM').wars });

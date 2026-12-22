@@ -39,10 +39,12 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   update(state: GameState): void;
   /** Açık onayı ya da alt görünümü kapatır; yoksa `false`. */
   back(): boolean;
+  /** Panel kapanınca: yeniden açılışta ilk görünüm gelsin. */
+  reset(): void;
 } {
   const now = handlers.now ?? (() => performance.now());
   const guard = createPressGuard(now);
-  let since = -Infinity; // cephelerin yer değiştirdiği an
+  let since = -Infinity; // cephelerin yer değiştirdiği ya da üretimden dönülen an
   let last: GameState | null = null;
   let order: string | null = null;
 
@@ -55,7 +57,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   const army = createSegmentBar('army', 'Ordu');
   const doctrine = h('span', { className: 'army-doctrine' });
   const alerts = h('div', { className: 'army-alerts' });
-  let shownAlerts = '';
+  let alertViews = new Map<string, { el: HTMLElement; text: string; tone: string }>();
 
   function createFront(enemy: string, name: string) {
     const bar = createFrontBar();
@@ -142,36 +144,48 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   const production = createProductionView({
     onOrder: (c) => handlers.onOrderUnits(c.unit, c.count, c.model),
     onHq: () => handlers.onOpenHq('production'),
-    onClose: () => views.back(),
+    onClose: () => {
+      views.back();
+      since = now();
+    },
     now,
   });
   const views = createViews({ main, production: production.el }, 'main');
   const el = h('section', { className: 'panel military-panel' }, [views.el]);
 
+  /** Uyarılar kalıcıdır: gün sayanı değişince ötekilerin düğmesi yerinde kalır. */
   function drawAlerts(state: GameState): void {
-    const next = armyAlerts(state);
-    const key = JSON.stringify(next);
-    if (key === shownAlerts) return;
-    shownAlerts = key;
-    alerts.hidden = next.length === 0;
-    alerts.replaceChildren(
-      ...next.map((a) => {
-        const chip = createChip(a);
+    const next: typeof alertViews = new Map();
+    for (const a of armyAlerts(state)) {
+      let view = alertViews.get(a.icon);
+      if (!view) {
         const { opens } = a;
-        if (!opens) return chip;
-        const b = button('', 'alert-button', () => {
-          details.set(true);
-          list.reveal(opens);
-        });
-        b.replaceChildren(chip);
-        return b;
-      }),
-    );
+        const el = opens
+          ? button('', 'alert-button', () => {
+              details.set(true);
+              list.reveal(opens);
+            })
+          : h('span');
+        view = { el, text: '', tone: '' };
+      }
+      if (view.text !== a.text || view.tone !== a.tone) {
+        view.el.replaceChildren(createChip(a));
+        Object.assign(view, { text: a.text, tone: a.tone });
+      }
+      next.set(a.icon, view);
+    }
+    alertViews = next;
+    alerts.hidden = next.size === 0;
+    syncChildren(alerts, [...next.values()].map((v) => v.el));
   }
 
   return {
     el,
     back: () => (views.current === 'production' ? production.back() || views.back() : details.open && list.back()),
+    reset() {
+      views.show('main');
+      list.back();
+    },
     update(state) {
       last = state;
       const me = state.countries[state.playerId ?? ''];

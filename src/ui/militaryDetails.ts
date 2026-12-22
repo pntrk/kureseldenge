@@ -44,7 +44,15 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
     b.addEventListener('click', onClick);
     return b;
   };
-  const redraw = () => last && update(last);
+  const partOf = (id: SectionId) => parts.find((p) => p.id === id)!.el;
+  /** İptal onayını açar ya da kapatır. Odak içerideyse onayın ilk düğmesine, kapanınca o programın "İptal"ine geçer. */
+  const setCancelling = (id: string | null) => {
+    const program = id ?? cancelling;
+    const focused = el.contains(document.activeElement);
+    cancelling = id;
+    if (last) update(last);
+    if (focused) partOf('programs').querySelector<HTMLElement>(`[data-program="${program}"] button`)?.focus({ preventScroll: true });
+  };
   const head = (title: string, ...actions: Node[]) => h('div', { className: 'panel-subhead' }, [h('h3', { text: title }), ...actions]);
 
   const summary: Section = {
@@ -175,8 +183,7 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
       start.disabled = list.length >= MAX_ACTIVE_PROGRAMS;
       const ask = (id: string | null) => {
         if (!guard.accept()) return;
-        cancelling = id;
-        redraw();
+        setCancelling(id);
       };
       const cards = list.map((p) => {
         const title = h('div', {}, [
@@ -184,7 +191,7 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
           h('span', { className: 'hint', text: ` · ${UNITS[p.branch].short} · ${p.generation}. nesil · ${p.kind === 'upgrade' ? 'Geliştirme' : TRAIT_LABELS[p.trait]}` }),
         ]);
         if (cancelling === p.id) {
-          return h('div', { className: 'tech-active-card program-card' }, [
+          return h('div', { className: 'tech-active-card program-card', 'data-program': p.id }, [
             title,
             h('p', { className: 'neg', text: 'İptal edilirse harcanan bütçe geri gelmez.' }),
             h('div', { className: 'action-choice' }, [
@@ -193,9 +200,8 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
                 'İptal et',
                 () => {
                   if (!guard.accept()) return;
-                  cancelling = null;
+                  setCancelling(null);
                   handlers.onCancelProgram(p.id);
-                  redraw();
                 },
                 'btn-danger',
               ),
@@ -217,7 +223,7 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
           fill.style.width = `${Math.min(99, Math.round((now.progress / Math.max(now.totalDays, 1)) * 100))}%`;
           meta.className = `mono ${c.treasury < now.dailyCost ? 'neg' : 'hint'}`;
         });
-        return h('div', { className: 'tech-active-card program-card' }, [
+        return h('div', { className: 'tech-active-card program-card', 'data-program': p.id }, [
           h('div', { className: 'tech-active-head' }, [title, button('İptal', () => ask(p.id), 'btn-xs btn-subtle')]),
           h('div', { className: 'tech-track' }, [fill]),
           meta,
@@ -262,7 +268,9 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
           },
         };
         const nodes = part.section.build(state, me, kit).filter((n) => n !== null);
+        const focused = part.el.contains(document.activeElement);
         syncChildren(part.el, nodes);
+        if (focused && !part.el.contains(document.activeElement)) part.el.querySelector<HTMLElement>('select, button')?.focus({ preventScroll: true }); // odaktaki denetim yenilendi
         part.el.hidden = nodes.length === 0;
       }
       for (const refresh of part.refreshers) refresh(state, me);
@@ -273,14 +281,13 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
     el,
     update,
     reveal(id) {
-      const part = parts.find((p) => p.id === id)!.el;
+      const part = partOf(id);
       part.scrollIntoView?.({ block: 'start' });
       part.querySelector<HTMLElement>('select, button')?.focus({ preventScroll: true });
     },
     back() {
       if (cancelling === null) return false;
-      cancelling = null;
-      redraw();
+      setCancelling(null);
       return true;
     },
   };

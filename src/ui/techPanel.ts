@@ -24,6 +24,8 @@ export function createTechPanel(handlers: TechPanelHandlers): {
   update(state: GameState): void;
   /** Alt görünümü kapatır; ana görünümdeyse `false`. */
   back(): boolean;
+  /** Panel kapanınca: yeniden açılışta ilk görünüm gelsin. */
+  reset(): void;
 } {
   const now = handlers.now ?? (() => performance.now());
   const guard = createPressGuard(now);
@@ -128,6 +130,7 @@ export function createTechPanel(handlers: TechPanelHandlers): {
   return {
     el,
     back: () => views.back(),
+    reset: () => views.show('main'),
     update(state) {
       last = state;
       const lab = labOf(state);

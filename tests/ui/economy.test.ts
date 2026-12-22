@@ -75,6 +75,14 @@ describe('ekonomi paneli', () => {
     expect(rows[1]).toContain('● açık');
   });
 
+  it('gider payları Ayrıntı’da yazıyla da görünür', () => {
+    const t = setup(world({ gdp: 1e12, debt: 1e12, taxRate: 0.1 }));
+    t.details();
+    const share = t.p.el.querySelector<HTMLElement>('.budget-part')!.title.split(': ')[1];
+    const row = [...t.p.el.querySelectorAll('dt')].find((x) => x.textContent === 'Sağlık')!.nextElementSibling!;
+    expect(row.textContent).toMatch(new RegExp(`/yıl · ${share}$`));
+  });
+
   it('borç ve enerji halkası Ayrıntı’yı, tedarik halkası Ticaret’i açar; ticaret verisi yoksa tedarik halkası gizlidir', () => {
     const t = setup(tradeWorld());
     const ring = (label: string) => [...t.p.el.querySelectorAll<HTMLButtonElement>('.ring')].find((r) => r.textContent!.includes(label))!;
@@ -105,6 +113,20 @@ describe('ekonomi paneli', () => {
       t.p.el.querySelector('details')!.open = true;
       t.p.update(world({}, changes));
       expect(t.p.el.querySelector('details')!.open).toBe(true);
+    });
+
+    it('günlük yenileme döküm satırının düğümünü ve odağını korur, sayıyı değiştirir', () => {
+      const of = (n: number): Change[] => [{ stat: 'stability', delta: n, reasons: [{ label: 'Vergi yükü', amount: n }] }];
+      const t = shown(of(-0.1));
+      const row = t.p.el.querySelector('summary')!;
+      row.tabIndex = 0;
+      row.focus();
+      t.p.update(world({}, of(-0.3)));
+      expect(t.p.el.querySelector('summary')).toBe(row);
+      expect(document.activeElement).toBe(row);
+      expect(row.textContent).toContain('0,3');
+      t.p.update(world({}, []));
+      expect(t.text()).toContain('Henüz günlük değişim verisi yok');
     });
 
     it('renk işarete değil iyi/kötü yönüne göre: işsizlik artışı kötü, borç azalışı iyi', () => {

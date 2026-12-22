@@ -24,6 +24,8 @@ export function createTileFlow<C>(o: {
   /** Alt görünümü kapatır; karolar görünüyorsa `false`. */
   back(): boolean;
   reset(): void;
+  /** Karolar az önce başka bir görünümün yerine geldi: çift tıklamanın ikincisi onlara basmasın. */
+  settle(): void;
 } {
   const now = o.now ?? (() => performance.now());
   const guard = createPressGuard(now);
@@ -97,12 +99,15 @@ export function createTileFlow<C>(o: {
     el: views.el,
     back: () => views.back(),
     reset: () => views.show('main'),
+    settle: () => void (since = now()),
     update(state, tiles) {
       last = state;
       const key = JSON.stringify(tiles.map((t) => [t.id, t.state]));
       if (shownTiles !== null && key !== shownTiles) since = now();
       shownTiles = key;
+      const focused = grid.el.contains(document.activeElement);
       grid.update(tiles);
+      if (focused && !grid.el.contains(document.activeElement)) grid.el.querySelector('button')?.focus({ preventScroll: true }); // odaktaki karo kalktı
       follow(tiles);
     },
   };

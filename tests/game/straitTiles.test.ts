@@ -108,6 +108,13 @@ describe('abluka karoları', () => {
     expect(blockadeTiles(seal(weak, 'TUR', 'GRC'))[0]).toMatchObject({ state: 'active', command: { kind: 'liftBlockade', target: 'GRC' } });
   });
 
+  it('kurulu ablukada ve seni ablukaya alanda da donanma oranı görünür', () => {
+    const strong = navy(navy(fighting, 'GRC', 10), 'TUR', 1000);
+    expect(blockadeTiles(seal(strong, 'TUR', 'GRC'))[0]).toMatchObject({ state: 'active', note: expect.stringMatching(/^donanman ×[\d,]+$/) });
+    const against = blockadeTiles(seal(strong, 'GRC', 'TUR'))[0];
+    expect(against).toMatchObject({ state: 'ready', note: 'seni ablukada tutuyor', hint: expect.stringMatching(/donanman ×[\d,]+$/) });
+  });
+
   it('donanması olmayan düşmanda oran yerine "donanması yok" yazar', () => {
     const none = navy(fighting, 'GRC', 0);
     expect(seaPower(none, 'GRC')).toBe(0);

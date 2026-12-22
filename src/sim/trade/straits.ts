@@ -124,9 +124,9 @@ export function closeStrait(state: GameState, strait: StraitId, by: string, targ
   return announce(next, by, text);
 }
 
-/** Geçidi (`target` verilirse yalnız o ülkeye) kapalı tutmayı sürdüren öteki denetleyiciler; kimse yoksa boş. */
-function stillShut(state: GameState, strait: StraitId, by: string, target?: string): string {
-  const others = target === undefined ? rivalClosers(state, strait, by).filter((c) => c.targets === null) : closuresAgainst(state, strait, target).filter((c) => c.by !== by);
+/** Geçidi (`targets` verilirse o ülkelerden birine) kapalı tutmayı sürdüren öteki denetleyiciler; kimse yoksa boş. */
+function stillShut(state: GameState, strait: StraitId, by: string, targets: string[] | null = null): string {
+  const others = rivalClosers(state, strait, by).filter((c) => c.targets === null || targets?.some((id) => id !== c.by && id in c.targets!));
   return others.length > 0 ? `; ${others.map((c) => nameOf(state, c.by)).join(', ')} hâlâ kapalı tutuyor` : '';
 }
 
@@ -135,7 +135,7 @@ export function openStrait(state: GameState, strait: StraitId, by: string, targe
   const key = closureKey(strait, by);
   const mine = state.trade?.closures?.[key];
   if (!mine) return state;
-  const rest = stillShut(state, strait, by, target);
+  const rest = stillShut(state, strait, by, target !== undefined ? [target] : mine.targets && Object.keys(mine.targets));
   const own = by === state.playerId;
   const name = STRAIT_NAMES[strait];
   const done = rest ? (own ? `${name} geçidindeki kapatmanı kaldırdın` : `${nameOf(state, by)} ${name} geçidindeki kapatmasını kaldırdı`) : own ? `${name} geçidini açtın` : `${nameOf(state, by)} ${name} geçidini açtı`;

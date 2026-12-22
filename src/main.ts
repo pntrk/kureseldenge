@@ -752,11 +752,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
   });
 
+  /** Kapanan panel yarım kalan adımda beklemesin: her açılış ilk görünümle başlar. */
+  const resetPanels = () => {
+    military.reset();
+    techPanel.reset();
+  };
   const drawer = createDrawer({
     panels: { economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el },
     onChange: (id) => {
       sideMenu.setActive(id);
       gameEl.classList.toggle('drawer-open', id !== null); // dar pencerede panel açıkken ülke kartı gizlenir
+      resetPanels();
       refreshPanels();
     },
   });
@@ -790,7 +796,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       gameEl.classList.toggle('sheet-open', open);
       syncInsets();
     },
-    onShow: () => refreshPanels(),
+    onShow: () => {
+      resetPanels();
+      refreshPanels();
+    },
   });
   gameEl.append(mobileShell.el);
   const syncLayout = (mobile: boolean) => (mobile ? mobileShell.attach() : mobileShell.detach());

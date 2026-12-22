@@ -31,7 +31,7 @@ export function createProductionView(o: {
 } {
   const now = o.now ?? (() => performance.now());
   const guard = createPressGuard(now);
-  let since = -Infinity; // karoların ya da satırların kendiliğinden değiştiği an
+  let since = -Infinity; // görünümün açıldığı ya da satırların kendiliğinden değiştiği an
   let last: GameState | null = null;
   let step: Step = 'unit';
   let trail: Step[] = [];
@@ -185,6 +185,7 @@ export function createProductionView(o: {
       if (first) unit = first;
       trail = [];
       rows = new Map();
+      since = now(); // satıra çift tıklamanın ikincisi karoya düşmesin
       turn(!first ? 'unit' : first === 'infantry' ? 'count' : 'model');
     },
     update(state) {

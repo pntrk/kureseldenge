@@ -4,7 +4,7 @@ import { isEnergyExporter } from '../sim/identity';
 import { supplyRows, type SupplyRow } from '../sim/trade/view';
 import { SPENDING_KEYS, type Change, type Country, type GameState, type SpendingKey, type StatKey } from '../sim/types';
 import { createDetails } from './details';
-import { h } from './dom';
+import { h, syncChildren } from './dom';
 import { formatDecimal, formatInt, formatMoney, formatMoneyShort, formatShare, MONEY_STATS, signedStat } from './format';
 import { createChip, createRing } from './gauges';
 import { createRange } from './range';
@@ -110,20 +110,41 @@ function energyLine(c: Country, price: number): HTMLElement {
   return h('p', { className: `energy-line${tone}`, text: `Dünya enerji fiyatı ${formatDecimal(price)}× · ${isEnergyExporter(c) ? 'ihracatçı' : 'ithalatçı'}: ${text}` });
 }
 
-function breakdown(changes: Change[], open: ReadonlySet<string | undefined>): HTMLElement[] {
-  const items = changes
-    .filter((ch) => visible(ch.stat, ch.delta) || ch.reasons.some((r) => visible(ch.stat, r.amount)))
-    .map((ch) => {
-      const shown = ch.reasons.filter((r) => visible(ch.stat, r.amount));
-      const sorted = [...(shown.length > 0 ? shown : ch.reasons)].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
-      const details = h('details', { className: isGood(ch.stat, ch.delta) ? 'pos' : 'neg', 'data-stat': ch.stat }, [
-        h('summary', {}, [h('span', { text: STAT_LABELS[ch.stat] }), h('span', { className: 'reason-delta mono', text: signedStat(ch.stat, ch.delta) })]),
-        h('ul', {}, sorted.map((r) => h('li', {}, [h('span', { text: r.label }), h('span', { className: 'reason-sub-val mono', text: signedStat(ch.stat, r.amount) })]))),
-      ]);
-      details.open = open.has(ch.stat);
-      return details;
-    });
-  return items.length > 0 ? items : [h('p', { className: 'hint', text: 'Henüz günlük değişim verisi yok.' })];
+/** Son günün değişimleri; her göstergenin satırı kalıcıdır, açık ve odakta kalır. */
+function createBreakdown(): { el: HTMLElement; update(changes: Change[]): void } {
+  const el = h('div', { className: 'reasons' });
+  const empty = h('p', { className: 'hint', text: 'Henüz günlük değişim verisi yok.' });
+  const rows = new Map<string, { el: HTMLElement; update(ch: Change): void }>();
+  const createRow = (stat: string) => {
+    const delta = h('span', { className: 'reason-delta mono' });
+    const list = h('ul');
+    const row = h('details', { 'data-stat': stat }, [h('summary', {}, [h('span', { text: STAT_LABELS[stat as Change['stat']] }), delta]), list]);
+    return {
+      el: row,
+      update(ch: Change) {
+        const shown = ch.reasons.filter((r) => visible(ch.stat, r.amount));
+        const sorted = [...(shown.length > 0 ? shown : ch.reasons)].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+        row.className = isGood(ch.stat, ch.delta) ? 'pos' : 'neg';
+        const text = signedStat(ch.stat, ch.delta);
+        if (delta.textContent !== text) delta.textContent = text;
+        list.replaceChildren(...sorted.map((r) => h('li', {}, [h('span', { text: r.label }), h('span', { className: 'reason-sub-val mono', text: signedStat(ch.stat, r.amount) })])));
+      },
+    };
+  };
+  return {
+    el,
+    update(changes) {
+      const nodes = changes
+        .filter((ch) => visible(ch.stat, ch.delta) || ch.reasons.some((r) => visible(ch.stat, r.amount)))
+        .map((ch) => {
+          let row = rows.get(ch.stat);
+          if (!row) rows.set(ch.stat, (row = createRow(ch.stat)));
+          row.update(ch);
+          return row.el;
+        });
+      syncChildren(el, nodes.length > 0 ? nodes : [empty]);
+    },
+  };
 }
 
 /** Ekonomi paneli: bütçe dengesi, üç halka, vergi ve harcama kaydırıcıları; sayılar "Ayrıntı"dadır. */
@@ -140,24 +161,26 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
   const amounts = h('dl', { className: 'details-list' });
   const energy = h('div');
   const supply = h('div', { className: 'trade-mini-rows' });
-  const reasons = h('div', { className: 'reasons' });
+  const reasons = createBreakdown();
   const details = createDetails((body) => {
     const me = last?.countries[last.playerId ?? ''];
     if (!last || !me) return;
     const debt = debtRatio(me);
+    const interest = me.debt * DEBT_INTEREST;
+    const expense = SPENDING_KEYS.reduce((sum, k) => sum + me.spending[k] * me.gdp, interest);
+    const spent = (yearly: number) => `${formatMoney(yearly)}/yıl · %${Math.round((yearly / Math.max(expense, 1e-9)) * 100)}`;
     const lines: [string, string][] = [
       ['Hazine', formatMoney(me.treasury)],
       ['Borç', `${formatMoney(me.debt)} · ${debtWord(debt)}`],
       ['Vergi', `${formatMoney(me.taxRate * me.gdp)}/yıl`],
-      ...SPENDING_KEYS.map((k): [string, string] => [SPENDING_LABELS[k], `${formatMoney(me.spending[k] * me.gdp)}/yıl`]),
-      ['Borç faizi', `${formatMoney(me.debt * DEBT_INTEREST)}/yıl`],
+      ...SPENDING_KEYS.map((k): [string, string] => [SPENDING_LABELS[k], spent(me.spending[k] * me.gdp)]),
+      ['Borç faizi', spent(interest)],
     ];
     amounts.replaceChildren(...lines.flatMap(([name, value]) => [h('dt', { text: name }), h('dd', { className: 'mono', text: value })]));
     energy.replaceChildren(energyLine(me, last.energyPrice ?? 1));
     supply.replaceChildren(...supplyRows(last, me.id).map(supplyLine));
-    const open = new Set([...reasons.querySelectorAll('details')].filter((d) => d.open).map((d) => d.dataset.stat));
-    reasons.replaceChildren(...breakdown(last.lastChanges, open));
-    if (body.childElementCount === 0) body.append(amounts, energy, supply, h('h3', { text: 'Son gün' }), reasons);
+    reasons.update(last.lastChanges);
+    if (body.childElementCount === 0) body.append(amounts, energy, supply, h('h3', { text: 'Son gün' }), reasons.el);
   });
   rings.debt.el.addEventListener('click', () => details.set(true));
   rings.energy.el.addEventListener('click', () => details.set(true));

@@ -74,6 +74,30 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     expect(calls.at(-1)).toBe(`cancelProgram:${g.countries.TUR.programs[0].id}`);
   });
 
+  it('iptal onayında odak Vazgeç’e, kapanınca İptal’e geçer', () => {
+    const g = startProgram(
+      createGame([makeCountry({ id: 'TUR', coastal: true, gdp: 1.2e12, treasury: 1e11, techs: ['ind_ports', 'ind_modular'] })], 'TUR'),
+      'TUR',
+      { branch: 'armor', generation: 2, trait: 'armored', name: 'Anadolu Tankı' },
+    );
+    const panel = createMilitaryPanel(baseHandlers([], { now: () => (clock += 1000) }));
+    document.body.replaceChildren(panel.el);
+    panel.update(g);
+    panel.el.querySelector<HTMLButtonElement>('.details-toggle')!.click();
+    const cancel = panel.el.querySelector<HTMLButtonElement>('.program-card button')!;
+    cancel.focus();
+    cancel.click();
+    expect(document.activeElement!.textContent).toBe('Vazgeç');
+    expect(panel.back()).toBe(true);
+    expect(document.activeElement!.textContent).toBe('İptal');
+    (document.activeElement as HTMLElement).click();
+    const yes = [...panel.el.querySelectorAll<HTMLButtonElement>('.program-card button')].find((b) => b.textContent === 'İptal et')!;
+    yes.focus();
+    yes.click();
+    panel.update({ ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, programs: [] } } });
+    expect(document.activeElement!.textContent).toBe('Program başlat');
+  });
+
   it('tamamlanmış ×0,9 yerli model varsa Geliştir kısayolunu gösterir', () => {
     const calls: string[] = [];
     let g = createGame(

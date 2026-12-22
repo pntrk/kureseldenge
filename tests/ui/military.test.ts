@@ -115,6 +115,37 @@ describe('askeri panel', () => {
     expect(t.calls).toEqual(['order:infantry:50000', 'order:armor:200:altay']);
   });
 
+  it('kuvvet satırına çift tıklama sipariş vermez; Geri’ye çift tıklama karargâhı açmaz', () => {
+    const t = setup(world());
+    t.press('Piyade');
+    t.clock.t += 150;
+    t.button('+10.000')!.click();
+    expect(t.calls).toEqual([]);
+    t.press('Geri');
+    t.clock.t += 150;
+    t.button('Karargâh')!.click();
+    expect(t.calls).toEqual([]);
+  });
+
+  it('reset açık üretimi ve iptal onayını kapatır', () => {
+    const t = setup(world());
+    t.press('Üretim');
+    t.panel.reset();
+    expect(t.panel.el.querySelector('.army-main')!.closest('[hidden]')).toBeNull();
+    expect(t.panel.back()).toBe(false);
+  });
+
+  it('gün sayan uyarı değişince öteki uyarı düğmesi aynı düğüm kalır', () => {
+    const g = attacked(world(), 'GRC');
+    const t = setup({ ...g, day: 10 });
+    const front = t.button('Cephe boş')!;
+    front.focus();
+    t.panel.update({ ...g, day: 11 });
+    expect(t.text()).toMatch(/Koruma \d+ gün/);
+    expect(t.button('Cephe boş')).toBe(front);
+    expect(document.activeElement).toBe(front);
+  });
+
   it('kapalı Ayrıntı boştur; açılınca güç, yedek, koruma ve gruplar', () => {
     const t = setup(world());
     expect(t.panel.el.querySelector('.details-body')!.childElementCount).toBe(0);

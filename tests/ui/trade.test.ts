@@ -290,6 +290,36 @@ describe('geçit hattı', () => {
     expect(t.calls.at(-1)).toBe('strait:openStrait:bosphorus:RUS');
   });
 
+  it('karoya çift tıklama açılan listeden ülke seçmez; ülkeye çift tıklama hemen geri açmaz', () => {
+    const calls: string[] = [];
+    let at = 1000;
+    const modal = createTradeModal(g, { onStockTarget() {}, onRestrict() {}, onTile() {}, onSelectCountry() {}, onClose() {}, onStrait: (c) => calls.push(`${c.kind}:${c.target}`), now: () => at });
+    document.body.replaceChildren(modal.el);
+    const tile = (text: string) => [...modal.el.querySelectorAll<HTMLButtonElement>('.straits .tile')].find((b) => b.textContent!.includes(text))!;
+    tile('Tek ülkeye').click();
+    at += 150;
+    const option = () => modal.el.querySelector<HTMLButtonElement>('.strait-target')!;
+    option().click();
+    expect(calls).toEqual([]);
+    at += 1000;
+    option().click();
+    expect(calls).toHaveLength(1);
+    at += 150;
+    tile('Herkese kapat').click(); // ikinci basış listenin yerine gelen karoya düşer
+    expect(modal.el.querySelector('.strait-panel .outcome')!.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('onaylanan karo kaybolunca odak ilk karoya geçer', () => {
+    const t = show(g);
+    t.press('Herkese kapat');
+    const confirm = t.pane.querySelector<HTMLButtonElement>('.action-choice .btn-danger')!;
+    confirm.focus();
+    confirm.click();
+    t.modal.update(close(g, 'bosphorus', 'TUR'));
+    expect(document.activeElement!.className).toContain('tile');
+    expect(document.activeElement!.textContent).toContain('Herkese aç');
+  });
+
   it('günlük yenileme seçimi, açık özeti ve odağı bozmaz', () => {
     const t = show(g);
     t.press('Herkese kapat');

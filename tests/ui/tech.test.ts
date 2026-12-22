@@ -93,6 +93,14 @@ describe('Ar-Ge paneli', () => {
     expect(t.button('Teknoloji ağacı')).toBeDefined();
   });
 
+  it('reset açık iptal görünümünü kapatır', () => {
+    const t = setup(busy);
+    t.press(TECHS[best].short);
+    t.p.reset();
+    expect(t.text()).not.toContain('İptalde ilerleme silinir');
+    expect(t.p.back()).toBe(false);
+  });
+
   it('Ayrıntı: hız, tamamlanan ve başlatılabilecek bütün teknolojiler', () => {
     const t = setup(world());
     t.press('Ayrıntı');

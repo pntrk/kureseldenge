@@ -36,7 +36,7 @@ export function createStraitPane(o: StraitHandlers & { onVisit(id: string): void
 } {
   const now = o.now ?? (() => performance.now());
   const guard = createPressGuard(now);
-  let since = -Infinity; // ülke listesinin sırasının değiştiği an
+  let since = -Infinity; // ülke listesinin açıldığı ya da sırasının değiştiği an
   let last: GameState | null = null;
   let selected: StraitId | null | undefined; // undefined: henüz seçilmedi
 
@@ -84,6 +84,7 @@ export function createStraitPane(o: StraitHandlers & { onVisit(id: string): void
       const row = last && playerStraits(last).find((r) => r.strait === c.strait);
       if (!last || !row) return;
       drawTargets(last, row);
+      since = now();
       views.show('targets');
       reveal(targets);
     },
@@ -93,7 +94,10 @@ export function createStraitPane(o: StraitHandlers & { onVisit(id: string): void
   const signed = (icon: Chip['icon'], n: number): Chip => ({ icon, text: `−${-n}`, tone: 'bad' });
   const list = h('div', { className: 'strait-targets' });
   const back = h('button', { className: 'btn-secondary', type: 'button', text: 'Geri' });
-  back.addEventListener('click', () => views.back());
+  back.addEventListener('click', () => {
+    views.back();
+    flow.settle();
+  });
   const targets = h('div', { className: 'action-view' }, [
     h('p', { className: 'strait-price' }, ['Barışta bedeli', createChip(signed('relation', RELATION_ON_NAMED)), createChip(signed('credibility', CREDIBILITY_ON_NAMED))]),
     list,
@@ -106,6 +110,7 @@ export function createStraitPane(o: StraitHandlers & { onVisit(id: string): void
     el.addEventListener('click', () => {
       if (!selected || !guard.accept(since)) return;
       views.show('actions');
+      flow.settle();
       o.onStrait({ kind: 'closeStrait', strait: selected, target: id });
     });
     return { el, note: small };
