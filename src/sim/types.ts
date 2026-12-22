@@ -405,6 +405,26 @@ export interface GameState {
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
   trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)
+  ambitions?: AmbitionState; // yapay zekâ ülkelerinin hedefleri (eski kayıtlarda yok; ilk ay içinde kurulur)
+}
+
+/** Bir ülkenin peşinde olduğu hedef: boyun eğdirmek, çevrelemek, korunmak, öne geçmek, kendine yetmek, dost çemberi. */
+export type AmbitionKind = 'dominate' | 'contain' | 'shelter' | 'surpass' | 'selfRely' | 'circle';
+
+export interface Ambition {
+  kind: AmbitionKind;
+  target: string | null; // hedefteki ülke; dost çemberinde null
+  since: number;
+  base: number; // seçildiği günkü ölçü: ilerlemenin sıfır noktası
+  good?: GoodId; // yalnız kendine yetmekte
+  known?: true; // oyuncu gizli niyeti öğrendi
+  exposed?: number; // oyuncunun ifşa ettiği gün
+  backed?: true; // oyuncu destekliyor
+}
+
+export interface AmbitionState {
+  active: Record<string, Ambition>;
+  rest: Record<string, number>; // ülke → yeniden hedef seçebileceği gün
 }
 
 /** Ticaret ağındaki mallar. */

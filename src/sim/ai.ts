@@ -1,5 +1,6 @@
 import { STRAITS } from '../data/trade';
 import { setSpending, setTaxRate } from './actions';
+import { stepAmbition } from './ambition/engine';
 import { enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
 import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
 import { alliesIndex, buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
@@ -9,6 +10,7 @@ import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTr
 import { isEnergyExporter } from './identity';
 import { PERSONALITIES, personalityOf } from './personality';
 import { settlePeace } from './military/combat';
+import { attackOdds } from './military/odds';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
 import { coalitionAgainst, overextensionOf, warScoreFor } from './military/strategy';
@@ -417,14 +419,6 @@ function redeploy(state: GameState, id: string, targets: string[], share: number
   return { ...state, deployments };
 }
 
-/** Saldırana komşu olan, hedefin müttefiklerinin toplam gücü. */
-function nearbyAlliesStrength(state: GameState, attacker: string, target: string, alliesMap?: Record<string, string[]>): number {
-  const near = state.neighbors[attacker] ?? [];
-  return ((alliesMap ?? alliesIndex(state))[target] ?? [])
-    .filter((ally) => ally !== attacker && near.includes(ally) && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance'))
-    .reduce((s, ally) => s + strength(state.countries[ally], state.customModels), 0);
-}
-
 /** Savaştaysa askerlerin %80'i tüm savaş cephelerine (kara + denizaşırı), değilse %30'u hasım komşulara. */
 function adjustDeployments(state: GameState, id: string): GameState {
   const neighbors = (state.neighbors[id] ?? []).filter((n) => state.countries[n]);
@@ -670,8 +664,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     if (targets.length > 0) {
       const alliesMap = alliesIndex(next);
       for (const n of targets) {
-        const defence = strength(next.countries[n], next.customModels) + nearbyAlliesStrength(next, id, n, alliesMap);
-        if (strength(me, next.customModels) >= temper.warRatio * defence) return declareWar(next, id, n);
+        if (attackOdds(next, id, n, alliesMap) >= temper.warRatio) return declareWar(next, id, n);
       }
     }
 
@@ -734,11 +727,11 @@ export function straitAction(state: GameState, id: string): GameState {
   return next;
 }
 
-/** Bir yapay zekâ ülkesinin tek karar turu: ekonomi, Ar-Ge, tedarik, diplomasi, geçitler ve askeri/silah eylemleri. */
+/** Bir yapay zekâ ülkesinin tek karar turu: hedef, ekonomi, Ar-Ge, tedarik, diplomasi, geçitler ve askeri/silah eylemleri. */
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const top = topByGdp ?? topCountriesByGdp(state);
-  const afterEconomy = economyAction(state, countryId);
+  const afterEconomy = economyAction(stepAmbition(state, countryId), countryId);
   const afterResearch = researchAction(afterEconomy, countryId);
   const afterDiplomacy = diplomacyAction(supplyAction(afterResearch, countryId), countryId, top);
   return militaryAction(straitAction(afterDiplomacy, countryId), countryId, top);

@@ -52,7 +52,7 @@ export const ECONOMIC_TREATIES: ReadonlySet<TreatyType> = new Set<TreatyType>(['
 export const MILITARY_TREATIES: ReadonlySet<TreatyType> = new Set<TreatyType>(['alliance', 'militaryAccess', 'militaryBase', 'intelSharing']);
 
 /** Tohum ve ülke kimliğinden [0, 1) aralığında kararlı bir sayı (rastgelelik akışını tüketmez). */
-function hash01(seed: number, id: string): number {
+export function hash01(seed: number, id: string): number {
   let h = (2166136261 ^ (seed >>> 0)) >>> 0;
   for (let i = 0; i < id.length; i++) {
     h ^= id.charCodeAt(i);

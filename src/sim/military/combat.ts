@@ -529,6 +529,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     neighbors,
     annexed,
     ...(state.trade ? { trade: mergeTrade(state, state.trade, conqueror, victim) } : {}),
+    ...(state.ambitions ? { ambitions: { active: without(state.ambitions.active), rest: without(state.ambitions.rest) } } : {}),
   };
   next = addThreat(next, conqueror, est.annexThreat, true);
   // Kurbana saldıran herkesin, kurbanın müttefikleriyle süren yan savaşları da biter

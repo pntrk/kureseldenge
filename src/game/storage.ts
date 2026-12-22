@@ -1,4 +1,5 @@
 import { assignPersonalities } from '../sim/personality';
+import { restoreAmbitions } from '../sim/ambition/engine';
 import { getStore } from '../platform/desktop';
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
@@ -105,7 +106,7 @@ function migrateState(saved: GameState & { energyLeverage?: unknown }): GameStat
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
   }
-  return { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated) };
+  return { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated), ambitions: restoreAmbitions(raw.ambitions, migrated) };
 }
 
 const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
