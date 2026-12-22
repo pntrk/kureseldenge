@@ -1,5 +1,6 @@
 import { UI_SCALES, type Settings } from '../game/settings';
 import { h } from './dom';
+import { CONCEPTS, createIcon, ICONS } from './icons';
 
 /** Oyun içi klavye kısayolları (Ayarlar penceresinde listelenir). */
 const SHORTCUTS: [string, string][] = [
@@ -102,6 +103,10 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       row('Ses seviyesi', volume, volumeValue),
       row('Sessiz', muted),
       ...(opts.onSources ? [h('h3', { text: 'Bilgi' }), h('div', { className: 'settings-row' }, [h('span', { text: 'Oyunun kullandığı açık veriler' }), sourcesBtn])] : []),
+      h('details', { className: 'settings-section' }, [
+        h('summary', { text: 'Göstergeler' }),
+        h('div', { className: 'icon-key' }, CONCEPTS.map((c) => h('div', {}, [createIcon(c), ICONS[c].label]))),
+      ]),
       h('h3', { text: 'Kısayollar' }),
       h(
         'dl',
