@@ -5,7 +5,9 @@ import { deleteSave, getLatestSave, listSaves, loadSave, saveGame } from '../../
 import { modelDef } from '../../src/sim/military/models';
 import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { advanceDays, createGame, tick } from '../../src/sim/game';
+import type { GameState } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
+import { realWorld } from '../realWorld';
 
 const game = () => createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan', gdp: 3e11 })], 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
 
@@ -69,6 +71,50 @@ describe('kayıt sistemi', () => {
       const s = loadSave('slot-1')!.state;
       expect(s.trade).toEqual(fresh.trade);
       expect(() => advanceDays(s, 40)).not.toThrow();
+    });
+  });
+
+  describe('geçit ve abluka kayıtları', () => {
+    const base = () => {
+      const g = realWorld();
+      const closures = {
+        'hormuz:IRN': { strait: 'hormuz', by: 'IRN', targets: null, since: 0 },
+        'bosphorus:TUR': { strait: 'bosphorus', by: 'TUR', targets: { RUS: 'peace' }, since: 0 },
+      } as const;
+      const trade = { ...g.trade!, closures, blockades: { 'USA>CUB': { by: 'USA', target: 'CUB', since: 0 } }, forced: { suez: { by: 'USA', against: 'EGY', until: 90 } } };
+      return { ...g, trade } as GameState;
+    };
+    const put = (state: unknown) =>
+      localStorage.setItem('kuresel-denge:save:slot-1', JSON.stringify({ version: 5, slotId: 'slot-1', savedAt: 1, summary: {}, state, history: [] }));
+
+    it('kapatma ve abluka sürerken kaydedilen oyun birebir geri gelir ve aynı sürer', () => {
+      const g = advanceDays(base(), 3);
+      saveGame('slot-1', g, []);
+      const back = loadSave('slot-1')!.state;
+      expect(back.trade).toEqual(g.trade);
+      expect(advanceDays(back, 30).trade).toEqual(advanceDays(g, 30).trade);
+    });
+
+    it('geçit alanı olmayan kayıtta ağ korunur', () => {
+      const g = advanceDays(imposeSanction(realWorld(), 'TUR', 'RUS'), 3);
+      expect(g.trade).not.toHaveProperty('closures');
+      put(g);
+      expect(loadSave('slot-1')!.state.trade).toEqual(g.trade);
+    });
+
+    it.each([
+      ['metin', { closures: 'bozuk' }],
+      ['bilinmeyen geçit', { closures: { 'ay:TUR': { strait: 'ay', by: 'TUR', targets: null, since: 0 } } }],
+      ['olmayan ülke', { closures: { 'suez:YOK': { strait: 'suez', by: 'YOK', targets: null, since: 0 } } }],
+      ['olmayan hedef', { closures: { 'suez:EGY': { strait: 'suez', by: 'EGY', targets: { YOK: 'war' }, since: 0 } } }],
+      ['bozuk abluka', { blockades: { x: { by: 'USA' } } }],
+      ['bozuk zorla açma', { forced: { suez: { by: 'USA', against: 'EGY', until: null } } }],
+    ])('bozuk geçit kaydı (%s) düşer, ağ korunur', (_label, patch) => {
+      const g = advanceDays(imposeSanction(base(), 'TUR', 'RUS'), 3);
+      put({ ...g, trade: { ...g.trade, ...patch } });
+      const s = loadSave('slot-1')!.state;
+      expect(s.trade!.supply).toEqual(g.trade!.supply);
+      for (const key of ['closures', 'blockades', 'forced', 'detours']) expect(s.trade).not.toHaveProperty(key);
     });
   });
 

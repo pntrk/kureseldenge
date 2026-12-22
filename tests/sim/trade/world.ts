@@ -1,6 +1,6 @@
 import { createGame } from '../../../src/sim/game';
 import { exportTotals } from '../../../src/sim/trade/network';
-import type { GameState, GoodId, GoodSupply, War } from '../../../src/sim/types';
+import type { GameState, GoodId, GoodSupply, StraitClosure, StraitId, War } from '../../../src/sim/types';
 import { warKey } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
 
@@ -37,4 +37,16 @@ export const war = (state: GameState, a: string, b: string): GameState => ({
 export const restrict = (state: GameState, by: string, target: string, good: GoodId, until: number | null = null): GameState => ({
   ...state,
   trade: { ...state.trade!, restrictions: { ...state.trade!.restrictions, [`${by}>${target}:${good}`]: { by, target, good, since: state.day, until } } },
+});
+
+/** Geçidi doğrudan kapalı yazar (bedelsiz); `targets` verilmezse herkese. */
+export const close = (state: GameState, strait: StraitId, by: string, targets: StraitClosure['targets'] = null): GameState => ({
+  ...state,
+  trade: { ...state.trade!, closures: { ...state.trade!.closures, [`${strait}:${by}`]: { strait, by, targets, since: state.day } } },
+});
+
+/** Ablukayı doğrudan yazar (savaş ve donanma aranmaz). */
+export const seal = (state: GameState, by: string, target: string): GameState => ({
+  ...state,
+  trade: { ...state.trade!, blockades: { ...state.trade!.blockades, [`${by}>${target}`]: { by, target, since: state.day } } },
 });

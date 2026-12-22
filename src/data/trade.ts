@@ -104,3 +104,14 @@ export const SEA_LANES: readonly (readonly [BasinId, BasinId, StraitId | null, n
   ['atlantic', 'indian', null, 9],
   ['atlantic', 'pacific', null, 14],
 ];
+
+/** Geçitleri kimin denetlediği, tam kapanınca enerji fiyatı hedefine etkisi ve haritadaki yeri (boylam, enlem). */
+export const STRAITS: Record<StraitId, { controllers: readonly string[]; price: number; point: readonly [number, number] }> = {
+  bosphorus: { controllers: ['TUR'], price: 0.1, point: [29.1, 41.1] },
+  hormuz: { controllers: ['IRN', 'OMN'], price: 0.5, point: [56.5, 26.6] },
+  suez: { controllers: ['EGY'], price: 0.1, point: [32.4, 30.5] },
+  mandeb: { controllers: ['YEM', 'DJI'], price: 0.1, point: [43.3, 12.6] },
+  malacca: { controllers: ['MYS', 'IDN', 'SGP'], price: 0.1, point: [101, 2.9] },
+  gibraltar: { controllers: ['ESP', 'MAR', 'GBR'], price: 0.05, point: [-5.6, 35.95] },
+  panama: { controllers: ['PAN'], price: 0.05, point: [-79.7, 9.1] },
+};

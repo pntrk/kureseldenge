@@ -1,10 +1,10 @@
 import { KNOWN_FLOWS, PRODUCTION, SELF_SUFFICIENCY } from '../../data/trade';
 import { buildDiplomacyIndex } from '../diplomacy/effects';
 import { pairKey, relationByKey } from '../diplomacy/relations';
-import type { Country, GameState, GoodId, GoodSupply, TradeState } from '../types';
+import type { Country, GameState, GoodId, GoodSupply, StraitId, TradeState } from '../types';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
-import { GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX } from './goods';
-import { routeBetween } from './routes';
+import { blockadeKey, closureKey, GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
+import { peaceRoute, routeBetween } from './routes';
 
 const NO_ONE: readonly string[] = [];
 
@@ -97,9 +97,8 @@ function offersFor(state: GameState, buyer: string, good: GoodId): Offer[] {
   let offers = cache.byBuyer.get(key);
   if (!offers) {
     offers = [];
-    const peace: GameState = { ...state, wars: {} };
     for (const seller in producersOf(state)[good]) {
-      const route = seller === buyer ? null : routeBetween(peace, buyer, seller);
+      const route = seller === buyer || !state.countries[seller] ? null : peaceRoute(state, buyer, seller);
       if (route) offers.push({ seller, base: baseWeight(state, buyer, seller, good, route.cost), pair: pairKey(buyer, seller), transits: route.transits });
     }
     cache.byBuyer.set(key, offers);
@@ -294,12 +293,42 @@ function isTradeState(raw: unknown, state: GameState): raw is TradeState {
   );
 }
 
+/** Geçit ve abluka kayıtları (varsa) sağlam mı? Bozuksa ağ değil, yalnız bunlar atılır. */
+function hasValidGates(trade: unknown, state: GameState): boolean {
+  if (!isRecord(trade)) return false;
+  const { closures = {}, blockades = {}, forced = {}, detours = { key: '', needs: {} } } = trade;
+  const known = (id: unknown): id is string => typeof id === 'string' && id in state.countries;
+  const every = (x: unknown, ok: (value: Record<string, unknown>, key: string) => boolean) => isRecord(x) && Object.entries(x).every(([key, v]) => isRecord(v) && ok(v, key));
+  return (
+    every(
+      closures,
+      (c, key) =>
+        typeof c.strait === 'string' &&
+        c.strait in STRAIT_NAMES &&
+        known(c.by) &&
+        key === closureKey(c.strait as StraitId, c.by) &&
+        isAmount(c.since) &&
+        (c.targets === null || (isRecord(c.targets) && Object.entries(c.targets).every(([id, why]) => known(id) && (why === 'war' || why === 'peace')))),
+    ) &&
+    every(blockades, (b, key) => known(b.by) && known(b.target) && key === blockadeKey(b.by, b.target) && isAmount(b.since)) &&
+    every(forced, (f, key) => key in STRAIT_NAMES && known(f.by) && known(f.against) && isAmount(f.until)) &&
+    isRecord(detours) &&
+    typeof detours.key === 'string' &&
+    isRecord(detours.needs) &&
+    Object.entries(detours.needs).every(([id, need]) => known(id) && isAmount(need))
+  );
+}
+
 /**
  * Kayıttaki ağ; yoksa ya da bozuksa baştan kurulur. Eski kayıtlarda süren enerji şantajı (`legacyLeverage`)
  * aynı süreyle enerji kısıtlamasına çevrilir.
  */
 export function restoreTrade(raw: unknown, legacyLeverage: unknown, state: GameState): TradeState {
-  if (isTradeState(raw, state)) return raw;
+  if (isTradeState(raw, state)) {
+    if (hasValidGates(raw, state)) return raw;
+    const { closures: _c, blockades: _b, forced: _f, detours: _d, ...core } = raw;
+    return core;
+  }
   const trade = buildTrade(state);
   if (!isRecord(legacyLeverage)) return trade;
   const restrictions: TradeState['restrictions'] = {};

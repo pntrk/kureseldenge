@@ -70,3 +70,11 @@ export const AI_RESTRICTION_DAYS = 180;
 export function restrictionKey(by: string, target: string, good: GoodId): string {
   return `${by}>${target}:${good}`;
 }
+
+export function closureKey(strait: StraitId, by: string): string {
+  return `${strait}:${by}`;
+}
+
+export function blockadeKey(by: string, target: string): string {
+  return `${by}>${target}`;
+}

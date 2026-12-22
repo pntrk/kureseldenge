@@ -435,12 +435,38 @@ export interface ExportRestriction {
   until: number | null; // null = kaldırılana dek
 }
 
+/** Kıyıdaş ülkenin kapattığı geçit; `targets` null ise herkese (tam), değilse yalnız adı geçenlere (seçici) kapalıdır. */
+export interface StraitClosure {
+  strait: StraitId;
+  by: string;
+  targets: Record<string, 'war' | 'peace'> | null; // 'war': savaş bitince kendiliğinden kalkar
+  since: number;
+}
+
+/** Savaşta düşmanın bütün deniz ticaretini kesen abluka. */
+export interface Blockade {
+  by: string;
+  target: string;
+  since: number;
+}
+
+/** Zorla açılan geçit: `until` gününe dek yeniden kapatılamaz. */
+export interface ForcedPassage {
+  by: string;
+  against: string;
+  until: number;
+}
+
 export interface TradeState {
   supply: Record<string, Record<GoodId, GoodSupply>>;
   exports: Record<GoodId, Record<string, number>>; // satıcının yıllık ihracatı (dolar), 30 günde bir yenilenir
   losses: Record<string, Partial<Record<GoodId, SellerLoss>>>; // yalnız kaybı olanlar
   restrictions: Record<string, ExportRestriction>; // anahtar restrictionKey(by, target, good)
   alerts: Record<string, { day: number; shown: number }>; // oyuncu uyarıları: son oluş ve son pencere günü
+  closures?: Record<string, StraitClosure>; // anahtar `geçit:kapatan`
+  blockades?: Record<string, Blockade>; // anahtar `kuran>hedef`
+  forced?: Partial<Record<StraitId, ForcedPassage>>;
+  detours?: { key: string; needs: Record<string, number> }; // kapalı geçit yüzünden yolu uzayan ihtiyaç (0–1 payların toplamı)
 }
 
 /** Deniz ticaretinin geçtiği dar geçitler. */

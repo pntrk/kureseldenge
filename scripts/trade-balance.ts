@@ -2,6 +2,7 @@
  * Ticaret dengesini ölçer: gerçek veri, pasif Türkiye, Gerçekçi zorluk, tutumlar açık, 10 yıl.
  * Çalıştır: npx tsx scripts/trade-balance.ts 1 2 3   (tohum başına bir JSON satırı, tohum başına yaklaşık 20 sn)
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { historicalRelations } from '../src/data/history';
 import { computeNeighbors, mergeDependencies } from '../src/data/neighbors';
@@ -53,11 +54,13 @@ function run(seed: number) {
       samples++;
     }
   }
+  const json = JSON.stringify(g);
   return {
     seed,
     dunyaT: round(worldGdp(g) / 1e12, 1),
     turkiyeT: g.countries[PLAYER] ? round(g.countries[PLAYER].gdp / 1e12, 3) : null,
-    kayitKB: Math.round(JSON.stringify(g).length / 1024),
+    ozet: createHash('sha256').update(json).digest('hex').slice(0, 16), // son durumun parmak izi: aynıysa oyun birebir aynı yürümüştür
+    kayitKB: Math.round(json.length / 1024),
     savas: wars.size,
     yaptirim: sanctions.size,
     kisitlama: restrictions.size,
