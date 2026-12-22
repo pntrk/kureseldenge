@@ -2,7 +2,7 @@ import { costChip } from '../game/actionCards';
 import { batteryOf, GOOD_ICONS, type SupplierFlag } from '../game/supply';
 import { GOOD_IDS, STOCK_MAX } from '../sim/trade/goods';
 import { RELATION_ON_RESTRICT } from '../sim/trade/restrictions';
-import { dependentRows, supplyRows, type DependentRow, type SupplierRow, type SupplyRow } from '../sim/trade/view';
+import { dependentRows, supplyRows, domesticView, type DependentRow, type SupplyRow } from '../sim/trade/view';
 import type { GameState, GoodId } from '../sim/types';
 import { createDetails } from './details';
 import { h, syncChildren } from './dom';
@@ -12,12 +12,14 @@ import { createBattery, createChip, createSegmentBar } from './gauges';
 import { createIcon } from './icons';
 import { createPressGuard } from './pressGuard';
 import { createStraitPane, type StraitHandlers } from './straitPane';
+import { createSupplyChoices, STATUS_ICONS, type ChoiceHandlers } from './supplyChoices';
 import { createTabs } from './tabs';
+import { createViews } from './views';
 
 /** 'straits': Tedarik sekmesi, geçit hattı görünür yerde. */
 export type TradeTab = 'supply' | 'dependents' | 'straits';
 
-export interface TradeHandlers extends StraitHandlers {
+export interface TradeHandlers extends StraitHandlers, ChoiceHandlers {
   onStockTarget(good: GoodId, days: number): void;
   onRestrict(target: string, good: GoodId, on: boolean): void;
   onSelectCountry(id: string): void;
@@ -32,7 +34,6 @@ export interface TradeModal {
   back(): boolean;
 }
 
-const STATUS_ICONS: Record<SupplierRow['status'], string> = { open: '●', risk: '▲', cut: '✕' };
 const STOCK_STEP = 5;
 const RULES = [
   'Bir geçidi savaştaki düşmanına bedelsiz kapatırsın; barışta ilişki 25, itibar 5 puan düşer. Zorla açma, kapatanla ilişkiyi 40 puan düşürür ve geçidi 90 gün açık tutar.',
@@ -72,6 +73,7 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
   const createFlag = (id: string) => {
     const share = h('small');
     const mark = h('i', { className: 'supplier-mark', 'aria-hidden': 'true' });
+    const star = h('i', { className: 'supplier-star', 'aria-hidden': 'true', text: '★' });
     const el = h('button', { type: 'button' }, [createCountryFlag(id, { size: 'sm' }), mark, share]);
     el.addEventListener('click', () => visit(id));
     return {
@@ -81,6 +83,10 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
         if (share.textContent !== f.text) share.textContent = f.text;
         const sign = f.status === 'open' ? '' : STATUS_ICONS[f.status];
         if (mark.textContent !== sign) mark.textContent = sign;
+        if (f.starred !== el.contains(star)) {
+          if (f.starred) el.append(star);
+          else star.remove();
+        }
         if (el.title !== f.hint) {
           el.title = f.hint;
           el.setAttribute('aria-label', f.hint);
@@ -122,13 +128,37 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
         drawCost();
       });
     }
-    let views = new Map<string, ReturnType<typeof createFlag>>();
-    const el = h('article', { className: 'supply-card' }, [h('div', { className: 'supply-head' }, [createIcon(GOOD_ICONS[good]), title, need]), battery.el, flags, cost]);
+    let shown = new Map<string, ReturnType<typeof createFlag>>();
+    const choices = createSupplyChoices(good, { onPrefer: handlers.onPrefer, onDomestic: handlers.onDomestic, press: () => guard.accept(), onBack: () => views.back() });
+    let last: GameState | null = null;
+    const drawChoice = () => {
+      if (last?.playerId && views.current !== 'main') choices[views.current].update(last, last.playerId);
+    };
+    const opener = (view: 'sellers' | 'domestic', content: (Node | string)[]) => {
+      const b = h('button', { className: 'btn-secondary supply-choice', type: 'button' }, content);
+      b.addEventListener('click', () => {
+        if (!guard.accept()) return;
+        for (const c of cards) if (c.good !== good) c.reset();
+        views.show(view);
+        drawChoice();
+      });
+      return b;
+    };
+    const domesticText = h('span');
+    const actions = h('div', { className: 'supply-choices' }, [
+      opener('sellers', [h('span', { className: 'seller-star', 'aria-hidden': 'true', text: '★' }), 'Satıcılar']),
+      opener('domestic', [createIcon('home'), domesticText]),
+    ]);
+    const views = createViews({ main: h('div', { className: 'supply-main' }, [battery.el, flags, cost, actions]), sellers: choices.sellers.el, domestic: choices.domestic.el }, 'main');
+    const el = h('article', { className: 'supply-card' }, [h('div', { className: 'supply-head' }, [createIcon(GOOD_ICONS[good]), title, need]), views.el]);
     return {
       good,
       el,
-      update(next: SupplyRow) {
+      back: () => views.back(),
+      reset: () => views.show('main'),
+      update(next: SupplyRow, s: GameState) {
         row = next;
+        last = s;
         const view = batteryOf(next);
         if (title.textContent !== next.label) {
           title.textContent = next.label;
@@ -140,15 +170,21 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
         battery.update({ ...view, target: next.target });
         if (!dragging) target = next.target;
         drawCost();
-        const kept: typeof views = new Map();
+        const kept: typeof shown = new Map();
         for (const f of view.flags) {
-          const flag = views.get(f.id) ?? createFlag(f.id);
+          const flag = shown.get(f.id) ?? createFlag(f.id);
           flag.update(f);
           kept.set(f.id, flag);
         }
-        views = kept;
+        shown = kept;
         flags.hidden = kept.size === 0;
         syncChildren(flags, [...kept.values()].map((v) => v.el));
+        actions.hidden = !view.editable;
+        if (!view.editable) views.show('main');
+        const { running } = domesticView(s, s.playerId!, good);
+        const text = running?.good === good ? `Yerli ${formatShare(running.progress)}` : 'Yerli';
+        if (domesticText.textContent !== text) domesticText.textContent = text;
+        drawChoice();
       },
     };
   };
@@ -269,11 +305,11 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
     empty.hidden = rows.length > 0;
     tabs.el.hidden = rows.length === 0;
     if (rows.length === 0) return;
-    for (const c of cards) c.update(rowOf(c.good));
+    for (const c of cards) c.update(rowOf(c.good), s);
     more.update();
     updateDependents(s);
     straits.update(s);
   };
   update(state);
-  return { el: overlay, update, back: () => tabs.current === 'supply' && straits.back() };
+  return { el: overlay, update, back: () => tabs.current === 'supply' && (cards.some((c) => c.back()) || straits.back()) };
 }

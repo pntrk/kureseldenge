@@ -6,11 +6,11 @@ import { clamp, type GameState, type GoodId, type StraitId } from '../types';
 import { barriersOf } from './barriers';
 import { cutCause, cutNote, type CutCause } from './cuts';
 import { fillRate, needCut, shortage, stockDays, substitution } from './flow';
-import { ALERT_NEED, blockadeKey, closureKey, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
-import { dependency, importValue, needFrom } from './network';
+import { ALERT_NEED, blockadeKey, closureKey, DOMESTIC_STEP, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
+import { dependency, importValue, needFrom, targetShares } from './network';
 import { restrictionBlock } from './restrictions';
 import { routeBetween } from './routes';
-import { COLD_RELATION } from './selfReliance';
+import { COLD_RELATION, domesticBlock, domesticCost, domesticGain } from './selfReliance';
 import { blockadeBlock, blockadeRatio, canControl, closeBlock, closureCredibility, closureRelationLoss, closuresAgainst, controllersOf, forceBlock, straitNeed, THREAT_ON_CLOSE } from './straits';
 
 /** Arayüzün okuduğu ticaret özetleri. Bütün paylar ihtiyacın payıdır (0–1). */
@@ -36,6 +36,7 @@ export interface SupplierRow {
   route: string;
   status: 'open' | 'risk' | 'cut';
   note: string;
+  preferred?: boolean; // alıcı yıldız vermiş
 }
 
 export interface SupplyRow extends GoodNeed {
@@ -112,6 +113,7 @@ function supplierRow(state: GameState, buyer: string, seller: string, good: Good
     route: routeText(state, buyer, seller, good),
     status: cause ? 'cut' : risk ? 'risk' : 'open',
     note: cause ? cutNote(state, seller, buyer, good)! : (risk ?? 'açık'),
+    preferred: state.trade?.supply[buyer][good].preferred?.includes(seller) ?? false,
   };
 }
 
@@ -178,6 +180,54 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
 
 /** Tedariki kesik mallar; %5'in altındaki kesinti sayılmaz. */
 export const cutGoods = (state: GameState, id: string): GoodId[] => GOOD_IDS.filter((good) => needCut(state, id, good) >= ALERT_NEED);
+
+export interface SellerChoice extends Omit<SupplierRow, 'need' | 'route'> {
+  preferred: boolean;
+  now: number; // bugünkü ihtiyaç payı
+  then: number; // yıldızla ulaşacağı pay; kesikken bugünkü
+}
+
+/** Yıldız verilebilecek satıcılar: bugün en çok alınabilecekler ve yıldızlılar, bugünkü paya göre. */
+export function sellerChoices(state: GameState, id: string, good: GoodId, max = 8): SellerChoice[] {
+  const g = state.trade?.supply[id]?.[good];
+  if (!g || g.self >= 1) return [];
+  const stars = g.preferred ?? [];
+  const goal = targetShares(state, id, good, g.blocked);
+  const held = g.adapt < 1 ? g.blocked.reduce((sum, x) => sum + (g.shares[x] ?? 0), 0) : 0; // kesik pay telafi bitene dek yerinde durur
+  const need = dependency(state, id, good) * (1 - held);
+  const best = Object.keys(goal).sort((a, b) => goal[b] - goal[a] || (a < b ? -1 : 1));
+  const ids = new Set([...stars.filter((x) => state.countries[x]), ...best].slice(0, max));
+  return [...ids]
+    .map((seller) => {
+      const { need: now, route: _route, ...row } = supplierRow(state, id, seller, good);
+      const preferred = stars.includes(seller);
+      const share = preferred ? goal[seller] : targetShares(state, id, good, g.blocked, [...stars, seller])[seller];
+      return { ...row, preferred, now, then: row.status === 'cut' ? now : need * (share ?? 0) };
+    })
+    .sort((a, b) => b.now - a.now || (a.id < b.id ? -1 : 1));
+}
+
+export interface DomesticView {
+  cost: number;
+  gain: number; // bağımlılıktan düşecek pay (0–1)
+  done: number; // tamamlanan program
+  steps: number; // bu malda en çok program
+  block: string | null;
+  running: { good: GoodId; progress: number; daysLeft: number } | null; // ülkenin süren programı, hangi malda olursa olsun
+}
+
+export function domesticView(state: GameState, id: string, good: GoodId): DomesticView {
+  const program = state.trade?.programs?.[id];
+  const block = domesticBlock(state, id, good);
+  return {
+    cost: domesticCost(state, id),
+    gain: domesticGain(state, id, good),
+    done: Math.round((state.trade?.supply[id]?.[good].built ?? 0) / DOMESTIC_STEP),
+    steps: Math.round(GOODS[good].domesticMax / DOMESTIC_STEP),
+    block: block && program ? `${GOODS[program.good].label} programı sürüyor` : block,
+    running: program ? { good: program.good, progress: clamp((state.day - program.since) / (program.until - program.since), 0, 1), daysLeft: Math.max(0, program.until - state.day) } : null,
+  };
+}
 
 export interface SupplyRisks {
   reliance: { row: SupplyRow; seller: SupplierRow } | null; // soğuk ilişkili tek satıcı

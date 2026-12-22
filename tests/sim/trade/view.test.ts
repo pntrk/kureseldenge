@@ -3,8 +3,9 @@ import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relation
 import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
 import { needCut, setStockTarget, stepTrade, substitution } from '../../../src/sim/trade/flow';
 import { GOOD_IDS, sellerWeight } from '../../../src/sim/trade/goods';
-import { dependency, importValue } from '../../../src/sim/trade/network';
-import { blockadeRows, closureImpact, dependentRows, mutualDependency, routeRisk, sanctionImpact, straitRows, straitStatus, straitTargets, supplyRisks, supplyRows, type GoodNeed } from '../../../src/sim/trade/view';
+import { dependency, importValue, needFrom } from '../../../src/sim/trade/network';
+import { domesticCost, setPreferred, startDomestic } from '../../../src/sim/trade/selfReliance';
+import { blockadeRows, closureImpact, dependentRows, domesticView, mutualDependency, routeRisk, sanctionImpact, sellerChoices, straitRows, straitStatus, straitTargets, supplyRisks, supplyRows, type GoodNeed } from '../../../src/sim/trade/view';
 import { closeStrait, forceOpen, seaPower, setBlockade } from '../../../src/sim/trade/straits';
 import { capitalCostFor } from '../../../src/sim/diplomacy/geopolitics';
 import { energyTarget } from '../../../src/sim/energy';
@@ -38,6 +39,39 @@ describe('yaptırım önizlemesi', () => {
     expect(sanctionImpact(s, 'TUR', 'IRQ').ours.find((x) => x.good === 'energy')!.need).toBeCloseTo(0.36, 9);
     expect(sanctionImpact(restrict(s, 'IRQ', 'TUR', 'energy'), 'TUR', 'IRQ').ours.some((x) => x.good === 'energy')).toBe(false);
     expect(sanctionImpact(war(s, 'TUR', 'IRQ'), 'TUR', 'IRQ')).toMatchObject({ theirs: [], ours: [], theirLoss: 0, ourLoss: 0 });
+  });
+});
+
+describe('satıcı seçimi ve yerli üretim görünümü', () => {
+  it('yazılan pay, yıldızdan sonra gerçekleşen paydır', () => {
+    const g = realWorld();
+    const before = sellerChoices(g, 'TUR', 'energy');
+    expect(before.length).toBe(8);
+    const pick = before.find((c) => c.id === 'AZE')!;
+    expect(pick).toMatchObject({ preferred: false, status: 'open', now: needFrom(g, 'TUR', 'AZE', 'energy') });
+    expect(pick.then).toBeGreaterThan(pick.now);
+    let s = setPreferred(g, 'TUR', 'energy', 'AZE', true);
+    expect(sellerChoices(s, 'TUR', 'energy').find((c) => c.id === 'AZE')).toMatchObject({ preferred: true, then: pick.then });
+    for (let i = 0; i < 720; i++) s = day(s);
+    expect(needFrom(s, 'TUR', 'AZE', 'energy')).toBeCloseTo(pick.then, 2);
+  });
+
+  it('kesinti varken yazılan pay da tutar: kesik pay yerinde durur', () => {
+    let s = day(sanction(realWorld(), 'TUR', 'RUS'));
+    const pick = sellerChoices(s, 'TUR', 'energy').find((c) => c.id === 'AZE')!;
+    s = setPreferred(s, 'TUR', 'energy', 'AZE', true);
+    for (let i = 0; i < 170; i++) s = day(s);
+    expect(Math.abs(needFrom(s, 'TUR', 'AZE', 'energy') - pick.then)).toBeLessThan(0.02);
+  });
+
+  it('yerli üretim: bedel, adımlar, engel ve ilerleme', () => {
+    const g = tradeWorld();
+    const s: GameState = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, treasury: 1e12 } } };
+    expect(domesticView(s, 'TUR', 'energy')).toEqual({ cost: domesticCost(s, 'TUR'), gain: 0.05, done: 0, steps: 5, block: null, running: null });
+    expect(domesticView(s, 'TUR', 'chips').steps).toBe(3);
+    const running = { ...startDomestic(s, 'TUR', 'energy'), day: 73 };
+    expect(domesticView(running, 'TUR', 'energy').running).toEqual({ good: 'energy', progress: 0.2, daysLeft: 292 });
+    expect(domesticView(running, 'TUR', 'food').block).toBe('Enerji programı sürüyor');
   });
 });
 

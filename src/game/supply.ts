@@ -16,6 +16,7 @@ export interface SupplierFlag {
   text: string;
   status: SupplierRow['status'];
   hint: string;
+  starred: boolean;
 }
 
 export interface Battery {
@@ -51,6 +52,6 @@ export function batteryOf(row: SupplyRow): Battery {
     costly: row.holdCost > 0,
     flags: [...row.suppliers]
       .sort((a, b) => cut(b) - cut(a) || b.need - a.need)
-      .map((s) => ({ id: s.id, name: s.name, text: formatShare(s.need), status: s.status, hint: `${s.name}: ${formatShare(s.need)} · ${s.route} · ${s.note}` })),
+      .map((s) => ({ id: s.id, name: s.name, text: formatShare(s.need), status: s.status, starred: s.preferred ?? false, hint: `${s.name}: ${formatShare(s.need)} · ${s.route} · ${s.note}${s.preferred ? ' · yıldızlı' : ''}` })),
   };
 }

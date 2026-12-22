@@ -88,7 +88,7 @@ describe('pencerelerin söz bütçesi', () => {
     p.update(fighting);
     return p.el;
   };
-  const trade = () => createTradeModal(g, { onStockTarget: none, onRestrict: none, onStrait: none, onTile: none, onSelectCountry: none, onClose: none }).el;
+  const trade = () => createTradeModal(g, { onStockTarget: none, onPrefer: none, onDomestic: none, onRestrict: none, onStrait: none, onTile: none, onSelectCountry: none, onClose: none }).el;
   const goals = () => createGoalsModal(g, [], { onClose: none }).el;
 
   it.each([

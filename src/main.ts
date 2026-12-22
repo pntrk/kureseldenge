@@ -63,6 +63,7 @@ import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } fr
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
+import { setPreferred, startDomestic } from './sim/trade/selfReliance';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { createActionCards } from './ui/actionCards';
 import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
@@ -330,6 +331,14 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     sound.click();
     const trade = createTradeModal(state, {
       onStockTarget: (good, days) => act((s) => setStockTarget(s, playerId, good, days)),
+      onPrefer: (good, seller, on) => {
+        sound.click();
+        act((s) => setPreferred(s, playerId, good, seller, on));
+      },
+      onDomestic: (good) => {
+        sound.click();
+        act((s) => startDomestic(s, playerId, good));
+      },
       onRestrict: (target, good, on) => {
         sound.click();
         act((s) => (on ? restrictExport(s, playerId, target, good) : liftRestriction(s, playerId, target, good)));

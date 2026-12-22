@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { stepTrade } from '../../src/sim/trade/flow';
+import { setPreferred, startDomestic } from '../../src/sim/trade/selfReliance';
 import type { Country, GameState, GoodSupply } from '../../src/sim/types';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSettingsModal } from '../../src/ui/settingsModal';
@@ -15,6 +16,8 @@ import { close, setSupply, tradeWorld, war } from '../sim/trade/world';
 const buttonWith = (el: ParentNode, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === text)!;
 
 let clock = 0;
+let tickMs = 1000; // iki basış arasında geçen süre
+afterEach(() => void (tickMs = 1000));
 function open(state: GameState, tab?: 'dependents' | 'straits') {
   const calls: string[] = [];
   const modal = createTradeModal(state, {
@@ -22,9 +25,11 @@ function open(state: GameState, tab?: 'dependents' | 'straits') {
     onRestrict: (target, good, on) => calls.push(`restrict:${target}:${good}:${on}`),
     onStrait: (c) => calls.push(`strait:${c.kind}:${c.strait}:${c.target}`),
     onTile: (c) => calls.push(`tile:${c.kind}:${c.target}`),
+    onPrefer: (good, seller, on) => calls.push(`prefer:${good}:${seller}:${on}`),
+    onDomestic: (good) => calls.push(`domestic:${good}`),
     onSelectCountry: (id) => calls.push(`select:${id}`),
     onClose: () => calls.push('close'),
-    now: () => (clock += 1000),
+    now: () => (clock += tickMs),
   }, tab);
   document.body.replaceChildren(modal.el);
   return { modal, calls, el: modal.el };
@@ -189,6 +194,103 @@ describe('ticaret penceresi', () => {
   });
 });
 
+describe('mal kartının kararları', () => {
+  const card = (el: ParentNode, i = 0) => el.querySelectorAll<HTMLElement>('.supply-card')[i];
+  const shown = (el: Element) => [...el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
+  const press = (el: Element, text: string) => shown(el).find((b) => b.textContent!.includes(text))!.click();
+  const world = realWorld();
+  const rich: GameState = { ...tradeWorld(), countries: { ...tradeWorld().countries, TUR: { ...tradeWorld().countries.TUR, treasury: 1e12 } } };
+  const starred = (s: GameState, ...ids: string[]) => ids.reduce((g, id) => setPreferred(g, 'TUR', 'energy', id, true), s);
+
+  it('Satıcılar: her satıcının bugünkü ve yıldızla ulaşacağı pay; basınca yıldız verilir ya da kalkar', () => {
+    const { el, calls, modal } = open(tradeWorld());
+    press(card(el), 'Satıcılar');
+    const rows = () => [...card(el).querySelectorAll<HTMLButtonElement>('.seller-choice')];
+    const irq = () => rows().find((r) => r.textContent!.includes('IRQ'))!;
+    expect(irq().textContent).toMatch(/%36 → %\d+/);
+    expect(irq().getAttribute('aria-pressed')).toBe('false');
+    irq().click();
+    expect(calls).toEqual(['prefer:energy:IRQ:true']);
+    modal.update(starred(tradeWorld(), 'IRQ'));
+    expect(irq().getAttribute('aria-pressed')).toBe('true');
+    expect(irq().textContent).toContain('★');
+    irq().click();
+    expect(calls[1]).toBe('prefer:energy:IRQ:false');
+  });
+
+  it('iki yıldız doluyken ötekiler kilitli, yıldızlılar açık; kesik yıldızlı satıcı da listededir', () => {
+    const s = imposeSanction(starred(world, 'IRQ', 'AZE'), 'TUR', 'IRQ');
+    const { el, calls } = open(stepTrade({ ...s, day: 1 }));
+    press(card(el), 'Satıcılar');
+    const rows = [...card(el).querySelectorAll<HTMLButtonElement>('.seller-choice')];
+    const on = rows.filter((r) => r.getAttribute('aria-pressed') === 'true');
+    expect(on.map((r) => r.disabled)).toEqual([false, false]);
+    expect(rows.filter((r) => !on.includes(r)).every((r) => r.disabled)).toBe(true);
+    const iraq = on.find((r) => r.textContent!.includes(world.countries.IRQ.name))!;
+    expect(iraq.className).toContain('is-cut');
+    iraq.click();
+    expect(calls).toEqual(['prefer:energy:IRQ:false']);
+    expect(card(el).textContent).toContain('2/2');
+  });
+
+  it('yıldızlı satıcının bayrağı ana görünümde yıldız taşır', () => {
+    const { el } = open(starred(tradeWorld(), 'IRQ'));
+    const flags = [...card(el).querySelectorAll('.supplier-flag')];
+    expect(flags.filter((f) => f.textContent!.includes('★')).map((f) => f.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^IRQ.*yıldızlı$/)]);
+  });
+
+  it('Yerli: bedel, süre ve kazanç görünür; Başlat bir kez çalışır', () => {
+    const { el, calls } = open(rich);
+    press(card(el), 'Yerli');
+    expect(visibleText(card(el))).toMatch(/−5 puan/);
+    expect(visibleText(card(el))).toMatch(/1 yıl/);
+    tickMs = 100;
+    press(card(el), 'Başlat');
+    press(card(el), 'Başlat');
+    expect(calls).toEqual([]); // görünüm az önce açıldı: çift tıklamanın ikincisi iş başlatmaz
+    tickMs = 1000;
+    press(card(el), 'Başlat');
+    tickMs = 100;
+    press(card(el), 'Başlat');
+    expect(calls).toEqual(['domestic:energy']);
+  });
+
+  it('para yetmeyince düğme kilitli ve nedeni yazılı; sürerken yüzde ve gün', () => {
+    const poor: GameState = { ...rich, countries: { ...rich.countries, TUR: { ...rich.countries.TUR, treasury: 1 } } };
+    const { el, modal } = open(poor);
+    press(card(el), 'Yerli');
+    expect(shown(card(el)).find((b) => b.textContent === 'Başlat')!.disabled).toBe(true);
+    expect(visibleText(card(el))).toContain('Hazine yetersiz');
+    const running = startDomestic(rich, 'TUR', 'energy');
+    modal.update({ ...running, day: 73 });
+    expect(visibleText(card(el))).toMatch(/%20 · 292 gün/);
+    expect(shown(card(el)).some((b) => b.textContent === 'Başlat')).toBe(false);
+    press(card(el, 3), 'Yerli');
+    expect(visibleText(card(el, 3))).toContain('Enerji programı sürüyor');
+    expect(visibleText(card(el))).toContain('%20'); // ana görünümdeki düğme ilerlemeyi yazar
+  });
+
+  it('Esc önce açık görünümü kapatır; bir kart açılınca öteki kapanır; kendine yeten malda düğme yoktur', () => {
+    const { el, modal } = open(tradeWorld());
+    press(card(el), 'Satıcılar');
+    press(card(el, 3), 'Yerli');
+    expect(card(el).querySelector('.seller-choice')!.closest('[hidden]')).not.toBeNull();
+    expect(modal.back()).toBe(true);
+    expect(visibleText(card(el, 3))).toContain('Satıcılar');
+    expect(modal.back()).toBe(false);
+    modal.update(setSupply(tradeWorld(), 'TUR', { energy: { self: 1, shares: {} } }));
+    expect(visibleText(card(el))).not.toContain('Satıcılar');
+  });
+
+  it('açık görünüm, ihtiyaç bitince ana görünüme döner', () => {
+    const { el, modal } = open(tradeWorld());
+    press(card(el), 'Yerli');
+    modal.update(setSupply(tradeWorld(), 'TUR', { energy: { self: 1, shares: {} } }));
+    expect(visibleText(card(el))).toContain('Yeterli');
+    expect(visibleText(el)).not.toMatch(/NaN|Infinity/);
+  });
+});
+
 describe('ticaretin öteki girişleri', () => {
   it('ülke paneli iki yöndeki en yüksek bağımlılığı yazar; %1 altında yazmaz', () => {
     const text = (s: GameState, id: string) => {
@@ -207,11 +309,11 @@ describe('ticaretin öteki girişleri', () => {
 
   it('tedarik kayıtları haber akışında nedeni ne olursa olsun Ekonomi sınıfındadır', () => {
     const log = createLogPanel({ onSelectCountry() {} });
-    const texts = ['Enerji kesintisi: Rusya ile savaş yüzünden ihtiyacının %23 kadarı kesildi.', 'Çip stoğu tükendi: ihtiyacının %9 kadarı karşılanamıyor.', 'Rusya sana gıda satışını kısıtladı', 'Rusya ülkesine yaptırım uygulandı'];
+    const texts = ['Enerji kesintisi: Rusya ile savaş yüzünden ihtiyacının %23 kadarı kesildi.', 'Çip stoğu tükendi: ihtiyacının %9 kadarı karşılanamıyor.', 'Rusya sana gıda satışını kısıtladı', 'Yerli üretim tamamlandı: gıda bağımlılığın 5 puan azaldı', 'Rusya ülkesine yaptırım uygulandı'];
     log.update(texts.map((text, i) => ({ day: i, countryId: 'TUR', text })));
     [...log.el.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Ekonomi'))!.click();
-    for (const t of texts.slice(0, 3)) expect(log.el.textContent).toContain(t);
-    expect(log.el.textContent).not.toContain(texts[3]);
+    for (const t of texts.slice(0, 4)) expect(log.el.textContent).toContain(t);
+    expect(log.el.textContent).not.toContain(texts[4]);
   });
 
   it('kısayol listesinde B vardır', () => {
@@ -293,7 +395,7 @@ describe('geçit hattı', () => {
   it('karoya çift tıklama açılan listeden ülke seçmez; ülkeye çift tıklama hemen geri açmaz', () => {
     const calls: string[] = [];
     let at = 1000;
-    const modal = createTradeModal(g, { onStockTarget() {}, onRestrict() {}, onTile() {}, onSelectCountry() {}, onClose() {}, onStrait: (c) => calls.push(`${c.kind}:${c.target}`), now: () => at });
+    const modal = createTradeModal(g, { onStockTarget() {}, onPrefer() {}, onDomestic() {}, onRestrict() {}, onTile() {}, onSelectCountry() {}, onClose() {}, onStrait: (c) => calls.push(`${c.kind}:${c.target}`), now: () => at });
     document.body.replaceChildren(modal.el);
     const tile = (text: string) => [...modal.el.querySelectorAll<HTMLButtonElement>('.straits .tile')].find((b) => b.textContent!.includes(text))!;
     tile('Tek ülkeye').click();
