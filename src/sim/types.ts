@@ -414,6 +414,12 @@ export interface GameState {
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
 }
 
+/** Ticaret ağındaki mallar. */
+export type GoodId = 'energy' | 'food' | 'industry' | 'chips';
+
+/** Deniz ticaretinin geçtiği dar geçitler. */
+export type StraitId = 'bosphorus' | 'hormuz' | 'suez' | 'mandeb' | 'malacca' | 'gibraltar' | 'panama';
+
 export type PersonalityId = 'balanced' | 'expansionist' | 'pacifist' | 'mercantile';
 
 export type VictoryPath = 'economic' | 'hegemony' | 'peace';
