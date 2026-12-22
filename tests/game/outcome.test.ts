@@ -13,7 +13,7 @@ import { declareWar } from '../../src/sim/military/war';
 import { sanctionImpact } from '../../src/sim/trade/view';
 import type { Country, GameState } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
-import { setSupply, tradeWorld } from '../sim/trade/world';
+import { seal, setSupply, tradeWorld, war as tradeWar } from '../sim/trade/world';
 
 const IDS = ['TUR', 'GRC', 'BGR', 'ITA', 'ESP', 'FRA', 'USA'];
 const patch = (g: GameState, id: string, c: Partial<Country>): GameState => ({ ...g, countries: { ...g.countries, [id]: { ...g.countries[id], ...c } } });
@@ -22,6 +22,17 @@ const chip = (chips: Chip[], icon: string) => chips.find((c) => c.icon === icon)
 const war = { kind: 'war', target: 'GRC' } as const;
 
 describe('onay özeti', () => {
+  it('ikinci abluka gücü böler: düşecek olan ilk abluka özette yazar', () => {
+    const world = setSupply(tradeWorld(), 'TUR', {});
+    const ships = (id: string, navy: number) => ({ ...world.countries[id], coastal: true, forces: { ...world.countries[id].forces, navy } });
+    const countries = { ...world.countries, TUR: ships('TUR', 300), IRQ: ships('IRQ', 120), GEO: ships('GEO', 10) };
+    const first = seal(tradeWar(tradeWar({ ...world, countries }, 'TUR', 'IRQ'), 'TUR', 'GEO'), 'TUR', 'IRQ');
+    expect(outcomeOf(first, { kind: 'blockade', target: 'GEO' }).dropped).toEqual(['Abluka (IRQ)']);
+    const strong = { ...first, countries: { ...first.countries, IRQ: ships('IRQ', 5) } };
+    expect(outcomeOf(strong, { kind: 'blockade', target: 'GEO' }).dropped).toEqual([]);
+    expect(outcomeOf(first, { kind: 'liftBlockade', target: 'IRQ' }).dropped).toEqual([]);
+  });
+
   it('savaş: gerçekleşenle aynıdır; bozulan paktın bedeli ve savaşa girecek müttefik yazar', () => {
     const g = grantTreatyDirect(grantTreatyDirect(base, 'TUR', 'GRC', 'nonAggression'), 'GRC', 'BGR', 'alliance');
     const o = outcomeOf(g, war);

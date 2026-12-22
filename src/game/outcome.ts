@@ -4,6 +4,7 @@ import { getRelation } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
 import { coalitionAgainst, estimateWarThreat, TERRAIN_DEFS } from '../sim/military/strategy';
 import { warKindBetween } from '../sim/military/war';
+import { stepBlockades } from '../sim/trade/straits';
 import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
 import type { Country, GameState } from '../sim/types';
 import { formatMoney, formatScore, formatShare } from '../ui/format';
@@ -139,6 +140,9 @@ function droppedTies(state: GameState, after: GameState, c: StateTileCommand): s
   for (const [key, g] of Object.entries(state.guarantees ?? {})) {
     if (!(key in (after.guarantees ?? {})) && (g.guarantor === me || g.target === me) && c.kind !== 'revokeGuarantee') lose('Garanti', g.guarantor === me ? g.target : g.guarantor);
   }
+  for (const [key, b] of Object.entries(state.trade?.blockades ?? {})) {
+    if (!(key in (after.trade?.blockades ?? {})) && b.by === me && c.kind === 'blockade') lose('Abluka', b.target);
+  }
   const blocs = blocsOf(state, me).filter((b) => !after.blocs[b.id]?.members.includes(me));
   const named = [...ties].map(([label, ids]) => {
     if (ids.every((id) => id === c.target)) return label;
@@ -148,12 +152,11 @@ function droppedTies(state: GameState, after: GameState, c: StateTileCommand): s
   return [...blocs.map((b) => `${b.short} üyeliği`), ...named];
 }
 
-/** Komutu kopya durumda çalıştırır; öncesiyle sonrasını karşılaştırır. Verilen durum değişmez. */
-export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
-  const me = state.playerId!;
-  const { target } = c;
-  const after = runTile(state, c).state;
-  const [was, is] = [state.countries[me], after.countries[me]];
+export interface Changes extends Pick<Outcome, 'gains' | 'losses' | 'enemies' | 'angry' | 'angryTotal'> {}
+
+/** İki durum arasında oyuncunun başına gelenler: sermaye, para, göstergeler, ilişkiler ve yeni savaşlar. `target` ile ilişki rozet olur, ötekilerinki listedir. */
+export function changesBetween(before: GameState, after: GameState, me: string, target: string | null): Changes {
+  const [was, is] = [before.countries[me], after.countries[me]];
   const gains: Chip[] = [];
   const losses: Chip[] = [];
   const add = (icon: IconId, text: string, isGood: boolean, tone: Chip['tone'] = isGood ? 'good' : 'bad') => (isGood ? gains : losses).push({ icon, text, tone });
@@ -166,29 +169,38 @@ export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
     const change = read(is) - read(was);
     if (Math.abs(change) >= MIN_CHANGE) add(icon, signed(change), badWhenUp ? change < 0 : change > 0);
   }
-  const relation = getRelation(after, me, target) - getRelation(state, me, target);
-  if (Math.abs(relation) >= MIN_CHANGE) add('relation', signed(relation), relation > 0);
-  const shaken = (after.countries[target]?.stability ?? 0) - state.countries[target].stability;
-  if (shaken <= -MIN_CHANGE) add('stability', `Onlara ${signed(shaken)}`, true);
+  if (target !== null && before.countries[target]) {
+    const relation = getRelation(after, me, target) - getRelation(before, me, target);
+    if (Math.abs(relation) >= MIN_CHANGE) add('relation', signed(relation), relation > 0);
+    const shaken = (after.countries[target]?.stability ?? 0) - before.countries[target].stability;
+    if (shaken <= -MIN_CHANGE) add('stability', `Onlara ${signed(shaken)}`, true);
+  }
+
+  const enemies = Object.entries(after.wars)
+    .filter(([key, w]) => !(key in before.wars) && (w.attacker === me || w.defender === me))
+    .map(([, w]) => (w.attacker === me ? w.defender : w.attacker))
+    .filter((id) => id !== target)
+    .sort();
+  const angry = Object.keys(before.countries)
+    .filter((id) => id !== me && id !== target && !enemies.includes(id))
+    .map((id) => ({ id, delta: getRelation(after, me, id) - getRelation(before, me, id) }))
+    .filter((x) => x.delta <= -MIN_CHANGE)
+    .sort((a, b) => a.delta - b.delta);
+  return { gains, losses, enemies, angry: angry.slice(0, MAX_ANGRY), angryTotal: angry.length };
+}
+
+/** Komutu kopya durumda çalıştırır; öncesiyle sonrasını karşılaştırır. Verilen durum değişmez. */
+export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
+  const me = state.playerId!;
+  const { target } = c;
+  const done = runTile(state, c).state;
+  const after = c.kind === 'blockade' ? stepBlockades(done) : done; // güç bölününce ertesi gün düşecek ablukalar
+  const { gains, losses, enemies, angry, angryTotal } = changesBetween(state, after, me, target);
 
   const known = (chips: Chip[], icon: IconId) => chips.some((x) => x.icon === icon);
   const extra = c.kind === 'sanction' ? sanctionEffects(state, target) : lasting(state, c);
   // Sayısı bilinen etkinin oku yinelenmez
   const fresh = (chips: Chip[] = []) => chips.filter((x) => !(['▲', '▼'].includes(x.text) && (known(gains, x.icon) || known(losses, x.icon))));
-  const allGains = [...fresh(extra.gains), ...gains];
-  const allLosses = [...fresh(extra.losses), ...losses];
-
-  const mine = (key: string, wars: GameState['wars']) => wars[key].attacker === me || wars[key].defender === me;
-  const enemies = Object.keys(after.wars)
-    .filter((key) => !(key in state.wars) && mine(key, after.wars))
-    .map((key) => (after.wars[key].attacker === me ? after.wars[key].defender : after.wars[key].attacker))
-    .filter((id) => id !== target)
-    .sort();
-  const angry = Object.keys(state.countries)
-    .filter((id) => id !== me && id !== target && !enemies.includes(id))
-    .map((id) => ({ id, delta: getRelation(after, me, id) - getRelation(state, me, id) }))
-    .filter((x) => x.delta <= -MIN_CHANGE)
-    .sort((a, b) => a.delta - b.delta);
   const kind = actionKind(c);
   const fx = kind ? analyzeDiplomaticAction(state, me, target, kind) : null;
   const notes = [
@@ -200,10 +212,10 @@ export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
 
   return {
     headings: c.kind === 'sanction' ? ['Onlara', 'Sana'] : ['Kazanç', 'Kayıp'],
-    gains: allGains,
-    losses: allLosses,
-    angry: angry.slice(0, MAX_ANGRY),
-    angryTotal: angry.length,
+    gains: [...fresh(extra.gains), ...gains],
+    losses: [...fresh(extra.losses), ...losses],
+    angry,
+    angryTotal,
     enemies,
     dropped: droppedTies(state, after, c),
     notes: notes.slice(0, MAX_NOTES),

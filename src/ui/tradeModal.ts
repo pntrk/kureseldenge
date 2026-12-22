@@ -14,6 +14,7 @@ import { createPressGuard } from './pressGuard';
 import { createStraitPane, type StraitHandlers } from './straitPane';
 import { createTabs } from './tabs';
 
+/** 'straits': Tedarik sekmesi, geçit hattı görünür yerde. */
 export type TradeTab = 'supply' | 'dependents' | 'straits';
 
 export interface TradeHandlers extends StraitHandlers {
@@ -27,10 +28,17 @@ export interface TradeHandlers extends StraitHandlers {
 export interface TradeModal {
   el: HTMLElement;
   update(state: GameState): void;
+  /** Açık özeti ya da listeyi kapatır; yoksa `false`. */
+  back(): boolean;
 }
 
 const STATUS_ICONS: Record<SupplierRow['status'], string> = { open: '●', risk: '▲', cut: '✕' };
 const STOCK_STEP = 5;
+const RULES = [
+  'Bir geçidi savaştaki düşmanına bedelsiz kapatırsın; barışta ilişki 25, itibar 5 puan düşer. Zorla açma, kapatanla ilişkiyi 40 puan düşürür ve geçidi 90 gün açık tutar.',
+  'Abluka savaştaki düşmanın bütün deniz ticaretini keser. Kurmak için donanman iki kat, sürdürmek için bir buçuk kat güçlü olmalı; güç ablukalar arasında bölünür.',
+  'Paylar oyun içi tahmindir.',
+];
 const STRONG_HOLD = 0.3; // bu kadar muhtaç alıcı üzerindeki baskı güçlüdür
 
 /** Stok hedefinin açıklaması: dolumun bedeli ya da neden dolmadığı. */
@@ -184,7 +192,7 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
   const more = createDetails((body) => {
     if (rows.length === 0) return;
     for (const d of supplyDetails) d.update(rowOf(d.good));
-    if (body.childElementCount === 0) body.append(h('div', { className: 'supply-cards' }, supplyDetails.map((d) => d.el)), h('p', { className: 'hint', text: 'Paylar oyun içi tahmindir.' }));
+    if (body.childElementCount === 0) body.append(h('div', { className: 'supply-cards' }, supplyDetails.map((d) => d.el)), ...RULES.map((text) => h('p', { className: 'hint', text })));
   });
 
   // Bana bağımlı olanlar
@@ -238,15 +246,15 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
     if (body.childElementCount === 0) body.append(h('p', { className: 'hint', text: 'Çubuk, ülkenin o maldaki ihtiyacının ne kadarını senden aldığını gösterir. Kısıtlama yalnız o malı keser ve satışından da olursun; enerjide aradaki enerji paktını bitirir.' }));
   });
 
-  const supplyPane = h('div', { className: 'trade-supply' }, [h('div', { className: 'supply-cards' }, cards.map((c) => c.el)), more.button, more.body]);
+  const straits = createStraitPane({ onStrait: handlers.onStrait, onTile: handlers.onTile, onVisit: visit, now: handlers.now });
+  const supplyPane = h('div', { className: 'trade-supply' }, [h('div', { className: 'supply-cards' }, cards.map((c) => c.el)), straits.el, more.button, more.body]);
   const dependentPane = h('div', { className: 'trade-dependents' }, [price, list, nobody, rules.button, rules.body]);
-  const straits = createStraitPane(handlers, countryButton);
   const tabs = createTabs([
     { id: 'supply', label: 'Tedarik', el: supplyPane },
     { id: 'dependents', label: 'Bana bağımlı', el: dependentPane },
-    { id: 'straits', label: 'Geçitler', el: straits.el },
   ]);
-  tabs.select(tab);
+  tabs.select(tab === 'dependents' ? tab : 'supply');
+  if (tab === 'straits') queueMicrotask(() => straits.el.scrollIntoView?.({ block: 'center' })); // pencere bu çağrıdan sonra sayfaya eklenir
   const empty = h('p', { className: 'hint', text: 'Ticaret verisi yok.' });
   const close = h('button', { className: 'btn-subtle', type: 'button', text: 'Kapat' });
   close.addEventListener('click', () => handlers.onClose());
@@ -264,8 +272,8 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
     for (const c of cards) c.update(rowOf(c.good));
     more.update();
     updateDependents(s);
-    straits.update(s, s.playerId!);
+    straits.update(s);
   };
   update(state);
-  return { el: overlay, update };
+  return { el: overlay, update, back: () => tabs.current === 'supply' && straits.back() };
 }

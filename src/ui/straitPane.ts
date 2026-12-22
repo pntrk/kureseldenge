@@ -1,198 +1,184 @@
+import type { Chip, Tone } from '../game/indicators';
+import { outcomeOf } from '../game/outcome';
+import { blockadeTiles, closeTargets, playerStraits, straitOutcome, straitTiles, type PickTarget, type StraitCommand } from '../game/straitTiles';
+import type { StateTileCommand } from '../game/tiles';
 import { GOODS } from '../sim/trade/goods';
-import { blockadeRows, closureImpact, straitRows, straitTargets, type BlockadeRow, type ClosureImpact, type StraitRow, type StraitStatus } from '../sim/trade/view';
+import { CREDIBILITY_ON_NAMED, RELATION_ON_NAMED } from '../sim/trade/straits';
+import type { StraitRow, StraitStatus } from '../sim/trade/view';
 import type { GameState, StraitId } from '../sim/types';
-import { h, keepFocus } from './dom';
-import { formatScore, formatShare } from './format';
+import { h, syncChildren } from './dom';
+import { createCountryFlag } from './emblems';
+import { formatShare } from './format';
+import { createChip } from './gauges';
+import { createIcon } from './icons';
+import { createPressGuard } from './pressGuard';
+import { createTileFlow, reveal } from './tileFlow';
+import { createViews } from './views';
 
 export interface StraitHandlers {
-  /** `target` null ise herkes için. */
-  onStrait(strait: StraitId, action: 'close' | 'open' | 'force', target: string | null): void;
-  onBlockade(target: string, on: boolean): void;
+  onStrait(c: StraitCommand): void;
+  onTile(c: StateTileCommand): void;
 }
 
-const STATUS_ICONS: Record<StraitStatus, string> = { open: '●', limited: '◐', closed: '✕', forced: '⚓' };
+const SIGNS: Record<StraitStatus, string> = { open: '✓', limited: '◐', closed: '✕', forced: '⚓' };
 const MIN_SHOWN_NEED = 0.005;
 
-function impactText(impact: ClosureImpact): string {
-  const [worst] = impact.worst;
-  const parts = [
-    `${impact.countries} ülkeyle ilişki düşer${worst ? ` (en çok ${worst.name} −${formatScore(worst.loss)})` : ''}`,
-    `itibar −${formatScore(-impact.credibility)}`,
-    `tehdit +${formatScore(impact.threat)}`,
-    ...(impact.price > 0 ? [`enerji fiyatı +${formatShare(impact.price)}`] : []),
-    `sermaye ${impact.start}, sonra 30 günde bir ${impact.hold}`,
-  ];
-  return parts.join(' · ');
-}
+const toneOf = (row: StraitRow): Tone => (row.against ? 'bad' : row.status === 'open' ? 'good' : 'mid');
+/** İlk açılışta bakılacak geçit: sana kapalı olan, yoksa denetlediğin. */
+const firstChoice = (rows: StraitRow[]): StraitId | null => (rows.find((r) => r.against) ?? rows.find((r) => r.mine))?.strait ?? null;
 
-/** Ticaret penceresinin "Geçitler" sekmesi. Öğeler kalıcıdır: günlük yenileme süren tıklamayı, seçimi ve odağı bozmaz. */
-export function createStraitPane(handlers: StraitHandlers, countryButton: (id: string, name: string) => HTMLElement): { el: HTMLElement; update(state: GameState, id: string): void } {
-  const createRow = (strait: StraitId) => {
-    const owners = h('span', { className: 'strait-owners' });
-    const need = h('span', { className: 'hint' });
-    const status = h('span', { className: 'trade-status' });
-    const title = h('strong');
-    const head = h('div', { className: 'strait-head' }, [title, owners, need, status]);
+/** Geçit hattı: yedi ışık, seçilen geçidin karoları ve savaştaysan ablukalar. */
+export function createStraitPane(o: StraitHandlers & { onVisit(id: string): void; now?: () => number }): {
+  el: HTMLElement;
+  update(state: GameState): void;
+  /** Açık özeti ya da ülke listesini kapatır. */
+  back(): boolean;
+} {
+  const now = o.now ?? (() => performance.now());
+  const guard = createPressGuard(now);
+  let since = -Infinity; // ülke listesinin sırasının değiştiği an
+  let last: GameState | null = null;
+  let selected: StraitId | null | undefined; // undefined: henüz seçilmedi
 
-    const targets = h('ul', { className: 'clean-list strait-targets' });
-    const select = h('select', { className: 'strait-select' });
-    const closeOne = h('button', { className: 'btn-subtle', text: 'Bu ülkeye kapat' });
-    const closeAll = h('button', { className: 'btn-danger-subtle', text: 'Herkese kapat', 'aria-expanded': 'false' });
-    const openAll = h('button', { className: 'btn-subtle', text: 'Herkese aç' });
-    const force = h('button', { className: 'btn-danger-subtle', text: 'Zorla aç' });
-    const block = h('p', { className: 'hint strait-block' });
-    const impact = h('p');
-    const confirm = h('button', { className: 'btn-danger-subtle', text: 'Kapat' });
-    const cancel = h('button', { className: 'btn-subtle', text: 'Vazgeç' });
-    const preview = h('div', { className: 'strait-preview' }, [impact, h('div', { className: 'strait-actions' }, [confirm, cancel])]);
-    const actions = h('div', { className: 'strait-actions' }, [select, closeOne, closeAll, openAll, force]);
-    const el = h('li', { className: 'strait-row', 'data-strait': strait }, [head, targets, actions, block, preview]);
-
-    let current: { state: GameState; id: string } | null = null;
-    let previewing = false;
-    const showPreview = (on: boolean) => {
-      previewing = on;
-      preview.hidden = !on;
-      closeAll.setAttribute('aria-expanded', String(on));
-      if (on && current) impact.textContent = impactText(closureImpact(current.state, strait, current.id));
-    };
-    closeOne.addEventListener('click', () => {
-      if (select.value) handlers.onStrait(strait, 'close', select.value);
+  const line = h('div', { className: 'strait-line', role: 'group', 'aria-label': 'Geçitler' });
+  const lights = new Map<StraitId, { el: HTMLButtonElement; update(row: StraitRow): void }>();
+  const createLight = (strait: StraitId) => {
+    const sign = h('span', { className: 'strait-sign', 'aria-hidden': 'true' });
+    const name = h('small');
+    const el = h('button', { type: 'button' }, [sign, name]);
+    const key = createIcon('lock', 'strait-key');
+    el.addEventListener('click', () => {
+      selected = strait;
+      flow.reset();
+      views.show('actions');
+      draw();
     });
-    closeAll.addEventListener('click', () => showPreview(!previewing));
-    cancel.addEventListener('click', () => {
-      showPreview(false);
-      closeAll.focus();
-    });
-    confirm.addEventListener('click', () => {
-      showPreview(false);
-      handlers.onStrait(strait, 'close', null);
-      (openAll.hidden ? closeAll : openAll).focus();
-    });
-    openAll.addEventListener('click', () => handlers.onStrait(strait, 'open', null));
-    force.addEventListener('click', () => handlers.onStrait(strait, 'force', null));
-
-    let shownOwners = '';
-    let shownTargets = '';
-    let shownOptions = '';
-    const updateTargets = (row: StraitRow) => {
-      const signature = JSON.stringify(row.targets);
-      targets.hidden = row.targets.length === 0;
-      if (signature === shownTargets) return;
-      shownTargets = signature;
-      keepFocus(targets, () =>
-        targets.replaceChildren(
-          ...row.targets.map((t) => {
-            const free = h('button', { className: 'link-inline', text: 'aç', 'aria-label': `${row.name}: ${t.name} gemilerine aç`, 'data-key': `free:${t.id}` });
-            free.addEventListener('click', () => handlers.onStrait(strait, 'open', t.id));
-            return h('li', { className: 'strait-target' }, [`${t.name}${t.war ? ' (savaşta)' : ''} `, free]);
-          }),
-        ),
-      );
+    return {
+      el,
+      update(row: StraitRow) {
+        if (sign.textContent !== SIGNS[row.status]) sign.textContent = SIGNS[row.status];
+        if (name.textContent !== row.name) name.textContent = row.name;
+        if (row.mine !== key.isConnected) row.mine ? el.append(key) : key.remove();
+        el.className = `strait-light tone-${toneOf(row)}`;
+        el.setAttribute('aria-pressed', String(row.strait === selected));
+        const label = `${row.name}: ${row.note}${row.mine ? ', sen denetliyorsun' : ''}`;
+        if (el.title !== label) {
+          el.title = label;
+          el.setAttribute('aria-label', label);
+        }
+      },
     };
-    const updateOptions = (state: GameState, id: string, row: StraitRow) => {
-      const closed = new Set(row.targets.map((t) => t.id));
-      const options = straitTargets(state, strait, id).filter((t) => !closed.has(t.id));
-      const signature = JSON.stringify(options.map((t) => [t.id, formatShare(t.need), t.war]));
-      if (signature === shownOptions || document.activeElement === select) return; // açık listeyi kapatma
-      shownOptions = signature;
-      const chosen = select.value;
-      select.replaceChildren(
-        ...options.map((t) => h('option', { value: t.id, text: `${t.name} · ${t.war ? 'savaşta, bedelsiz' : `ihtiyacının ${formatShare(t.need)} kadarı`}` })),
-      );
-      if (options.some((t) => t.id === chosen)) select.value = chosen;
-    };
+  };
 
-    const update = (state: GameState, id: string, row: StraitRow) => {
-      current = { state, id };
+  const title = h('strong');
+  const owners = h('span', { className: 'strait-owners' });
+  const need = h('span', { className: 'hint' });
+  const note = h('p', { className: 'strait-note' });
+  const idle = h('p', { className: 'hint', text: 'Yapılacak iş yok' });
+  let shownOwners = '';
+  const flow = createTileFlow<StraitCommand | PickTarget>({
+    outcome: (s, c) => straitOutcome(s, c as StraitCommand),
+    confirmLabel: (t) => t.label,
+    onCommand(c) {
+      if (c.kind !== 'pickTarget') return o.onStrait(c);
+      const row = last && playerStraits(last).find((r) => r.strait === c.strait);
+      if (!last || !row) return;
+      drawTargets(last, row);
+      views.show('targets');
+      reveal(targets);
+    },
+    now: o.now,
+  });
+
+  const signed = (icon: Chip['icon'], n: number): Chip => ({ icon, text: `−${-n}`, tone: 'bad' });
+  const list = h('div', { className: 'strait-targets' });
+  const back = h('button', { className: 'btn-secondary', type: 'button', text: 'Geri' });
+  back.addEventListener('click', () => views.back());
+  const targets = h('div', { className: 'action-view' }, [
+    h('p', { className: 'strait-price' }, ['Barışta bedeli', createChip(signed('relation', RELATION_ON_NAMED)), createChip(signed('credibility', CREDIBILITY_ON_NAMED))]),
+    list,
+    back,
+  ]);
+  let options = new Map<string, { el: HTMLElement; note: HTMLElement }>();
+  const createOption = (id: string, name: string) => {
+    const small = h('small');
+    const el = h('button', { className: 'strait-target', type: 'button' }, [createCountryFlag(id, { size: 'sm' }), h('strong', { text: name }), small]);
+    el.addEventListener('click', () => {
+      if (!selected || !guard.accept(since)) return;
+      views.show('actions');
+      o.onStrait({ kind: 'closeStrait', strait: selected, target: id });
+    });
+    return { el, note: small };
+  };
+  const drawTargets = (state: GameState, row: StraitRow) => {
+    const next: typeof options = new Map();
+    for (const t of closeTargets(state, row)) {
+      const option = options.get(t.id) ?? createOption(t.id, t.name);
+      if (option.note.textContent !== t.note) option.note.textContent = t.note;
+      next.set(t.id, option);
+    }
+    if (options.size > 0 && [...next.keys()].join() !== [...options.keys()].join()) since = now();
+    options = next;
+    syncChildren(list, [...next.values()].map((x) => x.el));
+  };
+
+  const views = createViews({ actions: h('div', {}, [flow.el, idle]), targets }, 'actions');
+  const panel = h('div', { className: 'strait-panel' }, [h('div', { className: 'strait-head' }, [title, owners, need]), note, views.el]);
+
+  const blockade = createTileFlow<StateTileCommand>({ outcome: outcomeOf, confirmLabel: (t) => (t.command?.kind === 'liftBlockade' ? 'Ablukayı kaldır' : 'Abluka kur'), onCommand: (c) => o.onTile(c), now: o.now });
+  const blockades = h('section', { className: 'blockades', 'aria-label': 'Abluka' }, [h('h3', { text: 'Abluka' }), blockade.el]);
+
+  const el = h('section', { className: 'straits', 'aria-label': 'Geçitler ve abluka' }, [line, panel, blockades]);
+
+  function draw(): void {
+    if (!last) return;
+    const rows = playerStraits(last);
+    if (selected === undefined && rows.length > 0) selected = firstChoice(rows);
+    for (const row of rows) {
+      let light = lights.get(row.strait);
+      if (!light) {
+        lights.set(row.strait, (light = createLight(row.strait)));
+        line.append(light.el);
+      }
+      light.update(row);
+    }
+    const row = rows.find((r) => r.strait === selected);
+    panel.hidden = !row;
+    if (row) {
       title.textContent = row.name;
-      const signature = JSON.stringify(row.controllers);
-      if (signature !== shownOwners) {
-        shownOwners = signature;
-        keepFocus(owners, () => owners.replaceChildren(...row.controllers.flatMap((c, i) => [i > 0 ? ', ' : '', countryButton(c.id, c.name)])));
+      const key = JSON.stringify(row.controllers);
+      if (key !== shownOwners) {
+        shownOwners = key;
+        owners.replaceChildren(
+          ...row.controllers.map((c) => {
+            const b = h('button', { className: 'strait-owner', type: 'button', title: `Denetleyen: ${c.name}`, 'aria-label': `Denetleyen: ${c.name}` }, [createCountryFlag(c.id, { size: 'sm' })]);
+            b.addEventListener('click', () => o.onVisit(c.id));
+            return b;
+          }),
+        );
       }
       need.textContent = row.good && row.need >= MIN_SHOWN_NEED ? `ihtiyacının ${formatShare(row.need)} kadarı (${GOODS[row.good].label.toLocaleLowerCase('tr')})` : 'senin için önemsiz';
-      status.textContent = `${STATUS_ICONS[row.status]} ${row.note}`;
-      el.dataset.status = row.status;
-
-      updateTargets(row);
-      if (row.mine) updateOptions(state, id, row);
-      const closable = row.mine && !row.shut;
-      select.hidden = closeOne.hidden = !closable || (select.options.length === 0);
-      closeOne.disabled = row.namedBlock !== null;
-      closeAll.hidden = !closable;
-      closeAll.disabled = row.closeBlock !== null;
-      openAll.hidden = !row.shut && row.targets.length < 2;
-      force.hidden = !row.against;
-      force.disabled = row.forceBlock !== null;
-      select.setAttribute('aria-label', `${row.name}: kapatılacak ülke`);
-      const reason = closable ? row.closeBlock : row.against ? row.forceBlock : null;
-      block.textContent = reason ?? '';
-      block.hidden = reason === null;
-      actions.hidden = [select, closeOne, closeAll, openAll, force].every((b) => b.hidden);
-      showPreview(previewing && closable && row.closeBlock === null);
-    };
-    return { el, update };
-  };
-
-  const list = h('ul', { className: 'clean-list strait-list' });
-  const rows = new Map<StraitId, ReturnType<typeof createRow>>();
-
-  const createBlockade = (id: string) => {
-    const text = h('span', { className: 'hint' });
-    const note = h('p', { className: 'hint' });
-    const action = h('button');
-    let on = false;
-    action.addEventListener('click', () => handlers.onBlockade(id, !on));
-    const name = h('span');
-    const el = h('li', { className: 'trade-dependent' }, [h('div', { className: 'trade-dependent-text' }, [name, text, note]), action]);
-    const update = (row: BlockadeRow) => {
-      on = row.on;
-      if (!name.hasChildNodes()) name.append(countryButton(row.id, row.name));
-      text.textContent = ` · donanma oranı ×${formatScore(row.ratio)}${row.against ? ' · ✕ seni ablukada tutuyor' : ''}`;
-      note.textContent = row.on ? 'Abluka sürüyor: denizden ne alabilir ne satabilir.' : (row.block ?? '');
-      note.hidden = note.textContent === '';
-      action.className = row.on ? 'btn-subtle' : 'btn-danger-subtle';
-      action.textContent = row.on ? 'Ablukayı kaldır' : 'Abluka kur';
-      action.disabled = row.block !== null;
-    };
-    return { el, update };
-  };
-  const blockades = h('ul', { className: 'clean-list trade-blockades' });
-  const enemies = new Map<string, ReturnType<typeof createBlockade>>();
-  let shownEnemies: string | null = null;
-  const updateBlockades = (found: BlockadeRow[]) => {
-    const ids = found.map((r) => r.id);
-    for (const id of enemies.keys()) if (!ids.includes(id)) enemies.delete(id);
-    for (const row of found) {
-      const item = enemies.get(row.id) ?? createBlockade(row.id);
-      enemies.set(row.id, item);
-      item.update(row);
+      note.textContent = `${SIGNS[row.status]} ${row.note}`;
+      note.className = `strait-note tone-${toneOf(row)}`;
+      const tiles = straitTiles(last, row.strait, row);
+      flow.update(last, tiles);
+      idle.hidden = tiles.length > 0;
+      if (views.current === 'targets') {
+        if (tiles.find((t) => t.id === 'closeOne')?.state === 'ready') drawTargets(last, row);
+        else views.show('actions'); // geçit artık adıyla kapatılamaz
+      } else options = new Map();
     }
-    const order = ids.join(' ');
-    if (order === shownEnemies) return;
-    shownEnemies = order;
-    keepFocus(blockades, () => blockades.replaceChildren(...(ids.length > 0 ? ids.map((id) => enemies.get(id)!.el) : [h('li', { className: 'hint', text: 'Savaşta değilsin.' })])));
-  };
+    const tiles = blockadeTiles(last);
+    blockades.hidden = tiles.length === 0;
+    blockade.update(last, tiles);
+  }
 
-  const el = h('div', { className: 'trade-straits' }, [
-    h('p', { className: 'hint', text: 'Bir geçidi savaştaki düşmanına bedelsiz kapatırsın; barışta ilişki 25, itibar 5 puan düşer. Zorla açma, kapatanla ilişkiyi 40 puan düşürür ve geçidi 90 gün açık tutar.' }),
-    list,
-    h('h3', { className: 'strait-subtitle', text: 'Abluka' }),
-    h('p', { className: 'hint', text: 'Savaştaki düşmanın bütün deniz ticaretini keser. Kurmak için donanman iki kat, sürdürmek için bir buçuk kat güçlü olmalı; güç ablukalar arasında bölünür.' }),
-    blockades,
-  ]);
-  const update = (state: GameState, id: string) => {
-    for (const row of straitRows(state, id)) {
-      let item = rows.get(row.strait);
-      if (!item) {
-        item = createRow(row.strait);
-        rows.set(row.strait, item);
-        list.append(item.el);
-      }
-      item.update(state, id, row);
-    }
-    updateBlockades(blockadeRows(state, id));
+  return {
+    el,
+    back: () => (views.current === 'targets' ? views.back() : flow.back() || blockade.back()),
+    update(state) {
+      last = state;
+      draw();
+    },
   };
-  return { el, update };
 }

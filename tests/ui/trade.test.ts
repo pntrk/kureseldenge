@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { stepTrade } from '../../src/sim/trade/flow';
-import type { GameState, GoodSupply } from '../../src/sim/types';
+import type { Country, GameState, GoodSupply } from '../../src/sim/types';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSettingsModal } from '../../src/ui/settingsModal';
 import { createTradeModal } from '../../src/ui/tradeModal';
@@ -10,22 +10,22 @@ import { createCountryPanel } from '../../src/ui/countryPanel';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { realWorld } from '../realWorld';
 import { visibleText } from './visible';
-import { close, seal, setSupply, tradeWorld, war } from '../sim/trade/world';
+import { close, setSupply, tradeWorld, war } from '../sim/trade/world';
 
 const buttonWith = (el: ParentNode, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === text)!;
 
 let clock = 0;
-function open(state: GameState) {
+function open(state: GameState, tab?: 'dependents' | 'straits') {
   const calls: string[] = [];
   const modal = createTradeModal(state, {
     onStockTarget: (good, days) => calls.push(`stock:${good}:${days}`),
     onRestrict: (target, good, on) => calls.push(`restrict:${target}:${good}:${on}`),
-    onStrait: (strait, action, target) => calls.push(`strait:${strait}:${action}:${target}`),
-    onBlockade: (target, on) => calls.push(`blockade:${target}:${on}`),
+    onStrait: (c) => calls.push(`strait:${c.kind}:${c.strait}:${c.target}`),
+    onTile: (c) => calls.push(`tile:${c.kind}:${c.target}`),
     onSelectCountry: (id) => calls.push(`select:${id}`),
     onClose: () => calls.push('close'),
     now: () => (clock += 1000),
-  });
+  }, tab);
   document.body.replaceChildren(modal.el);
   return { modal, calls, el: modal.el };
 }
@@ -222,116 +222,161 @@ describe('ticaretin öteki girişleri', () => {
   });
 });
 
-describe('geçitler sekmesi', () => {
+describe('geçit hattı', () => {
   const g = realWorld();
   const name = (id: string) => g.countries[id].name;
-  const show = (state: GameState) => {
-    const view = open(state);
-    buttonWith(view.el, 'Geçitler').click();
-    return view;
+  const patch = (s: GameState, id: string, c: Partial<Country>): GameState => ({ ...s, countries: { ...s.countries, [id]: { ...s.countries[id], ...c } } });
+  const navy = (s: GameState, id: string, ships: number) => patch(s, id, { forces: { ...s.countries[id].forces, navy: ships } });
+  const show = (state: GameState, tab?: 'straits') => {
+    const view = open(state, tab);
+    const pane = view.el.querySelector<HTMLElement>('.straits')!;
+    const lights = () => [...pane.querySelectorAll<HTMLButtonElement>('.strait-light')];
+    const light = (text: string) => lights().find((b) => b.textContent!.includes(text))!;
+    const shown = () => [...pane.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
+    const press = (text: string) => (shown().find((b) => b.querySelector('.tile-label')?.textContent === text) ?? shown().find((b) => b.textContent!.includes(text)))!.click();
+    return { ...view, pane, lights, light, shown, press, text: () => visibleText(pane) };
   };
-  const row = (el: ParentNode, strait: string) => el.querySelector<HTMLElement>(`[data-strait="${strait}"]`)!;
-  const visible = (el: ParentNode) => [...el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent);
+  const selected = (t: ReturnType<typeof show>) => t.lights().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
 
-  it('yedi satır: denetleyen, ihtiyaç ve durum yazıyla', () => {
+  it('yedi ışık; denetimindeki seçili gelir, sorunlu olan varsa o', () => {
+    const t = show(g);
+    expect(t.lights()).toHaveLength(7);
+    expect(selected(t)).toEqual([expect.stringContaining('Türk Boğazları')]);
+    expect(t.light('Hürmüz').textContent).toContain('✓');
+    const shut = show(close(g, 'hormuz', 'IRN'));
+    expect(selected(shut)).toEqual([expect.stringContaining('Hürmüz')]);
+    expect(shut.light('Hürmüz').textContent).toContain('✕');
+    expect(shut.light('Hürmüz').className).toContain('tone-bad');
+    expect(shut.text()).toContain(`herkese kapalı (${name('IRN')})`);
+  });
+
+  it('hiçbir geçidi denetlemeyen ülkede, sorun yokken seçim yoktur; ışığa basınca açılır', () => {
+    const t = show({ ...g, playerId: 'BRA' });
+    expect(selected(t)).toEqual([]);
+    t.press('Hürmüz');
+    expect(selected(t)).toEqual([expect.stringContaining('Hürmüz')]);
+    expect(t.text()).toContain('Yapılacak iş yok');
+  });
+
+  it('ilk görünümün tamamı en çok 60 kelime', () => {
     const { el } = show(g);
-    const rows = [...el.querySelectorAll<HTMLElement>('[data-strait]')];
-    expect(rows).toHaveLength(7);
-    expect(rows[1].textContent).toMatch(new RegExp(`Hürmüz.*${name('IRN')}, ${name('OMN')}.*ihtiyacının %[\\d,]+ kadarı \\(.+\\).*● açık`));
-    expect(visible(rows[1])).toEqual([name('IRN'), name('OMN')]);
-    expect(visible(rows[0])).toEqual([name('TUR'), 'Bu ülkeye kapat', 'Herkese kapat']);
-    expect(row(open(close(g, 'hormuz', 'IRN')).el, 'hormuz').textContent).toContain(`✕ herkese kapalı (${name('IRN')})`);
+    expect((visibleText(el).match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(60);
   });
 
-  it('herkese kapatma önce bedelini gösterir, sonra uygular', () => {
-    const { el, calls } = show(g);
-    const bosphorus = row(el, 'bosphorus');
-    const all = buttonWith(bosphorus, 'Herkese kapat');
-    all.click();
-    expect(calls).toEqual([]);
-    expect(all.getAttribute('aria-expanded')).toBe('true');
-    expect(bosphorus.textContent).toMatch(/\d+ ülkeyle ilişki düşer \(en çok .+ −25\) · itibar −30 · tehdit \+15 · enerji fiyatı \+%10 · sermaye 20, sonra 30 günde bir 25/);
-    buttonWith(bosphorus, 'Vazgeç').click();
-    expect(visible(bosphorus)).not.toContain('Kapat');
-    all.click();
-    buttonWith(bosphorus, 'Kapat').click();
-    expect(calls).toEqual(['strait:bosphorus:close:null']);
-    expect(visible(bosphorus)).not.toContain('Kapat');
+  it('herkese kapatma özetle onaylanır; Vazgeç önce gelir', () => {
+    const t = show(g);
+    t.press('Herkese kapat');
+    expect(t.calls).toEqual([]);
+    expect(t.text()).toContain('30 günde bir');
+    const buttons = [...t.pane.querySelectorAll<HTMLButtonElement>('.action-choice button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent);
+    expect(buttons).toEqual(['Vazgeç', 'Herkese kapat']);
+    t.press('Vazgeç');
+    expect(t.calls).toEqual([]);
+    t.press('Herkese kapat');
+    t.pane.querySelector<HTMLButtonElement>('.action-choice .btn-danger')!.click();
+    expect(t.calls).toEqual(['strait:closeStrait:bosphorus:null']);
   });
 
-  it('seçili ülkeye kapatır; hedef etiketinden yeniden açar', () => {
-    const { el, calls, modal } = show(g);
-    const bosphorus = row(el, 'bosphorus');
-    const select = bosphorus.querySelector('select')!;
-    select.value = 'RUS';
-    buttonWith(bosphorus, 'Bu ülkeye kapat').click();
-    expect(calls).toEqual(['strait:bosphorus:close:RUS']);
-    modal.update(close(g, 'bosphorus', 'TUR', { RUS: 'peace' }));
-    expect([...select.options].map((o) => o.value)).not.toContain('RUS');
-    const free = bosphorus.querySelector<HTMLButtonElement>('[data-key="free:RUS"]')!;
-    expect(free.closest('li')!.textContent).toContain(name('RUS'));
-    free.click();
-    expect(calls.at(-1)).toBe('strait:bosphorus:open:RUS');
-    modal.update(close(g, 'bosphorus', 'TUR'));
-    expect(visible(bosphorus)).toEqual([name('TUR'), 'Herkese aç']);
-    buttonWith(bosphorus, 'Herkese aç').click();
-    expect(calls.at(-1)).toBe('strait:bosphorus:open:null');
+  it('tek ülkeye kapatma listeden; bedeli başta yazar; adıyla kapalı olan karosundan açılır', () => {
+    const t = show(war(g, 'TUR', 'RUS'));
+    t.press('Tek ülkeye kapat');
+    expect(t.text()).toContain('−25');
+    const row = t.shown().find((b) => b.textContent!.includes(name('RUS')))!;
+    expect(row.textContent).toContain('savaşta, bedelsiz');
+    row.click();
+    expect(t.calls).toEqual(['strait:closeStrait:bosphorus:RUS']);
+    t.modal.update(close(g, 'bosphorus', 'TUR', { RUS: 'peace' }));
+    t.press(name('RUS'));
+    expect(t.calls.at(-1)).toBe('strait:openStrait:bosphorus:RUS');
   });
 
-  it('günlük yenileme açık önizlemeyi, seçimi ve odağı bozmaz', () => {
-    const { el, modal } = show(g);
-    const bosphorus = row(el, 'bosphorus');
-    const select = bosphorus.querySelector('select')!;
-    select.value = 'UKR';
-    const all = buttonWith(bosphorus, 'Herkese kapat');
-    all.click();
-    const confirm = buttonWith(bosphorus, 'Kapat');
+  it('günlük yenileme seçimi, açık özeti ve odağı bozmaz', () => {
+    const t = show(g);
+    t.press('Herkese kapat');
+    const confirm = t.pane.querySelector<HTMLButtonElement>('.action-choice .btn-danger')!;
     confirm.focus();
-    modal.update(stepTrade({ ...setSupply(g, 'BGR', { industry: { self: 0.5 } }), day: 1 }));
+    t.modal.update(stepTrade({ ...setSupply(g, 'BGR', { industry: { self: 0.5 } }), day: 1 }));
     expect(document.activeElement).toBe(confirm);
-    expect(confirm.isConnected && !confirm.closest('[hidden]')).toBe(true);
-    expect(select.isConnected).toBe(true);
-    expect(select.value).toBe('UKR');
+    expect(confirm.closest('[hidden]')).toBeNull();
   });
 
-  it('engelde düğme kapalıdır ve nedeni yazılıdır', () => {
-    const poor: GameState = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, diplomaticCapital: 3 } } };
-    const { el, calls } = show(poor);
-    const all = buttonWith(row(el, 'bosphorus'), 'Herkese kapat');
-    expect(all.disabled).toBe(true);
-    all.click();
-    expect(row(el, 'bosphorus').textContent).toContain('Diplomatik sermaye yetersiz (3/20)');
-    expect(calls).toEqual([]);
-    const forced: GameState = { ...g, trade: { ...g.trade!, forced: { bosphorus: { by: 'USA', against: 'TUR', until: 40 } } } };
-    const held = row(show(forced).el, 'bosphorus');
-    expect(buttonWith(held, 'Bu ülkeye kapat').disabled).toBe(true);
-    expect(held.textContent).toContain(`⚓ ${name('USA')} açık tutuyor (40 gün)`);
+  it('açılan özet ve ülke listesi görünür yere kaydırılır; günlük yenileme kaydırmaz', () => {
+    const seen: string[] = [];
+    HTMLElement.prototype.scrollIntoView = function () {
+      seen.push(this.textContent!.includes('Vazgeç') ? 'özet' : 'liste');
+    };
+    try {
+      const t = show(g);
+      t.press('Herkese kapat');
+      t.modal.update({ ...g, day: 1 });
+      expect(seen).toEqual(['özet']);
+      t.press('Vazgeç');
+      t.press('Tek ülkeye kapat');
+      expect(seen).toEqual(['özet', 'liste']);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
   });
 
-  it('kapalı yabancı geçitte zorla açma', () => {
+  it('özet açıkken geçidi başkası zorla açarsa onay kalkar, neden yazar', () => {
+    const t = show(g);
+    t.press('Herkese kapat');
+    t.modal.update({ ...g, trade: { ...g.trade!, forced: { bosphorus: { by: 'USA', against: 'TUR', until: 40 } } } });
+    expect(t.pane.querySelector('.action-choice')!.closest('[hidden]')).not.toBeNull();
+    expect(t.text()).toContain('açık tutuyor (40 gün)');
+    expect(t.calls).toEqual([]);
+  });
+
+  it('Esc önce açık özeti ya da listeyi kapatır, sonra pencereyi', () => {
+    const t = show(g);
+    t.press('Herkese kapat');
+    expect(t.modal.back()).toBe(true);
+    t.press('Tek ülkeye kapat');
+    expect(t.modal.back()).toBe(true);
+    expect(t.modal.back()).toBe(false);
+    expect(t.text()).toContain('Herkese kapat');
+  });
+
+  it('kapalı yabancı geçitte zorla açma özetle; donanma yetmezse nedeni yazar, komut gitmez', () => {
     const shut = close(g, 'hormuz', 'IRN');
-    const fleet = (navy: number): GameState => ({ ...shut, countries: { ...shut.countries, TUR: { ...shut.countries.TUR, forces: { ...shut.countries.TUR.forces, navy } } } });
-    const strong = show(fleet(100000));
-    buttonWith(row(strong.el, 'hormuz'), 'Zorla aç').click();
-    expect(strong.calls).toEqual(['strait:hormuz:force:null']);
-    const weak = row(show(fleet(1)).el, 'hormuz');
-    expect(buttonWith(weak, 'Zorla aç').disabled).toBe(true);
-    expect(weak.textContent).toContain('Donanman yetersiz');
+    const strong = show(navy(shut, 'TUR', 100_000));
+    strong.press('Zorla aç');
+    expect(strong.text()).toContain('90 gün açık kalır');
+    strong.pane.querySelector<HTMLButtonElement>('.action-choice .btn-danger')!.click();
+    expect(strong.calls).toEqual(['strait:forceStrait:hormuz:null']);
+    const weak = show(navy(shut, 'TUR', 1));
+    weak.press('Zorla aç');
+    expect(weak.text()).toContain('Donanman yetersiz');
+    expect(weak.calls).toEqual([]);
   });
 
-  it('abluka bölümü düşmanı listeler', () => {
-    const peace = show(g);
-    expect(peace.el.querySelector('.trade-blockades')!.textContent).toContain('Savaşta değilsin.');
-    const fighting = war(g, 'TUR', 'GRC');
-    const weak: GameState = { ...fighting, countries: { ...fighting.countries, GRC: { ...fighting.countries.GRC, forces: { ...fighting.countries.GRC.forces, navy: 1 } } } };
-    const { el, calls, modal } = show(weak);
-    const list = el.querySelector('.trade-blockades')!;
-    buttonWith(list, 'Abluka kur').click();
-    expect(calls).toEqual(['blockade:GRC:true']);
-    modal.update(seal(weak, 'TUR', 'GRC'));
-    buttonWith(list, 'Ablukayı kaldır').click();
-    expect(calls.at(-1)).toBe('blockade:GRC:false');
-    modal.update(seal(fighting, 'GRC', 'TUR'));
-    expect(list.textContent).toContain('seni ablukada tutuyor');
+  it('abluka karosu özetle onaylanır; savaş bitince bölüm kalkar', () => {
+    const fighting = navy(navy(war(g, 'TUR', 'GRC'), 'GRC', 5), 'TUR', 5000);
+    const t = show(fighting);
+    expect(show(g).text()).not.toContain('Abluka');
+    t.press(name('GRC'));
+    expect(t.calls).toEqual([]);
+    const danger = () => [...t.pane.querySelectorAll<HTMLButtonElement>('.action-choice .btn-danger')].find((b) => !b.closest('[hidden]'));
+    expect(danger()!.textContent).toBe('Abluka kur');
+    danger()!.click();
+    expect(t.calls).toEqual(['tile:blockade:GRC']);
+    t.press(name('GRC'));
+    t.modal.update(g);
+    expect(danger()).toBeUndefined();
+    expect(t.text()).not.toContain('Abluka');
+  });
+
+  it('"straits" istenince Tedarik sekmesinde sorunlu geçit seçilidir', () => {
+    const t = show(close(g, 'suez', 'EGY'), 'straits');
+    expect(t.el.querySelector('.tab.active')!.textContent).toBe('Tedarik');
+    expect(selected(t)).toEqual([expect.stringContaining('Süveyş')]);
+  });
+
+  it('kurallar Ayrıntı’da; denetleyen bayrak ülkeye götürür', () => {
+    const t = show(g);
+    t.el.querySelector<HTMLButtonElement>('.trade-supply .details-toggle')!.click();
+    expect(visibleText(t.el)).toContain('donanman iki kat');
+    t.pane.querySelector<HTMLButtonElement>('.strait-owner')!.click();
+    expect(t.calls).toEqual(['close', 'select:TUR']);
   });
 });

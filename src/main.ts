@@ -64,11 +64,11 @@ import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
-import { closeStrait, forceOpen, openStrait, setBlockade } from './sim/trade/straits';
 import { createActionCards } from './ui/actionCards';
 import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
+import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
-import { opensWindow, type TileCommand } from './game/tiles';
+import { opensWindow, type StateTileCommand, type TileCommand } from './game/tiles';
 import type { AdviceAction } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
 import { createToastHost } from './ui/toasts';
@@ -239,12 +239,14 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let modal: HTMLElement | null = null;
   let activeModalRefresh: (() => void) | null = null;
   let activeModalCleanup: (() => void) | null = null;
+  let activeModalBack: (() => boolean) | null = null;
   const dropModal = () => {
     activeModalCleanup?.();
     activeModalCleanup = null;
     modal?.remove();
     modal = null;
     activeModalRefresh = null;
+    activeModalBack = null;
   };
   const closeModal = () => {
     dropModal();
@@ -291,11 +293,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(createRankingsModal(state, { onSelectCountry: selectAndFocus, onClose: closeModal }));
   };
 
-  const openModal = (el: HTMLElement, refresh?: () => void, cleanup?: () => void) => {
+  /** `back`: Esc önce pencerenin kendi alt görünümünü kapatır. */
+  const openModal = (el: HTMLElement, refresh?: () => void, cleanup?: () => void, back?: () => boolean) => {
     dropModal();
     modal = el;
     activeModalRefresh = refresh ?? null;
     activeModalCleanup = cleanup ?? null;
+    activeModalBack = back ?? null;
     app.append(modal);
   };
 
@@ -310,6 +314,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(goals.el, () => goals.update(state, history));
   };
 
+  /** Ülkeyle ilgili bir karonun işi: durum, ses ve bildirim. */
+  const runTileCommand = (c: StateTileCommand) => {
+    const done = runTile(state, c);
+    if (!done.ok) sound.click();
+    else if (c.kind === 'war' || c.kind === 'ultimatum') sound.war();
+    else if (PLEASANT.has(c.kind)) sound.treaty();
+    else sound.click();
+    act(() => done.state);
+    if (done.ok && ANNOUNCED.has(c.kind)) return;
+    toasts.push({ tone: done.ok ? 'good' : 'alert', title: done.ok ? 'Tamam' : 'Olmadı', text: done.message });
+  };
+
   const openTrade = (tab: TradeTab = 'supply') => {
     sound.click();
     const trade = createTradeModal(state, {
@@ -318,21 +334,15 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         sound.click();
         act((s) => (on ? restrictExport(s, playerId, target, good) : liftRestriction(s, playerId, target, good)));
       },
-      onStrait: (strait, action, target) => {
+      onStrait: (c) => {
         sound.click();
-        act((s) => {
-          if (action === 'force') return forceOpen(s, strait, playerId);
-          return action === 'close' ? closeStrait(s, strait, playerId, target) : openStrait(s, strait, playerId, target ?? undefined);
-        });
+        act((s) => runStrait(s, c));
       },
-      onBlockade: (target, on) => {
-        sound.click();
-        act((s) => setBlockade(s, playerId, target, on));
-      },
+      onTile: runTileCommand,
       onSelectCountry: selectAndFocus,
       onClose: closeModal,
     }, tab);
-    openModal(trade.el, () => trade.update(state));
+    openModal(trade.el, () => trade.update(state), undefined, trade.back);
   };
 
   const openTechTree = () => {
@@ -711,14 +721,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
     onCommand: (c) => {
       if (opensWindow(c)) return c.kind === 'warRoom' ? openWarRoom(c.target) : openPeaceTable(c.target);
-      const done = runTile(state, c);
-      if (!done.ok) sound.click();
-      else if (c.kind === 'war' || c.kind === 'ultimatum') sound.war();
-      else if (PLEASANT.has(c.kind)) sound.treaty();
-      else sound.click();
-      act(() => done.state);
-      if (done.ok && ANNOUNCED.has(c.kind)) return;
-      toasts.push({ tone: done.ok ? 'good' : 'alert', title: done.ok ? 'Tamam' : 'Olmadı', text: done.message });
+      runTileCommand(c);
     },
   });
 
@@ -1119,7 +1122,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     }
     if (event.key === 'Escape' && modal && !dialog) {
       event.preventDefault();
-      closeModal();
+      if (!activeModalBack?.()) closeModal();
       return;
     }
     if (dialog || modal || isTextEntry(event.target)) return;

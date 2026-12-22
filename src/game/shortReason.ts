@@ -5,6 +5,8 @@ const MAX_LENGTH = 24;
 /** Simülasyonun tam engel cümleleri → karoya sığan kısa neden. Sıra önemlidir: ilk tutan kalıp kullanılır. */
 const PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/^Yetersiz diplomatik sermaye \((\d+)\/(\d+)\)$/, (m) => `${Number(m[2]) - Number(m[1])} sermaye eksik`],
+  [/^Diplomatik sermaye yetersiz \((\d+)\/(\d+)\)$/, (m) => `${Number(m[2]) - Number(m[1])} sermaye eksik`],
+  [/açık tutuyor \((\d+) gün\)$/, (m) => `${m[1]} gün açık kalır`],
   [/^Savaş veya yaptırım engeli$/, 'savaş ya da yaptırım'],
   [/^(Yaptırım varken|Yaptırım engeli)/, 'yaptırım var'],
   [/^Önce ticaret/, 'önce ticaret'],

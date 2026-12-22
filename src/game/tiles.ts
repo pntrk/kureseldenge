@@ -129,7 +129,7 @@ function warTile(state: GameState, target: string): Tile {
   });
 }
 
-function blockadeTile(state: GameState, target: string): Tile {
+export function blockadeTile(state: GameState, target: string): Tile {
   const me = state.playerId!;
   const look: Look = { id: 'blockade', icon: 'blockade', label: 'Abluka', effects: [{ icon: 'trade', text: '▼', tone: 'good' }], hint: 'Düşmanın bütün deniz ticaretini keser', command: { kind: 'blockade', target }, confirm: true };
   if (blockadeKey(me, target) in (state.trade?.blockades ?? {})) return active(look, 'Abluka sürüyor: denizden ne alabilir ne satabilir', { kind: 'liftBlockade', target });

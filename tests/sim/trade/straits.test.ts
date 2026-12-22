@@ -187,6 +187,39 @@ describe('zorla açma', () => {
   });
 });
 
+describe('geçit metinleri', () => {
+  it('oran aşağı yuvarlanır: gerekenle aynı görünüp reddedilmez', () => {
+    const near = navyFor(close(g, 'hormuz', 'IRN'), 'TUR', 'IRN', 1.49);
+    expect(forceBlock(near, 'hormuz', 'TUR')).toBe('Donanman yetersiz (×1,4 · gereken ×1,5)');
+  });
+
+  it('başka denetleyici kapatmayı sürdürüyorsa "açtı" denmez', () => {
+    const both = close(close(g, 'hormuz', 'IRN'), 'hormuz', 'OMN');
+    const omani = { ...both, playerId: 'OMN' };
+    expect(texts(openStrait(omani, 'hormuz', 'OMN')).at(-1)).toBe(`Hürmüz geçidindeki kapatmanı kaldırdın; ${g.countries.IRN.name} hâlâ kapalı tutuyor`);
+    const iran = openStrait(both, 'hormuz', 'IRN');
+    expect(texts(iran).at(-1)).toBe(`${g.countries.IRN.name} Hürmüz geçidindeki kapatmasını kaldırdı; ${g.countries.OMN.name} hâlâ kapalı tutuyor`);
+    expect(texts(openStrait(iran, 'hormuz', 'OMN')).at(-1)).toBe(`${g.countries.OMN.name} Hürmüz geçidini açtı`);
+  });
+
+  it('ada açılan geçidi başkası o ülkeye kapalı tutuyorsa bunu yazar', () => {
+    const named = { ...close(close(g, 'hormuz', 'IRN', { KOR: 'peace' }), 'hormuz', 'OMN', { KOR: 'peace', JPN: 'peace' }), playerId: 'OMN' };
+    expect(texts(openStrait(named, 'hormuz', 'OMN', 'KOR')).at(-1)).toContain(`${g.countries.IRN.name} hâlâ kapalı tutuyor`);
+    expect(texts(openStrait(named, 'hormuz', 'OMN', 'JPN')).at(-1)).toBe(`Hürmüz geçidini açtın (${g.countries.JPN.name})`);
+  });
+
+  it('süresi dolan, sermayesi biten ve denetimi kalkan kapatmada da öteki yazar', () => {
+    const both = close(close({ ...g, day: 10 }, 'hormuz', 'IRN'), 'hormuz', 'OMN');
+    const expired = day({ ...both, day: 189, trade: { ...both.trade!, closures: { ...both.trade!.closures, 'hormuz:OMN': { ...both.trade!.closures!['hormuz:OMN'], since: 150 } } }, wars: war(war(g, 'IRN', 'IRQ'), 'OMN', 'YEM').wars });
+    expect(texts(expired).join()).toContain(`${g.countries.OMN.name} hâlâ kapalı tutuyor`);
+    const broke = day({ ...patch(both, 'OMN', { diplomaticCapital: 0 }), playerId: 'OMN', day: 39, wars: war(g, 'IRN', 'IRQ').wars });
+    expect(texts(broke).join()).toMatch(new RegExp(`Diplomatik sermaye bitti: Hürmüz geçidindeki kapatman kalktı; ${g.countries.IRN.name} hâlâ kapalı tutuyor`));
+    const vassal = close(close({ ...patch(g, 'IRN', { overlordId: 'TUR' }), wars: war(g, 'OMN', 'YEM').wars }, 'hormuz', 'TUR'), 'hormuz', 'OMN');
+    const gone = day(patch(vassal, 'IRN', { overlordId: undefined }));
+    expect(texts(gone).join()).toContain(`${g.countries.OMN.name} hâlâ kapalı tutuyor`);
+  });
+});
+
 describe('sahipsiz kayıt kalmaz', () => {
   it('kapatan ilhak edilince geçit açılır', () => {
     const s = day(annex(day(close(g, 'hormuz', 'IRN')), 'TUR', 'IRN'));
