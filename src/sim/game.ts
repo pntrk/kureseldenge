@@ -19,6 +19,7 @@ import { stepPolitics, supportStability } from './politics';
 import { dropStaleWarCalls } from './military/war';
 import { ensureCountryFields } from './military/units';
 import { stepResearch } from './tech/engine';
+import { buildTrade } from './trade/network';
 import type { Change, Country, DifficultyId, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
@@ -98,7 +99,8 @@ export function createGame(
   const withPersonalities: GameState = options.personalities
     ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }
     : state;
-  return playerId && byId[playerId] ? { ...withPersonalities, victory: initVictory(withPersonalities) } : withPersonalities;
+  const withTrade: GameState = { ...withPersonalities, trade: buildTrade(withPersonalities) };
+  return playerId && byId[playerId] ? { ...withTrade, victory: initVictory(withTrade) } : withTrade;
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */

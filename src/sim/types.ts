@@ -412,10 +412,44 @@ export interface GameState {
   energyLeverage: Record<string, EnergyLeverageShock>; // anahtar: `${supplier}>${target}`
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
+  trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)
 }
 
 /** Ticaret ağındaki mallar. */
 export type GoodId = 'energy' | 'food' | 'industry' | 'chips';
+
+/** Bir ülkenin bir maldaki dış tedariki. */
+export interface GoodSupply {
+  self: number; // öz yeterlilik: ihtiyacın yurt içinden karşılanan payı, 0–1
+  shares: Record<string, number>; // tedarikçi → ithalattaki pay (toplam 1; öz yeterlilik 1 ise boş)
+  stock: number; // kaç günlük ithalat
+  target: number; // stok hedefi, gün
+  blocked: string[]; // akışı kesik tedarikçiler
+  cut: number; // ithalatın bugün kesik payı, 0–1
+  adapt: number; // telafinin ilerlemesi, 0–1
+}
+
+/** Satıcının, akışı kesilen alıcılardan doğan kaybı. */
+export interface SellerLoss {
+  lost: number; // ihracatının kesilen payı, 0–1
+  adapt: number; // yeni alıcı bulma ilerlemesi, 0–1
+}
+
+export interface ExportRestriction {
+  by: string;
+  target: string;
+  good: GoodId;
+  since: number;
+  until: number | null; // null = kaldırılana dek
+}
+
+export interface TradeState {
+  supply: Record<string, Record<GoodId, GoodSupply>>;
+  exports: Record<GoodId, Record<string, number>>; // satıcının yıllık ihracatı (dolar), 30 günde bir yenilenir
+  losses: Record<string, Partial<Record<GoodId, SellerLoss>>>; // yalnız kaybı olanlar
+  restrictions: Record<string, ExportRestriction>; // anahtar restrictionKey(by, target, good)
+  alerts: Record<string, { day: number; shown: number }>; // oyuncu uyarıları: son oluş ve son pencere günü
+}
 
 /** Deniz ticaretinin geçtiği dar geçitler. */
 export type StraitId = 'bosphorus' | 'hormuz' | 'suez' | 'mandeb' | 'malacca' | 'gibraltar' | 'panama';

@@ -1,0 +1,215 @@
+import { KNOWN_FLOWS, PRODUCTION, SELF_SUFFICIENCY } from '../../data/trade';
+import { getRelation, hasTreaty } from '../diplomacy/relations';
+import type { Country, GameState, GoodId, GoodSupply, TradeState } from '../types';
+import { cutCause } from './cuts';
+import { GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, STOCK_MAX } from './goods';
+import { routeBetween } from './routes';
+
+const TRADE_TREATY_MULT = 1.5;
+const ENERGY_PACT_MULT = 2;
+const MIN_RELATION_MULT = 0.05;
+
+type Producers = Record<GoodId, Record<string, number>>;
+const producerCache = new WeakMap<Record<string, string>, Producers>();
+
+/** Her malın bugünkü satıcıları: ilhak edilen bölgenin üretimi sahibinindir. */
+function producersOf(state: GameState): Producers {
+  let out = producerCache.get(state.annexed);
+  if (!out) {
+    out = {} as Producers;
+    for (const good of GOOD_IDS) {
+      const byOwner: Record<string, number> = {};
+      for (const id in PRODUCTION[good]) {
+        const owner = state.annexed[id] ?? id;
+        byOwner[owner] = (byOwner[owner] ?? 0) + PRODUCTION[good][id];
+      }
+      out[good] = byOwner;
+    }
+    producerCache.set(state.annexed, out);
+  }
+  return out;
+}
+
+/** Ülkenin (elindeki bölgeler dahil) bu maldaki ihracat ağırlığı. */
+export function productionOf(state: GameState, id: string, good: GoodId): number {
+  return producersOf(state)[good][id] ?? 0;
+}
+
+/** Başlangıç öz yeterliliği: tablodan; yoksa üretiminden ve ana ihracatından tahmin. */
+function baseSelfSufficiency(c: Country, good: GoodId): number {
+  const known = SELF_SUFFICIENCY[good][c.id];
+  if (known !== undefined) return known;
+  const output = PRODUCTION[good][c.id] ?? 0;
+  switch (good) {
+    case 'energy':
+      return output >= 0.3 ? 1 : 0.35;
+    case 'food':
+      return output >= 1 ? 1 : c.exports.includes('agriculture') ? 0.85 : 0.6;
+    case 'industry':
+      return output > 0 ? 0.65 : 0.35;
+    case 'chips':
+      return output > 0 ? 0.3 : 0.03;
+  }
+}
+
+/** En büyük payları tutar, 4 haneye yuvarlar ve toplamı 1'e tamamlar. */
+function tidy(weights: [string, number][]): Record<string, number> {
+  weights.sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1));
+  const kept = weights.slice(0, MAX_SUPPLIERS);
+  let total = 0;
+  for (const [, w] of kept) total += w;
+  if (total <= 0) return {};
+  const out: Record<string, number> = {};
+  let rounded = 0;
+  for (const [id, w] of kept) {
+    const share = Math.round((w / total) * 1e4) / 1e4;
+    if (share <= 0) continue;
+    out[id] = share;
+    rounded += share;
+  }
+  const first = kept[0][0];
+  out[first] = Math.round((out[first] + 1 - rounded) * 1e4) / 1e4;
+  return out;
+}
+
+/** Bugünkü koşullarda payların yöneldiği değerler; akışı kesik olanlar ve `exclude` dışarıda kalır. */
+export function targetShares(state: GameState, buyer: string, good: GoodId, exclude: readonly string[] = []): Record<string, number> {
+  const producers = producersOf(state)[good];
+  const weights: [string, number][] = [];
+  let total = 0;
+  for (const seller in producers) {
+    if (seller === buyer || !state.countries[seller] || exclude.includes(seller)) continue;
+    const route = routeBetween(state, buyer, seller);
+    if (!route || cutCause(state, seller, buyer, good)) continue;
+    let w = producers[seller] * Math.exp(-route.cost / GOODS[good].distanceScale) * Math.max(MIN_RELATION_MULT, 1 + getRelation(state, buyer, seller) / 100);
+    if (hasTreaty(state, buyer, seller, 'trade') || hasTreaty(state, buyer, seller, 'customsUnion')) w *= TRADE_TREATY_MULT;
+    if (good === 'energy') {
+      w *= KNOWN_FLOWS[`${seller}>${buyer}`] ?? 1;
+      if (hasTreaty(state, buyer, seller, 'energyPact')) w *= ENERGY_PACT_MULT;
+    }
+    weights.push([seller, w]);
+    total += w;
+  }
+  return tidy(weights.filter(([, w]) => w >= MIN_SHARE * total));
+}
+
+/** Payları hedefe yaklaştırır. Kesik tedarikçinin payı telafi tamamlanana dek yerinde kalır, sonra eriyip açık satıcılara geçer. */
+export function refreshShares(state: GameState, buyer: string, good: GoodId, g: GoodSupply): GoodSupply {
+  if (g.self >= 1) return g;
+  const open = targetShares(state, buyer, good, g.blocked);
+  if (Object.keys(open).length === 0) return g;
+  const held = g.adapt < 1 ? g.blocked : [];
+  let heldShare = 0;
+  for (const id of held) heldShare += g.shares[id] ?? 0;
+  const next: [string, number][] = [];
+  for (const id of new Set([...Object.keys(g.shares), ...Object.keys(open)])) {
+    const was = g.shares[id] ?? 0;
+    if (held.includes(id)) {
+      next.push([id, was]);
+      continue;
+    }
+    const goal = (open[id] ?? 0) * (1 - heldShare);
+    const share = was + (goal - was) * REFRESH_SHIFT;
+    if (share >= MIN_SHARE || goal >= MIN_SHARE) next.push([id, share]);
+  }
+  return { ...g, shares: tidy(next) };
+}
+
+/** Dışa bağımlılık: ihtiyacın ithal edilen payı (0–1). Ağ yoksa 0. */
+export function dependency(state: GameState, id: string, good: GoodId): number {
+  const g = state.trade?.supply[id]?.[good];
+  return g ? Math.max(0, 1 - g.self) : 0;
+}
+
+/** Yıllık ithalatın dolar değeri. */
+export function importValue(state: GameState, id: string, good: GoodId): number {
+  return GOODS[good].importShare * dependency(state, id, good) * (state.countries[id]?.gdp ?? 0);
+}
+
+/** Her satıcının yıllık ihracatı (dolar). */
+export function exportTotals(state: GameState): TradeState['exports'] {
+  const out = {} as TradeState['exports'];
+  for (const good of GOOD_IDS) out[good] = {};
+  const supply = state.trade?.supply;
+  if (!supply) return out;
+  for (const id in supply) {
+    for (const good of GOOD_IDS) {
+      const value = importValue(state, id, good);
+      if (value <= 0) continue;
+      const { shares } = supply[id][good];
+      for (const seller in shares) out[good][seller] = (out[good][seller] ?? 0) + value * shares[seller];
+    }
+  }
+  return out;
+}
+
+function newSupply(state: GameState, id: string, good: GoodId): GoodSupply {
+  const self = baseSelfSufficiency(state.countries[id], good);
+  const stock = GOODS[good].startStock;
+  return { self, shares: self >= 1 ? {} : targetShares(state, id, good), stock, target: stock, blocked: [], cut: 0, adapt: 0 };
+}
+
+/** Ağı baştan kurar (yeni oyun ya da ağı olmayan eski kayıt). */
+export function buildTrade(state: GameState): TradeState {
+  const supply: TradeState['supply'] = {};
+  for (const id in state.countries) {
+    const goods = {} as Record<GoodId, GoodSupply>;
+    for (const good of GOOD_IDS) goods[good] = newSupply(state, id, good);
+    supply[id] = goods;
+  }
+  const trade: TradeState = { supply, exports: { energy: {}, food: {}, industry: {}, chips: {} }, losses: {}, restrictions: {}, alerts: {} };
+  return { ...trade, exports: exportTotals({ ...state, trade }) };
+}
+
+/** İlhak: kurbanın üretimi, stoku ve alıcılardaki payı ilhak edene geçer; kurbanı gösteren kayıt kalmaz. `before` ilhaktan önceki durumdur. */
+export function mergeTrade(before: GameState, trade: TradeState, conqueror: string, victim: string): TradeState {
+  const supply: TradeState['supply'] = {};
+  for (const id in trade.supply) {
+    if (id === victim) continue;
+    const goods = trade.supply[id];
+    let changed: Record<GoodId, GoodSupply> | null = null;
+    for (const good of GOOD_IDS) {
+      const g = goods[good];
+      const share = g.shares[victim];
+      if (share === undefined && !g.blocked.includes(victim)) continue;
+      const { [victim]: _gone, ...shares } = g.shares;
+      if (id !== conqueror && share !== undefined) shares[conqueror] = (shares[conqueror] ?? 0) + share;
+      const blocked = g.blocked.filter((x) => x !== victim);
+      const kept = id === conqueror ? tidy(Object.entries(shares)) : shares;
+      changed ??= { ...goods };
+      changed[good] = { ...g, shares: kept, blocked, cut: blocked.reduce((s, x) => s + (kept[x] ?? 0), 0) };
+    }
+    supply[id] = changed ?? goods;
+  }
+
+  const mine = supply[conqueror];
+  const theirs = trade.supply[victim];
+  if (mine && theirs) {
+    const [gdpMine, gdpTheirs] = [before.countries[conqueror].gdp, before.countries[victim].gdp];
+    const merged = {} as Record<GoodId, GoodSupply>;
+    for (const good of GOOD_IDS) {
+      const [a, b] = [mine[good], theirs[good]];
+      const need = GOODS[good].importShare;
+      const self = Math.min(1, (a.self * gdpMine + b.self * gdpTheirs + (trade.exports[good][victim] ?? 0) / need) / (gdpMine + gdpTheirs));
+      const [importsMine, importsTheirs] = [(1 - a.self) * gdpMine, (1 - b.self) * gdpTheirs];
+      const stock = importsMine > 0 ? Math.min(STOCK_MAX, a.stock + (b.stock * importsTheirs) / importsMine) : a.stock;
+      merged[good] = { ...a, self, stock, ...(self >= 1 ? { shares: {}, blocked: [], cut: 0, adapt: 0 } : {}) };
+    }
+    supply[conqueror] = merged;
+  }
+
+  const exports = {} as TradeState['exports'];
+  for (const good of GOOD_IDS) {
+    const { [victim]: gone, ...rest } = trade.exports[good];
+    if (gone !== undefined) rest[conqueror] = (rest[conqueror] ?? 0) + gone;
+    exports[good] = rest;
+  }
+  const { [victim]: _loss, ...losses } = trade.losses;
+  return {
+    supply,
+    exports,
+    losses,
+    restrictions: Object.fromEntries(Object.entries(trade.restrictions).filter(([, r]) => r.by !== victim && r.target !== victim)),
+    alerts: Object.fromEntries(Object.entries(trade.alerts).filter(([k]) => !k.split(':').includes(victim))),
+  };
+}

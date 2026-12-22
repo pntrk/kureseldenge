@@ -30,6 +30,7 @@ import {
 } from './strategy';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
+import { mergeTrade } from '../trade/network';
 
 const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
@@ -520,6 +521,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     coalitions,
     neighbors,
     annexed,
+    ...(state.trade ? { trade: mergeTrade(state, state.trade, conqueror, victim) } : {}),
   };
   next = addThreat(next, conqueror, est.annexThreat, true);
   // Kurbana saldıran herkesin, kurbanın müttefikleriyle süren yan savaşları da biter
