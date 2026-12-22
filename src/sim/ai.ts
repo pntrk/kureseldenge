@@ -26,8 +26,11 @@ import {
 import { orderUnits, recruitableCount, unitCost } from './military/recruit';
 import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
-import { AI_RESTRICTION_DAYS } from './trade/goods';
+import { setStockTarget } from './trade/flow';
+import { AI_RESTRICTION_DAYS, AI_STOCK_DAYS, GOOD_IDS, GOODS } from './trade/goods';
+import { importValue, targetShares } from './trade/network';
 import { bestRestriction, relianceOn, restrictExport } from './trade/restrictions';
+import { domesticBlock, domesticCost, exposures, startDomestic } from './trade/selfReliance';
 import { blockadeBlock, blockadeRatio, canControl, closeStrait, DEPENDENT_NEED, forceBlock, forceOpen, setBlockade, straitNeed } from './trade/straits';
 import { rankResearch } from './tech/choice';
 import { startResearch, techScore } from './tech/engine';
@@ -41,6 +44,10 @@ const SUPPLIER_CAUTION = 15; // ... yaptırım ve savaş eşikleri bu kadar sert
 const RESTRICT_THRESHOLD = -40;
 const RESTRICT_COOLDOWN_DAYS = 365;
 const OVERSEAS_HATE = -75;
+const SAFE_SHARE = 0.3; // en büyük satıcının payı bunun altına inince...
+const SAFE_RELATION = 20; // ... ya da ilişki buna çıkınca fazla stok bırakılır
+const DOMESTIC_RESERVE = 3; // yerli üretime, hazinesi bedelin bu katıysa başlar
+const OTHER_SELLERS = 5;
 const STRAIT_IDS = Object.keys(STRAITS) as StraitId[];
 const LOSING_CONTROL = -50; // kendi açısından denetim bunun altındaysa geçidi herkese kapatmayı göze alır
 const CLOSURE_COOLDOWN_DAYS = 1095;
@@ -151,6 +158,38 @@ function wantsTreaty(state: GameState, id: string, other: string, type: TreatyTy
   if (type === 'investment' && relation < 22) return false;
   if (type === 'intelSharing' && relation < 25) return false;
   return evaluateProposal(state, id, other, type, idx.tradeCount).accepted;
+}
+
+/** Soğuk ilişkili tek satıcıya bağlı malda stok hedefini yükseltir ve yerli üretime başlar; risk geçince hedefi başlangıca döndürür. */
+export function supplyAction(state: GameState, id: string): GameState {
+  const goods = state.trade?.supply[id];
+  if (!goods) return state;
+  const risks = exposures(state, id);
+  let next = state;
+  for (const good of GOOD_IDS) {
+    const g = goods[good];
+    const { startStock } = GOODS[good];
+    if (risks.some((r) => r.good === good)) {
+      const fill = (importValue(state, id, good) / 365) * (AI_STOCK_DAYS - Math.max(g.stock, startStock));
+      if (g.target < AI_STOCK_DAYS && state.countries[id].treasury >= fill) next = setStockTarget(next, id, good, AI_STOCK_DAYS);
+    } else if (g.target > startStock && g.cut === 0) {
+      const safe = Object.entries(g.shares).every(([seller, share]) => share < SAFE_SHARE || getRelation(state, id, seller) >= SAFE_RELATION);
+      if (safe) next = setStockTarget(next, id, good, startStock);
+    }
+  }
+  const [worst] = risks;
+  if (worst && worst.need > SUPPLIER_RELIANCE && next.countries[id].treasury > DOMESTIC_RESERVE * domesticCost(next, id) && !domesticBlock(next, id, worst.good)) next = startDomestic(next, id, worst.good);
+  return next;
+}
+
+/** Fazla bağlı olduğu malların, bugün alım yapabileceği öteki satıcıları. */
+function otherSellers(state: GameState, id: string): string[] {
+  return exposures(state, id).flatMap(({ good, seller }) => {
+    const shares = targetShares(state, id, good, [seller]);
+    return Object.keys(shares)
+      .sort((a, b) => shares[b] - shares[a] || (a < b ? -1 : 1))
+      .slice(0, OTHER_SELLERS);
+  });
 }
 
 /** Asıl tedarikçisine karşı düşmanlık eşiği daha sert olur. */
@@ -269,8 +308,13 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
         }
       }
     }
-    // Ticaret: en yüksek ilişkili ilk 24 aday yeterli
+    // Ticaret: önce fazla bağlı olduğu malın öteki satıcıları, sonra en yüksek ilişkili ilk 24 aday
     if ((idx.tradeCount[id] ?? 0) < aiTradeRoomFor(state, id)) {
+      for (const c of otherSellers(state, id)) {
+        if (!wantsTreaty(state, id, c, 'trade', idx)) continue;
+        const r = proposeTreaty(state, id, c, 'trade');
+        return finishSign(r.state, r.result.accepted);
+      }
       const tradeLimit = Math.min(list.length, 24);
       for (let i = 0; i < tradeLimit; i++) {
         const c = list[i];
@@ -690,12 +734,12 @@ export function straitAction(state: GameState, id: string): GameState {
   return next;
 }
 
-/** Bir yapay zekâ ülkesinin tek karar turu: ekonomi, Ar-Ge, diplomasi, geçitler ve askeri/silah eylemleri. */
+/** Bir yapay zekâ ülkesinin tek karar turu: ekonomi, Ar-Ge, tedarik, diplomasi, geçitler ve askeri/silah eylemleri. */
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const top = topByGdp ?? topCountriesByGdp(state);
   const afterEconomy = economyAction(state, countryId);
   const afterResearch = researchAction(afterEconomy, countryId);
-  const afterDiplomacy = diplomacyAction(afterResearch, countryId, top);
+  const afterDiplomacy = diplomacyAction(supplyAction(afterResearch, countryId), countryId, top);
   return militaryAction(straitAction(afterDiplomacy, countryId), countryId, top);
 }

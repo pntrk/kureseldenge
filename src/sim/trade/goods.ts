@@ -74,6 +74,7 @@ export const ALERT_NEED = 0.05; // ihtiyacın bu kadarından fazlası kesilince
 export const ALERT_DAYS = 90; // aynı neden bu süre içinde yeniden pencere açmaz
 
 export const AI_RESTRICTION_DAYS = 180;
+export const AI_STOCK_DAYS = 90; // tek satıcıya bağlı malda yapay zekânın stok hedefi
 
 export function restrictionKey(by: string, target: string, good: GoodId): string {
   return `${by}>${target}:${good}`;

@@ -1,10 +1,14 @@
+import { getRelation } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
 import { TECHS } from '../tech/catalog';
 import type { GameState, GoodId, GoodSupply, TechId, TradeState } from '../types';
-import { DOMESTIC_COST, DOMESTIC_DAYS, DOMESTIC_STEP, GOODS, MAX_PREFERRED } from './goods';
-import { dependency, productionOf } from './network';
+import { ALERT_NEED, DOMESTIC_COST, DOMESTIC_DAYS, DOMESTIC_STEP, GOOD_IDS, GOODS, MAX_PREFERRED } from './goods';
+import { dependency, needFrom, productionOf } from './network';
 
 /** Dışa bağımlılığı azaltan kararlar: yerli üretim, öncelikli tedarikçi ve teknolojinin payı. */
+
+const RISKY_SHARE = 0.4; // ithalattaki payı bunu aşan satıcıya, ilişki de soğuksa, fazla bağlı kalınmıştır
+export const COLD_RELATION = 10;
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 const goodName = (good: GoodId) => GOODS[good].label.toLocaleLowerCase('tr');
@@ -100,4 +104,35 @@ export function withTechSelf(g: GoodSupply, techs: readonly TechId[], good: Good
   const total = techSelf(techs, good);
   const fresh = total - (g.tech ?? 0);
   return fresh > 1e-9 ? { ...raiseSelf(g, fresh), tech: total } : g;
+}
+
+export interface Exposure {
+  good: GoodId;
+  seller: string;
+  share: number; // ithalattaki payı
+  need: number; // ihtiyaçtaki payı
+}
+
+const dominantCache = new WeakMap<GoodSupply['shares'], readonly string[]>(); // pay tablosu ayda bir değişir, her karar turunda sorulur
+
+/** İthalatın RISKY_SHARE'inden fazlasını sağlayan satıcılar (en çok iki). */
+function dominantSellers(shares: GoodSupply['shares']): readonly string[] {
+  let out = dominantCache.get(shares);
+  if (!out) dominantCache.set(shares, (out = Object.keys(shares).filter((seller) => shares[seller] > RISKY_SHARE)));
+  return out;
+}
+
+/** Soğuk ilişkili tek bir satıcıya fazla bağlı olunan mallar, en büyük ihtiyaçtan başlayarak. */
+export function exposures(state: GameState, id: string): Exposure[] {
+  const goods = state.trade?.supply[id];
+  if (!goods) return [];
+  const out: Exposure[] = [];
+  for (const good of GOOD_IDS) {
+    const { shares } = goods[good];
+    for (const seller of dominantSellers(shares)) {
+      const need = needFrom(state, id, seller, good);
+      if (need > ALERT_NEED && getRelation(state, id, seller) < COLD_RELATION) out.push({ good, seller, share: shares[seller], need });
+    }
+  }
+  return out.length > 1 ? out.sort((a, b) => b.need - a.need) : out;
 }

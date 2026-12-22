@@ -3,6 +3,8 @@ import { militaryAction, runAi, topCountriesByGdp } from '../../../src/sim/ai';
 import { getRelation, isSanctioning, adjustRelation } from '../../../src/sim/diplomacy/relations';
 import { isAtWar } from '../../../src/sim/military/war';
 import { relianceOn, restrictionBalance } from '../../../src/sim/trade/restrictions';
+import { domesticCost, exposures } from '../../../src/sim/trade/selfReliance';
+import { hasTreaty } from '../../../src/sim/diplomacy/relations';
 import type { Country, GameState } from '../../../src/sim/types';
 import { setSupply, tradeWorld } from './world';
 
@@ -90,5 +92,58 @@ describe('ihracatı koz olarak kullanma', () => {
     const s = at(base, 'IRQ', 'TUR', -45); // Türkiye oyuncu; enerjisinin %36'sı Irak'tan
     expect(runAi({ ...s, day: 364 }, 'IRQ').trade!.restrictions).toEqual({});
     expect(runAi({ ...s, day: 365 }, 'IRQ').trade!.restrictions).toHaveProperty('IRQ>TUR:energy');
+  });
+});
+
+describe('tek satıcıya bağımlılığı azaltma', () => {
+  const calm = { food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } };
+  /** Gürcistan enerjisinin %70'ini dışarıdan, bunun yarıdan fazlasını Rusya'dan alır. */
+  const world = (relation: number, energy: object = {}, treasury = 1e11) => {
+    const s = setSupply(base, 'GEO', { energy: { self: 0.3, shares: { RUS: 0.65, IRQ: 0.25, DEU: 0.1 }, ...energy }, ...calm });
+    return at(patch(s, 'GEO', { treasury, gdp: 1e12 }), 'GEO', 'RUS', relation);
+  };
+  const target = (s: GameState) => runAi(s, 'GEO').trade!.supply.GEO.energy.target;
+
+  it('risk: pay %40, ihtiyaç %5 ve ilişki 10 eşiğiyle ölçülür', () => {
+    expect(exposures(world(5), 'GEO')).toEqual([{ good: 'energy', seller: 'RUS', share: 0.65, need: expect.closeTo(0.455, 6) }]);
+    expect(exposures(world(15), 'GEO')).toEqual([]);
+    expect(exposures(world(5, { shares: { RUS: 0.4, IRQ: 0.35, DEU: 0.25 } }), 'GEO')).toEqual([]);
+    expect(exposures(world(5, { self: 0.94 }), 'GEO')).toEqual([]);
+    expect(exposures({ ...world(5), trade: undefined }, 'GEO')).toEqual([]);
+  });
+
+  it('riskli malda stok hedefini 90 güne çıkarır; parası yetmiyorsa çıkarmaz', () => {
+    expect(target(world(5))).toBe(90);
+    expect(target(world(15))).toBe(45);
+    expect(target(world(5, {}, 1e6))).toBe(45);
+  });
+
+  it('risk geçince hedef başlangıca döner; arada kalan ilişkide ve kesintide beklenir', () => {
+    expect(target(world(25, { target: 90 }))).toBe(45);
+    expect(target(world(15, { target: 90 }))).toBe(90);
+    expect(target(world(5, { target: 90, shares: { RUS: 0.25, IRQ: 0.25, DEU: 0.25, TUR: 0.25 } }))).toBe(45);
+    expect(target(world(25, { target: 90, blocked: ['IRQ'], cut: 0.25 }))).toBe(90);
+  });
+
+  it('hazinesi bedelin üç katını aşınca yerli üretime başlar', () => {
+    const cost = domesticCost(world(5), 'GEO');
+    expect(runAi(world(5, {}, 3.2 * cost), 'GEO').trade!.programs).toMatchObject({ GEO: { good: 'energy' } });
+    expect(runAi(world(5, {}, 2.8 * cost), 'GEO').trade!.programs).toBeUndefined();
+    expect(runAi(world(15), 'GEO').trade!.programs).toBeUndefined();
+    expect(runAi(world(5, { self: 0.6 }), 'GEO').trade!.programs).toBeUndefined(); // ondan gelen ihtiyaç %26: temkin eşiğinin altında
+  });
+
+  it('ticaret anlaşmasını önce o malın öteki satıcısıyla arar', () => {
+    const signed = (energy: object = {}) => {
+      const s = runAi(at(at(world(5, energy), 'GEO', 'DEU', 35), 'GEO', 'IRQ', 25), 'GEO');
+      return ['DEU', 'IRQ'].filter((id) => hasTreaty(s, 'GEO', id, 'trade'));
+    };
+    expect(signed({ shares: { RUS: 0.39, IRQ: 0.31, DEU: 0.3 } })).toEqual(['DEU']);
+    expect(signed()).toEqual(['IRQ']);
+  });
+
+  it('oyuncunun stokuna ve hazinesine dokunmaz', () => {
+    const s = at(setSupply(base, 'TUR', { energy: { self: 0.3, shares: { RUS: 0.65, IRQ: 0.35 } } }), 'TUR', 'RUS', 5);
+    expect(runAi(s, 'TUR')).toBe(s);
   });
 });

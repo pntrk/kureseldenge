@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advanceDays } from '../../../src/sim/game';
-import { cutCause, needCut, setStockTarget, shortage, stepTrade, substitution } from '../../../src/sim/trade/flow';
+import { cutCause, needCut, setStockTarget, shortage, stepTrade, substitution, unsettledCountries } from '../../../src/sim/trade/flow';
 import { GOOD_IDS, GOODS } from '../../../src/sim/trade/goods';
 import { importValue } from '../../../src/sim/trade/network';
 import type { GameState } from '../../../src/sim/types';
@@ -214,5 +214,25 @@ describe('günlük adım', () => {
     expect(energy(a).stock).toBeLessThan(45);
     expect(a.trade).toEqual(b.trade);
     for (const good of GOOD_IDS) expect(a.trade!.supply.TUR[good].target).toBe(GOODS[good].startStock);
+  });
+});
+
+describe('hedefinde bekleyen yapay zekâ ülkesi', () => {
+  const full = setSupply({ ...world, countries: { ...world.countries, DEU: { ...world.countries.DEU, treasury: 1e12 } } }, 'DEU', { energy: { self: 0.3, shares: { RUS: 1 }, stock: 90, target: 90 } });
+
+  it('her gün işlenmez, tutma bedelini yenileme gününde toplu öder', () => {
+    expect(unsettledCountries(full.trade!.supply).has('DEU')).toBe(false);
+    const s = days(full, 180);
+    expect(s.trade!.supply.DEU.energy.stock).toBe(90);
+    const paid = 1e12 - s.countries.DEU.treasury;
+    expect(paid).toBeCloseTo((0.02 * 45 * (importValue(full, 'DEU', 'energy') / 365) * 180) / 365, -3);
+  });
+
+  it('dolarken her gün işlenir, dolunca durulur', () => {
+    const filling = setSupply(full, 'DEU', { energy: { stock: 80 } });
+    expect(unsettledCountries(filling.trade!.supply).has('DEU')).toBe(true);
+    const s = days(filling, 12);
+    expect(s.trade!.supply.DEU.energy.stock).toBe(90);
+    expect(unsettledCountries(s.trade!.supply).has('DEU')).toBe(false);
   });
 });

@@ -173,8 +173,8 @@ export function fillRate(cut: number): number {
   return Math.max(0, 1 - cut / FILL_CUT_LIMIT);
 }
 
-/** Stokun günü: kesintinin yediği, dolan ve hedefin üstünde kaldığı için kullanılıp azalan bölüm. */
-function stepStock(state: GameState, id: string, good: GoodId, g: GoodSupply, treasury: number): { stock: number; cost: number } {
+/** Stokun günü: kesintinin yediği, dolan ve hedefin üstünde kaldığı için kullanılıp azalan bölüm. `held`: tutma bedelinin alınacağı gün sayısı. */
+function stepStock(state: GameState, id: string, good: GoodId, g: GoodSupply, treasury: number, held: number): { stock: number; cost: number } {
   const { startStock } = GOODS[good];
   const level = Math.max(startStock, g.target); // bunun üstü fazladır: bedeli yoktur, kesinti yokken kullanılıp azalır
   let left = g.stock - (g.cut > 0 ? g.cut * (1 - substitution(g)) : 0);
@@ -182,7 +182,7 @@ function stepStock(state: GameState, id: string, good: GoodId, g: GoodSupply, tr
   if (g.stock > level && g.cut === 0) left = Math.max(level, g.stock - 1);
   if (g.stock >= startStock && g.target > startStock) {
     const day = importValue(state, id, good) / 365;
-    const holding = (STOCK_HOLDING * (Math.min(g.stock, g.target) - startStock) * day) / 365;
+    const holding = (held * STOCK_HOLDING * (Math.min(g.stock, g.target) - startStock) * day) / 365;
     const fill = clamp(g.target - left, 0, fillRate(g.cut));
     if (holding + fill * day <= treasury) {
       cost = holding + fill * day;
@@ -196,7 +196,7 @@ function stepStock(state: GameState, id: string, good: GoodId, g: GoodSupply, tr
 }
 
 /** Bir malın günü: kesinti, telafi, payların yenilenmesi (`months` > 0 ise o kadar aylık) ve stok. `cost` hazineden çıkan paradır. */
-function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blocked: readonly string[], months: number, treasury: number): { next: GoodSupply; cost: number } {
+function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blocked: readonly string[], months: number, treasury: number, held: number): { next: GoodSupply; cost: number } {
   let next = g;
   let cut = blocked.length > 0 ? sumShares(g, blocked) : 0;
   if (cut > 0 || g.cut > 0 || !same(blocked, g.blocked)) {
@@ -212,7 +212,7 @@ function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blo
     }
   }
 
-  const { stock, cost } = stepStock(state, id, good, next, treasury);
+  const { stock, cost } = stepStock(state, id, good, next, treasury, held);
   return { next: stock === next.stock ? next : { ...next, stock }, cost };
 }
 
@@ -244,11 +244,11 @@ function sellerLosses(state: GameState, trade: TradeState, cutBuyers: readonly [
   return out;
 }
 
-/** Ülke kesintide ya da stoku/hedefi başlangıçtan farklı: her gün işlenmesi gerekir. */
+/** Ülke kesintide ya da stoku hedefine varmamış: her gün işlenmesi gerekir. */
 function unsettled(goods: Record<GoodId, GoodSupply>): boolean {
   for (const good of GOOD_IDS) {
     const g = goods[good];
-    if (g.self < 1 && (g.cut > 0 || g.stock !== GOODS[good].startStock || g.target > g.stock)) return true;
+    if (g.self < 1 && (g.cut > 0 || g.stock !== Math.max(GOODS[good].startStock, g.target))) return true;
   }
   return false;
 }
@@ -319,6 +319,7 @@ export function stepTrade(previous: GameState): GameState {
     if (!country || !goods) continue;
     const slot = (today + dayOffset(id, AI_REFRESH_DAYS)) % AI_REFRESH_DAYS;
     const months = id === state.playerId ? (slot % REFRESH_DAYS === 0 ? 1 : 0) : slot === 0 ? AI_REFRESH_MONTHS : 0;
+    const held = id === state.playerId || restless.has(id) ? 1 : months * REFRESH_DAYS; // beklemedeki ülke tutma bedelini toplu öder
     const enemies = wars.get(id);
     const sanctioned = sanctions.get(id);
     const limits = restricted.get(id);
@@ -334,7 +335,7 @@ export function stepTrade(previous: GameState): GameState {
         if (g.self >= 1) continue;
       }
       const blocked = settled ? g.blocked : blockedSellers(state, id, good, g, { enemies, sanctioned, barred: limits?.get(good), routes });
-      const { next, cost } = stepGood(state, id, good, g, blocked, months, treasury);
+      const { next, cost } = stepGood(state, id, good, g, blocked, months, treasury, held);
       treasury -= cost;
       if (next.cut > 0) cutBuyers.push([id, good]);
       if (next !== g) (changed ??= { ...goods })[good] = next;
