@@ -3,7 +3,7 @@ import { isEnergyExporter } from '../sim/identity';
 import { SPENDING_KEYS, type Change, type Country, type SpendingKey, type StatKey } from '../sim/types';
 import { h } from './dom';
 import type { SupplyRow } from '../sim/trade/view';
-import { formatDecimal, formatInt, formatMoney, formatShare } from './format';
+import { formatDecimal, formatInt, formatMoney, formatShare, MONEY_STATS, signedStat } from './format';
 
 const SPENDING_LABELS: Record<SpendingKey, string> = {
   health: 'Sağlık',
@@ -28,7 +28,6 @@ const STAT_LABELS: Record<StatKey, string> = {
   debt: 'Borç',
 };
 
-const MONEY_STATS = new Set<StatKey>(['gdp', 'treasury', 'debt']);
 const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);
 
 /** Ekranda sıfır olarak görünecek kadar küçük değerler gösterilmez. */
@@ -38,11 +37,6 @@ function visible(stat: StatKey, n: number): boolean {
 
 function isGood(stat: StatKey, delta: number): boolean {
   return BAD_WHEN_UP.has(stat) ? delta <= 0 : delta >= 0;
-}
-
-function signed(stat: StatKey, n: number): string {
-  const sign = n > 0 ? '+' : '';
-  return MONEY_STATS.has(stat) ? `${sign}${formatMoney(n)}` : `${sign}${formatDecimal(n)}`;
 }
 
 interface Slider {
@@ -264,7 +258,7 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
           const details = h('details', { className: isGood(ch.stat, ch.delta) ? 'pos' : 'neg', 'data-stat': ch.stat }, [
             h('summary', {}, [
               h('span', { text: STAT_LABELS[ch.stat] }),
-              h('span', { className: 'reason-delta mono', text: signed(ch.stat, ch.delta) }),
+              h('span', { className: 'reason-delta mono', text: signedStat(ch.stat, ch.delta) }),
             ]),
             h(
               'ul',
@@ -272,7 +266,7 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
               sorted.map((r) =>
                 h('li', {}, [
                   h('span', { text: r.label }),
-                  h('span', { className: 'reason-sub-val mono', text: signed(ch.stat, r.amount) }),
+                  h('span', { className: 'reason-sub-val mono', text: signedStat(ch.stat, r.amount) }),
                 ]),
               ),
             ),

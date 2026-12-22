@@ -533,167 +533,8 @@ button.active {
   grid-template-rows: 52px 1fr 38px;
 }
 
-/* Üst Komuta HUD */
-.hud {
-  grid-area: hud;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  z-index: 20;
-}
-
-.hud-zone-left,
-.hud-zone-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.hud-date {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  font-size: 13px;
-  min-width: 118px;
-  color: var(--text);
-}
-
-.hud-speed {
-  display: inline-flex;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.hud-speed-btn {
-  background: transparent;
-  border: 0;
-  border-radius: 3px;
-  padding: 3px 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.hud-speed-btn:hover:not(:disabled) {
-  background: var(--surface-elevated);
-  color: var(--text);
-}
-
-.hud-speed-btn.active {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
 
 /* Olay penceresi açık: seçili hız bekliyor, kapanınca oradan sürecek */
-.hud-speed.is-held .hud-speed-btn.active {
-  background: transparent;
-  color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.hud-metrics {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.hud-player-btn {
-  background: transparent;
-  border: 0;
-  padding: 4px 6px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--accent);
-}
-
-.hud-player-btn:hover:not(:disabled) {
-  background: var(--surface-elevated);
-}
-
-.hud-metric {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.hud-metric[hidden] {
-  display: none;
-}
-
-.hud-metric-label {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.hud-metric-num {
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: baseline;
-  gap: 4px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.hud-metric-dir {
-  font-size: 9px;
-}
-
-.hud-search {
-  position: relative;
-}
-
-.hud-search-input {
-  width: 132px;
-  padding: 5px 10px;
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.hud-search-results {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  width: 240px;
-  margin: 0;
-  padding: 4px 0;
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  z-index: 40;
-}
-
-.hud-search-results li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.hud-search-results li:hover {
-  background: var(--surface-hover);
-}
 
 .energy-line {
   margin: 10px 0 0;
@@ -706,22 +547,6 @@ button.active {
 }
 .energy-line.neg {
   color: var(--neg, #e0574f);
-}
-
-.hud-search-sub {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.hud-search-empty {
-  color: var(--muted);
-  cursor: default !important;
-}
-
-.hud-action-btn {
-  padding: 5px 10px;
-  font-size: 12.5px;
 }
 
 /* Harita alanı ve üst katmanlar */
@@ -1751,17 +1576,6 @@ button.active {
   align-items: center;
 }
 
-/* HUD Ar-Ge göstergesi */
-.hud-tech-btn {
-  font-size: 12px;
-  border-color: var(--border-strong);
-  color: var(--info);
-}
-
-.hud-tech-btn.is-idle {
-  border-color: rgba(229, 169, 60, 0.55);
-  color: var(--accent);
-}
 
 /* 5 Kol Askeri Envanter, Doktrin ve Muharebe Raporu */
 .branch-grid {
@@ -2093,12 +1907,6 @@ button.active {
   gap: 8px;
 }
 
-/* HUD Ordu butonu ve Harita Efekt anahtarı */
-.hud-hq-btn.is-at-war {
-  border-color: rgba(223, 91, 79, 0.7);
-  color: var(--neg);
-  background: rgba(223, 91, 79, 0.12);
-}
 
 .map-cam-btn.is-fx-on {
   border-color: rgba(229, 169, 60, 0.5);
@@ -3132,12 +2940,6 @@ button.active {
 }
 
 @media (max-width: 1180px) {
-  .hud-metrics {
-    gap: 10px;
-  }
-  .hud-search-input {
-    width: 120px;
-  }
   .game {
     grid-template-columns: 1fr 330px;
   }
@@ -3175,10 +2977,6 @@ button.active {
     min-height: 100vh;
     overflow: auto;
   }
-  .hud {
-    flex-wrap: wrap;
-    padding: 8px 12px;
-  }
   .tech-tree-grid,
   .hq-unit-grid,
   .hq-queue-list,
@@ -3198,24 +2996,8 @@ button.active {
   }
 }
 
-/* Dar ekranlarda üst çubuk taşmasın: sırayla enerji, borç, güç ve hazine göstergeleri gizlenir
-   (değerler ekonomi ve ülke panelinde de var). */
-@media (max-width: 1680px) {
-  .hud-metrics .hud-m-energy { display: none; }
-}
-@media (max-width: 1560px) {
-  .hud-metrics .hud-m-debt { display: none; }
-}
-@media (max-width: 1400px) {
-  .hud-metrics .hud-m-power { display: none; }
-}
-@media (max-width: 1300px) {
-  .hud-metrics .hud-m-treasury { display: none; }
-}
-
 /* ───────────── Telefon kabuğu: alt sayfa ve alt sekme çubuğu ───────────── */
 :root {
-  --hud-h: 48px;
   --mnav-h: 56px;
 }
 
@@ -3327,10 +3109,6 @@ button.active {
 }
 
 /* ───────────── Telefon oyun ekranı: tam ekran harita + ince üst şerit ───────────── */
-.hud-more,
-.hud-date-short {
-  display: none;
-}
 
 @media (max-width: 760px) {
   .game,
@@ -3354,115 +3132,8 @@ button.active {
   }
 
   /* Üst şerit: tarih, hız, hazine, istikrar, menü */
-  .hud {
-    position: relative;
-    z-index: 46; /* menü alt sayfanın (40) ve alt çubuğun (45) üstünde açılsın */
-    min-width: 0;
-    flex-wrap: nowrap;
-    gap: 6px;
-    padding: 0 6px 0 10px;
-    padding-top: env(safe-area-inset-top);
-    height: var(--hud-h);
-    box-sizing: content-box;
-  }
-  .hud-zone-left {
-    gap: 6px;
-    min-width: 0;
-  }
-  .hud-date {
-    min-width: 0;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-  .hud-date-long {
-    display: none;
-  }
-  .hud-date-short {
-    display: inline;
-  }
-  .hud-speed {
-    padding: 2px;
-    gap: 0;
-  }
-  .hud-speed-btn {
-    min-width: 28px;
-    min-height: 40px;
-    padding: 0 4px;
-    font-size: 11.5px;
-  }
-  .hud-metrics {
-    gap: 6px;
-    min-width: 0;
-    flex: 1 1 auto;
-    justify-content: flex-end;
-  }
-  .hud-metrics .hud-player-btn,
-  .hud-metrics .hud-metric {
-    display: none;
-  }
-  .hud-metrics .hud-m-treasury,
-  .hud-metrics .hud-m-stability {
-    display: flex;
-  }
-  .hud-metric-label {
-    font-size: 9.5px;
-  }
-  .hud-metric-num {
-    font-size: 11.5px;
-  }
-  .hud-metric-dir {
-    display: none;
-  }
-  .hud-more {
-    display: inline-grid;
-    place-items: center;
-    flex: 0 0 auto;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    font-size: 20px;
-    line-height: 1;
-  }
-  .hud-more[aria-expanded='true'] {
-    background: var(--surface-elevated);
-    color: var(--accent);
-  }
 
   /* Sağ bölge telefonda açılır menü olur */
-  .hud-zone-right {
-    display: none;
-  }
-  .hud-zone-right.open {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    padding: 10px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border-strong);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-    z-index: 50;
-    max-height: calc(100dvh - var(--hud-h) - var(--mnav-h));
-    overflow-y: auto;
-  }
-  .hud-zone-right.open .hud-search-input {
-    width: 100%;
-    min-height: 40px;
-    box-sizing: border-box;
-  }
-  .hud-zone-right.open .hud-search-results {
-    position: static;
-    width: auto;
-  }
-  .hud-zone-right.open .hud-action-btn {
-    min-height: 44px;
-    text-align: left;
-    font-size: 14px;
-  }
 
   /* Harita kontrolleri: sağ üstte dikey sütun */
   .map-dock-tr {
@@ -4516,61 +4187,6 @@ button.active {
   border-color: var(--brass-border);
 }
 
-/* Üst Komuta HUD Yenilemesi */
-.hud {
-  background: linear-gradient(180deg, #112134 0%, #0b1624 100%);
-  border-bottom: 1px solid rgba(229, 169, 60, 0.22);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.34);
-}
-
-.hud-player-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  background: rgba(229, 169, 60, 0.09);
-  border: 1px solid rgba(229, 169, 60, 0.34);
-  border-radius: 4px;
-  color: #f6d58b;
-}
-
-.hud-player-btn:hover:not(:disabled) {
-  background: rgba(229, 169, 60, 0.18);
-  border-color: var(--accent);
-}
-
-.hud-player-flag {
-  display: inline-flex;
-  align-items: center;
-}
-
-.hud-sep {
-  width: 1px;
-  height: 24px;
-  background: linear-gradient(180deg, transparent 0%, var(--border-strong) 50%, transparent 100%);
-  flex-shrink: 0;
-}
-
-.hud-metric {
-  padding: 2px 3px;
-}
-
-.hud-metric-label {
-  font-size: 10.5px;
-  letter-spacing: 0.02em;
-  color: #879db4;
-}
-
-.hud-metric-num {
-  font-size: 12.5px;
-  color: var(--text);
-}
-
-.hud-hq-btn.is-at-war {
-  background: rgba(223, 91, 79, 0.18);
-  border-color: rgba(223, 91, 79, 0.72);
-  color: #ffb8b1;
-}
 
 /* Harita Kontrolleri ve İpucu Kutusu */
 .map-legend,
@@ -4852,10 +4468,6 @@ button.active {
 
   .start-hero-banner .scene-banner-title {
     font-size: 1.7rem;
-  }
-
-  .hud-sep {
-    display: none;
   }
 }
 
@@ -5642,19 +5254,3 @@ ul.event-notice-effects { padding-left: 1.2em; line-height: 1.5; }
 .shortcut-list dd { margin: 0; color: var(--muted, #8fa1b3); align-self: center; }
 .shortcut-key { justify-self: start; min-width: 28px; padding: 2px 8px; border: 1px solid var(--border-strong, #3a4d63); border-bottom-width: 2px; border-radius: 6px; font-family: var(--font-mono, monospace); font-size: 0.78rem; text-align: center; background: var(--surface, #0f1924); }
 
-/* Üst çubuk masaüstünde: göstergeler sığdığı kadar tam görünür, sığmayan alt satıra kayıp gizlenir (yarım gösterge olmaz) */
-@media (min-width: 761px) {
-  .hud-metrics { flex-wrap: wrap; align-content: flex-start; height: 32px; row-gap: 8px; }
-}
-/* Orta genişlik (ör. 1280 px ekranda %125 ölçek ≈ 1024 px, 1366, 1600): sağ grup sıkışır, ayrıntılar ve Ses gizlenir */
-@media (min-width: 761px) and (max-width: 1680px) {
-  .hud { gap: 10px; padding: 0 12px; }
-  .hud-zone-right { gap: 4px; }
-  .hud-zone-right .hud-action-btn { padding: 5px 7px; font-size: 12px; }
-  .hud-search-input { width: 96px; }
-  .hud-btn-detail { display: none; }
-  .hud-sound-btn { display: none; } /* Ayarlar penceresinde "Sessiz" seçeneği var */
-}
-@media (min-width: 761px) and (max-width: 2100px) {
-  .hud-sources-btn { display: none; } /* Ayarlar penceresinden açılır */
-}

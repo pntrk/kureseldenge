@@ -24,7 +24,9 @@ export interface SettingsModalOptions {
   onChange(patch: Partial<Settings>): void; // yalnızca değişen alan
   onClose(): void;
   onQuit(): void;
-  onSources?(): void; // verilirse "Veri kaynakları" düğmesi (dar üst çubukta Kaynaklar düğmesi gizlenir)
+  onSources?(): void; // verilirse "Veri kaynakları" düğmesi
+  onSaves?(): void; // oyun içinde: kayıt penceresini açar
+  fx?: { on: boolean; onChange(on: boolean): void }; // oyun içinde: harita canlandırmaları (oturumluk)
 }
 
 /**
@@ -64,6 +66,13 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
   const row = (label: string, control: HTMLElement, extra?: HTMLElement) =>
     h('label', { className: 'settings-row' }, [h('span', { text: label }), h('span', { className: 'settings-control' }, extra ? [control, extra] : [control])]);
 
+  const savesBtn = h('button', { className: 'btn-subtle', text: 'Kaydet / yükle' });
+  savesBtn.addEventListener('click', () => opts.onSaves?.());
+
+  const fx = h('input', { type: 'checkbox', name: 'fx' });
+  fx.checked = opts.fx?.on ?? false;
+  fx.addEventListener('change', () => opts.fx?.onChange(fx.checked));
+
   const sourcesBtn = h('button', { className: 'btn-subtle', text: 'Veri kaynakları' });
   sourcesBtn.addEventListener('click', () => opts.onSources?.());
 
@@ -97,9 +106,11 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
   const overlay = h('div', { className: 'overlay settings-overlay' }, [
     h('div', { className: 'dialog settings-dialog', role: 'dialog', 'aria-label': 'Ayarlar' }, [
       h('div', { className: 'dialog-head' }, [h('div', {}, [h('h2', { text: 'Ayarlar' }), h('p', { className: 'hint', text: 'Esc ile açılır ve kapanır' })]), close]),
+      ...(opts.onSaves ? [h('h3', { text: 'Oyun' }), h('div', { className: 'settings-row' }, [h('span', { text: 'Kayıtlar' }), savesBtn])] : []),
       h('h3', { text: 'Görüntü' }),
       row('Tam ekran (F11)', fullscreen),
       row('Arayüz ölçeği', uiScale),
+      ...(opts.fx ? [row('Harita efektleri', fx)] : []),
       ...(opts.desktop ? [] : [h('p', { className: 'hint', text: 'Tam ekran ve arayüz ölçeği: Yalnızca masaüstü sürümünde. Tarayıcıda yakınlaştırmayı kullan.' })]),
       h('h3', { text: 'Ses' }),
       row('Ses seviyesi', volume, volumeValue),

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createBottomSheet, type SheetDetent } from '../../src/ui/bottomSheet';
 import { MAP_MODES } from '../../src/map/renderer';
 import { createMapControls } from '../../src/ui/mapControls';
+import { createMobileMenu } from '../../src/ui/mobileMenu';
 import { createMobileNav } from '../../src/ui/mobileNav';
 import { createMobileShell } from '../../src/ui/mobileShell';
 
@@ -77,6 +78,29 @@ describe('alt sekme çubuğu', () => {
     expect(btns[1].getAttribute('aria-pressed')).toBe('true');
     nav.setActive(null);
     expect(btns.some((b) => b.classList.contains('active'))).toBe(false);
+  });
+});
+
+describe('telefon menüsü', () => {
+  it('işleri sunar, seçimi bildirip kapanır; close yalnız açıkken true', () => {
+    const picked: string[] = [];
+    const items = ['Ülkem', 'Hedefler', 'Haberler', 'Harita modu', 'Ülke ara', 'Sıralama', 'Ayarlar'].map((label) => ({ id: label, label, icon: 'home' as const }));
+    const menu = createMobileMenu({ items, onSelect: (id) => picked.push(id) });
+    document.body.append(menu.el);
+    expect(menu.el.hidden).toBe(true);
+    expect(menu.close()).toBe(false);
+    menu.toggle();
+    expect(menu.el.hidden).toBe(false);
+    expect([...menu.el.querySelectorAll('button')].map((b) => b.textContent)).toEqual(items.map((i) => i.label));
+    menu.el.querySelectorAll('button')[2].click();
+    expect(picked).toEqual(['Haberler']);
+    expect(menu.el.hidden).toBe(true);
+    menu.toggle();
+    expect(menu.close()).toBe(true);
+    menu.toggle();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu.el.hidden).toBe(true);
+    menu.el.remove();
   });
 });
 
@@ -177,7 +201,7 @@ describe('mobil kabuk', () => {
 describe('harita katmanları', () => {
   const controls = () => {
     const modes: string[] = [];
-    const c = createMapControls({ onMode: (m) => modes.push(m), onZoomIn() {}, onZoomOut() {}, onResetView() {}, onFocusPlayer() {}, onToggleFx: () => true, initialFxEnabled: true });
+    const c = createMapControls({ onMode: (m) => modes.push(m), onZoomIn() {}, onZoomOut() {}, onResetView() {}, onFocusPlayer() {} });
     const root = document.createElement('div');
     root.append(...c.elements);
     return { c, root, modes };

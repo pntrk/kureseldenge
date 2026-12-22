@@ -88,6 +88,20 @@ describe('ayarlar penceresi', () => {
     expect([...open(false).el.querySelectorAll('button')].some((b) => b.textContent === 'Veri kaynakları')).toBe(false);
   });
 
+  it('oyun içinde Kayıt ve Efekt ayarlardan yönetilir; işleyici verilmezse görünmez', () => {
+    const calls: unknown[] = [];
+    const el = createSettingsModal(DEFAULT_SETTINGS, { desktop: false, onChange: () => {}, onClose: () => {}, onQuit: () => {}, onSaves: () => calls.push('kayıt'), fx: { on: true, onChange: (on) => calls.push(on) } });
+    [...el.querySelectorAll('button')].find((b) => b.textContent === 'Kaydet / yükle')!.click();
+    const fx = el.querySelector<HTMLInputElement>('[name="fx"]')!;
+    expect(fx.checked).toBe(true);
+    fx.checked = false;
+    fx.dispatchEvent(new Event('change'));
+    expect(calls).toEqual(['kayıt', false]);
+    const plain = open(false);
+    expect(plain.byName('fx')).toBeNull();
+    expect(plain.button('Kaydet / yükle')).toBeUndefined();
+  });
+
   it('Göstergeler bölümü bütün kavramları adıyla gösterir', () => {
     const { el } = open(false);
     const key = el.querySelector('.icon-key')!;

@@ -2,7 +2,7 @@ import './fonts';
 import { loadGameData } from './data/load';
 import { sound } from './game/audio';
 import { recordHistory, samplePlayer, type HistorySample } from './game/history';
-import { menuBadges, type PanelId } from './game/indicators';
+import { menuBadges, type MenuId, type PanelId } from './game/indicators';
 import { firstHandled, isTextEntry } from './game/keys';
 import { GameLoop, runClock, type Speed } from './game/loop';
 import { getLatestSave, saveGame, type SaveRecord } from './game/storage';
@@ -51,6 +51,7 @@ import { createLogPanel } from './ui/logPanel';
 import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
+import { createMobileMenu } from './ui/mobileMenu';
 import { createMobileShell, type MobileTab } from './ui/mobileShell';
 import { createPeaceModal } from './ui/peaceModal';
 import { createProgramModal } from './ui/programModal';
@@ -65,7 +66,7 @@ import { createWarBanner } from './ui/warBanner';
 import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
-import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
+import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
@@ -96,15 +97,11 @@ const toggleFullscreen = () => {
   updateSettings({ ...settings, fullscreen: !settings.fullscreen });
   syncSettingsDialog(document, settings);
 };
-const settingsModal = (onClose: () => void, extra: { onChanged?: (s: Settings) => void; confirmQuit?: boolean; onSources?: () => void } = {}) =>
+const settingsModal = (onClose: () => void, extra: Partial<Pick<SettingsModalOptions, 'confirmQuit' | 'onSources' | 'onSaves' | 'fx'>> = {}) =>
   createSettingsModal(settings, {
     desktop: getDesktop() !== null,
-    confirmQuit: extra.confirmQuit,
-    onSources: extra.onSources,
-    onChange: (patch) => {
-      updateSettings({ ...settings, ...patch });
-      extra.onChanged?.(settings);
-    },
+    ...extra,
+    onChange: (patch) => updateSettings({ ...settings, ...patch }),
     onClose,
     onQuit: () => getDesktop()?.quit(),
   });
@@ -254,9 +251,45 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     loop.release('modal'); // savaş afişinden açılan pencere kapandı: oyun kaldığı hızdan sürer
     if (!disposed) syncClock();
   };
-  // Oyun içi ayarlar: ses durumu HUD'a yansır, çıkış onay ister, veri kaynakları buradan da açılır.
-  const gameSettings = () =>
-    settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true, onSources: () => openModal(createSourcesScreen(closeModal)) });
+  // Oyun içi ayarlar: kayıtlar, harita efektleri ve veri kaynakları da buradan açılır; çıkış onay ister.
+  const openSettings = () =>
+    openModal(
+      settingsModal(closeModal, {
+        confirmQuit: true,
+        onSources: () => openModal(createSourcesScreen(closeModal)),
+        onSaves: openSaves,
+        fx: {
+          on: fxEnabled,
+          onChange: (on) => {
+            fxEnabled = on;
+            mapView.setFxEnabled(on);
+          },
+        },
+      }),
+    );
+  const openSaves = () => {
+    sound.click();
+    openModal(
+      createSaveModal({
+        canSave: Boolean(state.playerId && state.countries[state.playerId]),
+        onSave: (slotId) => {
+          const rec = saveGame(slotId, state, history);
+          if (rec) sound.save();
+          return rec;
+        },
+        onLoad: (rec) => {
+          sound.select();
+          startGame(data, mapFeatures, rec.summary.playerId, rec);
+        },
+        onReturnToMenu: () => showStartScreen(data, mapFeatures),
+        onClose: closeModal,
+      }),
+    );
+  };
+  const openRankings = () => {
+    sound.click();
+    openModal(createRankingsModal(state, { onSelectCountry: selectAndFocus, onClose: closeModal }));
+  };
 
   const openModal = (el: HTMLElement, refresh?: () => void, cleanup?: () => void) => {
     dropModal();
@@ -469,7 +502,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     render();
   };
 
+  const focusPlayer = () => {
+    if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
+  };
+
   const setMapMode = (mode: MapMode) => {
+    gameEl.classList.remove('show-modes'); // telefonda seçim listeyi kapatır
     if (mapMode === mode) return;
     mapMode = mode;
     mapControls.setMode(mode);
@@ -482,16 +520,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onZoomIn: () => mapView.zoomBy(1.5),
     onZoomOut: () => mapView.zoomBy(1 / 1.5),
     onResetView: () => mapView.resetView(),
-    onFocusPlayer: () => {
-      if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
-    },
-    onToggleFx: () => {
-      fxEnabled = !fxEnabled;
-      mapView.setFxEnabled(fxEnabled);
-      sound.click();
-      return fxEnabled;
-    },
-    initialFxEnabled: fxEnabled,
+    onFocusPlayer: focusPlayer,
   });
 
   const warStrip = createWarStrip({
@@ -527,44 +556,33 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       warBanner.hide(); // oyuncu hıza dokunduysa afişi okumuştur
       setSpeed(s);
     },
-    onFocusPlayer: () => {
-      if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
-    },
     onJumpCountry: selectAndFocus,
-    onOpenHq: () => openArmyHq('groups'),
-    onOpenTech: openTechTree,
-    onGoals: openGoals,
-    onTrade: openTrade,
-    onRankings: () => {
-      sound.click();
-      openModal(createRankingsModal(state, { onSelectCountry: selectAndFocus, onClose: closeModal }));
+    onRankings: openRankings,
+    onSettings: openSettings,
+    onOpen: (id) => openPlace(id, openPanel),
+    onMenu: () => mobileMenu.toggle(),
+  });
+  const mobileMenu = createMobileMenu({
+    items: [
+      { id: 'home', label: 'Ülkem', icon: 'home' },
+      { id: 'goals', label: 'Hedefler', icon: 'goal' },
+      { id: 'news', label: 'Haberler', icon: 'news' },
+      { id: 'modes', label: 'Harita modu', icon: 'world' },
+      { id: 'search', label: 'Ülke ara', icon: 'search' },
+      { id: 'ranking', label: 'Sıralama', icon: 'ranking' },
+      { id: 'settings', label: 'Ayarlar', icon: 'settings' },
+    ],
+    onSelect: (id) => {
+      if (id === 'home') {
+        focusPlayer();
+        mobileShell.onCountrySelected();
+      } else if (id === 'goals') openGoals();
+      else if (id === 'news') mobileShell.show('log');
+      else if (id === 'modes') gameEl.classList.toggle('show-modes');
+      else if (id === 'search') hud.focusSearch();
+      else if (id === 'ranking') openRankings();
+      else openSettings();
     },
-    onSaves: () => {
-      sound.click();
-      openModal(
-        createSaveModal({
-          canSave: Boolean(state.playerId && state.countries[state.playerId]),
-          onSave: (slotId) => {
-            const rec = saveGame(slotId, state, history);
-            if (rec) sound.save();
-            return rec;
-          },
-          onLoad: (rec) => {
-            sound.select();
-            startGame(data, mapFeatures, rec.summary.playerId, rec);
-          },
-          onReturnToMenu: () => showStartScreen(data, mapFeatures),
-          onClose: closeModal,
-        }),
-      );
-    },
-    onToggleSound: () => {
-      updateSettings({ ...settings, muted: !settings.muted });
-      return settings.muted;
-    },
-    onSources: () => openModal(createSourcesScreen(closeModal)),
-    onSettings: () => openModal(gameSettings()),
-    initialMuted: settings.muted,
   });
 
   const diplomacy = createDiplomacyPanel({
@@ -735,11 +753,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onOpenTree: openTechTree,
   });
 
-  const countryPanel = createCountryPanel({
-    onFocusPlayer: () => {
-      if (state.playerId && state.countries[state.playerId]) selectAndFocus(state.playerId);
-    },
-  });
+  const countryPanel = createCountryPanel({ onFocusPlayer: focusPlayer });
 
   const economy = createEconomyPanel({
     onTrade: openTrade,
@@ -770,20 +784,19 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
   const openPanel = (id: PanelId) => (mobileShell.attached ? mobileShell.show(id) : drawer.open(id));
   const togglePanel = (id: PanelId) => (mobileShell.attached ? mobileShell.show(id) : drawer.toggle(id));
-  const sideMenu = createSideMenu({
-    onSelect: (id) => {
-      if (id === 'trade') openTrade();
-      else if (id === 'goals') openGoals();
-      else {
-        sound.click();
-        togglePanel(id);
-      }
-    },
-  });
+  const openPlace = (id: MenuId, panel: (id: PanelId) => void) => {
+    if (id === 'trade') openTrade();
+    else if (id === 'goals') openGoals();
+    else {
+      sound.click();
+      panel(id);
+    }
+  };
+  const sideMenu = createSideMenu({ onSelect: (id) => openPlace(id, togglePanel) });
 
   const rightSide = h('aside', { className: 'side' }, [countryPanel.el]);
   const logBar = h('footer', { className: 'log' }, [log.el]);
-  gameEl.append(hud.el, mapArea, sideMenu.el, drawer.el, rightSide, logBar);
+  gameEl.append(hud.el, mobileMenu.el, mapArea, sideMenu.el, drawer.el, rightSide, logBar);
 
   // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
   const mobileShell = createMobileShell({
@@ -1116,7 +1129,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([closeSheet, drawer.close, clearSelection])) openModal(gameSettings());
+      if (!firstHandled([hud.closePopover, mobileMenu.close, closeSheet, drawer.close, clearSelection])) openSettings();
       return;
     }
 
@@ -1139,9 +1152,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       hud.focusSearch();
       return;
     }
-    if (event.key === 'Home' && state.playerId && state.countries[state.playerId]) {
+    if (event.key === 'Home') {
       event.preventDefault();
-      selectAndFocus(state.playerId);
+      focusPlayer();
       return;
     }
     if (event.key === 'e' || event.key === 'E') {

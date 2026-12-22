@@ -119,8 +119,6 @@ export function createMapControls(handlers: {
   onZoomOut(): void;
   onResetView(): void;
   onFocusPlayer(): void;
-  onToggleFx(): boolean;
-  initialFxEnabled: boolean;
 }): MapOverlayControls {
   // Sol alt: harita modu seçici + dinamik lejant
   const modeButtons = MAP_MODES.map((m) => {
@@ -135,28 +133,17 @@ export function createMapControls(handlers: {
   const legendEl = h('div', { className: 'map-legend' });
   const bottomLeft = h('div', { className: 'map-dock-bl' }, [legendEl, modeBar]);
 
-  // Sağ üst: kamera kontrolleri + çatışma efektleri anahtarı
+  // Sağ üst: kamera kontrolleri
   const mkCamBtn = (text: string, title: string, onClick: () => void) => {
     const b = h('button', { className: 'map-cam-btn', text, title, 'aria-label': title });
     b.addEventListener('click', onClick);
     return b;
   };
-  const fxBtn = h('button', {
-    className: `map-cam-btn ${handlers.initialFxEnabled ? 'is-fx-on' : ''}`,
-    text: handlers.initialFxEnabled ? 'Efekt: Açık' : 'Efekt: Kapalı',
-    title: 'Harita çatışma ve koridor animasyonlarını aç/kapat',
-  });
-  fxBtn.addEventListener('click', () => {
-    const enabled = handlers.onToggleFx();
-    fxBtn.textContent = enabled ? 'Efekt: Açık' : 'Efekt: Kapalı';
-    fxBtn.classList.toggle('is-fx-on', enabled);
-  });
   const topRight = h('div', { className: 'map-dock-tr' }, [
     mkCamBtn('+', 'Yakınlaştır', handlers.onZoomIn),
     mkCamBtn('−', 'Uzaklaştır', handlers.onZoomOut),
     mkCamBtn('Dünya', 'Tüm dünyayı sığdır', handlers.onResetView),
     mkCamBtn('Ülkem', 'Ülkene odaklan (Home)', handlers.onFocusPlayer),
-    fxBtn,
   ]);
 
   // Zengin Hover Bilgi Kartı

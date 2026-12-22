@@ -4,8 +4,6 @@ import { stepEconomy } from '../../src/sim/economy';
 import { createGame } from '../../src/sim/game';
 import { createCountryPanel } from '../../src/ui/countryPanel';
 import { createEconomyPanel } from '../../src/ui/economyPanel';
-import { createHud, type HudHandlers } from '../../src/ui/hud';
-import { TECH_IDS } from '../../src/sim/tech/catalog';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSourcesScreen } from '../../src/ui/sourcesScreen';
 import { createStartScreen, type StartScreenOptions } from '../../src/ui/startScreen';
@@ -81,110 +79,6 @@ describe('arayüz bileşenleri', () => {
     expect(el.textContent).toContain('Son Kayıt: Türkiye');
     [...el.querySelectorAll('button')].find((b) => b.textContent === 'Devam Et')!.click();
     expect(resumed).toEqual(['Türkiye']);
-  });
-
-  const hudHandlers = (over: Partial<HudHandlers> = {}): HudHandlers => ({
-    onSpeed: () => {},
-    onFocusPlayer: () => {},
-    onJumpCountry: () => {},
-    onOpenHq: () => {},
-    onOpenTech: () => {},
-    onRankings: () => {},
-    onSaves: () => {},
-    onToggleSound: () => true,
-    onSources: () => {},
-    initialMuted: false,
-    ...over,
-  });
-
-  it('HUD tarih gösterir ve hız düğmesi çalışır', () => {
-    const speeds: number[] = [];
-    const hud = createHud(hudHandlers({ onSpeed: (s) => speeds.push(s) }));
-    hud.update({ ...createGame([makeCountry({ id: 'TUR' })], 'TUR'), day: 31 }, 1);
-    expect(hud.el.querySelector('.hud-date-long')!.textContent).toBe('1 Şubat 2025');
-    expect(hud.el.querySelector('.hud-date-short')!.textContent).toBe('1 Şub 2025');
-    [...hud.el.querySelectorAll('button')].find((b) => b.textContent === '2x')!.click();
-    expect(speeds).toEqual([2]);
-  });
-
-  it('HUD bekletmede seçili hızı göstermeye devam eder ve bekleme işareti koyar', () => {
-    const hud = createHud(hudHandlers());
-    const g = createGame([makeCountry({ id: 'TUR' })], 'TUR');
-    hud.update(g, 4, true);
-    expect(hud.el.querySelector('.hud-speed-btn.active')!.textContent).toBe('4x');
-    expect(hud.el.querySelector('.hud-speed')!.classList.contains('is-held')).toBe(true);
-    hud.update(g, 4, false);
-    expect(hud.el.querySelector('.hud-speed')!.classList.contains('is-held')).toBe(false);
-  });
-
-  it('HUD arama kutusu ülkeyi bulur ve Enter ile oraya atlar; Ar-Ge ve savaş durumunu gösterir', () => {
-    const jumps: string[] = [];
-    const hud = createHud(hudHandlers({ onJumpCountry: (id) => jumps.push(id) }));
-    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
-    hud.update(g, 1);
-    const input = hud.el.querySelector<HTMLInputElement>('.hud-search-input')!;
-    input.value = 'yuna';
-    input.dispatchEvent(new Event('input'));
-    expect(hud.el.querySelector('.hud-search-results')!.textContent).toContain('Yunanistan');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(jumps).toEqual(['GRC']);
-    expect(hud.el.textContent).toContain('Ar-Ge: Boşta');
-  });
-
-  it('HUD ses düğmesi durumu yazar', () => {
-    let muted = false;
-    const hud = createHud(hudHandlers({ onToggleSound: () => (muted = !muted) }));
-    const b = [...hud.el.querySelectorAll('button')].find((x) => x.textContent === 'Ses: Açık')!;
-    b.click();
-    expect(b.textContent).toBe('Ses: Kapalı');
-  });
-
-  it('HUD Ar-Ge ve Ses durumunu dar ekranda gizlenebilen ayrı bir parçada tutar; sessizlik sınıf ve aria ile de görünür', () => {
-    let muted = false;
-    const hud = createHud(hudHandlers({ onToggleSound: () => (muted = !muted) }));
-    hud.update(createGame([makeCountry({ id: 'TUR' })], 'TUR'), 1);
-    const tech = hud.el.querySelector<HTMLElement>('.hud-tech-btn')!;
-    expect(tech.textContent).toBe('Ar-Ge: Boşta');
-    expect(tech.querySelector('.hud-btn-detail')?.textContent).toBe(': Boşta');
-    const sound = hud.el.querySelector<HTMLElement>('.hud-sound-btn')!;
-    expect(sound.textContent).toBe('Ses: Açık');
-    expect(sound.querySelector('.hud-btn-detail')?.textContent).toBe(': Açık');
-    expect(sound.getAttribute('aria-pressed')).toBe('true');
-    sound.click();
-    expect(sound.textContent).toBe('Ses: Kapalı');
-    expect(sound.classList.contains('is-muted')).toBe(true);
-    expect(sound.getAttribute('aria-pressed')).toBe('false');
-    hud.setMuted(false);
-    expect(sound.textContent).toBe('Ses: Açık');
-    expect(sound.classList.contains('is-muted')).toBe(false);
-  });
-
-  it('HUD araştırma sürerken yüzdeyi ayrıntının dışında tutar (dar ekranda "Ar-Ge %40" kalır)', () => {
-    const hud = createHud(hudHandlers());
-    const g = createGame([makeCountry({ id: 'TUR' })], 'TUR');
-    const me = g.countries.TUR;
-    hud.update({ ...g, countries: { TUR: { ...me, research: [{ techId: TECH_IDS[0], progress: 40, cost: 100 }] } } } as typeof g, 1);
-    const tech = hud.el.querySelector<HTMLElement>('.hud-tech-btn')!;
-    expect(tech.textContent).toMatch(/^Ar-Ge: .+ %40$/);
-    expect(tech.querySelector('.hud-btn-detail')!.textContent).not.toContain('%');
-  });
-
-  it('HUD menü düğmesi sağ bölgeyi açıp kapatır', () => {
-    let rankings = 0;
-    const hud = createHud(hudHandlers({ onRankings: () => rankings++ }));
-    const more = hud.el.querySelector<HTMLButtonElement>('button.hud-more')!;
-    const zone = hud.el.querySelector<HTMLElement>('.hud-zone-right')!;
-    expect(more.getAttribute('aria-expanded')).toBe('false');
-    more.click();
-    expect(zone.classList.contains('open')).toBe(true);
-    expect(more.getAttribute('aria-expanded')).toBe('true');
-    more.click();
-    expect(zone.classList.contains('open')).toBe(false);
-    more.click();
-    [...zone.querySelectorAll('button')].find((b) => b.textContent === 'Sıralama')!.click();
-    expect(rankings).toBe(1);
-    expect(zone.classList.contains('open')).toBe(false);
-    expect(more.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('ekonomi paneli kaydırıcı değeri oran olarak bildirir ve nedenleri yazar', () => {
@@ -311,14 +205,6 @@ describe('arayüz bileşenleri', () => {
     expect(p.el.textContent).toContain('Demokrasi');
     expect(p.el.textContent).toContain('Sonraki seçim');
     expect(p.el.textContent).toContain('2026'); // 400. gün: Şubat 2026
-  });
-
-  it('HUD destek ve enerji fiyatını gösterir', () => {
-    const hud = createHud(hudHandlers());
-    const g = { ...createGame([makeCountry({ id: 'TUR', support: 52.4 })], 'TUR'), energyPrice: 1.24 };
-    hud.update(g, 1);
-    expect(hud.el.querySelector('.hud-m-support')!.textContent).toContain('52');
-    expect(hud.el.querySelector('.hud-m-energy')!.textContent).toContain('1,24×');
   });
 
   it('ekonomi paneli dünya enerji fiyatını ve ülkeye etkisini gösterir', () => {

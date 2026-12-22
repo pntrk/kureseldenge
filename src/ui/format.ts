@@ -1,4 +1,4 @@
-import { START_DATE } from '../sim/types';
+import { START_DATE, type StatKey } from '../sim/types';
 
 const MS_PER_DAY = 86_400_000;
 const START_MS = Date.parse(`${START_DATE}T00:00:00Z`);
@@ -50,6 +50,14 @@ export function formatShare(ratio: number): string {
 
 export function formatDecimal(n: number): string {
   return twoDecimals.format(n);
+}
+
+export const MONEY_STATS: ReadonlySet<StatKey> = new Set(['gdp', 'treasury', 'debt']);
+
+/** Günlük değişim: "+1,20 Mr $", "-0,30". */
+export function signedStat(stat: StatKey, n: number): string {
+  const sign = n > 0 ? '+' : '';
+  return MONEY_STATS.has(stat) ? `${sign}${formatMoney(n)}` : `${sign}${formatDecimal(n)}`;
 }
 
 export function normalizeSearch(s: string): string {

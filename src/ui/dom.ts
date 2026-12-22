@@ -31,3 +31,12 @@ export function syncChildren(parent: Element, nodes: readonly Node[]): void {
     else parent.insertBefore(node, at);
   }
 }
+
+/** `inside` dışına basılınca `close` çağrılır; dönen fonksiyon dinlemeyi bırakır. */
+export function onOutsidePress(inside: (target: Node) => boolean, close: () => void): () => void {
+  const onPress = (e: Event) => {
+    if (e.target instanceof Node && !inside(e.target)) close();
+  };
+  document.addEventListener('pointerdown', onPress, true);
+  return () => document.removeEventListener('pointerdown', onPress, true);
+}

@@ -5,7 +5,6 @@ import { stepTrade } from '../../src/sim/trade/flow';
 import type { GameState, GoodSupply } from '../../src/sim/types';
 import { createDiplomacyPanel, type DiplomacyHandlers } from '../../src/ui/diplomacyPanel';
 import { createLogPanel } from '../../src/ui/logPanel';
-import { createHud, type HudHandlers } from '../../src/ui/hud';
 import { createSettingsModal } from '../../src/ui/settingsModal';
 import { createTradeModal } from '../../src/ui/tradeModal';
 import { supplyRows } from '../../src/sim/trade/view';
@@ -227,12 +226,8 @@ describe('ticaretin öteki girişleri', () => {
     expect(log.el.textContent).not.toContain(texts[3]);
   });
 
-  it('üst çubukta Ticaret düğmesi, kısayol listesinde B vardır', () => {
-    let opened = 0;
+  it('kısayol listesinde B vardır', () => {
     const noop = () => {};
-    const handlers = { onSpeed: noop, onFocusPlayer: noop, onJumpCountry: noop, onOpenHq: noop, onOpenTech: noop, onTrade: () => opened++, onRankings: noop, onSaves: noop, onToggleSound: () => false, onSources: noop, initialMuted: false } satisfies HudHandlers;
-    buttonWith(createHud(handlers).el, 'Ticaret').click();
-    expect(opened).toBe(1);
     const settings = createSettingsModal(DEFAULT_SETTINGS, { desktop: false, onChange: noop, onClose: noop, onQuit: noop });
     const keys = [...settings.querySelectorAll('.shortcut-key')];
     expect(keys.find((k) => k.textContent === 'B')!.nextElementSibling!.textContent).toBe('Ticaret');
