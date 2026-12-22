@@ -200,3 +200,27 @@
   .strait-owner, .strait-target, .straits .action-view button { min-width: 44px; min-height: 44px; }
 }
 
+/* Hedefler */
+.goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; margin: 14px 0; }
+.goal { --tone: var(--accent); display: grid; justify-items: center; gap: 7px; padding: 14px 10px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; text-align: center; }
+.goal.is-met, .goal.is-won { --tone: var(--pos); border-color: var(--tone); }
+.goal-ring { display: grid; justify-items: center; gap: 9px; width: 100%; margin: 0; padding: 4px; border: 0; border-radius: 10px; background: none; color: inherit; }
+.goal-ring:hover .goal-name { color: var(--accent); }
+.goal-dial { display: grid; place-content: center; justify-items: center; gap: 2px; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(closest-side, #0d1c2d 82%, transparent 83%), conic-gradient(var(--tone) calc(var(--fill, 0) * 360deg), var(--track) 0); color: var(--tone); font-size: 26px; }
+.goal-value { color: var(--text); font-size: 22px; font-variant-numeric: tabular-nums; }
+.goal-name { font-weight: 700; }
+.goal-status { color: var(--tone); font-size: 12px; font-weight: 700; }
+.goal-facts { display: grid; gap: 2px; color: var(--muted); font-size: 12.5px; }
+.goal-rule { margin: 4px 0 0; font-size: 12.5px; }
+@media (max-width: 640px) {
+  .goals { grid-template-columns: minmax(0, 1fr); }
+  .goal { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto 1fr; justify-items: start; column-gap: 14px; text-align: left; }
+  .goal-ring { grid-row: 1 / 5; }
+  .goal-dial { width: 92px; height: 92px; }
+  .goal-status { grid-area: 2 / 2; }
+  .goal-facts { grid-area: 3 / 2; }
+  .goal-rule { grid-column: 1 / 3; }
+}
+@media (pointer: coarse) {
+  .dialog-head button { min-height: 44px; }
+}

@@ -1,8 +1,11 @@
 import { samplePlayer, type HistorySample } from '../game/history';
 import type { GameState, VictoryPath } from '../sim/types';
-import { VICTORY_NAMES, victoryProgress } from '../sim/victory';
-import { h } from './dom';
+import type { IconId } from '../game/indicators';
+import { VICTORY_NAMES, victoryProgress, type VictoryProgress } from '../sim/victory';
+import { createDetails } from './details';
+import { h, syncChildren } from './dom';
 import { formatDate, formatInt, formatMoney } from './format';
+import { createIcon } from './icons';
 import { createLineChart, type ChartPoint } from './lineChart';
 
 type Metric = { title: string; pick(s: HistorySample): number | undefined; format(v: number): string; color: string };
@@ -29,82 +32,109 @@ export const VICTORY_SUMMARY: Record<VictoryPath, string> = {
   peace: 'On ülkeyle kurduğun anlaşma ağını bir yıl boyunca savaşsız sürdürdün.',
 };
 
+const PATH_ICONS: Record<VictoryPath, IconId> = { economic: 'growth', hegemony: 'vassal', peace: 'pact' };
+
+/** Bir zafer yolunun halkası; basınca kuralı açılır. */
+function createGoal(path: VictoryPath): { el: HTMLElement; update(p: VictoryProgress, won: boolean): void } {
+  const value = h('strong', { className: 'goal-value' });
+  const dial = h('span', { className: 'goal-dial', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }, [createIcon(PATH_ICONS[path]), value]);
+  const name = h('span', { className: 'goal-name' });
+  const ring = h('button', { className: 'goal-ring', type: 'button', 'aria-expanded': 'false' }, [dial, name]);
+  const status = h('span', { className: 'goal-status' });
+  const facts = h('div', { className: 'goal-facts' });
+  const rule = h('p', { className: 'goal-rule hint' });
+  rule.hidden = true;
+  ring.addEventListener('click', () => {
+    rule.hidden = !rule.hidden;
+    ring.setAttribute('aria-expanded', String(!rule.hidden));
+  });
+  const el = h('article', { 'data-path': path }, [ring, status, facts, rule]);
+  let shown = '';
+  return {
+    el,
+    update(p, won) {
+      const percent = Math.round(p.progress * 100);
+      const parts = p.detail.split(' · ').filter((part) => p.met || !part.startsWith('Koruma'));
+      const word = won ? 'Tamamlandı' : p.met ? 'Koruma sürüyor' : percent > 0 ? 'İlerliyor' : 'Başlamadı';
+      const sig = JSON.stringify([percent, parts, word]);
+      if (sig === shown) return;
+      shown = sig;
+      el.className = `goal${won ? ' is-won' : p.met ? ' is-met' : ''}`;
+      name.textContent = p.name;
+      value.textContent = won ? '✓' : `%${percent}`;
+      dial.style.setProperty('--fill', String(percent / 100));
+      dial.setAttribute('aria-valuenow', String(percent));
+      dial.setAttribute('aria-label', `${p.name} ilerlemesi`);
+      ring.setAttribute('aria-label', `${p.name}: %${percent}, ${word}. Kuralı göster`);
+      status.textContent = word;
+      facts.replaceChildren(...parts.map((text) => h('span', { text })));
+      rule.textContent = p.rule;
+    },
+  };
+}
+
 /** Zafer yolları penceresi; açıkken her gün `update` ile yenilenir. */
 export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void }): GoalsModal {
   const banner = h('div', { className: 'goals-victory-banner' });
-  const cards = h('div', { className: 'goal-cards' });
-  const trends = h('div', { className: 'goal-trends' });
+  const goals = new Map<VictoryPath, ReturnType<typeof createGoal>>();
+  const rings = h('div', { className: 'goals' });
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', () => opts.onClose());
+  let last = { state, history };
+  let trendSig = '';
+  const more = createDetails((body) => {
+    const { state: s, history } = last;
+    const now = samplePlayer(s);
+    const series = now && (history.length === 0 || now.day > history[history.length - 1].day) ? [...history, now] : history;
+    const sig = `${series.length}:${series[series.length - 1]?.day ?? -1}`;
+    if (body.hasChildNodes() && sig === trendSig) return; // günlük yenilemede grafikler yalnız veri değişince yeniden çizilir
+    trendSig = sig;
+    body.replaceChildren(
+      h(
+        'div',
+        { className: 'goal-trends' },
+        METRICS.map((m) => {
+          const points: ChartPoint[] = [];
+          for (const sample of series) {
+            const y = m.pick(sample);
+            if (typeof y === 'number' && Number.isFinite(y)) points.push({ x: sample.day, y });
+          }
+          return h('figure', { className: 'goal-trend' }, [
+            h('figcaption', { text: m.title }),
+            createLineChart(points, { label: m.title, formatY: m.format, formatX: shortDate, color: m.color }),
+          ]);
+        }),
+      ),
+    );
+  });
   const dialog = h('div', { className: 'dialog goals-dialog', role: 'dialog', 'aria-label': 'Hedefler' }, [
-    h('div', { className: 'dialog-head' }, [
-      h('div', {}, [
-        h('h2', { text: 'Hedefler' }),
-        h('p', { className: 'hint', text: 'Üç yoldan birini tamamlayan oyunu kazanır; zaferden sonra oynamaya devam edebilirsin. Kısayol: H' }),
-      ]),
-      close,
-    ]),
+    h('div', { className: 'dialog-head' }, [h('div', {}, [h('h2', { text: 'Hedefler' }), h('p', { className: 'hint', text: 'Birini tamamlayan kazanır.' })]), close]),
     banner,
-    cards,
-    h('h3', { className: 'goals-section-title', text: 'Gidişat' }),
-    trends,
+    rings,
+    more.button,
+    more.body,
   ]);
   const overlay = h('div', { className: 'overlay goals-overlay' }, [dialog]);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) opts.onClose();
   });
 
-  let trendSig = '';
-  const renderTrends = (s: GameState, history: HistorySample[]) => {
-    const now = samplePlayer(s);
-    const series = now && (history.length === 0 || now.day > history[history.length - 1].day) ? [...history, now] : history;
-    const sig = `${series.length}:${series[series.length - 1]?.day ?? -1}`;
-    if (sig === trendSig) return; // günlük yenilemede grafikler yalnız veri değişince yeniden çizilir
-    trendSig = sig;
-    trends.replaceChildren(
-      ...METRICS.map((m) => {
-        const points: ChartPoint[] = [];
-        for (const sample of series) {
-          const y = m.pick(sample);
-          if (typeof y === 'number' && Number.isFinite(y)) points.push({ x: sample.day, y });
-        }
-        return h('figure', { className: 'goal-trend' }, [
-          h('figcaption', { text: m.title }),
-          createLineChart(points, { label: m.title, formatY: m.format, formatX: shortDate, color: m.color }),
-        ]);
-      }),
-    );
-  };
-
   const update = (s: GameState, history: HistorySample[]) => {
-    renderTrends(s, history);
+    last = { state: s, history };
     const achieved = s.victory?.achieved ?? null;
     banner.hidden = !achieved;
     banner.textContent = achieved ? `Zafer: ${VICTORY_NAMES[achieved.path]} · ${formatDate(achieved.day)}` : '';
-    cards.replaceChildren(
-      ...victoryProgress(s).map((p) => {
-        const value = Math.round(p.progress * 100);
-        const won = achieved?.path === p.path;
-        const status = won ? 'Tamamlandı' : p.met ? 'Koruma sürüyor' : value > 0 ? 'İlerliyor' : 'Başlamadı';
-        return h('article', { className: `goal-card${won ? ' is-won' : ''}${p.met && !won ? ' is-met' : ''}` }, [
-          h('div', { className: 'goal-card-head' }, [h('h3', { text: p.name }), h('span', { className: 'goal-status', text: status })]),
-          h('p', { className: 'hint goal-rule', text: p.rule }),
-          h(
-            'div',
-            {
-              className: 'goal-bar',
-              role: 'progressbar',
-              'aria-label': `${p.name} ilerlemesi`,
-              'aria-valuemin': 0,
-              'aria-valuemax': 100,
-              'aria-valuenow': value,
-            },
-            [h('div', { className: 'goal-bar-fill', style: `width: ${value}%` })],
-          ),
-          h('p', { className: 'goal-detail mono', text: p.detail }),
-        ]);
-      }),
-    );
+    const paths = victoryProgress(s).sort((a, b) => b.progress - a.progress); // sıralama kararlıdır: eşitlikte bugünkü sıra
+    const nodes = paths.map((p) => {
+      let goal = goals.get(p.path);
+      if (!goal) goals.set(p.path, (goal = createGoal(p.path)));
+      goal.update(p, achieved?.path === p.path);
+      return goal.el;
+    });
+    const focused = document.activeElement;
+    syncChildren(rings, nodes);
+    if (focused instanceof HTMLElement && rings.contains(focused)) focused.focus(); // yer değiştiren halka odağını yitirmesin
+    more.update();
   };
   update(state, history);
   return { el: overlay, update };

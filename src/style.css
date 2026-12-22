@@ -4548,20 +4548,6 @@ button.active {
 /* Hedefler penceresi: zafer yolları ve gidişat */
 .goals-dialog { max-width: 780px; width: min(780px, 94vw); max-height: 88vh; overflow-y: auto; }
 .goals-victory-banner { margin: 8px 0 4px; padding: 10px 14px; border: 1px solid var(--brass-border, #8a6d3b); background: var(--brass-soft, rgba(200, 160, 80, 0.12)); border-radius: 8px; font-weight: 700; color: var(--accent-bright, #f3c969); }
-.goal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
-.goal-card { border: 1px solid var(--border, #2a3a4c); background: var(--surface-elevated, #13202e); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-.goal-card.is-met { border-color: var(--info, #4aa3df); }
-.goal-card.is-won { border-color: var(--pos, #4caf7a); box-shadow: inset 0 0 0 1px var(--pos, #4caf7a); }
-.goal-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.goal-card-head h3 { margin: 0; font-size: 1rem; }
-.goal-status { font-size: 0.75rem; color: var(--muted, #8fa1b3); white-space: nowrap; }
-.goal-card.is-met .goal-status { color: var(--info, #4aa3df); }
-.goal-card.is-won .goal-status { color: var(--pos, #4caf7a); }
-.goal-rule { margin: 0; min-height: 2.6em; }
-.goal-bar { height: 8px; border-radius: 999px; background: var(--surface, #0f1924); overflow: hidden; border: 1px solid var(--border, #2a3a4c); }
-.goal-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent, #c9a24a), var(--accent-bright, #f3c969)); transition: width 0.4s ease; }
-.goal-card.is-won .goal-bar-fill { background: var(--pos, #4caf7a); }
-.goal-detail { margin: 0; font-size: 0.78rem; color: var(--muted, #8fa1b3); }
 
 /* Ticaret penceresi */
 .trade-dialog { max-width: 860px; width: min(860px, 94vw); max-height: 88vh; overflow-y: auto; }
@@ -4634,7 +4620,6 @@ ul.event-notice-effects { padding-left: 1.2em; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
 /* Gidişat grafikleri (Hedefler penceresi) */
-.goals-section-title { margin: 18px 0 8px; font-size: 0.85rem; color: var(--muted, #8fa1b3); text-transform: uppercase; letter-spacing: 0.04em; }
 .goal-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .goal-trend { margin: 0; padding: 8px 10px 6px; border: 1px solid var(--border, #2a3a4c); border-radius: 10px; background: var(--surface-elevated, #13202e); }
 .goal-trend figcaption { font-size: 0.78rem; font-weight: 700; margin-bottom: 2px; }
