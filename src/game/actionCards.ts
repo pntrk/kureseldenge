@@ -43,8 +43,8 @@ export const SNOOZE_DAYS = 30;
 const MAX_FLAGS = 5;
 const MAX_EFFECTS = 2; // araştırma kartında bir: teknolojinin adına yer kalsın
 
-const up = (icon: IconId): Chip => ({ icon, text: '▲', tone: 'good' });
-const down = (icon: IconId): Chip => ({ icon, text: '▼', tone: 'bad' });
+export const up = (icon: IconId): Chip => ({ icon, text: '▲', tone: 'good' });
+export const down = (icon: IconId): Chip => ({ icon, text: '▼', tone: 'bad' });
 
 /** Anlaşmaların bir bakışta etkisi: en çok iki rozet. */
 export const TREATY_CHIPS: Record<TreatyType, Chip[]> = {
@@ -96,14 +96,14 @@ function uniqueByIcon(chips: Chip[]): Chip[] {
   return chips.filter((c, i) => chips.findIndex((x) => x.icon === c.icon) === i);
 }
 
-const costChip = (state: GameState, action: DiplomaticActionKind): Chip => ({ icon: 'capital', text: `${capitalCostFor(state, action)}`, tone: 'cost' });
+export const costChip = (state: GameState, action: DiplomaticActionKind): Chip => ({ icon: 'capital', text: `${capitalCostFor(state, action)}`, tone: 'cost' });
 
 function lackingCapital(state: GameState, id: string, action: DiplomaticActionKind): string | null {
   const { ok, cost, have } = canAffordCapital(state, id, action);
   return ok ? null : `${cost - have} sermaye eksik`;
 }
 
-function envoyBlock(state: GameState, from: string, to: string): string | null {
+export function envoyBlock(state: GameState, from: string, to: string): string | null {
   const envoys = envoysOf(state, from);
   const there = envoys.find((e) => e.to === to);
   if (there) return there.mission === 'improve' ? 'Elçi görevde' : null; // baskıdaki elçi bedelsiz görev değiştirir
