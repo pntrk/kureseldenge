@@ -3,8 +3,10 @@ import { adviseFor } from '../../src/game/advisor';
 import { adjustRelation, treatyKey } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
 import { declareWar } from '../../src/sim/military/war';
+import { stepTrade } from '../../src/sim/trade/flow';
 import type { Country, GameState, IncomingProposal } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
+import { sanction, setSupply, tradeWorld } from '../sim/trade/world';
 
 const world = () =>
   createGame(
@@ -56,6 +58,32 @@ describe('danışman', () => {
     expect(find(friendly, 'trade-BGR')).toMatchObject({ severity: 'opportunity', action: { kind: 'country', id: 'BGR' } });
     const traded = { ...friendly, treaties: { [treatyKey('trade', 'BGR', 'TUR')]: { type: 'trade' as const, a: 'BGR', b: 'TUR', since: 0 } } };
     expect(find(traded, 'trade-BGR')).toBeUndefined();
+  });
+
+  it('kesik mal: 15 günün altında kritik, üstünde uyarı; %5 altı kesinti öneri değildir', () => {
+    const cut = stepTrade({ ...sanction(tradeWorld(), 'IRQ', 'TUR'), day: 1 });
+    const stock = (days: number) => setSupply(cut, 'TUR', { energy: { stock: days * 0.5 } });
+    expect(find(stock(80), 'supply-energy')).toMatchObject({ severity: 'warning', action: { kind: 'trade', tab: 'supply' } });
+    expect(find(stock(8), 'supply-energy')?.severity).toBe('critical');
+    expect(find(stock(0), 'supply-energy')?.severity).toBe('critical');
+    expect(find(tradeWorld(), 'supply-energy')).toBeUndefined();
+    const small = setSupply(tradeWorld(), 'TUR', { energy: { shares: { IRQ: 0.05, RUS: 0.95 } } });
+    expect(find(stepTrade({ ...sanction(small, 'IRQ', 'TUR'), day: 1 }), 'supply-energy')).toBeUndefined();
+  });
+
+  it('kesinti bugün kalktıysa ertesi günü beklemeden öneri düşer', () => {
+    const cut = stepTrade({ ...sanction(tradeWorld(), 'IRQ', 'TUR'), day: 1 });
+    expect(find(cut, 'supply-energy')).toBeDefined();
+    expect(find({ ...cut, sanctions: {} }, 'supply-energy')).toBeUndefined();
+  });
+
+  it('en büyük dost ticareti reddedecekse sıradaki kabul edecek ülke önerilir', () => {
+    const friends = adjustRelation(adjustRelation(patch(world(), 'GRC', { gdp: 5e12 }), 'TUR', 'GRC', 60), 'TUR', 'BGR', 60);
+    expect(find(friends, 'trade-GRC')).toBeDefined();
+    const refused = sanction(friends, 'GRC', 'TUR');
+    expect(find(refused, 'trade-GRC')).toBeUndefined();
+    expect(find(refused, 'trade-BGR')).toBeDefined();
+    expect(find(patch(refused, 'TUR', { diplomaticCapital: 0 }), 'trade-BGR')).toBeDefined(); // sermaye eksiği karşı tarafın cevabı değildir
   });
 
   it('bir zafer yolunda ilerleme %75’i geçince bilgi verir, hedeflere götürür', () => {

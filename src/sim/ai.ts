@@ -29,8 +29,8 @@ import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLA
 import { AI_RESTRICTION_DAYS } from './trade/goods';
 import { bestRestriction, relianceOn, restrictExport } from './trade/restrictions';
 import { blockadeBlock, blockadeRatio, canControl, closeStrait, DEPENDENT_NEED, forceBlock, forceOpen, setBlockade, straitNeed } from './trade/straits';
-import { TECH_IDS, TECHS } from './tech/catalog';
-import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
+import { rankResearch } from './tech/choice';
+import { startResearch, techScore } from './tech/engine';
 import { UNIT_TYPES, type Country, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type StraitId, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
@@ -92,31 +92,8 @@ function economyAction(state: GameState, id: string): GameState {
 
 /** Yapay zekâ, boş Ar-Ge yuvalarında mevcut stratejik ihtiyacına göre teknoloji araştırır. */
 function researchAction(state: GameState, id: string): GameState {
-  const c = state.countries[id];
-  if (!c) return state;
-  const slots = maxResearchSlots(c);
-  if (c.research.length >= slots) return state;
-
-  const available = TECH_IDS.filter((tid) => !canStartResearch(c, tid));
-  if (available.length === 0) return state;
-
-  const atWar = warsOf(state, id).length > 0;
-  const debtRatio = c.debt / Math.max(c.gdp, 1);
-
-  const scoreTech = (tid: TechId): number => {
-    const def = TECHS[tid];
-    let score = (5 - def.tier) * 10;
-    if (atWar && def.branch === 'military') score += 30;
-    if (atWar && def.branch === 'cyber') score += 18;
-    if (!atWar && def.branch === 'economy') score += 20;
-    if (debtRatio > 0.8 && def.branch === 'economy') score += 25;
-    if (def.id === 'ind_automation' || def.id === 'ind_modular') score += 22;
-    if (c.coastal && def.id === 'ind_ports') score += 14;
-    return score;
-  };
-
-  available.sort((a, b) => scoreTech(b) - scoreTech(a) || a.localeCompare(b));
-  return startResearch(state, id, available[0]);
+  const [best] = rankResearch(state, id);
+  return best ? startResearch(state, id, best) : state;
 }
 
 /** Komşular ∪ komşuların komşuları ∪ en büyük ekonomiler; ilişkiye göre azalan, eşitlikte kimliğe göre sıralı. */

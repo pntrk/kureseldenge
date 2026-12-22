@@ -2,11 +2,10 @@ import { coalitionAgainst } from '../sim/military/strategy';
 import { warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { canStartResearch, maxResearchSlots, techScore } from '../sim/tech/engine';
-import { needCut, shortage, stockDays } from '../sim/trade/flow';
-import { ALERT_NEED, GOOD_IDS } from '../sim/trade/goods';
+import { GOOD_IDS } from '../sim/trade/goods';
 import { dependency } from '../sim/trade/network';
-import { supplyRows, type SupplyRow } from '../sim/trade/view';
-import type { Country, GameState, GoodId, Reason, StatKey } from '../sim/types';
+import { cutGoods, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
+import type { Country, GameState, Reason, StatKey } from '../sim/types';
 import { formatMoney } from '../ui/format';
 import { adviseFor } from './advisor';
 import { dailyBudget } from './budget';
@@ -86,7 +85,6 @@ export interface PowerBar {
 }
 
 const MAX_REASONS = 3;
-const SHORT_SUPPLY_DAYS = 15;
 const SHORT_TREASURY_MONTHS = 3;
 const FULL_TREASURY_MONTHS = 12;
 const SHOWN_FROM = 5; // tehdit ve yorgunluk bunun altında görünmez
@@ -95,18 +93,6 @@ const CREDIBLE = { low: 50, high: 65 };
 const ratio = (x: number) => (Number.isNaN(x) ? 0 : Math.min(1, Math.max(0, x)));
 /** `low` altı kötü, `high` ve üstü iyi. */
 const toneOf = (value: number, low: number, high: number): Tone => (value < low ? 'bad' : value >= high ? 'good' : 'mid');
-
-/** Tedariki kesik mallar içinde stoku en önce bitecek olan; %5'in altındaki kesinti sayılmaz. */
-export function supplyAlert(state: GameState, id: string): { row: SupplyRow; days: number } | null {
-  let worst: { good: GoodId; days: number } | null = null;
-  for (const good of cutGoods(state, id)) {
-    const days = shortage(state, id, good) > 0 ? 0 : (stockDays(state.trade!.supply[id][good]) ?? 0);
-    if (!worst || days < worst.days) worst = { good, days };
-  }
-  return worst && { row: supplyRows(state, id).find((r) => r.good === worst.good)!, days: worst.days };
-}
-
-const cutGoods = (state: GameState, id: string) => GOOD_IDS.filter((good) => needCut(state, id, good) >= ALERT_NEED);
 
 /** Günlük kaydı tutulan değerin yönü ve nedenleri; ekranda 0 görünecek kadar küçük olanlar atlanır. */
 function dailyChange(state: GameState, stat: StatKey, visible: number): Pick<Gauge, 'trend' | 'reasons'> {

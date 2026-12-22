@@ -1,15 +1,17 @@
 import { getRelation, hasTreaty } from '../sim/diplomacy/relations';
+import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { ELECTION_WIN } from '../sim/politics';
 import { warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { canStartResearch } from '../sim/tech/engine';
+import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
 import type { GameState } from '../sim/types';
 import { victoryProgress } from '../sim/victory';
 
 export type AdviceSeverity = 'critical' | 'warning' | 'opportunity' | 'info';
 export type AdviceTab = 'economy' | 'diplomacy' | 'military' | 'tech';
-export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string } | { kind: 'goals' };
+export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string } | { kind: 'goals' } | { kind: 'trade'; tab: 'supply' | 'straits' };
 
 export interface Advice {
   id: string; // kart kimliği: aynı kimlik kümesinde kart yeniden kurulmaz
@@ -28,9 +30,26 @@ const ELECTION_DAYS = 90;
 const LOW_SUPPORT = 45;
 const FRIENDLY = 40;
 const VICTORY_NEAR = 0.75;
+const TRADE_TRIES = 5;
 
 const num = (x: number) => Math.round(x).toLocaleString('tr-TR');
 const ratioText = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+
+/** Ülkenin savaştığı, hâlâ haritadaki ülkeler. */
+export function enemiesOf(state: GameState, id: string): string[] {
+  return [...new Set(warsOf(state, id).map((w) => (w.attacker === id ? w.defender : w.attacker)))].filter((x) => state.countries[x]);
+}
+
+/** Ticareti kabul edecek en büyük dost ekonomi. Sermaye eksiği karşı tarafın cevabı sayılmaz. */
+function tradePartner(state: GameState, player: string, enemies: string[]): string | null {
+  const friends = Object.keys(state.countries)
+    .filter((id) => id !== player && !enemies.includes(id) && getRelation(state, player, id) >= FRIENDLY && !hasTreaty(state, player, id, 'trade'))
+    .sort((a, b) => state.countries[b].gdp - state.countries[a].gdp || (a < b ? -1 : 1))
+    .slice(0, TRADE_TRIES);
+  if (friends.length === 0) return null;
+  const able = { ...state, countries: { ...state.countries, [player]: { ...state.countries[player], diplomaticCapital: 100 } } };
+  return friends.find((id) => evaluateProposal(able, player, id, 'trade').accepted) ?? null;
+}
 
 /** Oyuncunun durumundan, önem sırasıyla en fazla `max` öneri çıkarır (saf; durumu değiştirmez). */
 export function adviseFor(state: GameState, max = 3): Advice[] {
@@ -41,7 +60,7 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
   const myStrength = strength(me, state.customModels);
 
   // Kritik: kaybedilen savaş
-  const enemies = [...new Set(warsOf(state, player).map((w) => (w.attacker === player ? w.defender : w.attacker)))].filter((id) => state.countries[id]);
+  const enemies = enemiesOf(state, player);
   if (enemies.length > 0) {
     const enemyStrength = enemies.reduce((s, id) => s + strength(state.countries[id], state.customModels), 0);
     const ratio = enemyStrength / Math.max(myStrength, 1);
@@ -77,6 +96,19 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
           ? `Kamu borcu GSYİH'nın %${num(debtShare * 100)}'i. Faiz yükü büyümeyi yiyor.`
           : 'Açıklar borçla kapanıyor. Harcamaları kıs ya da vergiyi artır.',
       action: { kind: 'tab', tab: 'economy' },
+    });
+  }
+  // Kritik ya da uyarı: tedariki kesik mal (stoku en önce bitecek olan)
+  const supply = supplyAlert(state, player);
+  const cut = supply && mainCut(state, player, supply.row.good);
+  if (supply && cut) {
+    const { row, days } = supply;
+    out.push({
+      id: `supply-${row.good}`,
+      severity: days < SHORT_SUPPLY_DAYS ? 'critical' : 'warning',
+      title: `${row.label} kesik`,
+      text: `${row.label} ihtiyacının %${num(row.cutNeed * 100)} kadarı gelmiyor (${cut.note}). ${days > 0 ? `Stok ${num(Math.max(1, days))} gün yeter.` : 'Stok bitti.'}`,
+      action: { kind: 'trade', tab: cut.cause === 'strait' || cut.cause === 'blockade' ? 'straits' : 'supply' },
     });
   }
   // Uyarı: düşman ve güçlü komşu (en güçlüsü)
@@ -128,22 +160,15 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       action: { kind: 'tab', tab: 'tech' },
     });
   }
-  // Fırsat: dost ama ticaret anlaşması olmayan en büyük ekonomi
-  let partner: { id: string; gdp: number; rel: number } | null = null;
-  for (const id in state.countries) {
-    if (id === player || enemies.includes(id)) continue;
-    const rel = getRelation(state, player, id);
-    if (rel < FRIENDLY || hasTreaty(state, player, id, 'trade')) continue;
-    const gdp = state.countries[id].gdp;
-    if (!partner || gdp > partner.gdp) partner = { id, gdp, rel };
-  }
+  // Fırsat: dost ama ticaret anlaşması olmayan, kabul edecek en büyük ekonomi
+  const partner = tradePartner(state, player, enemies);
   if (partner) {
     out.push({
-      id: `trade-${partner.id}`,
+      id: `trade-${partner}`,
       severity: 'opportunity',
       title: 'Ticaret fırsatı',
-      text: `${state.countries[partner.id].name} ile ilişkin iyi (${num(partner.rel)}) ama ticaret anlaşman yok.`,
-      action: { kind: 'country', id: partner.id },
+      text: `${state.countries[partner].name} ile ilişkin iyi (${num(getRelation(state, player, partner))}) ama ticaret anlaşman yok.`,
+      action: { kind: 'country', id: partner },
     });
   }
   // Bilgi: zafere yakın yol

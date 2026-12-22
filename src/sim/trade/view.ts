@@ -6,7 +6,7 @@ import { clamp, type GameState, type GoodId, type StraitId } from '../types';
 import { barriersOf } from './barriers';
 import { cutCause, cutNote, type CutCause } from './cuts';
 import { fillRate, needCut, shortage, stockDays, substitution } from './flow';
-import { blockadeKey, closureKey, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
+import { ALERT_NEED, blockadeKey, closureKey, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
 import { dependency, importValue, needFrom } from './network';
 import { restrictionBlock } from './restrictions';
 import { routeBetween } from './routes';
@@ -144,6 +144,33 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
       filling: fillRate(g.cut) > 0,
     };
   });
+}
+
+/** Tedariki kesik mallar; %5'in altındaki kesinti sayılmaz. */
+export const cutGoods = (state: GameState, id: string): GoodId[] => GOOD_IDS.filter((good) => needCut(state, id, good) >= ALERT_NEED);
+
+export const SHORT_SUPPLY_DAYS = 15;
+
+/** Tedariki kesik mallar içinde stoku en önce bitecek olan. */
+export function supplyAlert(state: GameState, id: string): { row: SupplyRow; days: number } | null {
+  let worst: { good: GoodId; days: number } | null = null;
+  for (const good of cutGoods(state, id)) {
+    const days = shortage(state, id, good) > 0 ? 0 : (stockDays(state.trade!.supply[id][good]) ?? 0);
+    if (!worst || days < worst.days) worst = { good, days };
+  }
+  return worst && { row: supplyRows(state, id).find((r) => r.good === worst.good)!, days: worst.days };
+}
+
+/** Malı bugün kesik olan satıcıların en büyüğü ve nedeni; kesinti bugün kalktıysa null. */
+export function mainCut(state: GameState, id: string, good: GoodId): { seller: string; cause: CutCause; note: string } | null {
+  const shares = state.trade?.supply[id]?.[good].shares ?? {};
+  let best: { seller: string; cause: CutCause } | null = null;
+  for (const seller in shares) {
+    if (best && shares[seller] <= shares[best.seller]) continue;
+    const cause = cutCause(state, seller, id, good);
+    if (cause) best = { seller, cause };
+  }
+  return best && { ...best, note: cutNote(state, best.seller, id, good)! };
 }
 
 /** Bu ülkeye en çok muhtaç alıcılar; kısıtlananların satırı, payları erise de kalır. */

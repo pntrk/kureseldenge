@@ -767,7 +767,7 @@ export function sendUltimatum(
 // ---------------------------------------------------------------------------
 
 /** Gelen teklif hâlâ imzalanabilir mi? İlişkinin soğuması değil, yalnızca yapısal engeller (savaş, yaptırım, kota, önkoşul) düşürür. */
-function proposalStillValid(state: GameState, p: IncomingProposal): boolean {
+export function proposalStillValid(state: GameState, p: IncomingProposal): boolean {
   const player = state.playerId;
   if (!player || !state.countries[player] || !state.countries[p.from] || pairKey(p.from, player) in state.wars) return false;
   if (p.kind === 'treaty') {

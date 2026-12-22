@@ -31,7 +31,7 @@ function stockHint(row: SupplyRow): string {
 }
 
 /** Ticaret penceresi: neyi kimden aldığın ve kimin sana muhtaç olduğu. Açıkken her gün `update` ile yenilenir. */
-export function createTradeModal(state: GameState, handlers: TradeHandlers): TradeModal {
+export function createTradeModal(state: GameState, handlers: TradeHandlers, tab: 'supply' | 'straits' = 'supply'): TradeModal {
   const countryButton = (id: string, name: string) => {
     const b = h('button', { className: 'link-inline', text: name, 'data-key': `go:${id}` });
     b.addEventListener('click', () => {
@@ -152,6 +152,7 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers): Tra
     { id: 'dependents', label: 'Bana bağımlı olanlar', el: dependentPane },
     { id: 'straits', label: 'Geçitler', el: straits.el },
   ]);
+  tabs.select(tab);
   const empty = h('p', { className: 'hint', text: 'Ticaret verisi yok.' });
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', () => handlers.onClose());

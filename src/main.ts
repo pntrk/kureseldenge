@@ -311,7 +311,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(goals.el, () => goals.update(state, history));
   };
 
-  const openTrade = () => {
+  const openTrade = (tab: 'supply' | 'straits' = 'supply') => {
     sound.click();
     const trade = createTradeModal(state, {
       onStockTarget: (good, days) => act((s) => setStockTarget(s, playerId, good, days)),
@@ -332,7 +332,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       },
       onSelectCountry: selectAndFocus,
       onClose: closeModal,
-    });
+    }, tab);
     openModal(trade.el, () => trade.update(state));
   };
 
@@ -545,6 +545,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       if (action.kind === 'tab') openPanel(action.tab);
       else if (action.kind === 'country') selectAndFocus(action.id);
+      else if (action.kind === 'trade') openTrade(action.tab);
       else openGoals();
     },
   });
@@ -770,7 +771,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
 
   const economy = createEconomyPanel({
-    onTrade: openTrade,
+    onTrade: () => openTrade(),
     onTax: (rate) => {
       state = setTaxRate(state, playerId, rate);
       render();

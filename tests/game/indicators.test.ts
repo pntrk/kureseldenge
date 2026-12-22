@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dailyBudget } from '../../src/game/budget';
-import { countryBars, menuBadges, playerGauges, supplyAlert, type GaugeId, type PowerBar } from '../../src/game/indicators';
+import { countryBars, menuBadges, playerGauges, type GaugeId, type PowerBar } from '../../src/game/indicators';
+import { supplyAlert } from '../../src/sim/trade/view';
 import { createGame } from '../../src/sim/game';
 import { TECH_IDS } from '../../src/sim/tech/catalog';
 import type { Country, GameState, GoodSupply, IncomingProposal } from '../../src/sim/types';

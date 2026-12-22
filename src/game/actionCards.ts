@@ -1,0 +1,281 @@
+import { canAffordCapital, capitalCostFor, analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
+import { envoysOf, MAX_ENVOYS, proposalStillValid, respondToProposal, sendEnvoy } from '../sim/diplomacy/actions';
+import { getRelation, isSanctioning } from '../sim/diplomacy/relations';
+import { evaluateProposal, liftSanction, proposeTreaty } from '../sim/diplomacy/treaties';
+import { strength } from '../sim/military/forces';
+import { ELECTION_WIN } from '../sim/politics';
+import { TECHS, type TechEffects } from '../sim/tech/catalog';
+import { rankResearch } from '../sim/tech/choice';
+import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tech/engine';
+import { chipSpeed } from '../sim/trade/effects';
+import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
+import type { Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
+import { victoryProgress } from '../sim/victory';
+import { formatMoney } from '../ui/format';
+import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
+import type { Chip, IconId } from './indicators';
+
+/** Tek tıkla biten işler: durumu değiştirir. */
+export type StateCommand =
+  | { kind: 'envoy'; id: string }
+  | { kind: 'acceptOffers'; ids: string[] }
+  | { kind: 'research'; tech: TechId }
+  | { kind: 'propose'; id: string }
+  | { kind: 'liftSanction'; id: string };
+export type CardCommand = StateCommand | { kind: 'open'; action: AdviceAction } | { kind: 'peaceTable'; id: string };
+
+export interface ActionCard {
+  id: string; // danışman önerisinin kimliği
+  severity: AdviceSeverity;
+  icon: IconId;
+  title: string;
+  flags: string[];
+  chips: Chip[];
+  note: string;
+  hint: string; // danışmanın tam cümlesi
+  main: { label: string; command: CardCommand; blocked: string | null };
+  look: AdviceAction | null; // ana düğme zaten aynı yeri açıyorsa null
+}
+
+type CardBody = Omit<ActionCard, 'id' | 'severity' | 'hint'>;
+
+export const SNOOZE_DAYS = 30;
+const MAX_FLAGS = 5;
+const MAX_EFFECTS = 2;
+
+const up = (icon: IconId): Chip => ({ icon, text: '▲', tone: 'good' });
+const down = (icon: IconId): Chip => ({ icon, text: '▼', tone: 'bad' });
+
+/** Anlaşmaların bir bakışta etkisi: en çok iki rozet. */
+export const TREATY_CHIPS: Record<TreatyType, Chip[]> = {
+  trade: [up('money'), up('relation')],
+  customsUnion: [up('money'), down('people')],
+  energyPact: [up('supply'), up('army')],
+  investment: [up('money'), up('people')],
+  creditLine: [up('money'), down('people')],
+  nonAggression: [{ icon: 'threat', text: '▼', tone: 'good' }, up('relation')],
+  alliance: [up('army'), { icon: 'war', text: 'Yükümlülük', tone: 'bad' }],
+  militaryAccess: [up('army'), up('relation')],
+  militaryBase: [up('army'), down('people')],
+  intelSharing: [up('army'), up('relation')],
+  researchPact: [up('tech'), up('relation')],
+};
+
+/** Yükümlülük getirmeyen anlaşmalar: toplu kabule yalnız bunlar girer. */
+const SAFE_TREATIES: ReadonlySet<TreatyType> = new Set(['trade', 'nonAggression', 'energyPact', 'investment', 'researchPact']);
+
+const decimal = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const signed = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(Math.round(x))}`;
+
+function isSafe(state: GameState, p: IncomingProposal): boolean {
+  if (!proposalStillValid(state, p)) return false;
+  if (p.kind === 'guarantee') return true;
+  return p.kind === 'treaty' && SAFE_TREATIES.has(p.treatyType!) && analyzeDiplomaticAction(state, state.playerId!, p.from, p.treatyType!).riskLevel === 'low';
+}
+
+/** Düşünmeden kabul edilebilecek tekliflerin kimlikleri. */
+export function safeOffers(state: GameState): string[] {
+  return (state.incomingProposals ?? []).filter((p) => isSafe(state, p)).map((p) => p.id);
+}
+
+const offerChips = (p: IncomingProposal): Chip[] => (p.kind === 'guarantee' ? [up('army')] : p.kind === 'blocInvite' ? [up('bloc')] : TREATY_CHIPS[p.treatyType!]);
+
+function uniqueByIcon(chips: Chip[]): Chip[] {
+  return chips.filter((c, i) => chips.findIndex((x) => x.icon === c.icon) === i);
+}
+
+const costChip = (state: GameState, action: DiplomaticActionKind): Chip => ({ icon: 'capital', text: `${capitalCostFor(state, action)}`, tone: 'cost' });
+
+function lackingCapital(state: GameState, id: string, action: DiplomaticActionKind): string | null {
+  const { ok, cost, have } = canAffordCapital(state, id, action);
+  return ok ? null : `${cost - have} sermaye eksik`;
+}
+
+function envoyBlock(state: GameState, from: string, to: string): string | null {
+  const envoys = envoysOf(state, from);
+  const there = envoys.find((e) => e.to === to);
+  if (there) return there.mission === 'improve' ? 'Elçi görevde' : null; // baskıdaki elçi bedelsiz görev değiştirir
+  return envoys.length >= MAX_ENVOYS ? 'Elçi yuvası dolu' : lackingCapital(state, from, 'envoy');
+}
+
+function techChips(e: TechEffects): Chip[] {
+  const unit = Math.max(e.infantryBonus ?? 0, e.armorBonus ?? 0, e.airBonus ?? 0, e.navyBonus ?? 0, e.dronesBonus ?? 0);
+  const share = (x: number | undefined) => (x ? `+%${decimal(x * 100)}` : '');
+  const points = (x: number | undefined) => (x ? `+${decimal(x)}` : '');
+  const effects: [IconId, string][] = [
+    ['money', share(e.gdpGrowth) || share(e.taxEfficiency) || share(e.debtInterestCut)],
+    ['army', share(unit) || share(e.intelBonus) || share(e.cyberDefense) || share(e.electronicWarfare) || share(e.supplyBonus) || share(e.productionCostCut) || share(e.productionTimeCut)],
+    ['stability', points(e.stabilityBonus)],
+    ['tech', share(e.researchSpeed) || points(e.extraResearchSlot)],
+  ];
+  return effects.filter(([, text]) => text).slice(0, MAX_EFFECTS).map(([icon, text]) => ({ icon, text, tone: 'good' }));
+}
+
+const open = (label: string, action: AdviceAction): CardBody['main'] => ({ label, command: { kind: 'open', action }, blocked: null });
+const powerRatio = (state: GameState, them: string[], me: Country): Chip => {
+  const power = them.reduce((sum, id) => sum + strength(state.countries[id], state.customModels), 0);
+  return { icon: 'army', text: `${decimal(power / Math.max(strength(me, state.customModels), 1))}×`, tone: 'bad' };
+};
+
+function supplyCard(state: GameState, me: Country, action: AdviceAction): CardBody {
+  const { row, days } = supplyAlert(state, me.id)!;
+  const { seller, cause, note } = mainCut(state, me.id, row.good)!;
+  const own = cause === 'sanction' && isSanctioning(state, me.id, seller) && !isSanctioning(state, seller, me.id);
+  const main: CardBody['main'] = own
+    ? { label: 'Yaptırımı kaldır', command: { kind: 'liftSanction', id: seller }, blocked: null }
+    : cause === 'war'
+      ? { label: 'Barış masası', command: { kind: 'peaceTable', id: seller }, blocked: null }
+      : open(action.kind === 'trade' && action.tab === 'straits' ? 'Geçitleri aç' : 'Ticareti aç', action);
+  return {
+    icon: 'supply',
+    title: `${row.label} kesik`,
+    flags: [seller],
+    chips: [{ icon: 'supply', text: days > 0 ? `${Math.max(1, Math.round(days))} gün` : 'Bitti', tone: days < SHORT_SUPPLY_DAYS ? 'bad' : 'plain' }],
+    note,
+    main,
+    look: main.command.kind === 'open' ? null : action,
+  };
+}
+
+function offersCard(state: GameState, action: AdviceAction): CardBody {
+  const offers = state.incomingProposals;
+  const safe = safeOffers(state);
+  const shown = safe.length > 0 ? offers.filter((p) => safe.includes(p.id)) : offers;
+  const label = safe.length < offers.length ? `${safe.length} tanesini kabul et` : safe.length > 1 ? 'Hepsini kabul et' : 'Kabul et';
+  return {
+    icon: 'offer',
+    title: `${offers.length} teklif bekliyor`,
+    flags: [...new Set(offers.map((p) => p.from))].slice(0, MAX_FLAGS),
+    chips: uniqueByIcon(shown.flatMap(offerChips)).slice(0, MAX_EFFECTS),
+    note: '',
+    main: safe.length > 0 ? { label, command: { kind: 'acceptOffers', ids: safe }, blocked: null } : open('İncele', action),
+    look: safe.length > 0 ? action : null,
+  };
+}
+
+function researchCard(state: GameState, me: Country, action: AdviceAction): CardBody {
+  const tech = TECHS[rankResearch(state, me.id)[0]];
+  const days = Math.ceil(tech.cost / (dailyResearchPoints(me) * chipSpeed(state, me.id)));
+  return {
+    icon: 'tech',
+    title: 'Laboratuvar boş',
+    flags: [],
+    chips: [...techChips(tech.effects), { icon: 'later', text: `${days} gün`, tone: 'plain' }],
+    note: tech.short,
+    main: { label: 'Araştır', command: { kind: 'research', tech: tech.id }, blocked: null },
+    look: action,
+  };
+}
+
+/** Önerinin kart hâli; ülke gerektiren önerilerde `target` kimliğin sonundaki ülkedir. */
+function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody {
+  const [kind, target] = id.split('-');
+  const plain = { flags: [], note: '', look: null };
+  switch (kind) {
+    case 'war': {
+      const enemies = enemiesOf(state, me.id).sort((a, b) => strength(state.countries[b], state.customModels) - strength(state.countries[a], state.customModels));
+      return {
+        icon: 'war',
+        title: 'Savaş kaybediliyor',
+        flags: enemies.slice(0, MAX_FLAGS),
+        chips: [powerRatio(state, enemies, me)],
+        note: '',
+        main: { label: 'Barış masası', command: { kind: 'peaceTable', id: enemies[0] }, blocked: null },
+        look: action,
+      };
+    }
+    case 'stability': {
+      const reasons = state.lastChanges.find((c) => c.stat === 'stability')?.reasons ?? [];
+      const worst = reasons.filter((r) => r.amount < 0).sort((a, b) => a.amount - b.amount)[0];
+      return { ...plain, icon: 'stability', title: 'İstikrar çöküyor', chips: [{ icon: 'stability', text: `${Math.round(me.stability)}`, tone: 'bad' }], note: worst?.label ?? '', main: open('Ekonomiyi aç', action) };
+    }
+    case 'debt': {
+      const heavy = action.kind === 'tab' && me.treasury > 0;
+      const text = heavy ? `%${Math.round((me.debt / me.gdp) * 100)}` : formatMoney(me.debt);
+      return { ...plain, icon: 'money', title: heavy ? 'Borç ağır' : 'Hazine boş', chips: [{ icon: 'money', text, tone: 'bad' }], note: heavy ? '' : 'Borç büyüyor', main: open('Bütçeyi aç', action) };
+    }
+    case 'supply':
+      return supplyCard(state, me, action);
+    case 'threat':
+      return {
+        icon: 'threat',
+        title: 'Tehlikeli komşu',
+        flags: [target],
+        chips: [powerRatio(state, [target], me), { icon: 'relation', text: signed(getRelation(state, me.id, target)), tone: 'bad' }, costChip(state, 'envoy')],
+        note: state.countries[target].name,
+        main: { label: 'Elçi gönder', command: { kind: 'envoy', id: target }, blocked: envoyBlock(state, me.id, target) },
+        look: action,
+      };
+    case 'election': {
+      const needed = me.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;
+      return { ...plain, icon: 'people', title: 'Seçim yaklaşıyor', chips: [{ icon: 'people', text: `${Math.round(me.support)}/${needed}`, tone: 'bad' }], note: `${me.nextElection! - state.day} gün`, main: open('Ekonomiyi aç', action) };
+    }
+    case 'proposals':
+      return offersCard(state, action);
+    case 'research':
+      return researchCard(state, me, action);
+    case 'trade':
+      return {
+        icon: 'trade',
+        title: 'Ticaret fırsatı',
+        flags: [target],
+        chips: [...TREATY_CHIPS.trade, costChip(state, 'trade')],
+        note: state.countries[target].name,
+        main: { label: 'Teklif et', command: { kind: 'propose', id: target }, blocked: lackingCapital(state, me.id, 'trade') },
+        look: action,
+      };
+    default: {
+      const path = victoryProgress(state).find((p) => p.path === target)!;
+      return { ...plain, icon: 'goal', title: 'Zafer yakın', chips: [{ icon: 'goal', text: `%${Math.round(path.progress * 100)}`, tone: 'good' }], note: path.name, main: open('Hedefleri aç', action) };
+    }
+  }
+}
+
+/** Alttaki eylem kartları: danışmanın önerileri, aynı önem sırasıyla. Susturulan öneri `until` gününe dek gizlenir; kritik olan susturulamaz. */
+export function cardsFor(state: GameState, snoozed: ReadonlyMap<string, number>, max = 3): ActionCard[] {
+  const me = state.playerId ? state.countries[state.playerId] : undefined;
+  if (!me) return [];
+  return adviseFor(state, Infinity)
+    .filter((a) => a.severity === 'critical' || (snoozed.get(a.id) ?? 0) <= state.day)
+    .slice(0, max)
+    .map((a) => ({ id: a.id, severity: a.severity, hint: a.text, ...bodyOf(state, me, a) }));
+}
+
+/** Kartın tek tıklık işini yapar; yapılamıyorsa durum aynı nesne kalır ve ileti nedenini söyler. */
+export function runCardCommand(state: GameState, c: StateCommand): { state: GameState; ok: boolean; message: string } {
+  const player = state.playerId;
+  const refuse = (message: string) => ({ state, ok: false, message });
+  if (!player || !state.countries[player]) return refuse('Ülke yok');
+  const nameOf = (id: string) => state.countries[id]?.name ?? id;
+  switch (c.kind) {
+    case 'envoy': {
+      const block = envoyBlock(state, player, c.id);
+      return block ? refuse(block) : sendEnvoy(state, player, c.id);
+    }
+    case 'acceptOffers': {
+      let next = state;
+      let accepted = 0;
+      for (const id of c.ids) {
+        if (!safeOffers(next).includes(id)) continue; // önceki kabul bunu riskli ya da geçersiz yapmış olabilir
+        next = respondToProposal(next, id, true);
+        accepted++;
+      }
+      if (accepted === 0) return refuse('Teklifler tek tek incelenmeli');
+      const left = c.ids.filter((id) => next.incomingProposals.some((p) => p.id === id)).length;
+      return { state: next, ok: true, message: `${accepted} teklif kabul edildi${left > 0 ? `, ${left} teklif bekliyor` : ''}` };
+    }
+    case 'research': {
+      const block = canStartResearch(state.countries[player], c.tech);
+      return block ? refuse(block) : { state: startResearch(state, player, c.tech), ok: true, message: `Araştırma başladı: ${TECHS[c.tech].short}` };
+    }
+    case 'propose': {
+      const block = lackingCapital(state, player, 'trade');
+      if (block) return refuse(block);
+      if (!evaluateProposal(state, player, c.id, 'trade').accepted) return refuse(`${nameOf(c.id)} şimdi kabul etmez`);
+      return { state: proposeTreaty(state, player, c.id, 'trade').state, ok: true, message: `${nameOf(c.id)} ile ticaret anlaşması imzalandı` };
+    }
+    case 'liftSanction':
+      if (!isSanctioning(state, player, c.id)) return refuse('Yaptırım zaten yok');
+      return { state: liftSanction(state, player, c.id), ok: true, message: `${nameOf(c.id)} yaptırımı kaldırıldı` };
+  }
+}
