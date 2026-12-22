@@ -16,7 +16,9 @@ export function sanctionKey(by: string, target: string): string {
 
 export function getRelation(state: GameState, a: string, b: string): number {
   const key = pairKey(a, b);
-  return state.relations[key] ?? state.history[key] ?? 0;
+  // Çoğu çiftin kaydı yoktur; `in` denetimi, olmayan anahtarı okumaktan birkaç kat hızlıdır
+  if (key in state.relations) return state.relations[key];
+  return key in state.history ? state.history[key] : 0;
 }
 
 export function adjustRelation(state: GameState, a: string, b: string, delta: number): GameState {

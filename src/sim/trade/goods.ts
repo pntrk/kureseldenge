@@ -40,6 +40,7 @@ export const STOCK_HOLDING = 0.02; // başlangıç stokunun üstündeki bölüm 
 
 // Tedarikçi payları
 export const REFRESH_DAYS = 30;
+export const QUIET_REFRESH_MONTHS = 3; // kesintisi olmayan yapay zekâ ülkeleri bu kadar ayda bir, birikmiş adımla yenilenir
 export const REFRESH_SHIFT = 1 / 3; // bir yenilemede hedefle farkın en çok bu kadarı kapanır
 export const MAX_SUPPLIERS = 16;
 export const MIN_SHARE = 0.005;

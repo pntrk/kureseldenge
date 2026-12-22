@@ -1,9 +1,12 @@
 import { KNOWN_FLOWS, PRODUCTION, SELF_SUFFICIENCY } from '../../data/trade';
-import { getRelation, hasTreaty } from '../diplomacy/relations';
+import { buildDiplomacyIndex } from '../diplomacy/effects';
+import { getRelation } from '../diplomacy/relations';
 import type { Country, GameState, GoodId, GoodSupply, TradeState } from '../types';
-import { cutCause } from './cuts';
+import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
 import { GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, STOCK_MAX } from './goods';
 import { routeBetween } from './routes';
+
+const NO_ONE: readonly string[] = [];
 
 const TRADE_TREATY_MULT = 1.5;
 const ENERGY_PACT_MULT = 2;
@@ -72,32 +75,85 @@ function tidy(weights: [string, number][]): Record<string, number> {
   return out;
 }
 
+interface Offer {
+  seller: string;
+  base: number; // üretim × yakınlık × bilinen hat
+  viaThird: boolean; // yol üçüncü bir ülkeden geçiyor: savaşta değişebilir
+}
+
+const offerCache = new WeakMap<Record<string, string>, { neighbors: GameState['neighbors']; byBuyer: Map<string, Offer[]> }>();
+
+function baseWeight(state: GameState, buyer: string, seller: string, good: GoodId, cost: number): number {
+  const flow = good === 'energy' ? (KNOWN_FLOWS[`${seller}>${buyer}`] ?? 1) : 1;
+  return producersOf(state)[good][seller] * Math.exp(-cost / GOODS[good].distanceScale) * flow;
+}
+
+/** Barıştaki yollarla satıcıların temel ağırlıkları; yalnız ilhakla değişir. */
+function offersFor(state: GameState, buyer: string, good: GoodId): Offer[] {
+  let cache = offerCache.get(state.annexed);
+  if (!cache || cache.neighbors !== state.neighbors) offerCache.set(state.annexed, (cache = { neighbors: state.neighbors, byBuyer: new Map() }));
+  const key = `${buyer}:${good}`;
+  let offers = cache.byBuyer.get(key);
+  if (!offers) {
+    offers = [];
+    const peace: GameState = { ...state, wars: {} };
+    for (const seller in producersOf(state)[good]) {
+      const route = seller === buyer ? null : routeBetween(peace, buyer, seller);
+      if (route) offers.push({ seller, base: baseWeight(state, buyer, seller, good, route.cost), viaThird: route.via !== null });
+    }
+    cache.byBuyer.set(key, offers);
+  }
+  return offers;
+}
+
+let row: { relations: GameState['relations']; history: GameState['history']; buyer: string; values: Map<string, number> } | null = null;
+
+/** Aynı alıcının dört malı art arda işlenir; ilişki tablosu büyük olduğundan son alıcının satırı elde tutulur. */
+function relationOf(state: GameState, buyer: string, seller: string): number {
+  if (!row || row.relations !== state.relations || row.history !== state.history || row.buyer !== buyer) {
+    row = { relations: state.relations, history: state.history, buyer, values: new Map() };
+  }
+  let value = row.values.get(seller);
+  if (value === undefined) row.values.set(seller, (value = getRelation(state, buyer, seller)));
+  return value;
+}
+
 /** Bugünkü koşullarda payların yöneldiği değerler; akışı kesik olanlar ve `exclude` dışarıda kalır. */
-export function targetShares(state: GameState, buyer: string, good: GoodId, exclude: readonly string[] = []): Record<string, number> {
-  const producers = producersOf(state)[good];
+export function targetShares(state: GameState, buyer: string, good: GoodId, exclude: readonly string[] = NO_ONE): Record<string, number> {
+  const wars = warPartners(state);
+  const enemies = wars.get(buyer);
+  const sanctioned = sanctionPartners(state).get(buyer);
+  const restricted = restrictedSellers(state).get(`${buyer}:${good}`);
+  const partners = buildDiplomacyIndex(state).partnersByType;
+  const trade = partners.trade?.[buyer];
+  const customs = partners.customsUnion?.[buyer];
+  const energy = good === 'energy' ? partners.energyPact?.[buyer] : undefined;
   const weights: [string, number][] = [];
   let total = 0;
-  for (const seller in producers) {
-    if (seller === buyer || !state.countries[seller] || exclude.includes(seller)) continue;
-    const route = routeBetween(state, buyer, seller);
-    if (!route || cutCause(state, seller, buyer, good)) continue;
-    let w = producers[seller] * Math.exp(-route.cost / GOODS[good].distanceScale) * Math.max(MIN_RELATION_MULT, 1 + getRelation(state, buyer, seller) / 100);
-    if (hasTreaty(state, buyer, seller, 'trade') || hasTreaty(state, buyer, seller, 'customsUnion')) w *= TRADE_TREATY_MULT;
-    if (good === 'energy') {
-      w *= KNOWN_FLOWS[`${seller}>${buyer}`] ?? 1;
-      if (hasTreaty(state, buyer, seller, 'energyPact')) w *= ENERGY_PACT_MULT;
+  for (const offer of offersFor(state, buyer, good)) {
+    const { seller } = offer;
+    if (!state.countries[seller] || enemies?.has(seller) || sanctioned?.has(seller) || restricted?.has(seller) || exclude.includes(seller)) continue;
+    let w = offer.base;
+    if (offer.viaThird && (enemies || wars.has(seller))) {
+      const route = routeBetween(state, buyer, seller);
+      if (!route) continue;
+      w = baseWeight(state, buyer, seller, good, route.cost);
     }
+    w *= Math.max(MIN_RELATION_MULT, 1 + relationOf(state, buyer, seller) / 100);
+    if (trade?.includes(seller) || customs?.includes(seller)) w *= TRADE_TREATY_MULT;
+    if (energy?.includes(seller)) w *= ENERGY_PACT_MULT;
     weights.push([seller, w]);
     total += w;
   }
   return tidy(weights.filter(([, w]) => w >= MIN_SHARE * total));
 }
 
-/** Payları hedefe yaklaştırır. Kesik tedarikçinin payı telafi tamamlanana dek yerinde kalır, sonra eriyip açık satıcılara geçer. */
-export function refreshShares(state: GameState, buyer: string, good: GoodId, g: GoodSupply): GoodSupply {
+/** Payları `months` aylık yenileme kadar hedefe yaklaştırır. Kesik tedarikçinin payı telafi tamamlanana dek yerinde kalır, sonra eriyip açık satıcılara geçer. */
+export function refreshShares(state: GameState, buyer: string, good: GoodId, g: GoodSupply, months = 1): GoodSupply {
   if (g.self >= 1) return g;
   const open = targetShares(state, buyer, good, g.blocked);
   if (Object.keys(open).length === 0) return g;
+  const shift = 1 - (1 - REFRESH_SHIFT) ** months;
   const held = g.adapt < 1 ? g.blocked : [];
   let heldShare = 0;
   for (const id of held) heldShare += g.shares[id] ?? 0;
@@ -109,7 +165,7 @@ export function refreshShares(state: GameState, buyer: string, good: GoodId, g: 
       continue;
     }
     const goal = (open[id] ?? 0) * (1 - heldShare);
-    const share = was + (goal - was) * REFRESH_SHIFT;
+    const share = was + (goal - was) * shift;
     if (share >= MIN_SHARE || goal >= MIN_SHARE) next.push([id, share]);
   }
   return { ...g, shares: tidy(next) };
@@ -177,7 +233,7 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
       const blocked = g.blocked.filter((x) => x !== victim);
       const kept = id === conqueror ? tidy(Object.entries(shares)) : shares;
       changed ??= { ...goods };
-      changed[good] = { ...g, shares: kept, blocked, cut: blocked.reduce((s, x) => s + (kept[x] ?? 0), 0) };
+      changed[good] = { ...g, shares: kept, blocked, cut: blocked.reduce((s, x) => s + (kept[x] ?? 0), 0), adapt: blocked.length > 0 ? g.adapt : 0 };
     }
     supply[id] = changed ?? goods;
   }

@@ -1,3 +1,4 @@
+import { buildDiplomacyIndex } from './diplomacy/effects';
 import { appendLog } from './log';
 import type { GameState, VictoryPath, VictoryState } from './types';
 
@@ -37,11 +38,7 @@ function worldShare(state: GameState, id: string): number {
 
 function treatyPartners(state: GameState, id: string): number {
   const partners = new Set<string>();
-  for (const key in state.treaties) {
-    const t = state.treaties[key];
-    if (t.a === id) partners.add(t.b);
-    else if (t.b === id) partners.add(t.a);
-  }
+  for (const list of Object.values(buildDiplomacyIndex(state).partnersByType)) for (const other of list?.[id] ?? []) partners.add(other);
   return partners.size;
 }
 

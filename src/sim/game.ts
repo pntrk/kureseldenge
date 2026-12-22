@@ -18,22 +18,17 @@ import { buildStrategicIndex, stepCoalitionsAndProxyAid, stepStrategicDynamics }
 import { stepPolitics, supportStability } from './politics';
 import { dropStaleWarCalls } from './military/war';
 import { ensureCountryFields } from './military/units';
+import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
+import { stepTrade } from './trade/flow';
 import { buildTrade } from './trade/network';
 import type { Change, Country, DifficultyId, GameState, LogEntry } from './types';
 
 const UNREST_THRESHOLD = 30;
 
-/** Ülke kimliğinden sabit bir gün kaydırması: ülke listesi değişse de karar günü kaymaz. */
-function aiDayOffset(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % AI_PERIOD_DAYS;
-  return h;
-}
-
 /** Bugün karar verecek yapay zekâ ülkeleri (her ülke 30 günde bir). */
 export function aiActorsToday(state: GameState, day: number): string[] {
-  return Object.keys(state.countries).filter((id) => id !== state.playerId && aiActsToday(day, aiDayOffset(id)));
+  return Object.keys(state.countries).filter((id) => id !== state.playerId && aiActsToday(day, dayOffset(id, AI_PERIOD_DAYS)));
 }
 const DRIFT_INTERVAL = 7;
 
@@ -115,8 +110,9 @@ function playerEvents(day: number, before: Country, after: Country): LogEntry[] 
   return texts.map((text) => ({ day, countryId: after.id, text }));
 }
 
-export function tick(state: GameState): GameState {
-  const day = state.day + 1;
+export function tick(previous: GameState): GameState {
+  const day = previous.day + 1;
+  const state = stepTrade({ ...previous, day });
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];
@@ -152,7 +148,7 @@ export function tick(state: GameState): GameState {
   let next = stepDiplomacyMaintenance(
     stepCoalitionsAndProxyAid(
       stepStrategicDynamics(
-        stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, day, countries, lastChanges }, events)), index)))))),
+        stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, countries, lastChanges }, events)), index)))))),
       ),
     ),
   );

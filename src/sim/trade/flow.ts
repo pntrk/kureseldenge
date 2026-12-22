@@ -1,0 +1,249 @@
+import { PRODUCTION } from '../../data/trade';
+import { dayOffset } from '../stagger';
+import { clamp, type GameState, type GoodId, type GoodSupply, type SellerLoss, type TradeState } from '../types';
+import { link, restrictedSellers, sanctionPartners, warPartners, type Partners } from './cuts';
+import { ADAPT_DAYS, GOOD_IDS, GOODS, QUIET_REFRESH_MONTHS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
+import { dependency, exportTotals, importValue, refreshShares } from './network';
+import { basinsOf, routeBetween, warSignature } from './routes';
+
+export { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
+
+const FULL_CUT = 0.999;
+const QUIET_DAYS = REFRESH_DAYS * QUIET_REFRESH_MONTHS;
+const NO_ONE: readonly string[] = [];
+const round = (x: number) => Math.round(x * 1e6) / 1e6;
+
+/** Kesilen payın başka satıcılardan bulunan bölümü (0–1); açık satıcı kalmadıysa 0. */
+export function substitution(g: Pick<GoodSupply, 'cut' | 'adapt'>): number {
+  return g.cut >= FULL_CUT ? 0 : SUBSTITUTE_MIN + (SUBSTITUTE_MAX - SUBSTITUTE_MIN) * g.adapt;
+}
+
+/** Ülke ihtiyacının bugün kesik olan payı (telafiden önce, 0–1). */
+export function needCut(state: GameState, id: string, good: GoodId): number {
+  const g = state.trade?.supply[id]?.[good];
+  return g && g.cut > 0 ? dependency(state, id, good) * g.cut : 0;
+}
+
+/** Karşılanamayan ihtiyaç payı (0–1): stok bitmeden kıtlık olmaz. */
+export function shortage(state: GameState, id: string, good: GoodId): number {
+  const g = state.trade?.supply[id]?.[good];
+  return g && g.cut > 0 && g.stock <= 0 ? dependency(state, id, good) * g.cut * (1 - substitution(g)) : 0;
+}
+
+export function setStockTarget(state: GameState, id: string, good: GoodId, days: number): GameState {
+  const goods = state.trade?.supply[id];
+  if (!state.trade || !goods || !Number.isFinite(days)) return state;
+  const target = clamp(Math.round(days), 0, STOCK_MAX);
+  if (goods[good].target === target) return state;
+  return { ...state, trade: { ...state.trade, supply: { ...state.trade.supply, [id]: { ...goods, [good]: { ...goods[good], target } } } } };
+}
+
+/** Telafi günde 1/180 ilerler; kesinti büyürse kazanılan yol yeni kesintiye yayılır. */
+function advanceAdapt(adapt: number, before: number, now: number): number {
+  if (now <= 0) return 0;
+  const kept = before <= 0 ? 0 : now > before ? (adapt * before) / now : adapt;
+  const next = kept + 1 / ADAPT_DAYS;
+  return next > 1 - 1e-9 ? 1 : next;
+}
+
+const SELLER_SET = new Set(GOOD_IDS.flatMap((good) => Object.keys(PRODUCTION[good])));
+const SELLER_IDS = [...SELLER_SET];
+const NO_LINKS: Partners = new Map();
+const closedRouteCache = new WeakMap<Record<string, string>, { neighbors: GameState['neighbors']; wars: string; closed: Partners }>();
+
+/** Savaşlar yüzünden yolu kalmayan (alıcı → satıcılar) çiftleri. Yalnız kıyısız taraflarda olabilir: kıyısı olan ikili denizden ticaret yapar. */
+function closedRoutes(state: GameState): Partners {
+  const fighting = warPartners(state);
+  if (fighting.size === 0) return NO_LINKS;
+  const wars = warSignature(state);
+  const known = closedRouteCache.get(state.annexed);
+  if (known && known.neighbors === state.neighbors && known.wars === wars) return known.closed;
+  const closed: Partners = new Map();
+  const inland = (id: string) => basinsOf(state, id).length === 0;
+  const check = (buyer: string, seller: string) => {
+    if (buyer !== seller && state.countries[buyer] && state.countries[seller] && !routeBetween(state, buyer, seller)) link(closed, buyer, seller);
+  };
+  for (const id of fighting.keys()) {
+    const landlocked = inland(id);
+    for (const seller of SELLER_IDS) if (landlocked || inland(seller)) check(id, seller);
+    if (SELLER_SET.has(id)) for (const buyer in state.countries) if (landlocked || inland(buyer)) check(buyer, id);
+  }
+  closedRouteCache.set(state.annexed, { neighbors: state.neighbors, wars, closed });
+  return closed;
+}
+
+function sumShares(g: GoodSupply, ids: readonly string[]): number {
+  let total = 0;
+  for (const id of ids) total += g.shares[id] ?? 0;
+  return Math.min(1, round(total));
+}
+
+/** Tedarikçilerden, verilen kümelerden birinde olanlar (alfabetik). */
+function blockedSellers(g: GoodSupply, sets: readonly (Set<string> | undefined)[]): readonly string[] {
+  const out: string[] = [];
+  for (const set of sets) if (set) for (const id of set) if (id in g.shares && !out.includes(id)) out.push(id);
+  return out.length > 1 ? out.sort() : out;
+}
+
+const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Bir malın günü: kesinti, telafi, payların yenilenmesi (`months` > 0 ise o kadar aylık) ve stok. `cost` hazineden çıkan paradır. */
+function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blocked: readonly string[], months: number, treasury: number): { next: GoodSupply; cost: number } {
+  let next = g;
+  let cut = blocked.length > 0 ? sumShares(g, blocked) : 0;
+  if (cut > 0 || g.cut > 0 || !same(blocked, g.blocked)) next = { ...g, blocked: [...blocked], cut, adapt: advanceAdapt(g.adapt, g.cut, cut) };
+  if (months > 0) {
+    const fresh = refreshShares(state, id, good, next, months);
+    if (fresh !== next) {
+      const still = fresh.blocked.filter((x) => fresh.shares[x] !== undefined);
+      cut = sumShares(fresh, still);
+      next = { ...fresh, blocked: still, cut, adapt: cut > 0 ? fresh.adapt : 0 };
+    }
+  }
+
+  const { startStock } = GOODS[good];
+  let { stock } = next;
+  let cost = 0;
+  if (cut > 0) {
+    const left = stock - cut * (1 - substitution(next));
+    stock = left < 1e-6 ? 0 : left;
+  } else if (stock < Math.min(startStock, next.target)) {
+    stock = Math.min(startStock, next.target, stock + STOCK_REFILL);
+  } else if (stock >= startStock && (stock > startStock || next.target > startStock)) {
+    const day = importValue(state, id, good) / 365;
+    const holding = (STOCK_HOLDING * (stock - startStock) * day) / 365;
+    const fill = Math.min(1, Math.max(0, next.target - stock));
+    if (holding + fill * day <= treasury) {
+      cost = holding + fill * day;
+      stock += fill;
+    }
+  }
+  return { next: stock === next.stock ? next : { ...next, stock }, cost };
+}
+
+/** Satıcıların kesilen ihracat payları. */
+function sellerLosses(state: GameState, trade: TradeState, cutBuyers: readonly [string, GoodId][]): TradeState['losses'] {
+  if (cutBuyers.length === 0) return Object.keys(trade.losses).length === 0 ? trade.losses : {};
+  const lost: Record<string, Partial<Record<GoodId, number>>> = {};
+  for (const [id, good] of cutBuyers) {
+    const g = trade.supply[id][good];
+    const value = importValue(state, id, good);
+    for (const seller of g.blocked) (lost[seller] ??= {})[good] = (lost[seller][good] ?? 0) + value * (g.shares[seller] ?? 0);
+  }
+  const out: TradeState['losses'] = {};
+  for (const seller in lost) {
+    const goods: Partial<Record<GoodId, SellerLoss>> = {};
+    for (const good of GOOD_IDS) {
+      const total = trade.exports[good][seller] ?? 0;
+      const share = total > 0 ? Math.min(1, round((lost[seller][good] ?? 0) / total)) : 0;
+      if (share <= 0) continue;
+      const before = trade.losses[seller]?.[good];
+      goods[good] = { lost: share, adapt: advanceAdapt(before?.adapt ?? 0, before?.lost ?? 0, share) };
+    }
+    if (Object.keys(goods).length > 0) out[seller] = goods;
+  }
+  return out;
+}
+
+/** Ülke kesintide ya da stoku/hedefi başlangıçtan farklı: her gün işlenmesi gerekir. */
+function unsettled(goods: Record<GoodId, GoodSupply>): boolean {
+  for (const good of GOOD_IDS) {
+    const g = goods[good];
+    if (g.self < 1 && (g.cut > 0 || g.stock !== GOODS[good].startStock || g.target > g.stock)) return true;
+  }
+  return false;
+}
+
+const unsettledCache = new WeakMap<TradeState['supply'], Set<string>>();
+
+/** Günlük adım bu kümeyi yeni kayda taşır; başka yerde değişen kayıt (ilhak, stok hedefi) baştan taranır. */
+function unsettledCountries(supply: TradeState['supply']): Set<string> {
+  let out = unsettledCache.get(supply);
+  if (!out) {
+    out = new Set();
+    for (const id in supply) if (unsettled(supply[id])) out.add(id);
+    unsettledCache.set(supply, out);
+  }
+  return out;
+}
+
+const slotCache = new WeakMap<Record<string, string>, string[][]>();
+
+/** Ülkelerin yenileme günleri: 90 günlük döngünün her günü için o gün sırası gelenler. */
+function refreshSlots(state: GameState): string[][] {
+  let slots = slotCache.get(state.annexed);
+  if (!slots) {
+    slots = Array.from({ length: QUIET_DAYS }, () => []);
+    for (const id in state.trade!.supply) slots[dayOffset(id, QUIET_DAYS)].push(id);
+    slotCache.set(state.annexed, slots);
+  }
+  return slots;
+}
+
+/** Ticaretin günlük adımı: `state.day` yeni gündür. Yalnız etkilenen ülkeler işlenir; ötekilerin kaydı aynı nesne kalır. */
+export function stepTrade(state: GameState): GameState {
+  const before = state.trade;
+  if (!before) return state;
+  const sanctions = sanctionPartners(state);
+  const wars = warPartners(state);
+  const closed = closedRoutes(state);
+  const restricted = restrictedSellers(state);
+  const restless = unsettledCountries(before.supply);
+  const today = (state.day + REFRESH_DAYS / 2) % QUIET_DAYS;
+  const due = refreshSlots(state)[(QUIET_DAYS - today) % QUIET_DAYS];
+
+  const ids = new Set<string>([...restless, ...due, ...sanctions.keys(), ...wars.keys(), ...closed.keys()]);
+  for (const key of restricted.keys()) ids.add(key.slice(0, key.indexOf(':')));
+  if (state.playerId) ids.add(state.playerId);
+
+  let supply = before.supply;
+  let countries = state.countries;
+  const settledNow: string[] = [];
+  const unsettledNow: string[] = [];
+  const cutBuyers: [string, GoodId][] = [];
+  for (const id of ids) {
+    const country = countries[id];
+    const goods = before.supply[id];
+    if (!country || !goods) continue;
+    const slot = (today + dayOffset(id, QUIET_DAYS)) % QUIET_DAYS;
+    const monthly = slot % REFRESH_DAYS === 0;
+    const enemies = wars.get(id);
+    const sanctioned = sanctions.get(id);
+    const lost = closed.get(id);
+    let changed: Record<GoodId, GoodSupply> | null = null;
+    let treasury = country.treasury;
+    for (const good of GOOD_IDS) {
+      const g = goods[good];
+      if (g.self >= 1) continue;
+      const barred = restricted.size > 0 ? restricted.get(`${id}:${good}`) : undefined;
+      const blocked = enemies || sanctioned || lost || barred ? blockedSellers(g, [enemies, sanctioned, lost, barred]) : NO_ONE;
+      const watched = id === state.playerId || blocked.length > 0 || g.cut > 0;
+      const months = !monthly ? 0 : watched ? 1 : slot === 0 ? QUIET_REFRESH_MONTHS : 0;
+      const { next, cost } = stepGood(state, id, good, g, blocked, months, treasury);
+      treasury -= cost;
+      if (next.cut > 0) cutBuyers.push([id, good]);
+      if (next !== g) (changed ??= { ...goods })[good] = next;
+    }
+    if (changed) {
+      if (supply === before.supply) supply = { ...supply };
+      supply[id] = changed;
+      (unsettled(changed) ? unsettledNow : settledNow).push(id);
+    }
+    if (treasury !== country.treasury) {
+      if (countries === state.countries) countries = { ...countries };
+      countries[id] = { ...country, treasury };
+    }
+  }
+  if (supply !== before.supply) {
+    const next = new Set(restless);
+    for (const id of settledNow) next.delete(id);
+    for (const id of unsettledNow) next.add(id);
+    unsettledCache.set(supply, next);
+  }
+
+  let trade: TradeState = supply === before.supply ? before : { ...before, supply };
+  if (state.day % REFRESH_DAYS === 0) trade = { ...trade, exports: exportTotals({ ...state, trade }) };
+  const losses = sellerLosses(state, trade, cutBuyers);
+  if (losses !== trade.losses) trade = { ...trade, losses };
+  return trade === before && countries === state.countries ? state : { ...state, countries, trade };
+}

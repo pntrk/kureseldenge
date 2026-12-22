@@ -106,6 +106,14 @@ describe('payların yenilenmesi', () => {
     expect(sum(after.shares)).toBeCloseTo(1, 3);
   });
 
+  it('üç aylık yenileme, hedef değişmezse art arda üç aylık yenilemeyle aynı yere varır', () => {
+    const s = withTreaty(g, 'TUR', 'AZE', 'energyPact');
+    let monthly = energy(s, 'TUR');
+    for (let i = 0; i < 3; i++) monthly = refreshShares(s, 'TUR', 'energy', monthly);
+    const quarterly = refreshShares(s, 'TUR', 'energy', energy(s, 'TUR'), 3);
+    for (const id in monthly.shares) expect(quarterly.shares[id] ?? 0).toBeCloseTo(monthly.shares[id], 2);
+  });
+
   it('kesik tedarikçinin payı telafi tamamlanana dek yerinde kalır, sonra kayar', () => {
     const was = energy(g, 'TUR').shares.IRQ;
     const half = refreshShares(g, 'TUR', 'energy', { ...energy(g, 'TUR'), blocked: ['IRQ'], cut: was, adapt: 0.5 });
@@ -156,7 +164,7 @@ describe('ilhak', () => {
     expect(productionOf(next, 'TUR', 'energy')).toBe(6);
     expect(energy(next, 'DEU').shares.TUR ?? 0).toBeCloseTo((was.TUR ?? 0) + (was.IRQ ?? 0), 6);
     expect(energy(next, 'TUR').shares.TUR).toBeUndefined();
-    expect(energy(next, 'TUR').blocked).toEqual([]);
+    expect(energy(next, 'TUR')).toMatchObject({ blocked: [], cut: 0, adapt: 0 });
     const left = Object.values(energy(next, 'TUR').shares);
     if (left.length > 0) expect(left.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 3);
     expect(energy(next, 'TUR').stock).toBeGreaterThanOrEqual(energy(s, 'TUR').stock);
