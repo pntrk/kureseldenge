@@ -1,5 +1,5 @@
 import { defenseBlocAlliesOf } from '../diplomacy/actions';
-import { alliesIndex } from '../diplomacy/effects';
+import { alliesIndex, partnersIndex } from '../diplomacy/effects';
 import { getRelation, hasTreaty, isGuaranteeing } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { attackOdds } from '../military/odds';
@@ -17,8 +17,10 @@ export interface Measure {
   detail: string; // ölçünün kısa yazısı
 }
 
-const FRIENDLY_ENOUGH = 15; // hedefteki ülkeyle ilişki buna çıkınca düşmanlık biter
+const FRIENDLY_ENOUGH = 5; // hedefteki ülkeyle ilişki buna çıkınca düşmanlık biter
+const SAFE_SELLER = 20;
 const EXPOSED = { hate: -10, ratio: 1.25 };
+const BYSTANDER = { hate: -8, ratio: 1.2 };
 const DRIVEN = { hate: 12, ratio: 0.88 };
 const BACKED_RATIO = 0.8;
 const SLIPPED = 0.12; // öne geçmek isteyen bu kadar geriye düşerse vazgeçer
@@ -29,11 +31,12 @@ const percent = (x: number) => `%${Math.round(x * 100)}`;
 const times = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 const powerOf = (state: GameState, id: string) => strength(state.countries[id], state.customModels);
 
-/** Komşuya kara savaşı açmanın öfke eşiği ve gereken güç üstünlüğü: tutumdan gelir, boyun eğdirme hedefinde gevşer, ifşa edilmişse sertleşir. */
+/** Komşuya kara savaşı açmanın öfke eşiği ve gereken güç üstünlüğü: tutumdan gelir, boyun eğdirme hedefinde gevşer, hedefi bu olmayanda ve ifşa edilmişte sertleşir. */
 export function warTemper(state: GameState, id: string, target: string): { hate: number; ratio: number } {
   const { warHate, warRatio } = PERSONALITIES[personalityOf(state, id)];
-  const a = state.ambitions?.active[id];
-  if (a?.kind !== 'dominate' || a.target !== target) return { hate: warHate, ratio: warRatio };
+  if (!state.ambitions) return { hate: warHate, ratio: warRatio };
+  const a = state.ambitions.active[id];
+  if (a?.kind !== 'dominate' || a.target !== target) return { hate: warHate + BYSTANDER.hate, ratio: warRatio * BYSTANDER.ratio };
   if (a.exposed !== undefined && state.day - a.exposed < EXPOSED_DAYS) return { hate: warHate + EXPOSED.hate, ratio: warRatio * EXPOSED.ratio };
   return { hate: warHate + DRIVEN.hate, ratio: warRatio * (a.backed ? BACKED_RATIO : DRIVEN.ratio) };
 }
@@ -68,13 +71,8 @@ export function regionOf(state: GameState, id: string): string[] {
 
 /** Bölgede en az bir anlaşması olan ortakların sayısı. */
 export function regionPartners(state: GameState, id: string): number {
-  const partners = new Set<string>();
-  for (const key in state.treaties) {
-    const t = state.treaties[key];
-    if (t.a === id) partners.add(t.b);
-    else if (t.b === id) partners.add(t.a);
-  }
-  return partners.size === 0 ? 0 : regionOf(state, id).filter((x) => partners.has(x)).length;
+  const partners = partnersIndex(state).get(id);
+  return partners ? regionOf(state, id).filter((x) => partners.has(x)).length : 0;
 }
 
 const counted = (label: string, gained: number, goal: number): Measure => ({
@@ -123,7 +121,7 @@ export function measure(state: GameState, id: string, a: Ambition): Measure {
     }
     case 'selfRely': {
       const good = a.good;
-      if (!good || !state.trade?.supply[id] || relation >= FRIENDLY_ENOUGH + 5) return VOID;
+      if (!good || !state.trade?.supply[id] || relation >= SAFE_SELLER) return VOID;
       const need = needFrom(state, id, target, good);
       return { progress: unit((a.base - need) / Math.max(a.base - SELF_RELY_NEED, 1e-6)), done: need <= SELF_RELY_NEED, void: false, detail: `${GOODS[good].label} ${percent(need)}` };
     }

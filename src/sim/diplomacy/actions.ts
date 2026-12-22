@@ -106,7 +106,7 @@ const INITIAL_BLOC_SEEDS: readonly InitialBlocSeed[] = [
     short: 'NATO',
     kind: 'defense',
     leaderId: 'USA',
-    members: ['USA', 'TUR', 'GBR', 'FRA', 'DEU', 'ITA', 'ESP', 'POL', 'CAN', 'GRC', 'NLD', 'BEL', 'NOR', 'DNK', 'ROU', 'BGR', 'CZE', 'HUN', 'PRT', 'FIN', 'SWE'],
+    members: ['USA', 'TUR', 'GBR', 'FRA', 'DEU', 'ITA', 'ESP', 'POL', 'CAN', 'GRC', 'NLD', 'BEL', 'NOR', 'DNK', 'ROU', 'BGR', 'CZE', 'HUN', 'PRT', 'FIN', 'SWE', 'SVK', 'SVN', 'HRV', 'ALB', 'MNE', 'MKD', 'LTU', 'LVA', 'EST', 'LUX', 'ISL'],
   },
   {
     id: 'bloc_eu',
@@ -114,7 +114,7 @@ const INITIAL_BLOC_SEEDS: readonly InitialBlocSeed[] = [
     short: 'AB',
     kind: 'economic',
     leaderId: 'DEU',
-    members: ['DEU', 'FRA', 'ITA', 'ESP', 'POL', 'NLD', 'BEL', 'SWE', 'AUT', 'GRC', 'PRT', 'CZE', 'ROU', 'HUN', 'FIN', 'DNK', 'IRL', 'BGR', 'HRV', 'SVK'],
+    members: ['DEU', 'FRA', 'ITA', 'ESP', 'POL', 'NLD', 'BEL', 'SWE', 'AUT', 'GRC', 'PRT', 'CZE', 'ROU', 'HUN', 'FIN', 'DNK', 'IRL', 'BGR', 'HRV', 'SVK', 'SVN', 'LTU', 'LVA', 'EST', 'LUX', 'CYP', 'MLT'],
   },
   {
     id: 'bloc_ots',
@@ -146,7 +146,7 @@ const INITIAL_BLOC_SEEDS: readonly InitialBlocSeed[] = [
     short: 'ASEAN',
     kind: 'economic',
     leaderId: 'IDN',
-    members: ['IDN', 'THA', 'VNM', 'MYS', 'PHL', 'SGP'],
+    members: ['IDN', 'THA', 'VNM', 'MYS', 'PHL', 'SGP', 'MMR', 'KHM', 'LAO', 'BRN', 'TLS'],
   },
 ];
 
@@ -176,6 +176,18 @@ export function blocsOf(state: GameState, countryId: string): DiplomaticBloc[] {
     if (b.members.includes(countryId)) out.push(b);
   }
   return out;
+}
+
+/** Saldırıya uğrayanın bloğundan savaşa giren en çok üye. */
+export const BLOC_DEFENDERS = 4;
+
+/** Aynı savunma ya da ekonomi bloğundalar; bu ortaklık birbirine savaş açmayı düşündürmez. Gevşek ortaklıklar sayılmaz. */
+export function areBlocPartners(state: GameState, a: string, b: string): boolean {
+  for (const id in state.blocs) {
+    const { kind, members } = state.blocs[id];
+    if ((kind === 'defense' || kind === 'economic') && members.includes(a) && members.includes(b)) return true;
+  }
+  return false;
 }
 
 /** Ülkeyi (koşula uyan) bloklardan çıkarır: lider ayrılırsa ilk üye devralır, iki üyenin altına düşen blok dağılır. */
@@ -444,11 +456,14 @@ export function guaranteeIndependence(state: GameState, guarantor: string, targe
   if (guarantor === target || !state.countries[guarantor] || !state.countries[target]) return state;
   if (pairKey(guarantor, target) in state.wars || isGuaranteeing(state, guarantor, target)) return state;
   const cap = canAffordCapital(state, guarantor, 'guarantee');
-  if (!cap.ok) return state;
+  return cap.ok ? grantGuarantee(spendCapital(state, guarantor, 'guarantee'), guarantor, target) : state;
+}
+
+/** Garantiyi sermaye harcamadan yazar: istenen korumayı kabul etmek, öteki gelen teklifler gibi bedelsizdir. */
+function grantGuarantee(state: GameState, guarantor: string, target: string): GameState {
   const key = guaranteeKey(guarantor, target);
   const guarantees = { ...(state.guarantees ?? {}), [key]: { guarantor, target, since: state.day } };
-  let next = spendCapital({ ...state, guarantees }, guarantor, 'guarantee');
-  next = adjustRelation(next, guarantor, target, 12);
+  let next = adjustRelation({ ...state, guarantees }, guarantor, target, 12);
   next = logForPlayer(
     next,
     [guarantor, target],
@@ -777,7 +792,7 @@ export function proposalStillValid(state: GameState, p: IncomingProposal): boole
     const bloc = p.blocId ? state.blocs?.[p.blocId] : undefined;
     return Boolean(bloc) && !bloc!.members.includes(player) && blocsOf(state, player).length < MAX_BLOCS_PER_COUNTRY;
   }
-  return !isGuaranteeing(state, p.from, player);
+  return p.kind === 'protect' ? !isGuaranteeing(state, player, p.from) : !isGuaranteeing(state, p.from, player);
 }
 
 export function expireIncomingProposals(state: GameState): GameState {
@@ -838,6 +853,7 @@ export function respondToProposal(state: GameState, proposalId: string, accept: 
       return logForPlayer(next, [player], `${bloc.name} davetini kabul ettin`);
     }
   }
+  if (prop.kind === 'protect') return grantGuarantee(next, player, prop.from);
   if (prop.kind === 'guarantee') {
     return guaranteeIndependence(next, prop.from, player);
   }
@@ -914,8 +930,13 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
     }
   }
 
-  // 2) Uygun ve her iki taraf için kabul eşiğinin üstündeki ilk anlaşma türü
-  const priority: TreatyType[] = ['energyPact', 'customsUnion', 'researchPact', 'investment', 'creditLine', 'intelSharing', 'trade', 'alliance', 'militaryAccess'];
+  // 2) Çevrelemek istediği rakip oyuncunun da sevmediği biriyse önce ittifak ister ve nedenini söyler
+  const aim = state.ambitions?.active[aiId];
+  const common = aim?.kind === 'contain' && aim.target && state.countries[aim.target] && getRelation(state, player, aim.target) < 0 ? aim.target : null;
+
+  // 3) Uygun ve her iki taraf için kabul eşiğinin üstündeki ilk anlaşma türü
+  const usual: TreatyType[] = ['energyPact', 'customsUnion', 'researchPact', 'investment', 'creditLine', 'intelSharing', 'trade', 'alliance', 'militaryAccess'];
+  const priority = common ? ['alliance' as const, ...usual] : usual;
   for (const t of priority) {
     if (hasTreaty(state, aiId, player, t)) continue;
     // Enerji paktı için en az biri enerji ihracatçısı olsun (evaluateProposal zaten denetler)
@@ -928,7 +949,7 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
         treatyType: t,
         createdDay: state.day,
         expiresDay: state.day + PROPOSAL_TTL_DAYS,
-        summary: `${TREATY_SPECS[t].label} teklifi`,
+        summary: common && t === 'alliance' ? `${nameOf(state, common)} tehdidine karşı ittifak teklifi` : `${TREATY_SPECS[t].label} teklifi`,
       };
     }
   }

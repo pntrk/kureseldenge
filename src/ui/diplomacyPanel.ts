@@ -153,7 +153,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
   }
 
   function offerRow(state: GameState, p: IncomingProposal): HTMLElement {
-    const label = p.kind === 'treaty' ? TREATY_TILES[p.treatyType!].label : p.kind === 'guarantee' ? 'Garanti' : `${state.blocs?.[p.blocId ?? '']?.short ?? 'Blok'} daveti`;
+    const label = p.kind === 'treaty' ? TREATY_TILES[p.treatyType!].label : p.kind === 'guarantee' ? 'Garanti' : p.kind === 'protect' ? 'Koruma isteği' : `${state.blocs?.[p.blocId ?? '']?.short ?? 'Blok'} daveti`;
     const from = nameOf(p.from);
     const days = h('small', { className: 'dip-days' });
     ticks.offers.push((s) => {

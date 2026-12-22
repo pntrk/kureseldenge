@@ -1,15 +1,17 @@
 import { STRAITS } from '../data/trade';
 import { setSpending, setTaxRate } from './actions';
-import { stepAmbition } from './ambition/engine';
-import { enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
+import { SELF_RELY_NEED } from './ambition/catalog';
+import { pursueAmbition } from './ambition/conduct';
+import { ambitionOf, stepAmbition } from './ambition/engine';
+import { regionOf, warTemper } from './ambition/measure';
+import { areBlocPartners, enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
 import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
 import { alliesIndex, buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { difficultyOf } from './diplomacy/geopolitics';
 import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
 import { isEnergyExporter } from './identity';
-import { PERSONALITIES, personalityOf } from './personality';
-import { settlePeace } from './military/combat';
+import { settlePeace, victoryAim } from './military/combat';
 import { attackOdds } from './military/odds';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
@@ -58,6 +60,7 @@ const FORCE_NEED = 0.1;
 const BLOCKADE_MARGIN = 3; // kurala göre iki kat yeter; donanmasını ancak bu üstünlükle bağlar
 const SOUR_TREATY_THRESHOLD = -30;
 const AI_TRADE_ROOM = 7;
+const CIRCLE_ROOM = 2; // dost çemberi arayanın fazladan ticaret ortağı
 const SANCTION_MAX_DAYS = 730;
 const SANCTION_COOLDOWN_DAYS = 365;
 const MAX_AI_TAX = 0.45;
@@ -131,7 +134,8 @@ const AI_SPECIALIZED_CAP = 2;
 
 function aiTradeRoomFor(state: GameState, id: string): number {
   const gdp = state.countries[id]?.gdp ?? 0;
-  return gdp >= 3e11 ? AI_TRADE_ROOM : gdp >= 8e10 ? 5 : 4;
+  const extra = state.ambitions?.active[id]?.kind === 'circle' ? CIRCLE_ROOM : 0;
+  return (gdp >= 3e11 ? AI_TRADE_ROOM : gdp >= 8e10 ? 5 : 4) + extra;
 }
 
 function wantsTreaty(state: GameState, id: string, other: string, type: TreatyType, idx: DiplomacyIndex): boolean {
@@ -179,8 +183,10 @@ export function supplyAction(state: GameState, id: string): GameState {
       if (safe) next = setStockTarget(next, id, good, startStock);
     }
   }
-  const [worst] = risks;
-  if (worst && worst.need > SUPPLIER_RELIANCE && next.countries[id].treasury > DOMESTIC_RESERVE * domesticCost(next, id) && !domesticBlock(next, id, worst.good)) next = startDomestic(next, id, worst.good);
+  const aim = ambitionOf(state, id);
+  const freed = aim?.kind === 'selfRely' ? risks.find((r) => r.good === aim.good && r.seller === aim.target) : undefined; // hedefi bu bağımlılığı kırmak
+  const worst = freed ?? risks[0];
+  if (worst && worst.need > (freed ? SELF_RELY_NEED : SUPPLIER_RELIANCE) && next.countries[id].treasury > DOMESTIC_RESERVE * domesticCost(next, id) && !domesticBlock(next, id, worst.good)) next = startDomestic(next, id, worst.good);
   return next;
 }
 
@@ -318,8 +324,10 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
         return finishSign(r.state, r.result.accepted);
       }
       const tradeLimit = Math.min(list.length, 24);
+      const region = ambitionOf(state, id)?.kind === 'circle' ? new Set(regionOf(state, id)) : null; // dost çemberi arayan önce bölgesine bakar
+      const order = region ? [...list.filter((c) => region.has(c)), ...list.filter((c) => !region.has(c))] : list;
       for (let i = 0; i < tradeLimit; i++) {
-        const c = list[i];
+        const c = order[i];
         if (wantsTreaty(state, id, c, 'trade', idx)) {
           const r = proposeTreaty(state, id, c, 'trade');
           return finishSign(r.state, r.result.accepted);
@@ -589,7 +597,8 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     const meNow = next.countries[id];
     // YZ yüksek tehditte veya aşırı yayılmada tam ilhak yerine uydu/tazminatla yetinir
     if (score >= 70 && ((meNow?.threat ?? 0) >= 35 || overextensionOf(next, id) >= 40)) {
-      const settled = settlePeace(next, id, enemy, 'vassal');
+      const aim = victoryAim(next, id, enemy);
+      const settled = settlePeace(next, id, enemy, aim === 'annex' ? 'vassal' : aim);
       if (settled.ok) return adjustDeployments(settled.state, id);
     }
     if (advantage <= LOSING_ADVANTAGE || state.day - w.since > LONG_WAR_DAYS) {
@@ -654,17 +663,16 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
   }
 
   if (wars.length === 0 && me.stability > WAR_MIN_STABILITY && !isDigesting(next, id) && (me.warExhaustion ?? 0) < 35 && overextensionOf(next, id) < 45) {
-    // Kara hedefleri: öfke eşiği ve gereken güç üstünlüğü ülkenin tutumundan gelir (dengeli: −70 ve 3 kat)
-    const temper = PERSONALITIES[personalityOf(next, id)];
+    // Kara hedefleri: öfke eşiği ve gereken güç üstünlüğü tutumdan gelir (dengeli: −70 ve 3 kat), hedefindeki komşuya karşı değişir
     const targets = neighbors
-      .filter((n) => getRelation(next, id, n) < temper.warHate - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression'))
+      .filter((n) => getRelation(next, id, n) < warTemper(next, id, n).hate - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression') && !areBlocPartners(next, id, n))
       .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
       .filter((n) => !canDeclareWar(next, id, n))
       .sort((x, y) => getRelation(next, id, x) - getRelation(next, id, y) || (x < y ? -1 : 1));
     if (targets.length > 0) {
       const alliesMap = alliesIndex(next);
       for (const n of targets) {
-        if (attackOdds(next, id, n, alliesMap) >= temper.warRatio) return declareWar(next, id, n);
+        if (attackOdds(next, id, n, alliesMap) >= warTemper(next, id, n).ratio) return declareWar(next, id, n);
       }
     }
 
@@ -672,7 +680,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     if (me.coastal && me.forces.navy >= MIN_NAVY_FOR_OVERSEAS * 3) {
       const seaTargets = topByGdp
         .filter((n) => n !== id && !neighbors.includes(n) && next.countries[n]?.coastal)
-        .filter((n) => getRelation(next, id, n) < OVERSEAS_HATE - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression'))
+        .filter((n) => getRelation(next, id, n) < OVERSEAS_HATE - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression') && !areBlocPartners(next, id, n))
         .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
         .filter((n) => !canDeclareWar(next, id, n));
       for (const n of seaTargets) {
@@ -731,7 +739,7 @@ export function straitAction(state: GameState, id: string): GameState {
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const top = topByGdp ?? topCountriesByGdp(state);
-  const afterEconomy = economyAction(stepAmbition(state, countryId), countryId);
+  const afterEconomy = economyAction(pursueAmbition(stepAmbition(state, countryId), countryId), countryId);
   const afterResearch = researchAction(afterEconomy, countryId);
   const afterDiplomacy = diplomacyAction(supplyAction(afterResearch, countryId), countryId, top);
   return militaryAction(straitAction(afterDiplomacy, countryId), countryId, top);

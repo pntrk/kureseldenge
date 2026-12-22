@@ -1,3 +1,4 @@
+import { areBlocPartners } from '../diplomacy/actions';
 import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
 import { areAxesOpposing, axisOf } from '../diplomacy/geopolitics';
 import { appendLog } from '../log';
@@ -20,8 +21,10 @@ const UNPROTECTED = 0.8;
 const GREAT_POWERS = 8;
 const RIVAL_POWERS = 12;
 const RIVAL_RELATION = -10; // karşı eksende; aynı eksende ya da eksensizde DISLIKED
-const RACE_FROM = 0.85; // bir üsttekinin GSYİH'sine oranı
+const RACE = { from: 0.75, to: 0.96 }; // geçilmek istenen ülkenin GSYİH'sine oran: ne başa baş ne de yetişilmez
+const RACING_POWERS = 40; // dünya sıralamasında yarışan ülkeler; ötekiler bölgelerinde yarışır
 const EXPOSED_NEED = 0.25;
+const LOOK_AGAIN = 60; // uygun hedef bulamayanın yeniden bakacağı süre
 const NEWS_POWERS = 20; // hedefi haber olan en büyük ekonomiler
 
 type Candidate = Omit<Ambition, 'since'> & { score: number };
@@ -31,18 +34,23 @@ const unit = (x: number) => clamp(x, 0, 1);
 /** Hedef güden ülke: yapay zekâ, bağımsız, tutumlar açık. */
 const hasWill = (state: GameState, id: string): boolean => Boolean(state.personalities) && id !== state.playerId && state.countries[id] !== undefined && !state.countries[id].overlordId;
 
-/** GSYİH sırası (0 = en büyük) ve hemen üstteki ülke. */
-function standing(state: GameState, id: string): { rank: number; above: string | null } {
+/** GSYİH sırası (0 = en büyük). */
+function rankOf(state: GameState, id: string): number {
   const mine = state.countries[id].gdp;
   let rank = 0;
-  let above: string | null = null;
-  for (const other in state.countries) {
-    const { gdp } = state.countries[other];
-    if (gdp <= mine) continue;
-    rank++;
-    if (above === null || gdp < state.countries[above].gdp) above = other;
+  for (const other in state.countries) if (state.countries[other].gdp > mine) rank++;
+  return rank;
+}
+
+/** Geçmek isteyebileceği en yakın ülke. */
+function racingTarget(state: GameState, id: string, among: readonly string[]): string | null {
+  const mine = state.countries[id].gdp;
+  let best: string | null = null;
+  for (const other of among) {
+    const ratio = mine / state.countries[other].gdp;
+    if (other !== id && ratio >= RACE.from && ratio <= RACE.to && (best === null || state.countries[other].gdp < state.countries[best].gdp)) best = other;
   }
-  return { rank, above };
+  return best;
 }
 
 function* candidates(state: GameState, id: string): Generator<Candidate> {
@@ -54,7 +62,7 @@ function* candidates(state: GameState, id: string): Generator<Candidate> {
     const relation = getRelation(state, id, n);
     if (relation > DISLIKED || state.countries[n].overlordId || hasTreaty(state, id, n, 'alliance')) continue;
     const hate = unit((DISLIKED - relation) / 50);
-    if (calm) {
+    if (calm && !areBlocPartners(state, id, n)) {
       const odds = attackOdds(state, id, n);
       if (odds >= MIN_ODDS) yield { kind: 'dominate', target: n, base: 0, score: 0.45 + 0.35 * hate + 0.3 * unit((odds - MIN_ODDS) / 2) };
     }
@@ -63,11 +71,11 @@ function* candidates(state: GameState, id: string): Generator<Candidate> {
       if (safe < UNPROTECTED) yield { kind: 'shelter', target: n, base: 0, score: 0.7 + 0.3 * (1 - safe) };
     }
   }
-  const { rank, above } = standing(state, id);
+  const rank = rankOf(state, id);
   if (rank < GREAT_POWERS) {
     const rivals = Object.values(state.countries).sort((a, b) => b.gdp - a.gdp || (a.id < b.id ? -1 : 1)).slice(0, RIVAL_POWERS);
     for (const { id: rival } of rivals) {
-      if (rival === id || hasTreaty(state, id, rival, 'alliance')) continue;
+      if (rival === id || hasTreaty(state, id, rival, 'alliance') || areBlocPartners(state, id, rival)) continue;
       const relation = getRelation(state, id, rival);
       if (relation > (areAxesOpposing(axisOf(state, id), axisOf(state, rival)) ? RIVAL_RELATION : DISLIKED)) continue;
       const won = containers(state, id, rival).length;
@@ -75,14 +83,16 @@ function* candidates(state: GameState, id: string): Generator<Candidate> {
       if (open >= CONTAIN_GAIN) yield { kind: 'contain', target: rival, base: won, score: 0.8 + 0.3 * unit((RIVAL_RELATION - relation) / 60) };
     }
   }
+  const region = regionOf(state, id);
+  const above = racingTarget(state, id, rank < RACING_POWERS ? Object.keys(state.countries) : region);
   if (above) {
     const ratio = me.gdp / state.countries[above].gdp;
-    if (ratio >= RACE_FROM) yield { kind: 'surpass', target: above, base: ratio, score: 0.5 + 0.3 * ((ratio - RACE_FROM) / (1 - RACE_FROM)) };
+    yield { kind: 'surpass', target: above, base: ratio, score: 0.45 + 0.2 * ((ratio - RACE.from) / (RACE.to - RACE.from)) };
   }
   const [worst] = exposures(state, id);
-  if (worst && worst.need > EXPOSED_NEED) yield { kind: 'selfRely', target: worst.seller, good: worst.good, base: worst.need, score: 0.5 + 0.5 * worst.need };
+  if (worst && worst.need > EXPOSED_NEED) yield { kind: 'selfRely', target: worst.seller, good: worst.good, base: worst.need, score: 0.6 + 0.5 * worst.need };
   const partners = regionPartners(state, id);
-  if (regionOf(state, id).length - partners >= CIRCLE_GAIN) yield { kind: 'circle', target: null, base: partners, score: 0.5 };
+  if (region.length - partners >= CIRCLE_GAIN) yield { kind: 'circle', target: null, base: partners, score: 0.5 };
 }
 
 /** Ülkenin bugün seçeceği hedef. Rastgelelik akışını kullanmaz: çeşitlilik gün ve kimlikten gelir. */
@@ -129,7 +139,7 @@ function newsOf(state: GameState, id: string, a: Ambition): string {
 /** Oyuncuyu ilgilendirecek kadar büyük, yakın ya da ona bağlı ülkenin başarısı haber olur. */
 function isNews(state: GameState, id: string, a: Ambition): boolean {
   const player = state.playerId;
-  return a.backed === true || a.target === player || (state.neighbors[player ?? ''] ?? []).includes(id) || standing(state, id).rank < NEWS_POWERS;
+  return a.backed === true || a.target === player || (state.neighbors[player ?? ''] ?? []).includes(id) || rankOf(state, id) < NEWS_POWERS;
 }
 
 function fulfil(state: GameState, id: string, a: Ambition): GameState {
@@ -152,7 +162,7 @@ export function stepAmbition(state: GameState, id: string): GameState {
   }
   if ((state.ambitions?.rest[id] ?? 0) > state.day) return state;
   const chosen = chooseAmbition(state, id);
-  return chosen ? withState(state, id, chosen) : state;
+  return chosen ? withState(state, id, chosen) : withState(state, id, null, state.day + LOOK_AGAIN);
 }
 
 /** Ülkenin süren hedefi; hedefteki ülke haritadan silinmişse yok sayılır. */

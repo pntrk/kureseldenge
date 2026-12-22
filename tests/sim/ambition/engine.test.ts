@@ -36,6 +36,17 @@ describe('hedefin seçimi', () => {
     expect(chooseAmbition(s, 'MER')).toMatchObject({ kind: 'surpass', target: 'OYN', base: 0.95 });
   });
 
+  it('sıralamada geride kalan ülke bölgesindeki bir üsttekiyle yarışır; başa baş ya da çok önde olanla yarışmaz', () => {
+    const crowd = Object.fromEntries(Array.from({ length: 45 }, (_, i) => [`K${i}`, { ...ambitionWorld().countries.UZK, id: `K${i}`, name: `K${i}`, gdp: 1e13 + i }]));
+    const world = (zay: number): GameState => {
+      const s = patch(patch(ambitionWorld('mercantile'), 'ZAY', { gdp: zay }), 'MER', { gdp: 1e12 });
+      return { ...s, countries: { ...s.countries, ...crowd, K0: { ...crowd.K0, gdp: 1.02e12 } } };
+    };
+    expect(chooseAmbition(world(1.2e12), 'MER')).toMatchObject({ kind: 'surpass', target: 'ZAY' });
+    expect(kindOf(world(1.01e12))).not.toBe('surpass');
+    expect(kindOf(world(2e12))).not.toBe('surpass');
+  });
+
   it('gerçek dünyada altı türün hepsi görülür; büyük güçler birbirini çevrelemek ister; oyuncunun ve uyduların hedefi yoktur', () => {
     let s: GameState = { ...realWorld(), personalities: Object.fromEntries(Object.keys(realWorld().countries).map((id, i) => [id, (['balanced', 'expansionist', 'pacifist', 'mercantile'] as const)[i % 4]])) };
     s = patch(s, 'GEO', { overlordId: 'RUS' });
@@ -48,6 +59,13 @@ describe('hedefin seçimi', () => {
     expect(s.ambitions!.active.GEO).toBeUndefined();
     expect(all.every(([, a]) => a.target === null || s.countries[a.target])).toBe(true);
     expect(s.rng).toBe(realWorld().rng);
+  });
+
+  it('uygun hedef bulamayan 60 gün sonra yeniden bakar', () => {
+    const lone = { ...ambitionWorld('pacifist'), neighbors: { MER: [], ZAY: [], GUC: [], UZK: [], OYN: [] } };
+    const s = stepAmbition(lone, 'MER');
+    expect(s.ambitions).toEqual({ active: {}, rest: { MER: 60 } });
+    expect(stepAmbition({ ...s, day: 59 }, 'MER').ambitions).toBe(s.ambitions);
   });
 
   it('tutumlar kapalıyken hedef yoktur', () => {

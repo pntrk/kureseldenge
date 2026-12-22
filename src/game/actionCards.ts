@@ -95,7 +95,7 @@ function acceptSafe(state: GameState, ids: string[]): { state: GameState; accept
 }
 
 /** Teklifin bir bakışta etkisi. */
-export const offerChips = (p: IncomingProposal): Chip[] => (p.kind === 'guarantee' ? [up('army')] : p.kind === 'blocInvite' ? [up('bloc')] : TREATY_CHIPS[p.treatyType!]);
+export const offerChips = (p: IncomingProposal): Chip[] => (p.kind === 'guarantee' ? [up('army')] : p.kind === 'protect' ? [up('relation'), { icon: 'war', text: 'Yükümlülük', tone: 'bad' }] : p.kind === 'blocInvite' ? [up('bloc')] : TREATY_CHIPS[p.treatyType!]);
 
 function uniqueByIcon(chips: Chip[]): Chip[] {
   return chips.filter((c, i) => chips.findIndex((x) => x.icon === c.icon) === i);

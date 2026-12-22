@@ -10,7 +10,7 @@ import { setSupply, tradeWorld } from './world';
 
 const at = (s: GameState, a: string, b: string, relation: number) => adjustRelation(s, a, b, relation - getRelation(s, a, b));
 const patch = (s: GameState, id: string, p: Partial<Country>): GameState => ({ ...s, countries: { ...s.countries, [id]: { ...s.countries[id], ...p } } });
-const base: GameState = { ...tradeWorld(), difficulty: 'standard', personalities: {} };
+const base: GameState = { ...tradeWorld(), difficulty: 'standard', personalities: {}, ambitions: { active: {}, rest: { IRQ: 9999, RUS: 9999, DEU: 9999, GEO: 9999 } } }; // hedefsiz: yalnız tepkiler sınanır
 /** Gürcistan enerjisinin %35'ini (0,7 × 0,5) Rusya'dan alır; bağımsız olanı hepsini Irak'tan. */
 const reliant = setSupply(base, 'GEO', { energy: { self: 0.3, shares: { RUS: 0.5, IRQ: 0.5 } } });
 const free = setSupply(base, 'GEO', { energy: { self: 0.3, shares: { IRQ: 1 } }, food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } });
@@ -29,7 +29,7 @@ describe('tedarikçisine karşı temkin', () => {
   });
 
   it('kara savaşı eşiği bağımlı komşuda 15 puan sertleşir', () => {
-    const strong = (s: GameState) => patch(s, 'GEO', { stability: 90, troops: 4_000_000, forces: { infantry: 4_000_000, armor: 9000, air: 3000, navy: 0, drones: 5000 } });
+    const strong = (s: GameState) => patch({ ...s, ambitions: undefined }, 'GEO', { stability: 90, troops: 4_000_000, forces: { infantry: 4_000_000, armor: 9000, air: 3000, navy: 0, drones: 5000 } });
     const attacks = (s: GameState, relation: number) => {
       const w = at(strong(s), 'GEO', 'RUS', relation);
       return isAtWar(militaryAction(w, 'GEO', topCountriesByGdp(w)), 'GEO', 'RUS');

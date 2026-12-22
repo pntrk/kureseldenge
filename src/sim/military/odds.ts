@@ -1,18 +1,31 @@
+import { BLOC_DEFENDERS, defenseBlocAlliesOf } from '../diplomacy/actions';
 import { alliesIndex } from '../diplomacy/effects';
 import { hasTreaty } from '../diplomacy/relations';
 import type { GameState } from '../types';
 import { strength } from './forces';
 
-/** Saldırana komşu olan, hedefin müttefiklerinin toplam gücü. */
-function nearbyAlliesStrength(state: GameState, attacker: string, target: string, allies: Record<string, string[]>): number {
+const FAR_HELPER = 0.5; // uzaktaki garantör ya da blok üyesinin cepheye yetiştirebileceği güç payı
+
+/** Hedefin yanında savaşacakların gücü: saldırana komşu müttefikleri, garantörleri ve savunma bloğu (uzaktaki garantör ve blok üyesi yarım sayılır). */
+function helpersStrength(state: GameState, attacker: string, target: string, allies: Record<string, string[]>): number {
   const near = state.neighbors[attacker] ?? [];
-  return (allies[target] ?? [])
-    .filter((ally) => ally !== attacker && near.includes(ally) && state.countries[ally] && !hasTreaty(state, attacker, ally, 'alliance'))
-    .reduce((s, ally) => s + strength(state.countries[ally], state.customModels), 0);
+  const stands = (id: string) => id !== attacker && state.countries[id] !== undefined && !hasTreaty(state, attacker, id, 'alliance');
+  let total = 0;
+  const counted = new Set<string>();
+  const join = (id: string, share: number) => {
+    if (counted.has(id) || !stands(id)) return;
+    counted.add(id);
+    total += strength(state.countries[id], state.customModels) * share;
+  };
+  const reach = (id: string) => (near.includes(id) ? 1 : FAR_HELPER);
+  for (const ally of allies[target] ?? []) if (near.includes(ally)) join(ally, 1);
+  for (const key in state.guarantees) if (state.guarantees[key].target === target) join(state.guarantees[key].guarantor, reach(state.guarantees[key].guarantor));
+  for (const member of defenseBlocAlliesOf(state, target, attacker).slice(0, BLOC_DEFENDERS)) join(member, reach(member));
+  return total;
 }
 
-/** Saldıranın gücünün, hedefle yakın müttefiklerinin gücüne oranı; yapay zekâ kara savaşına buna bakarak girer. */
+/** Saldıranın gücünün, hedefle yardımcılarının gücüne oranı; yapay zekâ kara savaşına buna bakarak girer. */
 export function attackOdds(state: GameState, attacker: string, target: string, allies = alliesIndex(state)): number {
-  const defence = strength(state.countries[target], state.customModels) + nearbyAlliesStrength(state, attacker, target, allies);
+  const defence = strength(state.countries[target], state.customModels) + helpersStrength(state, attacker, target, allies);
   return strength(state.countries[attacker], state.customModels) / Math.max(defence, 1);
 }

@@ -158,6 +158,27 @@ export function alliesIndex(state: GameState): Record<string, string[]> {
   return allies;
 }
 
+const partnerCache = new WeakMap<object, Map<string, Set<string>>>();
+
+/** Ülke → türü ne olursa olsun en az bir anlaşması olan ortakları (önbellekli). */
+export function partnersIndex(state: GameState): ReadonlyMap<string, ReadonlySet<string>> {
+  const cached = partnerCache.get(state.treaties);
+  if (cached) return cached;
+  const partners = new Map<string, Set<string>>();
+  const add = (id: string, other: string) => {
+    const set = partners.get(id);
+    if (set) set.add(other);
+    else partners.set(id, new Set([other]));
+  };
+  for (const key in state.treaties) {
+    const { a, b } = state.treaties[key];
+    add(a, b);
+    add(b, a);
+  }
+  partnerCache.set(state.treaties, partners);
+  return partners;
+}
+
 const ZERO_FISCAL = Object.freeze({ taxBonus: 0, interestCut: 0, unemploymentPressure: 0 });
 
 /** Ülkenin ekonomik/bütçe diplomatik çarpanları (vergi verimliliği, kredi faiz indirimi ve gümrük sanayi baskısı). */

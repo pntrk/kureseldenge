@@ -29,7 +29,7 @@ import {
   warExhaustionCombatMult,
 } from './strategy';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
-import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
+import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warKey, warsOf } from './war';
 import { mergeTrade } from '../trade/network';
 import { copyTable } from '../table';
 
@@ -425,18 +425,36 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   next = fitDeployments(fitDeployments(next, war.attacker), war.defender);
   const control = next.wars[key].control;
   if (control >= 100) {
-    // Oyuncu kazandıysa zorla ilhak yerine Barış Masası kararını açmasına izin ver
+    // Oyuncu kazandıysa kendiliğinden sonuç yerine Barış Masası kararını açmasına izin ver
     if (war.attacker === next.playerId) return next;
-    return annex(next, war.attacker, war.defender);
+    return concludeVictory(next, war.attacker, war.defender);
   }
   if (control <= -100) {
     if (war.defender === next.playerId) return next;
-    return annex(next, war.defender, war.attacker);
+    return concludeVictory(next, war.defender, war.attacker);
   }
   return next;
 }
 
-/** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa (YZ için) ilhak. */
+const SWALLOW_SHARE = 0.4; // galibin GSYİH'sine oranı bundan büyük ülke ilhak edilemez, uydu olur
+const MENACE = 40; // tehdidi buna varan yenilen silahsızlandırılır
+
+/** Yapay zekânın tam zaferden sonra isteyeceği barış: yalnız boyun eğdirmek isteyen ilhak eder ya da uydu yapar. */
+export function victoryAim(state: GameState, winner: string, loser: string): PeaceOptionId {
+  if (!state.ambitions) return 'annex';
+  const a = state.ambitions.active[winner];
+  const { gdp, threat } = state.countries[loser];
+  if (a?.kind === 'dominate' && a.target === loser) return loser === state.playerId || gdp <= SWALLOW_SHARE * state.countries[winner].gdp ? 'annex' : 'vassal';
+  const aggressor = state.wars[warKey(winner, loser)]?.attacker === loser;
+  return aggressor || (threat ?? 0) >= MENACE ? 'demilitarize' : 'reparations';
+}
+
+function concludeVictory(state: GameState, winner: string, loser: string): GameState {
+  const settled = settlePeace(state, winner, loser, victoryAim(state, winner, loser));
+  return settled.ok ? settled.state : annex(state, winner, loser);
+}
+
+/** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa yapay zekâ barışı kendi hedefine göre dikte eder. */
 export function resolveCombat(state: GameState): GameState {
   let next = state;
   const day: DayTables = { countries: null, deployments: null };

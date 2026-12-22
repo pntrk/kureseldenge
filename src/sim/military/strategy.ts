@@ -547,7 +547,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
       reason: canWhite ? 'Kabul edilebilir' : 'Rakip açık üstünlükte, beyaz barışı reddediyor',
     };
   }
-  if (option === 'annex' && adv >= 99.5) {
+  if (adv >= 99.5) {
     return { option, available: true, score: 100, required: spec.minScore, threatGain, reason: 'Cephe tamamen çökertildi' };
   }
   const available = score >= spec.minScore;

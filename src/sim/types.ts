@@ -253,7 +253,7 @@ export interface DiplomaticBloc {
 
 export type UltimatumDemand = 'liftSanctions' | 'openTrade' | 'reparations' | 'vassalize';
 
-export type IncomingProposalKind = 'treaty' | 'blocInvite' | 'guarantee';
+export type IncomingProposalKind = 'treaty' | 'blocInvite' | 'guarantee' | 'protect'; // protect: gönderen, oyuncunun garantisini ister
 
 export interface IncomingProposal {
   id: string;

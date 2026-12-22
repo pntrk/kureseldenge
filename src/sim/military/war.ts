@@ -1,4 +1,4 @@
-import { defenseBlocAlliesOf, withoutBlocMember } from '../diplomacy/actions';
+import { BLOC_DEFENDERS, defenseBlocAlliesOf, withoutBlocMember } from '../diplomacy/actions';
 import { adjustBlocLoyalty, adjustCredibility, difficultyOf } from '../diplomacy/geopolitics';
 import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
 import { ALL_TREATY_TYPES, type ProposalResult } from '../diplomacy/treaties';
@@ -162,7 +162,7 @@ export function declareWar(state: GameState, attacker: string, defender: string,
   }
   const blocSet = new Set<string>();
   if (!isCoalitionIntervention) {
-    for (const m of defenseBlocAlliesOf(next, defender, attacker).slice(0, 4)) {
+    for (const m of defenseBlocAlliesOf(next, defender, attacker).slice(0, BLOC_DEFENDERS)) {
       if (!hasTreaty(state, attacker, m, 'alliance')) {
         allies.add(m);
         blocSet.add(m);
