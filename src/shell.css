@@ -56,3 +56,60 @@
 .icon-key > div { display: flex; align-items: center; gap: 9px; font-size: 13px; }
 .icon-key .icon { font-size: 20px; color: var(--accent); }
 .settings-dialog summary { cursor: pointer; font-weight: 700; }
+
+/* Yuvarlak sayı rozeti */
+.badge {
+  position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  background: var(--neg); color: #fff; font-weight: 700; font-size: 11px; line-height: 19px; text-align: center;
+}
+.icon-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #b7c8d9; font-size: 18px; }
+.icon-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+
+.side-menu, .drawer { display: none; }
+
+/* ───────────── Masaüstü: harita bütün pencerede, parçalar üstünde ───────────── */
+@media (min-width: 761px) {
+  .game, .game.log-collapsed { display: block; position: relative; height: 100vh; min-height: 0; overflow: hidden; }
+  .map-area { position: absolute; inset: 0; margin: 0; }
+
+  .hud, .side-menu, .drawer, .side, .log {
+    position: absolute; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: var(--panel-radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  }
+  .hud { top: 12px; left: 14px; right: 14px; height: 64px; }
+
+  .side-menu { top: 92px; left: 14px; width: 78px; padding: 8px 6px; display: grid; gap: 6px; z-index: 22; }
+  .menu-btn {
+    position: relative; height: 66px; display: grid; place-items: center; align-content: center; gap: 4px; padding: 0;
+    border: 0; border-radius: 11px; background: transparent; color: #b7c8d9; font-size: 11px; font-weight: 500;
+  }
+  .menu-btn .icon { font-size: 24px; }
+  .menu-btn .badge { top: 0; right: 4px; }
+  .menu-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+  .menu-btn[aria-pressed='true'], .menu-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+  .drawer { top: 92px; left: 104px; bottom: 66px; width: 380px; z-index: 21; display: flex; flex-direction: column; overflow: hidden; }
+  .drawer[hidden] { display: none; }
+  .drawer-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; border-bottom: 1px solid #18304a; }
+  .drawer-head h2 { margin: 0; font-size: 16px; }
+  .drawer-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+  .side { top: 92px; right: 14px; width: 292px; max-height: calc(100% - 92px - 66px); z-index: 20; }
+
+  /* Haritanın görünen kısmına ortalananlar: kenar paylarını main.ts yazar */
+  .war-strip, .war-banner-host { left: calc((var(--in-left, 0px) + 100% - var(--in-right, 0px)) / 2); }
+  .war-strip { top: 92px; max-width: calc(100% - var(--in-left, 0px) - var(--in-right, 0px) - 24px); }
+}
+@media (min-width: 761px) and (max-height: 760px) {
+  .menu-btn { height: 56px; }
+}
+
+/* Ara düzen: günlük, danışman ve harita düğmeleri yeni yerlerine taşınana kadar */
+@media (min-width: 761px) {
+  .log { left: 14px; right: 14px; bottom: 12px; height: 130px; }
+  .log-collapsed .log { height: 42px; }
+  .advisor-card { left: 104px; top: 92px; }
+  .map-dock-bl { left: 104px; bottom: calc(var(--in-bottom, 0px) + 10px); }
+  .map-dock-tr { top: 92px; right: calc(var(--in-right, 0px) + 10px); }
+  .toast-host { right: calc(var(--in-right, 0px) + 10px); bottom: calc(var(--in-bottom, 0px) + 10px); }
+  .hud-goals-btn, .hud-trade-btn, .hud-hq-btn, .hud-tech-btn { display: none; }
+}

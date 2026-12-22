@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { isTextEntry } from '../../src/game/keys';
+import { describe, expect, it, vi } from 'vitest';
+import { firstHandled, isTextEntry } from '../../src/game/keys';
 
 describe('isTextEntry', () => {
   it('kaydırıcı ve düğme metin girişi değildir; arama kutusu ve textarea öyledir', () => {
@@ -11,5 +11,14 @@ describe('isTextEntry', () => {
     expect(isTextEntry(input('search'))).toBe(true);
     expect(isTextEntry(input('text'))).toBe(true);
     expect(isTextEntry(document.createElement('textarea'))).toBe(true);
+  });
+});
+
+describe('Esc sırası', () => {
+  it('ilk işi olan adım kapanır, sonrakiler çağrılmaz', () => {
+    const last = vi.fn(() => true);
+    expect(firstHandled([() => false, () => true, last])).toBe(true);
+    expect(last).not.toHaveBeenCalled();
+    expect(firstHandled([() => false, () => false])).toBe(false);
   });
 });

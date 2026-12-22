@@ -2,11 +2,13 @@ import './fonts';
 import { loadGameData } from './data/load';
 import { sound } from './game/audio';
 import { recordHistory, samplePlayer, type HistorySample } from './game/history';
-import { isTextEntry } from './game/keys';
+import { menuBadges, type PanelId } from './game/indicators';
+import { firstHandled, isTextEntry } from './game/keys';
 import { GameLoop, runClock, type Speed } from './game/loop';
 import { getLatestSave, saveGame, type SaveRecord } from './game/storage';
 import { extractSharedBorders, joinFeatures, type MapCountry } from './map/geo';
 import { createMapView, MAP_MODES, ownerOf, type HoverInfo, type MapMode } from './map/renderer';
+import { NO_INSETS } from './map/viewport';
 import { setSpending, setTaxRate } from './sim/actions';
 import {
   applyToJoinBloc,
@@ -39,10 +41,12 @@ import { createCountryPanel } from './ui/countryPanel';
 import { createDecisionDialog } from './ui/decisionDialog';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
+import { createDrawer } from './ui/drawer';
 import { createEconomyPanel } from './ui/economyPanel';
 import { createEventNotice } from './ui/eventNotice';
 import { showGameOver } from './ui/gameOver';
 import { createHud } from './ui/hud';
+import { measureInsets } from './ui/insets';
 import { createLogPanel } from './ui/logPanel';
 import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
@@ -52,9 +56,9 @@ import { createPeaceModal } from './ui/peaceModal';
 import { createProgramModal } from './ui/programModal';
 import { createRankingsModal } from './ui/rankingsModal';
 import { createSaveModal } from './ui/saveModal';
+import { createSideMenu } from './ui/sideMenu';
 import { createSourcesScreen } from './ui/sourcesScreen';
 import { createStartScreen } from './ui/startScreen';
-import { createTabs } from './ui/tabs';
 import { createTechModal } from './ui/techModal';
 import { createTechPanel } from './ui/techPanel';
 import { createWarBanner } from './ui/warBanner';
@@ -433,13 +437,28 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
     onHover: (info) => {
       lastHover = info;
-      mapControls.updateTooltip(state, info, mapArea.clientWidth, mapArea.clientHeight);
+      updateTooltip();
     },
     onWarClick: (enemyId) => {
       openWarRoom(enemyId);
     },
   });
   mapView.setFxEnabled(fxEnabled);
+
+  // Haritanın üstünde duran parçaların payı: odaklama ve ipucu kutusu kalan alanı kullanır.
+  let insets = NO_INSETS;
+  const syncInsets = () => {
+    insets = measureInsets(mapArea, [
+      { el: hud.el, side: 'top' },
+      { el: sideMenu.el, side: 'left' },
+      { el: drawer.el, side: 'left' },
+      { el: rightSide, side: 'right' },
+      { el: logBar, side: 'bottom' },
+    ]);
+    mapView.setInsets(insets);
+    for (const [side, px] of Object.entries(insets)) mapArea.style.setProperty(`--in-${side}`, `${px}px`);
+  };
+  const updateTooltip = () => mapControls.updateTooltip(state, lastHover, mapArea.clientWidth - insets.right, mapArea.clientHeight - insets.bottom);
 
   const selectAndFocus = (id: string) => {
     const owner = ownerOf(state, id);
@@ -494,7 +513,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const advisor = createAdvisorCard({
     onAction: (action) => {
       sound.click();
-      if (action.kind === 'tab') tabs.select(action.tab);
+      if (action.kind === 'tab') openPanel(action.tab);
       else if (action.kind === 'country') selectAndFocus(action.id);
       else openGoals();
     },
@@ -742,24 +761,37 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
   });
 
-  const tabs = createTabs([
-    { id: 'economy', label: 'Ekonomi', el: economy.el },
-    { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
-    { id: 'military', label: 'Askeri', el: military.el },
-    { id: 'tech', label: 'Teknoloji', el: techPanel.el },
-  ], () => refreshPanels());
+  const drawer = createDrawer({
+    panels: { economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el },
+    onChange: (id) => {
+      sideMenu.setActive(id);
+      refreshPanels();
+    },
+  });
+  const openPanel = (id: PanelId) => (mobileShell.attached ? mobileShell.show(id) : drawer.open(id));
+  const togglePanel = (id: PanelId) => (mobileShell.attached ? mobileShell.show(id) : drawer.toggle(id));
+  const sideMenu = createSideMenu({
+    onSelect: (id) => {
+      if (id === 'trade') openTrade();
+      else if (id === 'goals') openGoals();
+      else {
+        sound.click();
+        togglePanel(id);
+      }
+    },
+  });
 
-  gameEl.append(
-    hud.el,
-    mapArea,
-    h('aside', { className: 'side' }, [countryPanel.el, tabs.el]),
-    h('footer', { className: 'log' }, [log.el]),
-  );
+  const rightSide = h('aside', { className: 'side' }, [countryPanel.el]);
+  const logBar = h('footer', { className: 'log' }, [log.el]);
+  gameEl.append(hud.el, mapArea, sideMenu.el, drawer.el, rightSide, logBar);
 
   // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
   const mobileShell = createMobileShell({
     panels: { country: countryPanel.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
-    onDetach: () => tabs.select(tabs.current),
+    onDetach: () => {
+      drawer.restore();
+      refreshPanels();
+    },
     onSheetChange: (open) => gameEl.classList.toggle('sheet-open', open),
     onShow: () => refreshPanels(),
   });
@@ -768,6 +800,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   syncLayout(isMobileLayout());
   const stopLayoutWatch = watchLayout(syncLayout);
   app.replaceChildren(gameEl);
+  const insetWatch = new ResizeObserver(syncInsets); // pencere, çekmece ya da kart boyut değiştirince
+  for (const el of [mapArea, hud.el, sideMenu.el, drawer.el, rightSide, logBar]) insetWatch.observe(el);
+  syncInsets();
 
   let gameOver = false;
   let victoryShown = Boolean(state.victory?.achieved);
@@ -934,7 +969,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   /** Yalnızca görünen panelleri yeniler; gizli panel açıldığı anda yenilenir. */
   function refreshPanels(): void {
     const shown = (id: MobileTab): boolean =>
-      mobileShell.attached ? mobileShell.current === id : id === 'country' || id === 'log' || tabs.current === id;
+      mobileShell.attached ? mobileShell.current === id : id === 'country' || id === 'log' || drawer.current === id;
     const me = state.countries[playerId];
     if (shown('country')) countryPanel.update(state, selectedId, history);
     if (shown('economy') && me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
@@ -955,9 +990,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     syncClock();
     mapView.render(state, selectedId, mapMode);
     warStrip.update(state);
-    const pendingOffers = state.incomingProposals?.length ?? 0;
-    tabs.setLabel('diplomacy', pendingOffers > 0 ? `Diplomasi (${pendingOffers})` : 'Diplomasi');
-    if (lastHover) mapControls.updateTooltip(state, lastHover, mapArea.clientWidth, mapArea.clientHeight);
+    sideMenu.setBadges(menuBadges(state));
+    if (lastHover) updateTooltip();
     advisor.update(adviseFor(state));
     const me = state.countries[playerId];
     refreshPanels();
@@ -1049,6 +1083,19 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     }
   }
 
+  /** Seçimi bırakır: kart yeniden oyuncunun ülkesini gösterir. */
+  const clearSelection = (): boolean => {
+    if (selectedId === playerId) return false;
+    selectedId = playerId;
+    render();
+    return true;
+  };
+  const closeSheet = (): boolean => {
+    if (mobileShell.current === null) return false;
+    mobileShell.close();
+    return true;
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (isFullscreenKey(event)) {
       event.preventDefault();
@@ -1069,7 +1116,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      openModal(gameSettings());
+      if (!firstHandled([closeSheet, drawer.close, clearSelection])) openModal(gameSettings());
       return;
     }
 
@@ -1095,6 +1142,16 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (event.key === 'Home' && state.playerId && state.countries[state.playerId]) {
       event.preventDefault();
       selectAndFocus(state.playerId);
+      return;
+    }
+    if (event.key === 'e' || event.key === 'E') {
+      event.preventDefault();
+      togglePanel('economy');
+      return;
+    }
+    if (event.key === 'd' || event.key === 'D') {
+      event.preventDefault();
+      togglePanel('diplomacy');
       return;
     }
     if (event.key === 'o' || event.key === 'O') {
@@ -1133,6 +1190,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     stopClock();
     window.removeEventListener('keydown', onKeyDown);
     stopLayoutWatch();
+    insetWatch.disconnect();
     warBanner.destroy();
     closeModal();
     dialog?.remove();

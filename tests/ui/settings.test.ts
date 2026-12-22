@@ -99,7 +99,7 @@ describe('ayarlar penceresi', () => {
   it('kısayollar listelenir', () => {
     const { el } = open(false);
     expect(el.textContent).toContain('Kısayollar');
-    for (const key of ['Boşluk', '1–9', 'H', 'O', 'T', '/', 'Home', 'Esc', 'F11']) expect([...el.querySelectorAll('.shortcut-key')].map((k) => k.textContent)).toContain(key);
+    for (const key of ['Boşluk', '1–9', 'E', 'D', 'H', 'O', 'T', '/', 'Home', 'Esc', 'F11']) expect([...el.querySelectorAll('.shortcut-key')].map((k) => k.textContent)).toContain(key);
     expect(el.textContent).toContain('Hedefler');
   });
 });

@@ -17,6 +17,7 @@ import { lerpColor, multiStopColor, type RGB } from './colors';
 import { arcControlPoint, CombatFxEngine, quadPoint, type WarArcGeometry } from './combatFx';
 import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo';
 import { drawTradeLayer, straitMarks, tradeFill, type StraitMark } from './tradeLayer';
+import { centerOn, clampView, NO_INSETS, usable, type Insets } from './viewport';
 
 const COLORS = {
   background: '#060e18',
@@ -99,6 +100,8 @@ export interface MapView {
   focusFront(aId: string, bId: string): void;
   zoomBy(factor: number): void;
   resetView(): void;
+  /** Haritanın üstünde duran parçaların payı: odaklama kalan alana ortalar. */
+  setInsets(insets: Insets): void;
   setFxEnabled(enabled: boolean): void;
   setSimRunning(running: boolean): void;
   destroy(): void;
@@ -223,6 +226,7 @@ export function createMapView(
   let projectedStraits = new Map<StraitId, [number, number]>();
   let oceanGradient: CanvasGradient | null = null;
   let transform: ZoomTransform = zoomIdentity;
+  let insets = NO_INSETS;
   let meta: ProjectedMeta[] = [];
   let sphere = new Path2D();
   let graticule = new Path2D();
@@ -257,6 +261,7 @@ export function createMapView(
 
   const zoomBehavior = zoom<HTMLCanvasElement, unknown>()
     .scaleExtent([1, 12])
+    .constrain((t) => viewAt(clampView(t.k, t.x, t.y, [width, height], insets), t.k))
     .on('zoom', (event: { transform: ZoomTransform }) => {
       transform = event.transform;
       scheduleDraw();
@@ -362,7 +367,7 @@ export function createMapView(
     oceanGradient.addColorStop(0.55, '#0c1d31');
     oceanGradient.addColorStop(1, '#071321');
 
-    zoomBehavior.translateExtent([[0, 0], [w, h]]).extent([[0, 0], [w, h]]);
+    zoomBehavior.extent([[0, 0], [w, h]]);
     draw();
   }
 
@@ -722,6 +727,7 @@ export function createMapView(
       selectedId,
       player,
       scene.marks.map((m) => `${m.strait}:${m.status}`).join(),
+      `${insets.right},${insets.bottom}`,
     ].join('|');
     if (key === topKey) return;
     topKey = key;
@@ -744,7 +750,8 @@ export function createMapView(
     topCtx.scale(transform.k, transform.k);
     drawTradeLayer(topCtx, { ...tradeLayer(scene), lines: [], marks: scene.marks });
     topCtx.restore();
-    drawCompassRose(topCtx, width, height);
+    const edge = usable([width, height], insets);
+    drawCompassRose(topCtx, width - edge.right, height - edge.bottom);
   }
 
   const tradeLayer = (scene: Scene) => ({
@@ -1249,6 +1256,13 @@ export function createMapView(
     }
   }
 
+  const viewAt = ([x, y]: [number, number], k: number) => zoomIdentity.translate(x, y).scale(k);
+
+  function visibleSize(): [number, number] {
+    const i = usable([width, height], insets);
+    return [width - i.left - i.right, height - i.top - i.bottom];
+  }
+
   function focusCountry(id: string): void {
     const idx = countryToIndex.get(id);
     if (idx === undefined) return;
@@ -1259,10 +1273,9 @@ export function createMapView(
     if (!b || !c) return;
     const bw = Math.max(b[1][0] - b[0][0], 14);
     const bh = Math.max(b[1][1] - b[0][1], 14);
-    const k = Math.max(2.1, Math.min(6.5, Math.min(w / bw, h / bh) * 0.42));
-    const tx = Math.min(0, Math.max(w - w * k, w / 2 - c[0] * k));
-    const ty = Math.min(0, Math.max(h - h * k, h / 2 - c[1] * k));
-    animateTo(zoomIdentity.translate(tx, ty).scale(k), 320);
+    const [vw, vh] = visibleSize();
+    const k = Math.max(2.1, Math.min(6.5, Math.min(vw / bw, vh / bh) * 0.42));
+    animateTo(viewAt(centerOn(c, k, [w, h], insets), k), 320);
   }
 
   function focusFront(aId: string, bId: string): void {
@@ -1278,21 +1291,18 @@ export function createMapView(
     const my = (a[1] + b[1]) / 2;
     const spanX = Math.max(Math.abs(a[0] - b[0]) * 1.65, 65);
     const spanY = Math.max(Math.abs(a[1] - b[1]) * 1.65, 50);
-    const k = Math.max(1.5, Math.min(5.2, Math.min(w / spanX, h / spanY) * 0.72));
-    const tx = Math.min(0, Math.max(w - w * k, w / 2 - mx * k));
-    const ty = Math.min(0, Math.max(h - h * k, h / 2 - my * k));
-    animateTo(zoomIdentity.translate(tx, ty).scale(k), 340);
+    const [vw, vh] = visibleSize();
+    const k = Math.max(1.5, Math.min(5.2, Math.min(vw / spanX, vh / spanY) * 0.72));
+    animateTo(viewAt(centerOn([mx, my], k, [w, h], insets), k), 340);
   }
 
   function zoomBy(factor: number): void {
     const [w, h] = [width, height];
     if (w === 0 || h === 0) return;
     const nextK = Math.max(1, Math.min(12, transform.k * factor));
-    const cx = (w / 2 - transform.x) / transform.k;
-    const cy = (h / 2 - transform.y) / transform.k;
-    const tx = Math.min(0, Math.max(w - w * nextK, w / 2 - cx * nextK));
-    const ty = Math.min(0, Math.max(h - h * nextK, h / 2 - cy * nextK));
-    animateTo(zoomIdentity.translate(tx, ty).scale(nextK), 180);
+    const i = usable([w, h], insets);
+    const middle = transform.invert([(i.left + w - i.right) / 2, (i.top + h - i.bottom) / 2]);
+    animateTo(viewAt(centerOn(middle, nextK, [w, h], insets), nextK), 180);
   }
 
   function resetView(): void {
@@ -1388,6 +1398,13 @@ export function createMapView(
     focusFront,
     zoomBy,
     resetView,
+    setInsets(next) {
+      if (Object.keys(next).every((side) => next[side as keyof Insets] === insets[side as keyof Insets])) return;
+      insets = next;
+      const [x, y] = clampView(transform.k, transform.x, transform.y, [width, height], insets);
+      if (width > 0 && (x !== transform.x || y !== transform.y)) animateTo(viewAt([x, y], transform.k), 180); // kapanan panelin yerinde boşluk kalmasın
+      else scheduleDraw();
+    },
     setFxEnabled(enabled) {
       fxEnabled = enabled;
       if (!enabled) combatFx.clear();

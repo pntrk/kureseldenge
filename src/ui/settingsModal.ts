@@ -6,13 +6,15 @@ import { CONCEPTS, createIcon, ICONS } from './icons';
 const SHORTCUTS: [string, string][] = [
   ['Boşluk', 'Duraklat / devam et'],
   ['1–9', 'Harita modları'],
-  ['H', 'Hedefler'],
+  ['E', 'Ekonomi'],
+  ['D', 'Diplomasi'],
   ['B', 'Ticaret'],
+  ['H', 'Hedefler'],
   ['O', 'Ordu karargâhı'],
   ['T', 'Teknoloji ağacı'],
   ['/', 'Ülke ara'],
   ['Home', 'Kendi ülkene odaklan'],
-  ['Esc', 'Ayarlar / pencereyi kapat'],
+  ['Esc', 'Açık olanı kapat / Ayarlar'],
   ['F11', 'Tam ekran (masaüstü)'],
 ];
 

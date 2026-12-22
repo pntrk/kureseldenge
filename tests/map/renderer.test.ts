@@ -168,4 +168,32 @@ describe('harita çizim yükü', () => {
     expect(landFills()).toBeGreaterThan(0);
     expect(landFills()).toBeLessThanOrEqual(once);
   });
+
+  it('kenar payı değişince üst katman bir kez çizilir, ülkeler yeniden boyanmaz; pusula payın içine kayar', () => {
+    const { view } = open(peace());
+    vi.advanceTimersByTime(FRAME);
+    calls = [];
+    const insets = { top: 90, right: 320, bottom: 66, left: 104 };
+    view.setInsets(insets);
+    view.setInsets({ ...insets });
+    vi.advanceTimersByTime(FRAME * 2);
+    expect(landFills()).toBe(0);
+    const moves = calls.filter((c) => c.name === 'translate').map((c) => c.first);
+    expect(moves.at(-1)).toBe(900 - 320 - 42);
+    expect(moves.filter((x) => x === 900 - 320 - 42)).toHaveLength(1);
+  });
+
+  it('kapanan panelin yerinde boşluk kalmaz: sınır dışına düşen harita geri çekilir', () => {
+    const { view } = open(peace());
+    vi.stubGlobal('matchMedia', () => ({ matches: true })); // hareketsiz: hedefe hemen gider
+    view.setInsets({ top: 0, right: 0, bottom: 0, left: 484 });
+    view.focusCountry('TUR'); // haritanın solundaki ülke, açık panelin sağına ortalanır
+    vi.advanceTimersByTime(FRAME);
+    const left = () => calls.filter((c) => c.name === 'translate').map((c) => c.first as number);
+    expect(Math.max(...left())).toBeGreaterThan(0);
+    calls = [];
+    view.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+    vi.advanceTimersByTime(FRAME * 2);
+    expect(left()[0]).toBeLessThanOrEqual(0);
+  });
 });
