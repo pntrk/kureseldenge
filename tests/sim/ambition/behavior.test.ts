@@ -3,7 +3,8 @@ import { militaryAction, runAi, topCountriesByGdp } from '../../../src/sim/ai';
 import { chooseAmbition } from '../../../src/sim/ambition/engine';
 import { pursueAmbition } from '../../../src/sim/ambition/conduct';
 import { warTemper } from '../../../src/sim/ambition/measure';
-import { pickIncomingOfferForPlayer } from '../../../src/sim/diplomacy/actions';
+import { ambitionKnown } from '../../../src/sim/ambition/player';
+import { enqueueIncomingProposal, pickIncomingOfferForPlayer } from '../../../src/sim/diplomacy/actions';
 import { getRelation, hasTreaty, isGuaranteeing } from '../../../src/sim/diplomacy/relations';
 import { grantTreatyDirect } from '../../../src/sim/diplomacy/treaties';
 import { strength } from '../../../src/sim/military/forces';
@@ -164,7 +165,10 @@ describe('oyuncuya giden teklif', () => {
   it('çevreleyen güç, rakibine karşı oyuncuya önce ittifak önerir ve nedenini yazar', () => {
     const s = { ...at(at(at(ambitionWorld(), 'UZK', 'GUC', -40), 'OYN', 'GUC', -40), 'OYN', 'UZK', 70), day: 60 };
     const [driven, idle] = twins(s, 'UZK', { kind: 'contain', target: 'GUC' });
-    expect(pickIncomingOfferForPlayer(driven, 'UZK')).toMatchObject({ treatyType: 'alliance', summary: expect.stringContaining('GUC tehdidine karşı') });
+    const offer = pickIncomingOfferForPlayer(driven, 'UZK')!;
+    expect(offer).toMatchObject({ treatyType: 'alliance', summary: expect.stringContaining('GUC tehdidine karşı') });
+    expect(ambitionKnown(driven, 'UZK')).toBe(false);
+    expect(ambitionKnown(enqueueIncomingProposal(driven, offer), 'UZK')).toBe(true); // nedenini söyleyen niyetini de söylemiştir
     expect(pickIncomingOfferForPlayer(idle, 'UZK')?.treatyType).not.toBe('alliance');
   });
 });

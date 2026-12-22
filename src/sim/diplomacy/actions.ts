@@ -809,6 +809,8 @@ export function enqueueIncomingProposal(state: GameState, proposal: IncomingProp
     return state;
   }
   let next: GameState = { ...state, incomingProposals: [...cur, proposal] };
+  const aim = state.ambitions?.active[proposal.from];
+  if (proposal.against && aim?.target === proposal.against) next = { ...next, ambitions: { ...next.ambitions!, active: { ...next.ambitions!.active, [proposal.from]: { ...aim, known: true } } } }; // nedenini söyleyen niyetini de açar
   next = logForPlayer(next, [state.playerId ?? ''], `Yeni diplomatik teklif: ${nameOf(state, proposal.from)} — ${proposal.summary}`);
   return next;
 }
@@ -949,6 +951,7 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
         treatyType: t,
         createdDay: state.day,
         expiresDay: state.day + PROPOSAL_TTL_DAYS,
+        ...(common && t === 'alliance' ? { against: common } : {}),
         summary: common && t === 'alliance' ? `${nameOf(state, common)} tehdidine karşı ittifak teklifi` : `${TREATY_SPECS[t].label} teklifi`,
       };
     }

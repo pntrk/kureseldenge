@@ -1,6 +1,6 @@
-import type { AmbitionLine } from '../game/ambitions';
+import { worldWants, type AmbitionLine } from '../game/ambitions';
 import type { GameState } from '../sim/types';
-import { h } from './dom';
+import { h, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
 import { createIcon } from './icons';
 
@@ -50,4 +50,45 @@ export function ambitionHead(state: GameState, line: AmbitionLine): HTMLElement[
         ]
       : []),
   ];
+}
+
+const MAX_WANTS = 6;
+
+/** "Dünya ne istiyor": bilinen niyetlerin kısa listesi. Satıra basınca ülke açılır. */
+export function createWants(onCountry: (id: string) => void): { el: HTMLElement; update(state: GameState): void } {
+  const list = h('div', { className: 'wants-list' });
+  const hiddenNote = h('p', { className: 'hint' });
+  const el = h('section', { className: 'wants' }, [h('h3', { text: 'Dünya ne istiyor' }), list, hiddenNote]);
+  let views = new Map<string, { el: HTMLButtonElement; key: string }>();
+  return {
+    el,
+    update(state) {
+      const { rows, hidden } = worldWants(state, MAX_WANTS);
+      el.hidden = rows.length + hidden === 0;
+      hiddenNote.hidden = hidden === 0;
+      hiddenNote.textContent = `${hidden} ülkenin niyeti gizli`;
+      const next: typeof views = new Map();
+      for (const { id, line } of rows) {
+        const nameOf = (x: string) => state.countries[x]?.name ?? x;
+        const mine = line.target !== null && line.target === state.playerId;
+        const key = [line.kind, line.target, nameOf(id), percent(line)].join('|');
+        const view = views.get(id) ?? { el: h('button', { type: 'button', className: 'want', 'data-id': id }), key: '' };
+        if (!views.has(id)) view.el.addEventListener('click', () => onCountry(id));
+        if (view.key !== key) {
+          view.key = key;
+          view.el.classList.toggle('is-mine', mine);
+          view.el.setAttribute('aria-label', `${nameOf(id)}: ${line.label}${line.target ? `, hedefi ${mine ? 'sensin' : nameOf(line.target)}` : ''}, yüzde ${percent(line)}`);
+          view.el.replaceChildren(
+            createCountryFlag(id, { size: 'sm', name: nameOf(id) }),
+            h('span', { className: 'want-who' }, [h('strong', { text: nameOf(id) }), h('small', { text: line.label })]),
+            ...(line.target ? [h('span', { className: 'want-to', text: '→' }), createCountryFlag(line.target, { size: 'sm', name: nameOf(line.target) })] : []),
+            dial(line),
+          );
+        }
+        next.set(id, view);
+      }
+      views = next;
+      syncChildren(list, [...views.values()].map((v) => v.el));
+    },
+  };
 }

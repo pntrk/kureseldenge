@@ -261,6 +261,7 @@ export interface IncomingProposal {
   kind: IncomingProposalKind;
   treatyType?: TreatyType;
   blocId?: string;
+  against?: string; // teklifin nedeni olarak adı verilen ortak rakip
   createdDay: number;
   expiresDay: number;
   summary: string;

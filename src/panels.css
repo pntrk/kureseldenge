@@ -247,6 +247,18 @@
 .goal-status { color: var(--tone); font-size: 12px; font-weight: 700; }
 .goal-facts { display: grid; gap: 2px; color: var(--muted); font-size: 12.5px; }
 .goal-rule { margin: 4px 0 0; font-size: 12.5px; }
+.wants { display: grid; gap: 8px; margin: 0 0 14px; }
+.wants[hidden] { display: none; }
+.wants h3 { margin: 0; font-size: 14px; }
+.wants .hint { margin: 0; font-size: 12px; }
+.wants-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; }
+.want { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 48px; margin: 0; padding: 6px 10px; border: 1px solid var(--panel-line); border-radius: 11px; background: var(--surface-elevated); color: var(--text); text-align: left; }
+.want:hover:not(:disabled) { background: var(--surface-hover); }
+.want.is-mine { border-color: #7a3431; }
+.want > .country-flag, .want-to, .want > .ambition-dial { flex: none; }
+.want-who { flex: 1; display: grid; min-width: 0; font-size: 13px; line-height: 1.25; }
+.want-who small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.want-to { color: var(--muted); }
 @media (max-width: 640px) {
   .goals { grid-template-columns: minmax(0, 1fr); }
   .goal { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto auto 1fr; justify-items: start; column-gap: 14px; text-align: left; }

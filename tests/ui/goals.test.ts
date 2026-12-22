@@ -5,6 +5,7 @@ import type { GameState } from '../../src/sim/types';
 import { createGoalsModal } from '../../src/ui/goalsModal';
 import { victoryProgress, VICTORY_RULES } from '../../src/sim/victory';
 import { makeCountry } from '../helpers';
+import { ambitionWorld, at, withAmbition } from '../sim/ambition/world';
 import { visibleText } from './visible';
 
 const world = () => createGame([makeCountry({ id: 'TUR', name: 'Türkiye', gdp: 1e12 }), makeCountry({ id: 'GRC', gdp: 99e12 })], 'TUR');
@@ -98,5 +99,24 @@ describe('hedefler penceresi', () => {
   it('ilk görünüm en çok 45 kelime', () => {
     const m = createGoalsModal(world(), [], { onClose() {} });
     expect((visibleText(m.el).match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
+  });
+
+  it('"Dünya ne istiyor": en çok altı satır, seni hedefleyen önde; gizliler yalnız sayıyla; basınca ülke açılır', () => {
+    const picked: string[] = [];
+    let g = withAmbition(at(ambitionWorld(), 'MER', 'OYN', -40), 'MER', { kind: 'dominate', target: 'ZAY' });
+    g = withAmbition(withAmbition(g, 'UZK', { kind: 'surpass', target: 'GUC' }), 'ZAY', { kind: 'contain', target: 'OYN', known: true });
+    const m = createGoalsModal(g, [], { onClose() {}, onCountry: (id) => picked.push(id) });
+    const rows = () => [...m.el.querySelectorAll<HTMLButtonElement>('.want')];
+    expect(rows().map((r) => r.dataset.id)).toEqual(['ZAY', 'UZK']);
+    expect(rows()[0].getAttribute('aria-label')).toMatch(/^ZAY: Çevrelemek, hedefi sensin, yüzde \d+$/);
+    expect(m.el.querySelector('.wants')!.textContent).toContain('1 ülkenin niyeti gizli');
+    expect(m.el.querySelector('.wants')!.innerHTML).not.toContain('MER');
+    const kept = rows()[1];
+    m.update({ ...g, day: g.day + 1 }, []);
+    expect(rows()[1]).toBe(kept);
+    kept.click();
+    expect(picked).toEqual(['UZK']);
+    m.update({ ...g, ambitions: undefined }, []);
+    expect(m.el.querySelector<HTMLElement>('.wants')!.hidden).toBe(true);
   });
 });

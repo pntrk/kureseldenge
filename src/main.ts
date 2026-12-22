@@ -311,7 +311,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const openGoals = () => {
     sound.click();
-    const goals = createGoalsModal(state, history, { onClose: closeModal });
+    const goals = createGoalsModal(state, history, {
+      onClose: closeModal,
+      onCountry: (id) => {
+        closeModal();
+        selectAndFocus(id);
+      },
+    });
     openModal(goals.el, () => goals.update(state, history));
   };
 

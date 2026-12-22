@@ -2,6 +2,7 @@ import { samplePlayer, type HistorySample } from '../game/history';
 import type { GameState, VictoryPath } from '../sim/types';
 import type { IconId } from '../game/indicators';
 import { VICTORY_NAMES, victoryProgress, type VictoryProgress } from '../sim/victory';
+import { createWants } from './ambitionRow';
 import { createDetails } from './details';
 import { h, syncChildren } from './dom';
 import { formatDate, formatInt, formatMoney } from './format';
@@ -74,12 +75,13 @@ function createGoal(path: VictoryPath): { el: HTMLElement; update(p: VictoryProg
 }
 
 /** Zafer yolları penceresi; açıkken her gün `update` ile yenilenir. */
-export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void }): GoalsModal {
+export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void; onCountry?(id: string): void }): GoalsModal {
   const banner = h('div', { className: 'goals-victory-banner' });
   const goals = new Map<VictoryPath, ReturnType<typeof createGoal>>();
   const rings = h('div', { className: 'goals' });
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', () => opts.onClose());
+  const wants = createWants((id) => opts.onCountry?.(id));
   let last = { state, history };
   let trendSig = '';
   const more = createDetails((body) => {
@@ -111,6 +113,7 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
     h('div', { className: 'dialog-head' }, [h('div', {}, [h('h2', { text: 'Hedefler' }), h('p', { className: 'hint', text: 'Birini tamamlayan kazanır.' })]), close]),
     banner,
     rings,
+    wants.el,
     more.button,
     more.body,
   ]);
@@ -134,6 +137,7 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
     const focused = document.activeElement;
     syncChildren(rings, nodes);
     if (focused instanceof HTMLElement && rings.contains(focused)) focused.focus(); // yer değiştiren halka odağını yitirmesin
+    wants.update(s);
     more.update();
   };
   update(state, history);

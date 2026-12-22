@@ -123,6 +123,16 @@ describe('harita çizim yükü', () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  it('Niyetler modunda oklar durağandır: harita döngüyü başlatmaz, niyet öğrenilince yeniden boyanır', () => {
+    const state: GameState = { ...peace(), ambitions: { rest: {}, active: { RUS: { kind: 'dominate', target: 'TUR', since: 0, base: 0 } } } };
+    const { view } = open(state, 'intents');
+    vi.advanceTimersByTime(200);
+    expect(vi.getTimerCount()).toBe(0);
+    const painted = landFills();
+    view.render({ ...state, ambitions: { rest: {}, active: { RUS: { ...state.ambitions!.active.RUS, known: true } } } }, null, 'intents');
+    expect(landFills()).toBeGreaterThan(painted);
+  });
+
   it('gün ilerler ama harita aynı kalırsa ülkeler yeniden boyanmaz', () => {
     const state = peace();
     const { view } = open(state);

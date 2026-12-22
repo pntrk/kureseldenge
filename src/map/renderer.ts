@@ -16,6 +16,7 @@ import type { GameState, StraitId, War } from '../sim/types';
 import { lerpColor, multiStopColor, type RGB } from './colors';
 import { arcControlPoint, CombatFxEngine, quadPoint, type WarArcGeometry } from './combatFx';
 import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo';
+import { ambitionArrows, ambitionFill, drawAmbitions, type AmbitionArrow } from './ambitionLayer';
 import { drawTradeLayer, straitMarks, tradeFill, type StraitMark } from './tradeLayer';
 import { centerOn, clampView, NO_INSETS, usable, type Insets } from './viewport';
 
@@ -53,7 +54,7 @@ const COLORS = {
 
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 
-export type MapMode = 'political' | 'relations' | 'gdp' | 'military' | 'stability' | 'alliances' | 'tech' | 'threat' | 'trade';
+export type MapMode = 'political' | 'relations' | 'gdp' | 'military' | 'stability' | 'alliances' | 'tech' | 'threat' | 'trade' | 'intents';
 
 export const MAP_MODES: readonly { id: MapMode; label: string; key: string }[] = [
   { id: 'political', label: 'Siyasi', key: '1' },
@@ -65,6 +66,7 @@ export const MAP_MODES: readonly { id: MapMode; label: string; key: string }[] =
   { id: 'tech', label: 'Teknoloji', key: '7' },
   { id: 'threat', label: 'Tehdit', key: '8' },
   { id: 'trade', label: 'Ticaret', key: '9' },
+  { id: 'intents', label: 'Niyetler', key: '0' },
 ];
 
 /** İlhak edilmiş bir bölgenin bugünkü sahibi (yoksa kendisi). */
@@ -127,6 +129,7 @@ interface Scene {
   energy: string[];
   envoys: NonNullable<GameState['envoys']>;
   supply: TradeLine[];
+  arrows: AmbitionArrow[]; // Niyetler modunda bilinen hedefler
   marks: StraitMark[];
   wars: [string, War][];
 }
@@ -401,6 +404,7 @@ export function createMapView(
       if (owner === focus) return owner === player ? COLORS.player : '#3574a8';
       return tradeFill(focus ? relianceOn(state, focus, owner) : 0);
     }
+    if (mode === 'intents') return owner === player ? COLORS.player : (ambitionFill(state, owner) ?? COLORS.country);
     if (mode === 'political') {
       if (owner === player) return COLORS.player;
       if (player && isAtWar(state, player, owner)) return COLORS.enemy;
@@ -579,7 +583,7 @@ export function createMapView(
       if (t.a === focus) energy.add(t.b);
       else if (t.b === focus) energy.add(t.a);
     }
-    const links = focus && mode !== 'trade' && centroidOf(focus) ? focus : null;
+    const links = focus && mode !== 'trade' && mode !== 'intents' && centroidOf(focus) ? focus : null;
     const tradeArcs = mode === 'political' || mode === 'alliances' || mode === 'gdp' || mode === 'relations';
     return {
       state,
@@ -608,6 +612,7 @@ export function createMapView(
       envoys: links ? (state.envoys ?? []).filter((e) => e.from === links) : [],
       supply: mode === 'trade' && focus ? tradeLines(state, focus) : [],
       marks: straitMarks(state, mode),
+      arrows: mode === 'intents' ? ambitionArrows(state, selectedId) : [],
       wars: Object.entries(state.wars).filter(
         ([, war]) =>
           mode === 'alliances' ||
@@ -727,6 +732,7 @@ export function createMapView(
       selectedId,
       player,
       scene.marks.map((m) => `${m.strait}:${m.status}`).join(),
+      scene.arrows.map((a) => `${a.from}>${a.to}:${a.kind}:${a.strong}:${a.progress.toFixed(2)}`).join(),
       `${insets.right},${insets.bottom}`,
     ].join('|');
     if (key === topKey) return;
@@ -739,6 +745,7 @@ export function createMapView(
       strokeOwned(topCtx, scene, 'rgba(229, 169, 60, 0.34)', 4.2, (owner) => owner === selectedId);
       strokeOwned(topCtx, scene, '#f8e6b8', 1.9, (owner) => owner === selectedId);
     }
+    if (scene.arrows.length > 0) drawAmbitions(topCtx, scene.arrows, centroidOf, transform.k);
     drawCapitals(topCtx, state, player, selectedId);
     topCtx.restore();
 

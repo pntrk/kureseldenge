@@ -1,7 +1,10 @@
+import { ambitionLine } from '../game/ambitions';
 import type { IconId } from '../game/indicators';
+import { AMBITION_COLORS } from '../map/ambitionLayer';
 import { MAP_MODES, type HoverInfo, type MapMode } from '../map/renderer';
 import { MARK_COLORS } from '../map/tradeLayer';
 import { CAPITALS } from '../data/capitals';
+import { AMBITION_KINDS, AMBITIONS } from '../sim/ambition/catalog';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
 import { TERRAIN_DEFS } from '../sim/military/strategy';
@@ -120,9 +123,13 @@ const LEGENDS: Record<MapMode, LegendSpec> = {
       { color: MARK_COLORS.forced, label: 'Donanmayla açık' },
     ],
   },
+  intents: {
+    title: 'Devletlerin Niyetleri',
+    items: [...AMBITION_KINDS.map((k) => ({ color: AMBITION_COLORS[k].line, label: AMBITIONS[k].name })), { color: AMBITION_COLORS.secret.line, label: 'Gizli' }],
+  },
 };
 
-/** Sütunda hep duran modlar; öteki beşi "Bütün harita modları" ile açılır. */
+/** Sütunda hep duran modlar; öteki altısı "Bütün harita modları" ile açılır. */
 export const MAIN_MODES: readonly MapMode[] = ['political', 'alliances', 'military', 'trade'];
 const MODE_ICONS: Record<MapMode, IconId> = {
   political: 'world',
@@ -134,6 +141,7 @@ const MODE_ICONS: Record<MapMode, IconId> = {
   tech: 'tech',
   threat: 'threat',
   trade: 'trade',
+  intents: 'look',
 };
 
 export interface MapOverlayControls {
@@ -241,7 +249,8 @@ export function createMapControls(handlers: {
       tooltip.hidden = true;
       return;
     }
-    const key = `${info.countryId}:${state.day}:${info.rawId}:${state.incomingProposals?.length ?? 0}`;
+    const intent = mode === 'intents' ? ambitionLine(state, info.countryId) : null;
+    const key = `${intent?.label}:${info.countryId}:${state.day}:${info.rawId}:${state.incomingProposals?.length ?? 0}`;
     if (key !== lastKey) {
       lastKey = key;
       const player = state.playerId;
@@ -281,6 +290,7 @@ export function createMapControls(handlers: {
       } else if (info.rawId !== info.countryId) {
         statusParts.push('İlhak bölgesi');
       }
+      if (intent) statusParts.push(intent.target ? `${intent.label}: ${state.countries[intent.target]?.name ?? intent.target}` : intent.label);
       if ((c.threat ?? 0) >= 25) statusParts.push(`Tehdit ${Math.round(c.threat)}`);
 
       const gauges: HTMLElement[] = [];

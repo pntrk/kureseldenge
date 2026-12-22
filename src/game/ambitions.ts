@@ -45,3 +45,18 @@ export function ambitionLine(state: GameState, id: string): AmbitionLine | null 
   const { progress, detail } = measure(state, id, a);
   return { known: true, kind: a.kind, icon: AMBITION_ICONS[a.kind], label: name, target: a.target, progress, detail, summary };
 }
+
+/** Dünyanın bilinen niyetleri: önce seni hedefleyen, sonra boyun eğdirme ve çevreleme, sonra büyük ekonomiler. `hidden` niyeti gizli ülke sayısıdır. */
+export function worldWants(state: GameState, max: number): { rows: { id: string; line: AmbitionLine }[]; hidden: number } {
+  const rows: { id: string; line: AmbitionLine }[] = [];
+  let hidden = 0;
+  for (const id in state.ambitions?.active) {
+    const line = state.countries[id] ? ambitionLine(state, id) : null;
+    if (!line) continue;
+    if (line.known) rows.push({ id, line });
+    else hidden++;
+  }
+  const rank = ({ line }: { line: AmbitionLine }) => (state.playerId && line.target === state.playerId ? 2 : 0) + (line.kind === 'dominate' || line.kind === 'contain' ? 1 : 0);
+  rows.sort((a, b) => rank(b) - rank(a) || state.countries[b.id].gdp - state.countries[a.id].gdp);
+  return { rows: rows.slice(0, max), hidden };
+}
