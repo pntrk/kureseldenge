@@ -65,9 +65,22 @@
 .lever input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 3px solid #0b1726; border-radius: 50%; background: var(--accent); }
 .lever input::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid #0b1726; border-radius: 50%; background: var(--accent); }
 @media (pointer: coarse) {
-  .details-toggle { min-height: 44px; }
+  .details-toggle, .lab-main > .btn-primary { min-height: 44px; }
   /* Yalnız tutamak dokunma alır: sayfayı kaydıran parmak ayarı değiştirmez */
   .lever input { height: 44px; pointer-events: none; touch-action: pan-y; }
   .lever input::-webkit-slider-thumb { pointer-events: auto; width: 32px; height: 32px; margin-top: -13px; }
   .lever input::-moz-range-thumb { pointer-events: auto; width: 28px; height: 28px; }
 }
+
+/* Ar-Ge */
+.lab-main { display: grid; gap: 14px; }
+.lab-main > .btn-primary { min-height: 40px; }
+.lab-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.lab-slots > * { min-height: 68px; padding: 8px 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; }
+.lab-empty { display: flex; align-items: center; gap: 10px; border-style: dashed; color: var(--muted); }
+.lab-empty-dial { display: grid; place-items: center; width: 46px; height: 46px; border: 3px dashed #2c4a6b; border-radius: 50%; }
+.lab-done { margin: 0; text-align: center; color: var(--pos); font-weight: 700; }
+.lab-branches { display: grid; gap: 8px; }
+.lab-branch { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px; font-size: 13px; }
+.lab-branch .icon { color: var(--tone); }
+.lab-cancel p { margin: 6px 0; }

@@ -1102,6 +1102,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const visible = mobileShell.attached ? mobileShell.current === 'country' : rightSide.offsetParent !== null || rightSide.offsetWidth > 0;
     return visible && countryCard.back();
   };
+  /** Açık panelin alt görünümünü kapatır. */
+  const closePanelView = (): boolean => {
+    const tab = mobileShell.attached ? mobileShell.current : drawer.current;
+    return tab === 'tech' && techPanel.back();
+  };
   const closeSheet = (): boolean => {
     if (mobileShell.current === null) return false;
     mobileShell.close();
@@ -1128,7 +1133,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeCardView, closeSheet, drawer.close, clearSelection])) openSettings();
+      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, clearSelection])) openSettings();
       return;
     }
 

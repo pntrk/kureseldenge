@@ -113,7 +113,8 @@ export function envoyBlock(state: GameState, from: string, to: string): string |
   return envoys.length >= MAX_ENVOYS ? 'Elçi yuvası dolu' : lackingCapital(state, from, 'envoy');
 }
 
-function techChips(e: TechEffects): Chip[] {
+/** Teknolojinin getirdikleri, etki rozeti olarak. */
+export function techChips(e: TechEffects): Chip[] {
   const unit = Math.max(e.infantryBonus ?? 0, e.armorBonus ?? 0, e.airBonus ?? 0, e.navyBonus ?? 0, e.dronesBonus ?? 0);
   const share = (x: number | undefined) => (x ? `+%${decimal(x * 100)}` : '');
   const points = (x: number | undefined) => (x ? `+${decimal(x)}` : '');
@@ -176,15 +177,21 @@ function offersCard(state: GameState, action: AdviceAction): CardBody {
   };
 }
 
+const SLOWEST = 0.05; // sıfır hızda gün sonsuza gitmesin
+
+/** Şimdi başlarsa araştırmanın süresi: günlük puan süren projelerle bölüşülür. */
+export function researchDays(state: GameState, me: Country, tech: TechId): number {
+  const rate = (dailyResearchPoints(me) * chipSpeed(state, me.id)) / (me.research.length + 1);
+  return Math.ceil(TECHS[tech].cost / Math.max(rate, SLOWEST));
+}
+
 function researchCard(state: GameState, me: Country, action: AdviceAction): CardBody {
   const tech = TECHS[rankResearch(state, me.id)[0]];
-  const rate = (dailyResearchPoints(me) * chipSpeed(state, me.id)) / (me.research.length + 1); // puan projelere bölünür
-  const days = Math.ceil(tech.cost / rate);
   return {
     icon: 'tech',
     title: 'Laboratuvar boş',
     flags: [],
-    chips: [...techChips(tech.effects).slice(0, 1), { icon: 'later', text: `${days} gün`, tone: 'plain' }],
+    chips: [...techChips(tech.effects).slice(0, 1), { icon: 'later', text: `${researchDays(state, me, tech.id)} gün`, tone: 'plain' }],
     note: tech.short,
     main: { label: 'Araştır', command: { kind: 'research', tech: tech.id }, blocked: null },
     look: action,
