@@ -1,0 +1,171 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MapCountry } from '../../src/map/geo';
+import { createMapView, type MapMode, type MapView } from '../../src/map/renderer';
+import type { GameState } from '../../src/sim/types';
+import { tradeWorld, war } from '../sim/trade/world';
+
+const FRAME = 16;
+/** Bir kerede çizim yüzeylerine giden komutlar: hangi yüzey, hangi komut, ilk değer. */
+let calls: { canvas: HTMLCanvasElement; name: string; first: unknown }[] = [];
+let view: MapView | null = null;
+let resized = () => {};
+
+class FakePath {
+  constructor(readonly d = '') {}
+}
+
+function fakeContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const values: Record<string, unknown> = {
+    canvas,
+    measureText: (text: string) => ({ width: text.length * 6 }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    createPattern: () => ({}),
+  };
+  return new Proxy(values, {
+    get: (target, name: string) =>
+      name in target ? target[name] : (...args: unknown[]) => void calls.push({ canvas, name, first: args[0] }),
+    set: (target, name: string, value) => ((target[name] = value), true),
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+beforeEach(() => {
+  calls = [];
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'performance'] });
+  vi.stubGlobal('Path2D', FakePath);
+  vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resized = cb; } observe() {} disconnect() {} });
+  const contexts = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    if (!contexts.has(this)) contexts.set(this, fakeContext(this));
+    return contexts.get(this)! as never;
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
+});
+
+afterEach(() => {
+  view?.destroy();
+  view = null;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Her ülke, sıralı bir kare. */
+const squares = (state: GameState): MapCountry[] =>
+  Object.keys(state.countries).map((countryId, i) => {
+    const x = -160 + i * 30;
+    const feature: MapCountry['feature'] = {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'Polygon', coordinates: [[[x, 0], [x, 20], [x + 20, 20], [x + 20, 0], [x, 0]]] },
+    };
+    return { countryId, feature, mainland: feature, geoBounds: [[x, 0], [x + 20, 20]] };
+  });
+
+function open(state: GameState, mode: MapMode = 'political') {
+  const canvas = document.createElement('canvas');
+  view = createMapView(canvas, squares(state), { onSelect: () => {}, onHover: () => {} });
+  view.render(state, null, mode);
+  return { view, canvas };
+}
+
+/** Ülke yüzeylerinin boyanma sayısı: haritanın pahalı kısmı. */
+const landFills = () => calls.filter((c) => c.name === 'fill' && c.first instanceof FakePath).length;
+const peace = (): GameState => ({ ...tradeWorld(), wars: {}, treaties: {}, recentEvents: [] });
+
+describe('harita çizim yükü', () => {
+  it('savaş efektleri oynarken ülkeler yeniden boyanmaz', () => {
+    open(war(peace(), 'RUS', 'TUR'));
+    const [painted, before] = [landFills(), calls.length];
+    expect(painted).toBeGreaterThan(0);
+    vi.advanceTimersByTime(1000);
+    expect(calls.length).toBeGreaterThan(before);
+    expect(landFills()).toBe(painted);
+  });
+
+  it('efektler saniyede yaklaşık 30 kez çizilir ve çizmeyeceği kareyi istemez', () => {
+    open(war(peace(), 'RUS', 'TUR'));
+    calls = [];
+    const requested = vi.spyOn(globalThis, 'requestAnimationFrame');
+    vi.advanceTimersByTime(1000);
+    const frames = calls.filter((c) => c.name === 'clearRect').length;
+    expect(frames).toBeGreaterThanOrEqual(20);
+    expect(frames).toBeLessThanOrEqual(32);
+    expect(requested.mock.calls.length).toBeLessThanOrEqual(frames + 1);
+  });
+
+  it('ekranda oynayan bir şey yoksa döngü durur', () => {
+    open(peace());
+    vi.advanceTimersByTime(200);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('başka ülkelerin görünmeyen savaşı döngüyü başlatmaz, savaş görünen modda başlatır', () => {
+    const state = war(peace(), 'RUS', 'DEU');
+    const { view } = open(state);
+    vi.advanceTimersByTime(200);
+    expect(vi.getTimerCount()).toBe(0);
+    view.render(state, null, 'military');
+    vi.advanceTimersByTime(200);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+  });
+
+  it('harita alanı sonradan boyut alınca efektler başlar', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0);
+    open(war(peace(), 'RUS', 'TUR'));
+    expect(landFills()).toBe(0);
+    width.mockReturnValue(900);
+    resized();
+    expect(landFills()).toBeGreaterThan(0);
+    calls = [];
+    vi.advanceTimersByTime(200);
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it('gün ilerler ama harita aynı kalırsa ülkeler yeniden boyanmaz', () => {
+    const state = peace();
+    const { view } = open(state);
+    const painted = landFills();
+    view.render({ ...state, day: state.day + 1 }, null, 'political');
+    expect(landFills()).toBe(painted);
+  });
+
+  it('ülke el değiştirince ve mod değişince harita yeniden boyanır', () => {
+    const state = peace();
+    const { view } = open(state);
+    const once = landFills();
+    const { IRQ: _gone, ...countries } = state.countries;
+    const annexed = { ...state, countries, annexed: { ...state.annexed, IRQ: 'TUR' } };
+    view.render(annexed, null, 'political');
+    expect(landFills()).toBeGreaterThan(once);
+    const twice = landFills();
+    view.render(annexed, null, 'stability');
+    expect(landFills()).toBeGreaterThan(twice);
+  });
+
+  it('fare ülkelerin üstünde gezerken ülkeler yeniden boyanmaz', () => {
+    const { canvas } = open(peace());
+    const painted = landFills();
+    calls = [];
+    for (let x = 100; x < 800; x += 50) {
+      const move = new MouseEvent('mousemove');
+      Object.defineProperties(move, { offsetX: { value: x }, offsetY: { value: 215 } });
+      canvas.dispatchEvent(move);
+      vi.advanceTimersByTime(FRAME);
+    }
+    expect(calls.some((c) => c.name === 'stroke' && c.first instanceof FakePath)).toBe(true); // ülke sınırı vurgulandı
+    expect(painted).toBeGreaterThan(0);
+    expect(landFills()).toBe(0);
+  });
+
+  it('aynı karedeki yakınlaştırma adımları haritayı bir kez boyar', () => {
+    const { canvas } = open(peace());
+    const once = landFills();
+    calls = [];
+    for (let i = 0; i < 6; i++) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, clientX: 400, clientY: 200 }));
+    vi.advanceTimersByTime(FRAME);
+    expect(landFills()).toBeGreaterThan(0);
+    expect(landFills()).toBeLessThanOrEqual(once);
+  });
+});

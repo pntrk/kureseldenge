@@ -12,11 +12,11 @@ import { isAtWar } from '../sim/military/war';
 import { techScore } from '../sim/tech/engine';
 import { relianceOn } from '../sim/trade/restrictions';
 import { tradeLines, type TradeLine } from '../sim/trade/view';
-import type { GameState, StraitId } from '../sim/types';
+import type { GameState, StraitId, War } from '../sim/types';
 import { lerpColor, multiStopColor, type RGB } from './colors';
 import { arcControlPoint, CombatFxEngine, quadPoint, type WarArcGeometry } from './combatFx';
 import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo';
-import { drawTradeLayer, straitMarks, tradeFill } from './tradeLayer';
+import { drawTradeLayer, straitMarks, tradeFill, type StraitMark } from './tradeLayer';
 
 const COLORS = {
   background: '#060e18',
@@ -92,6 +92,8 @@ export interface HoverInfo {
 }
 
 export interface MapView {
+  /** Alttan üste harita katmanları; sırayla haritanın alanına eklenir. İlki fare ve dokunmayı alır. */
+  readonly layers: readonly HTMLCanvasElement[];
   render(state: GameState, selectedId: string | null, mode?: MapMode): void;
   focusCountry(id: string): void;
   focusFront(aId: string, bId: string): void;
@@ -102,12 +104,43 @@ export interface MapView {
   destroy(): void;
 }
 
+/** Ekrana çizilenlerin durumdan süzülmüş özeti (bkz. buildScene). Sayı dizileri harita parçalarının sırasıdır. */
+interface Scene {
+  state: GameState;
+  selectedId: string | null;
+  mode: MapMode;
+  player: string | null;
+  /** Yayların ve ticaret yollarının çıktığı ülke: seçili ülke, yoksa oyuncu. */
+  focus: string | null;
+  owners: (string | null)[];
+  fills: string[];
+  unrest: number[];
+  warZones: number[];
+  captures: { winner: string; loser: string; progress: number }[];
+  recent: Set<string>;
+  proposals: Set<string>;
+  allies: string[];
+  trades: string[];
+  energy: string[];
+  envoys: NonNullable<GameState['envoys']>;
+  supply: TradeLine[];
+  marks: StraitMark[];
+  wars: [string, War][];
+}
+
 interface ProjectedMeta {
   path: Path2D;
+  /** Bütün parçalarıyla ülkenin kapladığı alan; ekran dışındaysa boyanmaz. */
+  extent: [[number, number], [number, number]] | null;
   centroid: [number, number] | null;
   bounds: [[number, number], [number, number]] | null;
   area: number;
 }
+
+/** Çok yoğun ekranlarda (telefon 3×) katmanlar en çok bu yoğunlukta boyanır. */
+const MAX_PIXEL_RATIO = 2;
+/** İki efekt karesi arasındaki bekleme: 60 Hz ekranda iki karede bir, ~30 kare/sn. */
+const FX_REST_MS = 25;
 
 function drawArc(
   ctx: CanvasRenderingContext2D,
@@ -168,15 +201,26 @@ export function createMapView(
     sharedBorders?: Record<string, MultiLineString>;
   },
 ): MapView {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D desteklenmiyor');
+  // Üç katman: ülkeler (altta), hareketli yollar ve savaşlar, adlar ve vurgular (üstte).
+  // Ülkeleri boyamak pahalıdır; her karede değişen yalnızca orta katmandır.
+  const layerContext = (layer: HTMLCanvasElement): CanvasRenderingContext2D => {
+    const context = layer.getContext('2d');
+    if (!context) throw new Error('Canvas 2D desteklenmiyor');
+    return context;
+  };
+  const overlay = (): HTMLCanvasElement => {
+    const layer = document.createElement('canvas');
+    layer.className = 'map-layer';
+    return layer;
+  };
+  const layers = [canvas, overlay(), overlay()];
+  const [ctx, fxCtx, topCtx] = layers.map(layerContext);
   const projection = geoNaturalEarth1();
   const selection = select(canvas);
   const sharedBorders = opts.sharedBorders ?? {};
   let projectedBorders = new Map<string, [number, number][][]>();
   let projectedCapitals: { id: string; name: string; pt: [number, number]; tier: 1 | 2 }[] = [];
   let projectedStraits = new Map<StraitId, [number, number]>();
-  let tradeView: { state: GameState; focus: string; lines: TradeLine[] } | null = null;
   let oceanGradient: CanvasGradient | null = null;
   let transform: ZoomTransform = zoomIdentity;
   let meta: ProjectedMeta[] = [];
@@ -187,14 +231,21 @@ export function createMapView(
   let current: { state: GameState; selectedId: string | null; mode: MapMode } | null = null;
   let hoveredOwner: string | null = null;
   let hoveredWarKey: string | null = null;
+  let width = 0;
+  let height = 0;
+  let ratio = 1;
+  let scene: Scene | null = null;
+  let warArcs: WarArcGeometry[] = [];
+  let baseKey = ''; // alt ve üst katmanda şu an duran görüntü
+  let topKey = '';
   let animFrame = 0;
+  let drawFrame = 0;
   let fxFrame = 0;
+  let fxTimer = 0;
   let fxLastTime = 0;
   let ambientPhase = 0;
-  let ambientLastDraw = 0;
   let fxEnabled = !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   let simRunning = false;
-  let lastWarArcs: WarArcGeometry[] = [];
   const combatFx = new CombatFxEngine();
 
   // Savaş, ilerleyen işgal, direniş ve ince kara topografya dokusu (60fps için bir kez önbelleklenir)
@@ -208,7 +259,7 @@ export function createMapView(
     .scaleExtent([1, 12])
     .on('zoom', (event: { transform: ZoomTransform }) => {
       transform = event.transform;
-      draw();
+      scheduleDraw();
     });
   selection.call(zoomBehavior);
 
@@ -242,12 +293,16 @@ export function createMapView(
   }
 
   function resize(): void {
-    const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (w === 0 || h === 0) return;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    [width, height, ratio] = [w, h, Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1)];
+    for (const layer of layers) {
+      layer.width = Math.round(w * ratio);
+      layer.height = Math.round(h * ratio);
+    }
+    baseKey = topKey = '';
+    scene = null;
     projection.fitSize([w, h], SPHERE);
     const toPath = geoPath(projection);
     sphere = new Path2D(toPath(SPHERE) ?? '');
@@ -264,7 +319,9 @@ export function createMapView(
         const prev = countryToIndex.get(m.countryId);
         if (prev === undefined || area > meta[prev]?.area) countryToIndex.set(m.countryId, idx);
       }
-      return { path, centroid: validC, bounds: validB, area };
+      const e = m.feature === m.mainland ? b : toPath.bounds(m.feature);
+      const extent = Number.isFinite(e[0][0]) && Number.isFinite(e[1][1]) ? e : null;
+      return { path, extent, centroid: validC, bounds: validB, area };
     });
     labelOrder = map
       .map((m, i) => ({ i, area: meta[i].area, playable: m.countryId !== null }))
@@ -300,12 +357,10 @@ export function createMapView(
       if (pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) projectedStraits.set(id, [pt[0], pt[1]]);
     }
 
-    if (ctx) {
-      oceanGradient = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.62);
-      oceanGradient.addColorStop(0, '#122942');
-      oceanGradient.addColorStop(0.55, '#0c1d31');
-      oceanGradient.addColorStop(1, '#071321');
-    }
+    oceanGradient = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.62);
+    oceanGradient.addColorStop(0, '#122942');
+    oceanGradient.addColorStop(0.55, '#0c1d31');
+    oceanGradient.addColorStop(1, '#071321');
 
     zoomBehavior.translateExtent([[0, 0], [w, h]]).extent([[0, 0], [w, h]]);
     draw();
@@ -384,12 +439,6 @@ export function createMapView(
     return '#1c2a39';
   }
 
-  /** Odağın tedarik yolları; aynı gün aynı ülke için bir kez hesaplanır. */
-  function tradeLinesOf(state: GameState, focus: string): TradeLine[] {
-    if (tradeView?.state !== state || tradeView.focus !== focus) tradeView = { state, focus, lines: tradeLines(state, focus) };
-    return tradeView.lines;
-  }
-
   function centroidOf(id: string): [number, number] | null {
     const idx = countryToIndex.get(id);
     return idx !== undefined ? meta[idx]?.centroid ?? null : null;
@@ -422,14 +471,13 @@ export function createMapView(
 
   /** Savaş kontrol puanına göre kaybeden ülkenin poligonunda sınır yönünden ilerleyen işgal taraması çizer. */
   function drawDirectionalCapture(
+    scene: Scene,
     targetOwner: string,
     fromPt: [number, number],
     toPt: [number, number],
     progress: number,
     isPlayerWinning: boolean,
   ): void {
-    if (!ctx || progress < 0.04 || !current) return;
-    const state = current.state;
     const dx = toPt[0] - fromPt[0];
     const dy = toPt[1] - fromPt[1];
     const len = Math.hypot(dx, dy);
@@ -440,8 +488,8 @@ export function createMapView(
     const py = ux;
     const hatch = isPlayerWinning ? playerCaptureHatch : enemyCaptureHatch;
 
-    map.forEach((m, i) => {
-      if (m.countryId === null || ownerOf(state, m.countryId) !== targetOwner) return;
+    scene.owners.forEach((owner, i) => {
+      if (owner !== targetOwner) return;
       const b = meta[i].bounds;
       if (!b) return;
       // Poligonun 4 köşesini (ux, uy) ilerleme eksenine izdüşürüp kapsama aralığını bul
@@ -497,19 +545,111 @@ export function createMapView(
     });
   }
 
-  function draw(): void {
-    if (!current || !ctx || meta.length === 0) return;
-    const { state, selectedId, mode } = current;
+  /** Bir çizimin ülke, savaş ve bağlantı bilgisi; yalnızca durum, seçim ya da mod değişince yeniden kurulur. */
+  function buildScene({ state, selectedId, mode }: NonNullable<typeof current>): Scene {
     const player = state.playerId;
-    const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const alliesMap = alliesIndex(state);
+    const { tradePartners } = buildDiplomacyIndex(state);
+    const focus = selectedId && state.countries[selectedId] ? selectedId : player;
+    const playerAllies = new Set(player ? (alliesMap[player] ?? []) : []);
+    const playerTrades = new Set(player ? (tradePartners[player] ?? []) : []);
+    const playerCoalition = new Set(player ? (coalitionAgainst(state, player)?.members ?? []) : []);
+    const alliedAny = new Set(Object.keys(alliesMap));
+    const wars = Object.values(state.wars);
+    const warAny = new Set(wars.flatMap((war) => [war.attacker, war.defender]));
+    const scale = mode === 'gdp' || mode === 'military' ? computeScaleBounds(state, mode) : { minLog: 0, maxLog: 1 };
+    const colors = new Map<string, string>();
+    const owners = map.map((m) => (m.countryId === null ? null : ownerOf(state, m.countryId)));
+    const fills = owners.map((owner) => {
+      if (owner === null || !state.countries[owner]) return COLORS.unplayable;
+      if (!colors.has(owner)) {
+        colors.set(owner, countryFill(state, owner, mode, player, playerAllies, playerTrades, playerCoalition, alliedAny, warAny, scale, focus));
+      }
+      return colors.get(owner)!;
+    });
+
+    const energy = new Set<string>();
+    for (const t of Object.values(state.treaties)) {
+      if (t.type !== 'energyPact') continue;
+      if (t.a === focus) energy.add(t.b);
+      else if (t.b === focus) energy.add(t.a);
+    }
+    const links = focus && mode !== 'trade' && centroidOf(focus) ? focus : null;
+    const tradeArcs = mode === 'political' || mode === 'alliances' || mode === 'gdp' || mode === 'relations';
+    return {
+      state,
+      selectedId,
+      mode,
+      player,
+      focus,
+      owners,
+      fills,
+      unrest: map.flatMap((m, i) => (m.countryId && (state.occupations?.[m.countryId]?.resistance ?? 0) >= 28 ? [i] : [])),
+      warZones: player && wars.length > 0 ? owners.flatMap((owner, i) => (owner !== null && isAtWar(state, player, owner) ? [i] : [])) : [],
+      // Aktif savaşlarda yönlü ve kademeli işgal taraması (kontrol %4 → %100)
+      captures: wars.flatMap((war) => {
+        const control = Math.round(war.control);
+        if (Math.abs(control) < 4) return [];
+        const shown = [player, selectedId].some((id) => id === war.attacker || id === war.defender);
+        if (!shown && mode !== 'military' && mode !== 'alliances') return [];
+        const [winner, loser] = control > 0 ? [war.attacker, war.defender] : [war.defender, war.attacker];
+        return [{ winner, loser, progress: Math.abs(control) / 100 }];
+      }),
+      recent: new Set(state.recentEvents.map((e) => e.countryId)),
+      proposals: new Set((state.incomingProposals ?? []).map((p) => p.from)),
+      allies: links ? (alliesMap[links] ?? []) : [],
+      trades: links && tradeArcs ? (tradePartners[links] ?? []).filter((id) => !energy.has(id)) : [],
+      energy: links ? [...energy] : [],
+      envoys: links ? (state.envoys ?? []).filter((e) => e.from === links) : [],
+      supply: mode === 'trade' && focus ? tradeLines(state, focus) : [],
+      marks: straitMarks(state, mode),
+      wars: Object.entries(state.wars).filter(
+        ([, war]) =>
+          mode === 'alliances' ||
+          mode === 'military' ||
+          mode === 'threat' ||
+          [player, selectedId].some((id) => id === war.attacker || id === war.defender),
+      ),
+    };
+  }
+
+  /** Katmanı temizler ve harita koordinatlarına geçirir; çağıran `restore` eder. */
+  function begin(layer: CanvasRenderingContext2D): void {
+    layer.setTransform(ratio, 0, 0, ratio, 0, 0);
+    layer.clearRect(0, 0, width, height);
+    layer.save();
+    layer.translate(transform.x, transform.y);
+    layer.scale(transform.k, transform.k);
+  }
+
+  /** Ülkenin ekranda görünen bir parçası var mı? */
+  function onScreen(i: number): boolean {
+    const b = meta[i].extent;
+    if (!b) return true;
+    const { x, y, k } = transform;
+    const pad = 6;
+    return b[1][0] * k + x > -pad && b[0][0] * k + x < width + pad && b[1][1] * k + y > -pad && b[0][1] * k + y < height + pad;
+  }
+
+  /** Alt katman: deniz, ülke renkleri, işgal ve direniş taraması. Görünümü aynı kaldıkça boyanmaz. */
+  function paintBase(scene: Scene): void {
+    const view = `${transform.x},${transform.y},${transform.k}`;
+    const key = [
+      view,
+      scene.fills.join(),
+      scene.unrest.join(),
+      scene.warZones.join(),
+      scene.captures.map((c) => `${c.winner}>${c.loser}:${c.progress}:${c.winner === scene.player}`).join(),
+    ].join('|');
+    if (key === baseKey) return;
+    baseKey = key;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, width, height);
     ctx.save();
     ctx.translate(transform.x, transform.y);
     ctx.scale(transform.k, transform.k);
+    const visible = meta.flatMap((_, i) => (onScreen(i) ? [i] : []));
 
     // Okyanus batimetri gradyanı ve ince kartografik enlem/boylam ızgarası
     ctx.fillStyle = oceanGradient ?? COLORS.ocean;
@@ -524,337 +664,227 @@ export function createMapView(
     ctx.strokeStyle = COLORS.sphereBrass;
     ctx.stroke(sphere);
 
-    const alliesMap = alliesIndex(state);
-    const diploIndex = buildDiplomacyIndex(state);
-    const playerAllies = new Set(player ? (alliesMap[player] ?? []) : []);
-    const playerTrades = new Set(player ? (diploIndex.tradePartners[player] ?? []) : []);
-    const playerCoalition = new Set(player ? (coalitionAgainst(state, player)?.members ?? []) : []);
-    const alliedAny = new Set(Object.keys(alliesMap));
-    const warAny = new Set<string>();
-    for (const war of Object.values(state.wars)) {
-      warAny.add(war.attacker);
-      warAny.add(war.defender);
-    }
-    const arcFocus = selectedId && state.countries[selectedId] ? selectedId : player;
-    const scale = mode === 'gdp' || mode === 'military' ? computeScaleBounds(state, mode) : { minLog: 0, maxLog: 1 };
-
     // Kıta sahanlığı / kıyı sığ deniz halesi
     ctx.save();
     ctx.clip(sphere);
     ctx.strokeStyle = COLORS.coastalShelf;
     ctx.lineJoin = 'round';
     ctx.lineWidth = Math.max(2.2, 4.4 / Math.sqrt(transform.k)) / transform.k;
-    map.forEach((_, i) => {
-      ctx.stroke(meta[i].path);
-    });
+    for (const i of visible) ctx.stroke(meta[i].path);
     ctx.restore();
 
     ctx.lineWidth = 0.55 / transform.k;
     ctx.strokeStyle = COLORS.border;
-    map.forEach((m, i) => {
-      const owner = m.countryId === null ? null : ownerOf(state, m.countryId);
-      ctx.fillStyle =
-        owner === null || !state.countries[owner]
-          ? COLORS.unplayable
-          : countryFill(state, owner, mode, player, playerAllies, playerTrades, playerCoalition, alliedAny, warAny, scale, arcFocus);
-      ctx.fill(meta[i].path);
-      if (landTexturePattern && owner !== null) {
+    for (const i of visible) {
+      const { path } = meta[i];
+      ctx.fillStyle = scene.fills[i];
+      ctx.fill(path);
+      if (landTexturePattern && scene.owners[i] !== null) {
         ctx.fillStyle = landTexturePattern;
-        ctx.fill(meta[i].path);
+        ctx.fill(path);
       }
-      ctx.stroke(meta[i].path);
-    });
+      ctx.stroke(path);
+    }
 
     // Yüksek direnişli işgal altındaki topraklar üzerinde uyarı taraması
-    if (unrestHatchPattern && Object.keys(state.occupations ?? {}).length > 0) {
-      ctx.save();
-      map.forEach((m, i) => {
-        if (!m.countryId) return;
-        const occ = state.occupations?.[m.countryId];
-        if (occ && occ.resistance >= 28) {
-          ctx.fillStyle = unrestHatchPattern;
-          ctx.fill(meta[i].path);
-        }
-      });
-      ctx.restore();
+    if (unrestHatchPattern) {
+      ctx.fillStyle = unrestHatchPattern;
+      for (const i of scene.unrest) ctx.fill(meta[i].path);
     }
-
-    // Aktif savaşlarda yönlü ve kademeli işgal taraması (kontrol %4 → %100)
-    for (const war of Object.values(state.wars)) {
-      if (Math.abs(war.control) < 4) continue;
-      const isPlayerWar = war.attacker === player || war.defender === player;
-      if (!isPlayerWar && mode !== 'military' && mode !== 'alliances' && war.attacker !== selectedId && war.defender !== selectedId) continue;
-      const a = centroidOf(war.attacker);
-      const b = centroidOf(war.defender);
-      if (!a || !b) continue;
-      const attAdvancing = war.control > 0;
-      const loser = attAdvancing ? war.defender : war.attacker;
-      const winner = attAdvancing ? war.attacker : war.defender;
-      drawDirectionalCapture(loser, attAdvancing ? a : b, attAdvancing ? b : a, Math.abs(war.control) / 100, winner === player);
+    for (const { winner, loser, progress } of scene.captures) {
+      const [from, to] = [centroidOf(winner), centroidOf(loser)];
+      if (from && to) drawDirectionalCapture(scene, loser, from, to, progress, winner === scene.player);
     }
-
-    // Oyuncu savaş bölgesi çapraz tarama + nefes alan kırmızı sınır vurgusu
-    if (player && Object.keys(state.wars).length > 0) {
-      const warPulse = fxEnabled ? 0.55 + 0.45 * Math.sin(combatFx.timePhase * 3.2) : 0.8;
-      ctx.save();
-      map.forEach((m, i) => {
-        if (m.countryId !== null && isAtWar(state, player, ownerOf(state, m.countryId))) {
-          if (warHatchPattern) {
-            ctx.fillStyle = warHatchPattern;
-            ctx.fill(meta[i].path);
-          }
-          ctx.lineWidth = (1.55 + warPulse * 0.65) / transform.k;
-          ctx.strokeStyle = `rgba(235, 96, 84, ${(0.65 + warPulse * 0.32).toFixed(3)})`;
-          ctx.stroke(meta[i].path);
-        }
-      });
-      ctx.restore();
+    // Oyuncunun savaştığı ülkeler: çapraz tarama (nabız gibi atan sınır efekt katmanında)
+    if (warHatchPattern) {
+      ctx.fillStyle = warHatchPattern;
+      for (const i of scene.warZones) ctx.fill(meta[i].path);
     }
+    ctx.restore();
+  }
 
-    // Son 30 günün olay vurgusu
-    const recent = new Set(state.recentEvents.map((e) => e.countryId));
-    if (recent.size > 0) {
-      ctx.lineWidth = 1.35 / transform.k;
-      ctx.strokeStyle = COLORS.event;
-      map.forEach((m, i) => {
-        if (m.countryId !== null && recent.has(ownerOf(state, m.countryId))) ctx.stroke(meta[i].path);
-      });
-    }
+  function strokeOwned(layer: CanvasRenderingContext2D, scene: Scene, color: string, lineWidth: number, owned: (owner: string) => boolean): void {
+    layer.lineWidth = lineWidth / transform.k;
+    layer.strokeStyle = color;
+    scene.owners.forEach((owner, i) => {
+      if (owner !== null && owned(owner)) layer.stroke(meta[i].path);
+    });
+  }
 
-    // Hover sınırı
-    if (hoveredOwner && hoveredOwner !== selectedId) {
-      ctx.lineWidth = 1.4 / transform.k;
-      ctx.strokeStyle = COLORS.hover;
-      map.forEach((m, i) => {
-        if (m.countryId !== null && ownerOf(state, m.countryId) === hoveredOwner) ctx.stroke(meta[i].path);
-      });
-    }
-
-    // Seçili ülke altın ışık çerçevesi ve net sınırı
+  /** Üst katman: olay, fare ve seçim sınırları, başkentler, adlar, geçit simgeleri, pusula. */
+  function paintTop(scene: Scene): void {
+    const { state, selectedId, player, recent } = scene;
+    const key = [
+      `${transform.x},${transform.y},${transform.k}`,
+      scene.owners.join(),
+      [...recent].join(),
+      hoveredOwner,
+      selectedId,
+      player,
+      scene.marks.map((m) => `${m.strait}:${m.status}`).join(),
+    ].join('|');
+    if (key === topKey) return;
+    topKey = key;
+    begin(topCtx);
+    if (recent.size > 0) strokeOwned(topCtx, scene, COLORS.event, 1.35, (owner) => recent.has(owner)); // son 30 günün olayları
+    if (hoveredOwner && hoveredOwner !== selectedId) strokeOwned(topCtx, scene, COLORS.hover, 1.4, (owner) => owner === hoveredOwner);
     if (selectedId) {
-      ctx.save();
-      ctx.lineWidth = 4.2 / transform.k;
-      ctx.strokeStyle = 'rgba(229, 169, 60, 0.34)';
-      map.forEach((m, i) => {
-        if (m.countryId !== null && ownerOf(state, m.countryId) === selectedId) ctx.stroke(meta[i].path);
-      });
-      ctx.lineWidth = 1.9 / transform.k;
-      ctx.strokeStyle = '#f8e6b8';
-      map.forEach((m, i) => {
-        if (m.countryId !== null && ownerOf(state, m.countryId) === selectedId) ctx.stroke(meta[i].path);
-      });
-      ctx.restore();
+      // Seçili ülke: altın ışık çerçevesi ve net sınır
+      strokeOwned(topCtx, scene, 'rgba(229, 169, 60, 0.34)', 4.2, (owner) => owner === selectedId);
+      strokeOwned(topCtx, scene, '#f8e6b8', 1.9, (owner) => owner === selectedId);
+    }
+    drawCapitals(topCtx, state, player, selectedId);
+    topCtx.restore();
+
+    // Ekran uzayında net, çakışmasız ve yakınlaştırmaya duyarlı ülke adları
+    drawLabels(topCtx, state, player, selectedId, width, height);
+    // Geçit simgeleri ülke adlarının üstünde: kapalı geçit her modda görünür
+    topCtx.save();
+    topCtx.translate(transform.x, transform.y);
+    topCtx.scale(transform.k, transform.k);
+    drawTradeLayer(topCtx, { ...tradeLayer(scene), lines: [], marks: scene.marks });
+    topCtx.restore();
+    drawCompassRose(topCtx, width, height);
+  }
+
+  const tradeLayer = (scene: Scene) => ({
+    focus: scene.focus ?? '',
+    at: centroidOf,
+    strait: (id: StraitId) => projectedStraits.get(id) ?? null,
+    k: transform.k,
+    phase: fxEnabled ? ambientPhase : 0,
+  });
+
+  /** Efekt katmanında kendiliğinden oynayan bir şey var mı? Yoksa döngü çalışmaz. */
+  function hasMotion(scene: Scene): boolean {
+    if (scene.wars.length > 0 || scene.proposals.size > 0 || scene.supply.length > 0) return true;
+    return scene.allies.length + scene.trades.length + scene.energy.length + scene.envoys.length > 0;
+  }
+
+  /** Orta katman: hareketli yollar, savaş efektleri ve nabız halkaları. */
+  function paintFx(scene: Scene): void {
+    const ctx = fxCtx;
+    const { state, mode, recent } = scene;
+    begin(ctx);
+
+    // Oyuncunun savaştığı ülkelerin nefes alan kırmızı sınırı
+    if (scene.warZones.length > 0) {
+      const warPulse = fxEnabled ? 0.55 + 0.45 * Math.sin(combatFx.timePhase * 3.2) : 0.8;
+      ctx.lineWidth = (1.55 + warPulse * 0.65) / transform.k;
+      ctx.strokeStyle = `rgba(235, 96, 84, ${(0.65 + warPulse * 0.32).toFixed(3)})`;
+      for (const i of scene.warZones) ctx.stroke(meta[i].path);
     }
 
     // Canlı diplomatik, ticaret, enerji ve elçi koridorları
-    if (arcFocus && mode !== 'trade') {
-      const origin = centroidOf(arcFocus);
-      if (origin) {
-        const allies = alliesMap[arcFocus] ?? [];
-        const trades = diploIndex.tradePartners[arcFocus] ?? [];
-        const energyPartners = new Set<string>();
-        for (const t of Object.values(state.treaties)) {
-          if (t.type !== 'energyPact') continue;
-          if (t.a === arcFocus) energyPartners.add(t.b);
-          else if (t.b === arcFocus) energyPartners.add(t.a);
-        }
-        const flowT = fxEnabled ? (ambientPhase * 0.22) % 1 : 0.5;
-        const dashOffset = fxEnabled ? -(ambientPhase * 14) / transform.k : 0;
+    const origin = scene.focus ? centroidOf(scene.focus) : null;
+    if (origin) {
+      const { allies, trades, energy: energyPartners, envoys: activeEnvoys } = scene;
+      const flowT = fxEnabled ? (ambientPhase * 0.22) % 1 : 0.5;
+      const dashOffset = fxEnabled ? -(ambientPhase * 14) / transform.k : 0;
 
-        // 1. Müttefik savunma hatları (kesintisiz lacivert-mavi yay + akan ışık noktası)
-        if (allies.length > 0) {
-          ctx.save();
-          ctx.strokeStyle = COLORS.allyArc;
-          ctx.lineWidth = (mode === 'alliances' ? 1.55 : 1.2) / transform.k;
-          for (const partner of allies) {
-            const target = centroidOf(partner);
-            if (!target) continue;
-            const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.16);
-            if (fxEnabled) {
-              const pt = quadPoint(origin, ctrl, target, flowT);
-              ctx.fillStyle = '#8ac4f4';
-              ctx.beginPath();
-              ctx.arc(pt[0], pt[1], 1.85 / transform.k, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          ctx.restore();
-        }
-
-        // 2. Ticaret ve gümrük koridorları (altın-kehribar akan kesikli yaylar)
-        if (trades.length > 0 && (mode === 'political' || mode === 'alliances' || mode === 'gdp' || mode === 'relations')) {
-          ctx.save();
-          ctx.strokeStyle = mode === 'alliances' || mode === 'gdp' ? 'rgba(229, 169, 60, 0.66)' : COLORS.tradeArc;
-          ctx.lineWidth = (mode === 'gdp' || mode === 'alliances' ? 1.15 : 0.9) / transform.k;
-          ctx.setLineDash([4.5 / transform.k, 3.5 / transform.k]);
-          ctx.lineDashOffset = dashOffset;
-          for (const partner of trades) {
-            if (energyPartners.has(partner)) continue;
-            const target = centroidOf(partner);
-            if (!target) continue;
-            const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.22);
-            if (fxEnabled && (mode === 'alliances' || mode === 'gdp')) {
-              const pt = quadPoint(origin, ctrl, target, (flowT + 0.35) % 1);
-              ctx.fillStyle = '#f4c55b';
-              ctx.beginPath();
-              ctx.arc(pt[0], pt[1], 1.5 / transform.k, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          ctx.restore();
-        }
-
-        // 3. Enerji boru hattı ve enerji paktı koridorları (zümrüt yaylar)
-        if (energyPartners.size > 0) {
-          ctx.save();
-          ctx.strokeStyle = COLORS.energyArc;
-          ctx.lineWidth = 1.25 / transform.k;
-          ctx.setLineDash([6 / transform.k, 3 / transform.k]);
-          ctx.lineDashOffset = dashOffset * 1.1;
-          for (const partner of energyPartners) {
-            const target = centroidOf(partner);
-            if (!target) continue;
-            const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.12);
-            if (fxEnabled) {
-              const pt = quadPoint(origin, ctrl, target, (flowT + 0.65) % 1);
-              ctx.fillStyle = '#73dba2';
-              ctx.beginPath();
-              ctx.arc(pt[0], pt[1], 1.7 / transform.k, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          ctx.restore();
-        }
-
-        // 4. Oyuncunun aktif elçilik görevlendirmeleri
-        const activeEnvoys = (state.envoys ?? []).filter((e) => e.from === arcFocus);
-        if (activeEnvoys.length > 0) {
-          ctx.save();
-          ctx.lineWidth = 1.15 / transform.k;
-          for (const env of activeEnvoys) {
-            const target = centroidOf(env.to);
-            if (!target) continue;
-            ctx.strokeStyle = env.mission === 'improve' ? COLORS.envoyArc : COLORS.envoyHostileArc;
-            ctx.setLineDash(env.mission === 'improve' ? [2.5 / transform.k, 2.5 / transform.k] : [5 / transform.k, 2.5 / transform.k]);
-            ctx.lineDashOffset = dashOffset * 0.85;
-            const { mid } = drawArc(ctx, origin, target, transform.k, 0.26);
-            ctx.setLineDash([]);
-            ctx.fillStyle = env.mission === 'improve' ? '#c8b4f7' : '#f28b7d';
+      // 1. Müttefik savunma hatları (kesintisiz lacivert-mavi yay + akan ışık noktası)
+      if (allies.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = COLORS.allyArc;
+        ctx.lineWidth = (mode === 'alliances' ? 1.55 : 1.2) / transform.k;
+        for (const partner of allies) {
+          const target = centroidOf(partner);
+          if (!target) continue;
+          const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.16);
+          if (fxEnabled) {
+            const pt = quadPoint(origin, ctrl, target, flowT);
+            ctx.fillStyle = '#8ac4f4';
             ctx.beginPath();
-            ctx.arc(mid[0], mid[1], 2.1 / transform.k, 0, Math.PI * 2);
+            ctx.arc(pt[0], pt[1], 1.85 / transform.k, 0, Math.PI * 2);
             ctx.fill();
           }
-          ctx.restore();
         }
+        ctx.restore();
+      }
+
+      // 2. Ticaret ve gümrük koridorları (altın-kehribar akan kesikli yaylar)
+      if (trades.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = mode === 'alliances' || mode === 'gdp' ? 'rgba(229, 169, 60, 0.66)' : COLORS.tradeArc;
+        ctx.lineWidth = (mode === 'gdp' || mode === 'alliances' ? 1.15 : 0.9) / transform.k;
+        ctx.setLineDash([4.5 / transform.k, 3.5 / transform.k]);
+        ctx.lineDashOffset = dashOffset;
+        for (const partner of trades) {
+          const target = centroidOf(partner);
+          if (!target) continue;
+          const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.22);
+          if (fxEnabled && (mode === 'alliances' || mode === 'gdp')) {
+            const pt = quadPoint(origin, ctrl, target, (flowT + 0.35) % 1);
+            ctx.fillStyle = '#f4c55b';
+            ctx.beginPath();
+            ctx.arc(pt[0], pt[1], 1.5 / transform.k, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 3. Enerji boru hattı ve enerji paktı koridorları (zümrüt yaylar)
+      if (energyPartners.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = COLORS.energyArc;
+        ctx.lineWidth = 1.25 / transform.k;
+        ctx.setLineDash([6 / transform.k, 3 / transform.k]);
+        ctx.lineDashOffset = dashOffset * 1.1;
+        for (const partner of energyPartners) {
+          const target = centroidOf(partner);
+          if (!target) continue;
+          const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.12);
+          if (fxEnabled) {
+            const pt = quadPoint(origin, ctrl, target, (flowT + 0.65) % 1);
+            ctx.fillStyle = '#73dba2';
+            ctx.beginPath();
+            ctx.arc(pt[0], pt[1], 1.7 / transform.k, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 4. Oyuncunun aktif elçilik görevlendirmeleri
+      if (activeEnvoys.length > 0) {
+        ctx.save();
+        ctx.lineWidth = 1.15 / transform.k;
+        for (const env of activeEnvoys) {
+          const target = centroidOf(env.to);
+          if (!target) continue;
+          ctx.strokeStyle = env.mission === 'improve' ? COLORS.envoyArc : COLORS.envoyHostileArc;
+          ctx.setLineDash(env.mission === 'improve' ? [2.5 / transform.k, 2.5 / transform.k] : [5 / transform.k, 2.5 / transform.k]);
+          ctx.lineDashOffset = dashOffset * 0.85;
+          const { mid } = drawArc(ctx, origin, target, transform.k, 0.26);
+          ctx.setLineDash([]);
+          ctx.fillStyle = env.mission === 'improve' ? '#c8b4f7' : '#f28b7d';
+          ctx.beginPath();
+          ctx.arc(mid[0], mid[1], 2.1 / transform.k, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
     }
 
     // Tedarik yolları (Ticaret modu)
-    const tradeLayer = {
-      focus: arcFocus ?? '',
-      at: centroidOf,
-      strait: (id: StraitId) => projectedStraits.get(id) ?? null,
-      k: transform.k,
-      phase: fxEnabled ? ambientPhase : 0,
-    };
-    if (mode === 'trade' && arcFocus) drawTradeLayer(ctx, { ...tradeLayer, lines: tradeLinesOf(state, arcFocus), marks: [] });
+    if (scene.supply.length > 0) drawTradeLayer(ctx, { ...tradeLayer(scene), lines: scene.supply, marks: [] });
 
     // Aktif savaş cephe hatları, kayan çarpışma işaretçisi ve çok katmanlı canlı çatışma efektleri
-    const warsToDraw = Object.entries(state.wars).filter(
-      ([, war]) =>
-        mode === 'alliances' ||
-        mode === 'military' ||
-        mode === 'threat' ||
-        war.attacker === player ||
-        war.defender === player ||
-        war.attacker === selectedId ||
-        war.defender === selectedId,
-    );
-    const warArcs: WarArcGeometry[] = [];
-    if (warsToDraw.length > 0) {
+    if (warArcs.length > 0) {
       ctx.save();
-      for (const [key, war] of warsToDraw) {
-        const a = centroidOf(war.attacker);
-        const b = centroidOf(war.defender);
-        if (!a || !b) continue;
-        const ctrl = arcControlPoint(a, b, transform.k, 0.18);
-        const clashT = Math.max(0.22, Math.min(0.78, 0.5 + (war.control / 100) * 0.28));
-        const clash = quadPoint(a, ctrl, b, clashT);
-        const isPlayerWar = war.attacker === player || war.defender === player;
-        const playerIsAttacker = war.attacker === player;
-        const isFocus = isPlayerWar || war.attacker === selectedId || war.defender === selectedId;
-        const dx = b[0] - a[0];
-        const dy = b[1] - a[1];
-        const span = Math.max(1, Math.hypot(dx, dy));
-        const pushDir: [number, number] = [dx / span, dy / span];
-        const borderLines = war.kind === 'land' ? collectWarBorders(state, war.attacker, war.defender) : undefined;
-        const attC = state.countries[war.attacker];
-        const defC = state.countries[war.defender];
-        warArcs.push({
-          key,
-          war,
-          from: a,
-          to: b,
-          ctrl,
-          clash,
-          clashT,
-          isFocus,
-          isPlayerWar,
-          playerIsAttacker,
-          borderLines,
-          pushDir,
-          theaterSpan: span,
-          attForces: attC
-            ? { armor: attC.forces.armor, air: attC.forces.air, navy: attC.forces.navy, drones: attC.forces.drones }
-            : undefined,
-          defForces: defC
-            ? { armor: defC.forces.armor, air: defC.forces.air, navy: defC.forces.navy, drones: defC.forces.drones }
-            : undefined,
-        });
-
-        if (!fxEnabled) {
-          ctx.beginPath();
-          ctx.moveTo(a[0], a[1]);
-          ctx.quadraticCurveTo(ctrl[0], ctrl[1], b[0], b[1]);
-          if (war.kind === 'naval') {
-            ctx.strokeStyle = 'rgba(75, 148, 214, 0.72)';
-            ctx.lineWidth = 2.6 / transform.k;
-            ctx.setLineDash([]);
-            ctx.stroke();
-            ctx.strokeStyle = COLORS.war;
-            ctx.lineWidth = 1.4 / transform.k;
-            ctx.setLineDash([5 / transform.k, 3 / transform.k]);
-            ctx.stroke();
-            ctx.setLineDash([]);
-          } else {
-            ctx.strokeStyle = COLORS.war;
-            ctx.lineWidth = 1.65 / transform.k;
-            ctx.setLineDash([5 / transform.k, 3 / transform.k]);
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
-          const r = (isFocus ? 4.8 : 3.8) / transform.k;
-          ctx.fillStyle = COLORS.warBg;
-          ctx.beginPath();
-          ctx.arc(clash[0], clash[1], r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = war.kind === 'naval' ? '#4b94d6' : COLORS.war;
-          ctx.lineWidth = 1.4 / transform.k;
-          ctx.stroke();
-        }
-      }
       if (fxEnabled) {
         combatFx.onDayChange(state, warArcs, transform.k);
         combatFx.drawWorld(ctx, warArcs, transform.k, hoveredWarKey);
+      } else {
+        for (const arc of warArcs) drawStillFront(ctx, arc);
       }
       ctx.restore();
     }
-    lastWarArcs = warArcs;
 
     // Son olay merkez halkaları ve canlı diplomasi teklifi / kriz işaretçileri
-    const proposalSenders = new Set((state.incomingProposals ?? []).map((p) => p.from));
     const pulse = fxEnabled ? 0.5 + 0.5 * Math.sin(ambientPhase * 2.8) : 0.65;
-    if (recent.size > 0 || proposalSenders.size > 0) {
+    if (recent.size > 0 || scene.proposals.size > 0) {
       ctx.save();
       for (const cid of recent) {
         const c = centroidOf(cid);
@@ -866,7 +896,7 @@ export function createMapView(
         ctx.arc(c[0], c[1], r, 0, Math.PI * 2);
         ctx.stroke();
       }
-      for (const sid of proposalSenders) {
+      for (const sid of scene.proposals) {
         const c = centroidOf(sid);
         if (!c) continue;
         const innerR = 3.4 / transform.k;
@@ -887,27 +917,110 @@ export function createMapView(
       ctx.restore();
     }
 
-    // Başkent yıldız ve çift halka işaretçileri
-    drawCapitals(state, player, selectedId);
-
     ctx.restore();
-
-    // Ekran uzayında net, çakışmasız ve yakınlaştırmaya duyarlı ülke adları
-    drawLabels(state, player, selectedId, w, h);
-    // Geçit simgeleri ülke adlarının üstünde: kapalı geçit her modda görünür
-    ctx.save();
-    ctx.translate(transform.x, transform.y);
-    ctx.scale(transform.k, transform.k);
-    drawTradeLayer(ctx, { ...tradeLayer, lines: [], marks: straitMarks(state, mode) });
-    ctx.restore();
-    if (fxEnabled && warArcs.length > 0) {
-      combatFx.drawScreenFloats(ctx, transform);
-    }
-    drawCompassRose(w, h);
+    if (fxEnabled && warArcs.length > 0) combatFx.drawScreenFloats(ctx, transform);
   }
 
-  function drawStar(cx: number, cy: number, outerR: number, innerR: number): void {
-    if (!ctx) return;
+  /** Efektler kapalıyken savaş hattı: duran yay ve çarpışma noktası. */
+  function drawStillFront(ctx: CanvasRenderingContext2D, { from: a, to: b, ctrl, clash, war, isFocus }: WarArcGeometry): void {
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.quadraticCurveTo(ctrl[0], ctrl[1], b[0], b[1]);
+    if (war.kind === 'naval') {
+      ctx.strokeStyle = 'rgba(75, 148, 214, 0.72)';
+      ctx.lineWidth = 2.6 / transform.k;
+      ctx.setLineDash([]);
+      ctx.stroke();
+      ctx.strokeStyle = COLORS.war;
+      ctx.lineWidth = 1.4 / transform.k;
+      ctx.setLineDash([5 / transform.k, 3 / transform.k]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = COLORS.war;
+      ctx.lineWidth = 1.65 / transform.k;
+      ctx.setLineDash([5 / transform.k, 3 / transform.k]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const r = (isFocus ? 4.8 : 3.8) / transform.k;
+    ctx.fillStyle = COLORS.warBg;
+    ctx.beginPath();
+    ctx.arc(clash[0], clash[1], r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = war.kind === 'naval' ? '#4b94d6' : COLORS.war;
+    ctx.lineWidth = 1.4 / transform.k;
+    ctx.stroke();
+  }
+
+  function buildWarArcs({ state, wars, player, selectedId }: Scene): WarArcGeometry[] {
+    const arcs: WarArcGeometry[] = [];
+    for (const [key, war] of wars) {
+      const a = centroidOf(war.attacker);
+      const b = centroidOf(war.defender);
+      if (!a || !b) continue;
+      const ctrl = arcControlPoint(a, b, transform.k, 0.18);
+      const clashT = Math.max(0.22, Math.min(0.78, 0.5 + (war.control / 100) * 0.28));
+      const clash = quadPoint(a, ctrl, b, clashT);
+      const isPlayerWar = war.attacker === player || war.defender === player;
+      const playerIsAttacker = war.attacker === player;
+      const isFocus = isPlayerWar || war.attacker === selectedId || war.defender === selectedId;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const span = Math.max(1, Math.hypot(dx, dy));
+      const pushDir: [number, number] = [dx / span, dy / span];
+      const borderLines = war.kind === 'land' ? collectWarBorders(state, war.attacker, war.defender) : undefined;
+      const attC = state.countries[war.attacker];
+      const defC = state.countries[war.defender];
+      arcs.push({
+        key,
+        war,
+        from: a,
+        to: b,
+        ctrl,
+        clash,
+        clashT,
+        isFocus,
+        isPlayerWar,
+        playerIsAttacker,
+        borderLines,
+        pushDir,
+        theaterSpan: span,
+        attForces: attC
+          ? { armor: attC.forces.armor, air: attC.forces.air, navy: attC.forces.navy, drones: attC.forces.drones }
+          : undefined,
+        defForces: defC
+          ? { armor: defC.forces.armor, air: defC.forces.air, navy: defC.forces.navy, drones: defC.forces.drones }
+          : undefined,
+      });
+    }
+    return arcs;
+  }
+
+  /** Durum, görünüm ya da vurgu değişince: her katman yalnızca kendi görüntüsü değiştiyse boyanır. */
+  function draw(): void {
+    if (drawFrame) {
+      cancelAnimationFrame(drawFrame);
+      drawFrame = 0;
+    }
+    if (!current || meta.length === 0) return;
+    scene ??= buildScene(current);
+    warArcs = buildWarArcs(scene);
+    paintBase(scene);
+    paintFx(scene);
+    paintTop(scene);
+    ensureFxLoop();
+  }
+
+  /** Aynı karede gelen yakınlaştırma ve fare adımlarını tek çizimde toplar. */
+  function scheduleDraw(): void {
+    drawFrame ||= requestAnimationFrame(() => {
+      drawFrame = 0;
+      draw();
+    });
+  }
+
+  function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outerR: number, innerR: number): void {
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
       const a = (Math.PI / 5) * i - Math.PI / 2;
@@ -920,8 +1033,8 @@ export function createMapView(
     ctx.closePath();
   }
 
-  function drawCapitals(state: GameState, player: string | null, selectedId: string | null): void {
-    if (!ctx || projectedCapitals.length === 0) return;
+  function drawCapitals(ctx: CanvasRenderingContext2D, state: GameState, player: string | null, selectedId: string | null): void {
+    if (projectedCapitals.length === 0) return;
     const k = transform.k;
     ctx.save();
     for (const cap of projectedCapitals) {
@@ -944,7 +1057,7 @@ export function createMapView(
         ctx.lineWidth = 1.1 / k;
         ctx.stroke();
 
-        drawStar(x, y, (isPlayer ? 3.4 : 2.7) / k, (isPlayer ? 1.45 : 1.15) / k);
+        drawStar(ctx, x, y, (isPlayer ? 3.4 : 2.7) / k, (isPlayer ? 1.45 : 1.15) / k);
         ctx.fillStyle = isPlayer ? '#fff3cf' : '#f4c55b';
         ctx.fill();
       } else {
@@ -965,8 +1078,8 @@ export function createMapView(
     ctx.restore();
   }
 
-  function drawCompassRose(w: number, h: number): void {
-    if (!ctx || w < 460 || h < 260) return;
+  function drawCompassRose(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    if (w < 460 || h < 260) return;
     const cx = w - 42;
     const cy = h - 42;
     const r = 18;
@@ -1017,54 +1130,38 @@ export function createMapView(
     ctx.restore();
   }
 
-  function hasAmbientVisuals(): boolean {
-    if (!current) return false;
-    const st = current.state;
-    if (Object.keys(st.wars).length > 0) return true;
-    if ((st.incomingProposals?.length ?? 0) > 0) return true;
-    if ((st.envoys?.length ?? 0) > 0) return true;
-    const focus = current.selectedId && st.countries[current.selectedId] ? current.selectedId : st.playerId;
-    if (!focus) return false;
-    if (current.mode === 'trade') return true;
-    return Object.values(st.treaties).some((t) => t.a === focus || t.b === focus);
-  }
-
+  /** Hareketli katmanın döngüsü; oynayan bir şey yokken çalışmaz, çizmeyeceği kareyi istemez. */
   function ensureFxLoop(): void {
-    const shouldRun = fxEnabled && current !== null && hasAmbientVisuals();
-    if (!shouldRun) {
-      if (fxFrame) {
-        cancelAnimationFrame(fxFrame);
-        fxFrame = 0;
-      }
+    if (!fxEnabled || !scene || !hasMotion(scene)) {
+      stopFxLoop();
       return;
     }
-    if (fxFrame) return;
+    if (fxFrame || fxTimer) return;
     fxLastTime = performance.now();
-    ambientLastDraw = fxLastTime;
-    const tickFx = (now: number) => {
-      if (!fxEnabled || !current || !hasAmbientVisuals()) {
-        fxFrame = 0;
-        return;
-      }
-      const dt = Math.min(0.1, (now - fxLastTime) / 1000);
-      fxLastTime = now;
-      ambientPhase += dt;
-      const hasWars = Object.keys(current.state.wars).length > 0;
-      if (hasWars) {
-        combatFx.step(dt, simRunning, current.state, lastWarArcs, transform.k);
-        draw();
-      } else if (now - ambientLastDraw >= 45) {
-        // Savaş yokken zarif diplomasi/ticaret akışı için ~22fps hafif yenileme
-        ambientLastDraw = now;
-        draw();
-      }
-      fxFrame = requestAnimationFrame(tickFx);
-    };
     fxFrame = requestAnimationFrame(tickFx);
   }
 
-  function drawLabels(state: GameState, player: string | null, selectedId: string | null, w: number, h: number): void {
-    if (!ctx) return;
+  function stopFxLoop(): void {
+    cancelAnimationFrame(fxFrame);
+    clearTimeout(fxTimer);
+    fxFrame = fxTimer = 0;
+  }
+
+  function tickFx(now: number): void {
+    fxFrame = 0;
+    if (!scene) return;
+    const dt = Math.min(0.1, (now - fxLastTime) / 1000);
+    fxLastTime = now;
+    ambientPhase += dt;
+    if (warArcs.length > 0) combatFx.step(dt, simRunning, scene.state, warArcs, transform.k);
+    paintFx(scene);
+    fxTimer = window.setTimeout(() => {
+      fxTimer = 0;
+      fxFrame = requestAnimationFrame(tickFx);
+    }, FX_REST_MS);
+  }
+
+  function drawLabels(ctx: CanvasRenderingContext2D, state: GameState, player: string | null, selectedId: string | null, w: number, h: number): void {
     const placed: [number, number, number, number][] = [];
     const seen = new Set<string>();
     const fontSize = Math.max(10, Math.min(12.5, 9.5 + Math.log2(transform.k) * 1.1));
@@ -1155,8 +1252,7 @@ export function createMapView(
   function focusCountry(id: string): void {
     const idx = countryToIndex.get(id);
     if (idx === undefined) return;
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const [w, h] = [width, height];
     if (w === 0 || h === 0) return;
     const b = meta[idx]?.bounds;
     const c = meta[idx]?.centroid;
@@ -1176,8 +1272,7 @@ export function createMapView(
       focusCountry(bId);
       return;
     }
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const [w, h] = [width, height];
     if (w === 0 || h === 0) return;
     const mx = (a[0] + b[0]) / 2;
     const my = (a[1] + b[1]) / 2;
@@ -1190,8 +1285,7 @@ export function createMapView(
   }
 
   function zoomBy(factor: number): void {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const [w, h] = [width, height];
     if (w === 0 || h === 0) return;
     const nextK = Math.max(1, Math.min(12, transform.k * factor));
     const cx = (w / 2 - transform.x) / transform.k;
@@ -1210,7 +1304,7 @@ export function createMapView(
     // Önce oyuncunun aktif savaş çarpışma işaretçisine tıklanıp tıklanmadığını kontrol et
     if (current && opts.onWarClick && current.state.playerId) {
       const player = current.state.playerId;
-      for (const arc of lastWarArcs) {
+      for (const arc of warArcs) {
         if (arc.war.attacker !== player && arc.war.defender !== player) continue;
         const sx = arc.clash[0] * transform.k + transform.x;
         const sy = arc.clash[1] * transform.k + transform.y;
@@ -1232,14 +1326,14 @@ export function createMapView(
         hoveredOwner = null;
         hoveredWarKey = null;
         opts.onHover?.(null);
-        draw();
+        scheduleDraw();
       }
       return;
     }
     // Önce oyuncunun savaş çarpışma nişangâhı üzerinde mi kontrol et
     let nextWarHover: string | null = null;
     if (opts.onWarClick && current.state.playerId) {
-      for (const arc of lastWarArcs) {
+      for (const arc of warArcs) {
         if (!arc.isPlayerWar) continue;
         const sx = arc.clash[0] * transform.k + transform.x;
         const sy = arc.clash[1] * transform.k + transform.y;
@@ -1257,7 +1351,7 @@ export function createMapView(
       hoveredOwner = validOwner;
       hoveredWarKey = nextWarHover;
       canvas.style.cursor = nextWarHover || validOwner ? 'pointer' : 'grab';
-      draw();
+      scheduleDraw();
     }
     opts.onHover?.(validOwner && rawId && !nextWarHover ? { countryId: validOwner, rawId, x: event.offsetX, y: event.offsetY } : null);
   });
@@ -1267,20 +1361,28 @@ export function createMapView(
       hoveredOwner = null;
       hoveredWarKey = null;
       canvas.style.cursor = 'grab';
-      draw();
+      scheduleDraw();
     }
     opts.onHover?.(null);
   });
+
+  // Yazı tipi haritadan sonra gelirse adlar yedek yazı tipiyle kalmasın
+  const repaintLabels = () => {
+    topKey = '';
+    draw();
+  };
+  document.fonts?.addEventListener('loadingdone', repaintLabels);
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
 
   return {
+    layers,
     render(state, selectedId, mode = 'political') {
+      if (current?.state !== state || current.selectedId !== selectedId || current.mode !== mode) scene = null;
       current = { state, selectedId, mode };
       if (meta.length === 0) resize();
       else draw();
-      ensureFxLoop();
     },
     focusCountry,
     focusFront,
@@ -1290,17 +1392,16 @@ export function createMapView(
       fxEnabled = enabled;
       if (!enabled) combatFx.clear();
       draw();
-      ensureFxLoop();
     },
     setSimRunning(running) {
       simRunning = running;
     },
     destroy() {
       cancelAnim();
-      if (fxFrame) {
-        cancelAnimationFrame(fxFrame);
-        fxFrame = 0;
-      }
+      stopFxLoop();
+      cancelAnimationFrame(drawFrame);
+      drawFrame = 0;
+      document.fonts?.removeEventListener('loadingdone', repaintLabels);
       resizeObserver.disconnect();
     },
   };
