@@ -2,9 +2,10 @@ import { KNOWN_FLOWS, PRODUCTION, SELF_SUFFICIENCY } from '../../data/trade';
 import { buildDiplomacyIndex } from '../diplomacy/effects';
 import { pairKey, relationByKey } from '../diplomacy/relations';
 import type { Country, GameState, GoodId, GoodSupply, StraitId, TradeState } from '../types';
+import { barriersOf, blocksRoute } from './barriers';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
 import { blockadeKey, closureKey, GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
-import { peaceRoute, routeBetween } from './routes';
+import { peaceRoute, routeBetween, type Found } from './routes';
 
 const NO_ONE: readonly string[] = [];
 
@@ -79,7 +80,7 @@ interface Offer {
   seller: string;
   base: number; // üretim × yakınlık × bilinen hat
   pair: string; // ilişki tablosundaki anahtar
-  transits: readonly string[]; // yolun geçtiği üçüncü ülkeler: biri taraflardan biriyle savaşırsa yol değişir
+  route: Found; // barıştaki yol: ara ülke savaşırsa ya da geçidi kapanırsa değişir
 }
 
 const offerCache = new WeakMap<Record<string, string>, { neighbors: GameState['neighbors']; byBuyer: Map<string, Offer[]> }>();
@@ -99,7 +100,7 @@ function offersFor(state: GameState, buyer: string, good: GoodId): Offer[] {
     offers = [];
     for (const seller in producersOf(state)[good]) {
       const route = seller === buyer || !state.countries[seller] ? null : peaceRoute(state, buyer, seller);
-      if (route) offers.push({ seller, base: baseWeight(state, buyer, seller, good, route.cost), pair: pairKey(buyer, seller), transits: route.transits });
+      if (route) offers.push({ seller, base: baseWeight(state, buyer, seller, good, route.cost), pair: pairKey(buyer, seller), route });
     }
     cache.byBuyer.set(key, offers);
   }
@@ -116,15 +117,17 @@ export function targetShares(state: GameState, buyer: string, good: GoodId, excl
   const trade = partners.trade?.[buyer];
   const customs = partners.customsUnion?.[buyer];
   const energy = good === 'energy' ? partners.energyPact?.[buyer] : undefined;
+  const barriers = good === 'chips' ? null : barriersOf(state);
   const weights: [string, number][] = [];
   let total = 0;
   for (const offer of offersFor(state, buyer, good)) {
     const { seller } = offer;
     if (!state.countries[seller] || enemies?.has(seller) || sanctioned?.has(seller) || restricted?.has(seller) || exclude.includes(seller)) continue;
     let w = offer.base;
-    const foes = offer.transits.length > 0 ? wars.get(seller) : undefined;
-    if (offer.transits.length > 0 && (enemies || foes) && offer.transits.some((t) => enemies?.has(t) || foes?.has(t))) {
-      const route = routeBetween(state, buyer, seller);
+    const { transits } = offer.route;
+    const foes = transits.length > 0 ? wars.get(seller) : undefined;
+    if ((transits.length > 0 && (enemies || foes) && transits.some((t) => enemies?.has(t) || foes?.has(t))) || (barriers && blocksRoute(barriers, buyer, seller, offer.route))) {
+      const route = routeBetween(state, buyer, seller, good);
       if (!route) continue;
       w = baseWeight(state, buyer, seller, good, route.cost);
     }

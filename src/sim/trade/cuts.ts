@@ -1,15 +1,18 @@
 import { isSanctioning } from '../diplomacy/relations';
 import { isAtWar } from '../military/war';
-import type { ExportRestriction, GameState, GoodId, Sanction, War } from '../types';
-import { restrictionKey } from './goods';
+import type { ExportRestriction, GameState, GoodId, Sanction, StraitId, War } from '../types';
+import { barriersOf, closedStraits } from './barriers';
+import { restrictionKey, STRAIT_NAMES } from './goods';
 import { routeBetween } from './routes';
 
-export type CutCause = 'war' | 'sanction' | 'restriction' | 'route';
+export type CutCause = 'war' | 'sanction' | 'restriction' | 'strait' | 'blockade' | 'route';
 
 export const CUT_CAUSE_NAMES: Record<CutCause, string> = {
   war: 'savaş',
   sanction: 'yaptırım',
   restriction: 'ihracat kısıtlaması',
+  strait: 'geçit kapalı',
+  blockade: 'abluka',
   route: 'yol kapalı',
 };
 
@@ -18,7 +21,26 @@ export function cutCause(state: GameState, seller: string, buyer: string, good: 
   if (isAtWar(state, seller, buyer)) return 'war';
   if (isSanctioning(state, seller, buyer) || isSanctioning(state, buyer, seller)) return 'sanction';
   if (state.trade && restrictionKey(seller, buyer, good) in state.trade.restrictions) return 'restriction';
-  return routeBetween(state, buyer, seller) ? null : 'route';
+  if (routeBetween(state, buyer, seller, good)) return null;
+  const open = routeBetween(state, buyer, seller, 'chips'); // engeller olmasa kullanılacak yol
+  const barriers = barriersOf(state);
+  if (!open || !barriers) return 'route';
+  return [buyer, seller, ...open.transits].some((id) => barriers.sealed.has(id)) ? 'blockade' : 'strait';
+}
+
+/** Bu akışın yolundaki ilk kapalı geçit; yolunda kapalı geçit yoksa null. */
+export function closedOnWay(state: GameState, seller: string, buyer: string): StraitId | null {
+  const barriers = barriersOf(state);
+  if (!barriers) return null;
+  const closed = closedStraits(barriers, buyer, seller);
+  return routeBetween(state, buyer, seller, 'chips')?.straits.find((s) => closed.includes(s)) ?? null;
+}
+
+/** Kesintinin ekrandaki nedeni (ör. "savaş", "Hürmüz kapalı"); akış açıksa null. */
+export function cutNote(state: GameState, seller: string, buyer: string, good: GoodId): string | null {
+  const cause = cutCause(state, seller, buyer, good);
+  const strait = cause === 'strait' ? closedOnWay(state, seller, buyer) : null;
+  return strait ? `${STRAIT_NAMES[strait]} kapalı` : cause && CUT_CAUSE_NAMES[cause];
 }
 
 /** Ülke → ilişkili ülkeler. Günlük adım her çifti tek tek sorgulamak yerine bu dizinlere bakar. */

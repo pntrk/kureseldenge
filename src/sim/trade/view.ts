@@ -1,7 +1,7 @@
 import { getRelation, isSanctioning } from '../diplomacy/relations';
 import { isAtWar } from '../military/war';
 import type { GameState, GoodId } from '../types';
-import { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
+import { cutCause, cutNote, type CutCause } from './cuts';
 import { fillRate, needCut, shortage, stockDays, substitution } from './flow';
 import { GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
 import { dependency, importValue, needFrom } from './network';
@@ -57,12 +57,14 @@ export interface DependentRow {
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
 
-/** Yol, malın geliş yönünde: "kara", "deniz" ya da geçitler; ara ülke varsa ayraç içinde. */
-function routeText(state: GameState, buyer: string, seller: string): string {
-  const route = routeBetween(state, buyer, seller);
+/** Yol, malın geliş yönünde: "kara", "deniz" ya da geçitler; ara ülke ve kapalı geçitten dolaşma ayraç içinde. Kapalıysa olağan yol yazılır. */
+function routeText(state: GameState, buyer: string, seller: string, good: GoodId): string {
+  const usual = routeBetween(state, buyer, seller, 'chips'); // engelsiz yol
+  const route = routeBetween(state, buyer, seller, good) ?? usual;
   if (!route) return 'yol yok';
   const way = route.land ? 'kara' : route.straits.length > 0 ? [...route.straits].reverse().map((s) => STRAIT_NAMES[s]).join(', ') : 'deniz';
-  return route.via ? `${way} (${nameOf(state, route.via)})` : way;
+  const extra = [...(route.via ? [nameOf(state, route.via)] : []), ...(route !== usual ? ['uzayan yol'] : [])];
+  return extra.length > 0 ? `${way} (${extra.join(', ')})` : way;
 }
 
 function supplierRow(state: GameState, buyer: string, seller: string, good: GoodId): SupplierRow {
@@ -72,9 +74,9 @@ function supplierRow(state: GameState, buyer: string, seller: string, good: Good
     id: seller,
     name: nameOf(state, seller),
     need: needFrom(state, buyer, seller, good),
-    route: routeText(state, buyer, seller),
+    route: routeText(state, buyer, seller, good),
     status: cause ? 'cut' : risk ? 'risk' : 'open',
-    note: cause ? CUT_CAUSE_NAMES[cause] : risk ? 'ilişki gergin' : 'açık',
+    note: cause ? cutNote(state, seller, buyer, good)! : risk ? 'ilişki gergin' : 'açık',
   };
 }
 

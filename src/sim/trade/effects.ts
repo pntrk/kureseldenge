@@ -1,8 +1,9 @@
 import { modelDef } from '../military/models';
 import type { Country, GameState, GoodId, Reason } from '../types';
-import { CUT_CAUSE_NAMES, cutCause } from './cuts';
+import { barriersOf } from './barriers';
+import { closedOnWay, cutNote } from './cuts';
 import { needCut, shortage, substitution, unsettledCountries } from './flow';
-import { GOOD_IDS, GOODS, REROUTE_COST, sellerWeight, SHOCK_CAP } from './goods';
+import { GOOD_IDS, GOODS, REROUTE_COST, sellerWeight, SHOCK_CAP, STRAIT_NAMES } from './goods';
 
 // Eksikliğin (ihtiyacın karşılanamayan payı, 0–1) tam eksikteki etkileri
 const ENERGY_GROWTH = 0.1; // yıllık büyüme
@@ -25,15 +26,35 @@ export function cutLabel(state: GameState, id: string, good: GoodId): string {
   let top: string | null = null;
   for (const seller of g.blocked) if (top === null || (g.shares[seller] ?? 0) > (g.shares[top] ?? 0)) top = seller;
   if (top === null) return `${GOODS[good].label} kesintisi`;
-  const cause = cutCause(state, top, id, good);
-  return `${GOODS[good].label} kesintisi: ${state.countries[top]?.name ?? top}${cause ? `, ${CUT_CAUSE_NAMES[cause]}` : ''}`;
+  const note = cutNote(state, top, id, good);
+  return `${GOODS[good].label} kesintisi: ${state.countries[top]?.name ?? top}${note ? `, ${note}` : ''}`;
+}
+
+/** Kapalı geçit yüzünden yolu uzayan ihtiyaç (mallardaki payların toplamı). */
+export function detourNeed(state: GameState, id: string): number {
+  return state.trade?.detours?.needs[id] ?? 0;
+}
+
+/** Uzayan yolun adı: dolaşılan geçitler (ör. "Uzayan yol: Süveyş kapalı"). */
+function detourLabel(state: GameState, id: string): string {
+  const around = new Set<string>();
+  for (const good of GOOD_IDS) {
+    if (good === 'chips') continue;
+    const { shares, blocked } = state.trade!.supply[id][good];
+    for (const seller in shares) {
+      const strait = blocked.includes(seller) ? null : closedOnWay(state, seller, id);
+      if (strait) around.add(STRAIT_NAMES[strait]);
+    }
+  }
+  if (around.size > 0) return `Uzayan yol: ${[...around].sort().join(', ')} kapalı`;
+  return barriersOf(state)?.sealed.size ? 'Uzayan yol: abluka' : 'Uzayan yol';
 }
 
 const NONE: Reason[] = [];
 
-/** Ülkede kesinti, eksik stok ya da satıcı kaybı var mı; yoksa günlük adım ticaret etkilerini hiç sormaz. */
+/** Ülkede kesinti, eksik stok, uzayan yol ya da satıcı kaybı var mı; yoksa günlük adım ticaret etkilerini hiç sormaz. */
 export function tradeHit(state: GameState, id: string): boolean {
-  return state.trade !== undefined && (id in state.trade.losses || unsettledCountries(state.trade.supply).has(id));
+  return state.trade !== undefined && (id in state.trade.losses || detourNeed(state, id) > 0 || unsettledCountries(state.trade.supply).has(id));
 }
 
 /** Bir maldaki kesintinin yıllık büyüme etkisi (≤ 0): yön değiştirme bedeli ve karşılanamayan ihtiyaç. */
@@ -53,7 +74,8 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
   if (!trade) return NONE;
   const losses = trade.losses[id];
   const cut = unsettledCountries(trade.supply).has(id);
-  if (!cut && !losses) return NONE;
+  const longer = detourNeed(state, id);
+  if (!cut && !losses && longer === 0) return NONE;
   const full = id === state.playerId;
   const reasons: Reason[] = [];
   let total = 0;
@@ -69,6 +91,7 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
       add(full ? `${GOODS[good].label} ihracat kaybı` : GOODS[good].label, -sellerWeight(state.countries[id], good) * loss.lost * (1 - substitution({ cut: loss.lost, adapt: loss.adapt })));
     }
   }
+  if (longer > 0) add(full ? detourLabel(state, id) : 'Uzayan yol', -REROUTE_COST * longer);
   const room = Math.max(0, SHOCK_CAP + sanctionLoss);
   if (-total <= room) return reasons;
   const scale = room / -total;

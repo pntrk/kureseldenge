@@ -4,7 +4,8 @@ import { noteTradeAlerts } from '../../../src/sim/trade/alerts';
 import { setStockTarget, stepTrade } from '../../../src/sim/trade/flow';
 import { importValue } from '../../../src/sim/trade/network';
 import type { GameState } from '../../../src/sim/types';
-import { restrict, sanction, setSupply, tradeWorld, war } from './world';
+import { realWorld } from '../../realWorld';
+import { close, restrict, sanction, seal, setSupply, tradeWorld, war } from './world';
 
 const step = (s: GameState, day = s.day + 1): GameState => {
   const before = { ...s, day };
@@ -28,6 +29,10 @@ describe('tedarik uyarıları', () => {
   it('nedenler metinde ayrılır', () => {
     expect(texts(step(sanction(energyOnly(), 'IRQ', 'TUR'))).at(-1)).toContain('IRQ ile aradaki yaptırım yüzünden');
     expect(texts(step(restrict(energyOnly(), 'IRQ', 'TUR', 'energy'))).at(-1)).toContain('IRQ satışını kısıtladığı için');
+    const world = { ...realWorld('JPN'), day: 0 };
+    const text = (s: GameState) => texts(step(s)).find((t) => t.startsWith('Enerji kesintisi'));
+    expect(text(close(world, 'hormuz', 'IRN'))).toContain('Hürmüz kapandığı için');
+    expect(text(seal(world, 'USA', 'JPN'))).toContain('abluka yüzünden');
   });
 
   it('%5 ve altı kesinti ile başka ülkenin kesintisi uyarmaz', () => {

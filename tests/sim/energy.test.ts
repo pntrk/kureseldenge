@@ -5,6 +5,7 @@ import { createGame } from '../../src/sim/game';
 import { declareWar } from '../../src/sim/military/war';
 import type { GameState, War } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
+import { close, tradeWorld } from './trade/world';
 
 const oil = (id: string, extra = {}) => makeCountry({ id, exports: ['oil'], ...extra });
 const war = (a: string, b: string): War => ({ attacker: a, defender: b, since: 0, control: 0, kind: 'land', attackerStance: 'balanced', defenderStance: 'defense', attackerCasualties: 0, defenderCasualties: 0 });
@@ -66,5 +67,30 @@ describe('kaynak etkileri', () => {
     expect(resourceGrowth(g(1), 'GRC').some((r) => r.label === 'Turizm')).toBe(false);
     const atWar = g(1, { wars: { 'GRC|TUR': war('GRC', 'TUR') } });
     expect(resourceGrowth(atWar, 'TUR')).toContainEqual({ label: 'Turizm', amount: -0.015 });
+  });
+});
+
+describe('geçitler ve enerji fiyatı', () => {
+  const g = tradeWorld();
+  const shut = close(close(g, 'hormuz', 'IRN'), 'hormuz', 'OMN');
+
+  it('tam kapalı geçit fiyatı bir kez yükseltir; iki kıyıdaş birden kapatsa da', () => {
+    const base = energyTarget(g);
+    expect(energyTarget(shut) - base).toBeCloseTo(0.5, 9);
+    const { 'hormuz:OMN': oman } = shut.trade!.closures!;
+    expect(energyTarget({ ...shut, trade: { ...shut.trade!, closures: { 'hormuz:OMN': oman } } }) - base).toBeCloseTo(0.5, 9);
+    expect(energyTarget({ ...shut, trade: { ...shut.trade!, closures: {} } })).toBe(base);
+    expect(energyTarget(close(shut, 'suez', 'EGY')) - base).toBeCloseTo(0.6, 9);
+    expect(energyTarget(close(g, 'hormuz', 'IRN', { TUR: 'war' }))).toBe(base);
+  });
+
+  it('satamadığı kadarı ihracatçıya fiyat kazancı getirmez; düşük fiyatta fark yapmaz', () => {
+    const seller: GameState = {
+      ...g,
+      countries: { ...g.countries, IRQ: { ...g.countries.IRQ, exports: ['oil'] } },
+      trade: { ...g.trade!, losses: { IRQ: { energy: { lost: 0.6, adapt: 0 } } } },
+    };
+    expect(resourceGrowth({ ...seller, energyPrice: 1.5 }, 'IRQ')[0]).toEqual({ label: 'Enerji fiyatı', amount: expect.closeTo(0.04 * 0.5 * 0.4, 9) });
+    expect(resourceGrowth({ ...seller, energyPrice: 0.8 }, 'IRQ')[0].amount).toBeCloseTo(0.04 * -0.2, 9);
   });
 });

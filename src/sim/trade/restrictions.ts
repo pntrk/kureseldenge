@@ -2,7 +2,7 @@ import { canAffordCapital, spendCapital } from '../diplomacy/geopolitics';
 import { adjustRelation, treatyKey } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
 import type { GameState, GoodId } from '../types';
-import { CUT_CAUSE_NAMES, cutCause } from './cuts';
+import { cutNote } from './cuts';
 import { GOOD_IDS, GOODS, restrictionKey, sellerWeight } from './goods';
 import { importValue, needFrom } from './network';
 
@@ -25,8 +25,8 @@ export function restrictionBlock(state: GameState, by: string, target: string, g
     return `${nameOf(state, target)} bu malı senden almıyor`;
   }
   if (restrictionKey(by, target, good) in trade.restrictions) return 'Bu mal zaten kısıtlı';
-  const cause = cutCause(state, by, target, good);
-  if (cause) return `Akış zaten kesik (${CUT_CAUSE_NAMES[cause]})`;
+  const note = cutNote(state, by, target, good);
+  if (note) return `Akış zaten kesik (${note})`;
   const capital = canAffordCapital(state, by, 'exportRestriction');
   return capital.ok ? null : `Diplomatik sermaye yetersiz (${capital.have}/${capital.cost})`;
 }

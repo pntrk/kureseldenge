@@ -1,17 +1,25 @@
 import { logForPlayer } from '../log';
 import type { GameState, GoodId } from '../types';
-import { cutCause, type CutCause } from './cuts';
+import { closedOnWay, cutCause, type CutCause } from './cuts';
 import { cutGrowth } from './effects';
 import { needCut, shortage, stockDays } from './flow';
-import { ALERT_DAYS, ALERT_NEED, GOOD_IDS, GOODS, NOTABLE_NEED } from './goods';
+import { ALERT_DAYS, ALERT_NEED, GOOD_IDS, GOODS, NOTABLE_NEED, STRAIT_NAMES } from './goods';
 import { dependency } from './network';
 
 const REASONS: Record<CutCause, (name: string) => string> = {
   war: (name) => `${name} ile savaş yüzünden`,
   sanction: (name) => `${name} ile aradaki yaptırım yüzünden`,
   restriction: (name) => `${name} satışını kısıtladığı için`,
+  strait: (name) => `${name} yolundaki geçit kapandığı için`,
+  blockade: () => 'abluka yüzünden',
   route: (name) => `${name} yolu kapandığı için`,
 };
+
+function reasonText(state: GameState, seller: string, buyer: string, good: GoodId): string {
+  const cause = cutCause(state, seller, buyer, good) ?? 'route';
+  const strait = cause === 'strait' ? closedOnWay(state, seller, buyer) : null;
+  return strait ? `${STRAIT_NAMES[strait]} kapandığı için` : REASONS[cause](state.countries[seller]?.name ?? seller);
+}
 
 const pct = (ratio: number) => `%${(ratio * 100).toLocaleString('tr-TR', { maximumFractionDigits: ratio < 0.0995 ? 1 : 0 })}`;
 
@@ -57,7 +65,7 @@ export function noteTradeAlerts(before: GameState, after: GameState): GameState 
     const total = needCut(after, id, good);
     if (need > ALERT_NEED || (need > 0 && total > ALERT_NEED && needCut(before, id, good) <= ALERT_NEED)) {
       const [top] = fresh;
-      const why = REASONS[cutCause(after, top, id, good) ?? 'route'](after.countries[top]?.name ?? top);
+      const why = reasonText(after, top, id, good);
       const more = fresh.length > 1 ? ` (${fresh.length - 1} satıcı daha)` : '';
       raise(`cut:${good}:${top}`, `${why}${more} ihtiyacının ${pct(need)} kadarı kesildi${total - need >= NOTABLE_NEED ? `; toplam kesinti ${pct(total)}` : ''}. ${stockText(stockDays(g) ?? 0)}`);
     }

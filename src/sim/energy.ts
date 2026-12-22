@@ -1,6 +1,8 @@
 import { energyPactShield, type DiplomacyIndex } from './diplomacy/effects';
 import { hasResource, isEnergyExporter } from './identity';
 import { warsOf } from './military/war';
+import { STRAITS } from '../data/trade';
+import { barriersOf } from './trade/barriers';
 import { clamp, type GameState, type Reason } from './types';
 
 export const ENERGY_LIMITS = [0.5, 2.5] as const;
@@ -16,12 +18,14 @@ const TOURISM_STABLE = 0.005;
 const TOURISM_WAR = -0.015;
 const TOURISM_MIN_STABILITY = 60;
 
+const closedStraitPremium = (state: GameState) => (barriersOf(state)?.full ?? []).reduce((sum, strait) => sum + STRAITS[strait].price, 0);
+
 const exporter = (state: GameState, id: string) => {
   const c = state.countries[id];
   return c !== undefined && isEnergyExporter(c);
 };
 
-/** Fiyatın yöneldiği değer: 1 + savaş ve yaptırım primleri + geçici şok. */
+/** Fiyatın yöneldiği değer: 1 + savaş, yaptırım ve tam kapalı geçit primleri + geçici şok. */
 export function energyTarget(state: GameState): number {
   const wars = Object.values(state.wars).filter((w) => exporter(state, w.attacker) || exporter(state, w.defender)).length;
   const worldGdp = Object.values(state.countries).reduce((s, c) => s + c.gdp, 0);
@@ -29,7 +33,7 @@ export function energyTarget(state: GameState): number {
     const by = state.countries[s.by];
     return by !== undefined && worldGdp > 0 && by.gdp / worldGdp >= BIG_ECONOMY_SHARE && exporter(state, s.target);
   }).length;
-  return 1 + WAR_PREMIUM * Math.min(MAX_COUNTED, wars) + SANCTION_PREMIUM * Math.min(MAX_COUNTED, sanctions) + state.energyShock;
+  return 1 + WAR_PREMIUM * Math.min(MAX_COUNTED, wars) + SANCTION_PREMIUM * Math.min(MAX_COUNTED, sanctions) + closedStraitPremium(state) + state.energyShock;
 }
 
 /** Günlük adım: şok sönümlenir, fiyat hedefe yaklaşır. */
@@ -48,7 +52,9 @@ export function resourceGrowth(state: GameState, id: string, dipIndex?: Diplomac
   const gap = state.energyPrice - 1;
   if (Math.abs(gap) > 1e-9) {
     if (isEnergyExporter(c)) {
-      reasons.push({ label: 'Enerji fiyatı', amount: EXPORTER_SENSITIVITY * gap });
+      // Yüksek fiyattan yalnız satabildiği kadarı kazandırır
+      const sold = gap > 0 ? 1 - (state.trade?.losses[id]?.energy?.lost ?? 0) : 1;
+      if (sold > 0) reasons.push({ label: 'Enerji fiyatı', amount: EXPORTER_SENSITIVITY * gap * sold });
     } else {
       const shield = gap > 0 ? energyPactShield(state, id, dipIndex) : 0;
       reasons.push({ label: 'Enerji fiyatı', amount: -IMPORTER_SENSITIVITY * gap * (1 - shield) });
