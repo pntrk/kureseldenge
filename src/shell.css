@@ -228,6 +228,7 @@
   .game.sheet-open .action-cards { display: none; }
   .dip-flag, .dip-answer, .dip-slot, .dip-more, .dip-country, .dip-emblem, .dip-content button { min-width: 44px; min-height: 44px; }
   .dip-input { font-size: 16px; }
+  .country-card .card-close { width: 44px; height: 44px; }
   .card-foot .btn-secondary, .action-view .btn-secondary, .action-choice button, .action-tab { min-height: 44px; }
 }
 

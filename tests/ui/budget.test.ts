@@ -47,4 +47,12 @@ describe('ana ekranın söz bütçesi', () => {
     expect((text.match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(80);
     expect((text.match(/\d[\d.,]*/g) ?? []).length).toBeLessThanOrEqual(40);
   });
+
+  it('seçili ülkenin kartı karolarıyla en çok 45 kelime', () => {
+    const state = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
+    const card = createCountryCard({ details: document.createElement('section'), onClose: none, onDetails: none, onCommand: none });
+    card.update(state, 'GRC');
+    expect(card.el.querySelectorAll('.tile').length).toBeGreaterThanOrEqual(6);
+    expect((visibleText(card.el).match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
+  });
 });
