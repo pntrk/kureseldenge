@@ -36,8 +36,9 @@ const CONFIRM_LABELS: Record<StateTileCommand['kind'], string> = {
   sellArms: 'Sat',
   inviteBloc: 'Davet et',
   ultimatum: 'Ültimatom ver',
+  strikeSite: 'Baskın yap',
 };
-const HARSH: ReadonlySet<TileCommand['kind']> = new Set(['war', 'sanction', 'ultimatum', 'cancelTreaty', 'revokeGuarantee', 'blockade', 'note', 'expose']);
+const HARSH: ReadonlySet<TileCommand['kind']> = new Set(['war', 'sanction', 'ultimatum', 'cancelTreaty', 'revokeGuarantee', 'blockade', 'note', 'expose', 'strikeSite']);
 
 /**
  * Ülke kartının eylem alanı: ana karolar, bütün eylemler, nedenler ve onay özeti.

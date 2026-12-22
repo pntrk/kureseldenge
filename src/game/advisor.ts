@@ -4,6 +4,7 @@ import { ambitionKnown } from '../sim/ambition/player';
 import { getRelation, hasTreaty } from '../sim/diplomacy/relations';
 import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
+import { programKnown } from '../sim/nuclear/program';
 import { ELECTION_WIN } from '../sim/politics';
 import { isAtWar, warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
@@ -184,6 +185,29 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       title: 'Tehlikeli komşu',
       text: `${state.countries[rival.id].name} sana düşman (ilişki ${num(rival.rel)}) ve senden güçlü. Sınırı tahkim et ya da ilişkiyi yumuşat.`,
       action: { kind: 'country', id: rival.id },
+    });
+  }
+  // Uyarı: arası bozuk ülkenin bilinen nükleer programı (en ilerlemişi) ve kendi programının ortaya çıkması
+  const programs = state.nuclear?.programs ?? {};
+  const [racer] = Object.keys(programs)
+    .filter((id) => id !== player && getRelation(state, player, id) <= WARY && programKnown(state, id))
+    .sort((a, b) => programs[b].progress - programs[a].progress);
+  if (racer) {
+    out.push({
+      id: `nuclear-${racer}`,
+      severity: 'warning',
+      title: 'Nükleer silah peşinde',
+      text: `${state.countries[racer].name} ile aranız bozuk ve nükleer programı %${num(programs[racer].progress * 100)} ilerledi. Yaptırım yavaşlatır; "Bütün eylemler"de ültimatom ve baskın da var.`,
+      action: { kind: 'country', id: racer },
+    });
+  }
+  if (programs[player]?.known) {
+    out.push({
+      id: 'reactor',
+      severity: 'info',
+      title: 'Programın ortaya çıktı',
+      text: 'Dünya nükleer programını biliyor: yaptırım onu yavaşlatır, düşmanların tesisini vurabilir. Hava gücünü artır, müttefik bul ya da programı bırak.',
+      action: { kind: 'tab', tab: 'military' },
     });
   }
   // Uyarı: seçim

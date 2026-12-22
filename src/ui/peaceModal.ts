@@ -8,6 +8,7 @@ import {
   warScoreFor,
 } from '../sim/military/strategy';
 import { warKey } from '../sim/military/war';
+import { isArmed } from '../sim/nuclear/shield';
 import type { GameState, PeaceOptionId } from '../sim/types';
 import { h } from './dom';
 import { createCountryFlag } from './emblems';
@@ -70,7 +71,7 @@ export function createPeaceModal(
 
     const summaryBar = h('div', { className: 'peace-summary' }, [
       h('div', { className: 'peace-summary-head' }, [
-        h('span', { text: score >= 100 ? 'Kesin Zafer — Tüm koşullar açık' : 'Müzakere Gücü (Zafer Puanı)' }),
+        h('span', { text: score >= 100 ? isArmed(state, enemy.id) ? 'Kesin Zafer — Nükleer güç: ilhak ve uydu kapalı' : 'Kesin Zafer — Tüm koşullar açık' : 'Müzakere Gücü (Zafer Puanı)' }),
         h('strong', { className: `mono ${score >= 70 ? 'pos' : score >= 35 ? '' : 'neg'}`, text: `%${score} / %100` }),
       ]),
       h('div', { className: 'peace-score-track' }, [scoreFill]),
@@ -92,6 +93,7 @@ export function createPeaceModal(
       } else {
         metaParts.push(`Gereken Zafer: %${def.minScore}`);
       }
+      if (optId === 'demilitarize' && isArmed(state, enemy.id)) metaParts.push('nükleer silahını da alır');
       if (threatDelta > 0) {
         metaParts.push(`Tehdit +${threatDelta} → ${projectedThreat}`);
       } else {
@@ -118,7 +120,7 @@ export function createPeaceModal(
 
       const signBtn = h('button', {
         className: check.available ? (optId === 'annex' ? 'btn-danger' : 'btn-primary') : 'btn-subtle',
-        text: check.available ? 'Antlaşmayı İmzala' : `Yetersiz (%${score}/%${def.minScore})`,
+        text: check.available ? 'Antlaşmayı İmzala' : check.barred ? 'Kapalı' : `Yetersiz (%${score}/%${def.minScore})`,
       });
       signBtn.disabled = !check.available;
       signBtn.addEventListener('click', () => {

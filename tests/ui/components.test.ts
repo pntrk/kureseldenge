@@ -171,6 +171,7 @@ describe('arayüz bileşenleri', () => {
 
   it('kaynaklar ekranı atıfları içerir', () => {
     const t = createSourcesScreen(() => {}).textContent!;
+    expect(t).toContain('SIPRI');
     expect(t).toContain('Dünya Bankası');
     expect(t).toContain('CC BY 4.0');
     expect(t).toContain('Natural Earth');

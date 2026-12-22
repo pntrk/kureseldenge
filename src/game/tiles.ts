@@ -7,6 +7,7 @@ import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplo
 import { hasTreaty, isGuaranteeing, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, isAtWar } from '../sim/military/war';
+import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { blockadeKey } from '../sim/trade/goods';
 import { blockadeBlock } from '../sim/trade/straits';
 import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } from '../sim/types';
@@ -19,7 +20,7 @@ import { lockReason, shortReason } from './shortReason';
 export type StateTileCommand =
   | { kind: 'treaty' | 'cancelTreaty'; target: string; type: TreatyType }
   | { kind: 'envoy'; target: string; mission: EnvoyMission }
-  | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade' | 'probe' | 'expose' | 'back'; target: string }
+  | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade' | 'probe' | 'expose' | 'back' | 'strikeSite'; target: string }
   | { kind: 'buyArms' | 'sellArms'; target: string; unit: TradableUnit }
   | { kind: 'inviteBloc'; target: string; blocId: string }
   | { kind: 'ultimatum'; target: string; demand: UltimatumDemand };
@@ -229,7 +230,7 @@ const DEMANDS: Record<UltimatumDemand, { label: string; gain: Chip }> = {
   openTrade: { label: 'Ticarete zorla', gain: up('trade') },
   reparations: { label: 'Haraç iste', gain: up('money') },
   vassalize: { label: 'Uydu yap', gain: up('vassal') },
-  endProgram: { label: 'Bıraktır', gain: up('relation') },
+  endProgram: { label: 'Programı bıraktır', gain: { icon: 'nuclear', text: 'Biter', tone: 'good' } },
 };
 
 const ultimatumTile = (state: GameState, target: string, demand: UltimatumDemand): Tile =>
@@ -251,6 +252,24 @@ const ultimatumTile = (state: GameState, target: string, demand: UltimatumDemand
 export function aidAmount(state: GameState): number {
   const me = state.countries[state.playerId!];
   return Math.max(0, Math.min(me.gdp / 1000, me.treasury));
+}
+
+/** Bilinen nükleer programa karşı: ültimatom ve baskın. Bilinmiyorsa karo da yoktur. */
+function nuclearTiles(state: GameState, target: string): Tile[] {
+  if (!programKnown(state, target)) return [];
+  return [
+    ultimatumTile(state, target, 'endProgram'),
+    unless(strikeBlock(state, state.playerId!, target) ?? lackingCapital(state, state.playerId!, 'strikeSite'), {
+      id: 'strikeSite',
+      icon: 'air',
+      label: 'Tesisi vur',
+      cost: costChip(state, 'strikeSite'),
+      effects: [{ icon: 'nuclear', text: '−50%', tone: 'good' }, down('relation')],
+      hint: 'Nükleer tesise hava baskını: programın yarısı yok olur, ilişkiler çöker',
+      command: { kind: 'strikeSite', target },
+      confirm: true,
+    }),
+  ];
 }
 
 function aidTile(state: GameState, target: string): Tile {
@@ -326,6 +345,7 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
           sanctionTile(state, target),
           envoyTile(state, target, 'undermine'),
           noteTile(state, target),
+          ...nuclearTiles(state, target),
           ...ULTIMATUM_DEMANDS.map((d) => ultimatumTile(state, target, d)),
           ...(vassal ? [] : [warTile(state, target)]),
           ...(atWar ? [blockadeTile(state, target)] : []),

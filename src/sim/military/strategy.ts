@@ -509,6 +509,7 @@ export const PEACE_OPTIONS: Record<PeaceOptionId, PeaceOptionSpec> = {
 export const PEACE_OPTION_IDS: readonly PeaceOptionId[] = ['whitePeace', 'reparations', 'demilitarize', 'vassal', 'annex'];
 
 export interface PeaceOptionEval {
+  barred?: boolean; // puan ne olursa olsun kapalı
   option: PeaceOptionId;
   available: boolean;
   score: number;
@@ -557,7 +558,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
     };
   }
   const barred = nuclearBar(state, war, enemyId, option);
-  if (barred) return { option, available: false, score, required: spec.minScore, threatGain, reason: barred };
+  if (barred) return { option, available: false, score, required: spec.minScore, threatGain, reason: barred, barred: true };
   if (adv >= 99.5) {
     return { option, available: true, score: 100, required: spec.minScore, threatGain, reason: 'Cephe tamamen çökertildi' };
   }

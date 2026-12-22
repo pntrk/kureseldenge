@@ -17,6 +17,7 @@ import { lerpColor, multiStopColor, type RGB } from './colors';
 import { arcControlPoint, CombatFxEngine, quadPoint, type WarArcGeometry } from './combatFx';
 import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo';
 import { ambitionArrows, ambitionFill, drawAmbitions, type AmbitionArrow } from './ambitionLayer';
+import { drawNuclear, nuclearMarks } from './nuclearLayer';
 import { drawTradeLayer, straitMarks, tradeFill, type StraitMark } from './tradeLayer';
 import { centerOn, clampView, NO_INSETS, usable, type Insets } from './viewport';
 
@@ -129,7 +130,8 @@ interface Scene {
   energy: string[];
   envoys: NonNullable<GameState['envoys']>;
   supply: TradeLine[];
-  arrows: AmbitionArrow[]; // Niyetler modunda bilinen hedefler
+  arrows: AmbitionArrow[];
+  nuclear: string[]; // silahlı ülkeler (yalnız Askeri modda) // Niyetler modunda bilinen hedefler
   marks: StraitMark[];
   wars: [string, War][];
 }
@@ -613,6 +615,7 @@ export function createMapView(
       supply: mode === 'trade' && focus ? tradeLines(state, focus) : [],
       marks: straitMarks(state, mode),
       arrows: mode === 'intents' ? ambitionArrows(state, selectedId) : [],
+      nuclear: mode === 'military' ? nuclearMarks(state) : [],
       wars: Object.entries(state.wars).filter(
         ([, war]) =>
           mode === 'alliances' ||
@@ -733,6 +736,7 @@ export function createMapView(
       player,
       scene.marks.map((m) => `${m.strait}:${m.status}`).join(),
       scene.arrows.map((a) => `${a.from}>${a.to}:${a.kind}:${a.strong}:${a.progress.toFixed(2)}`).join(),
+      scene.nuclear.join(),
       `${insets.right},${insets.bottom}`,
     ].join('|');
     if (key === topKey) return;
@@ -745,6 +749,7 @@ export function createMapView(
       strokeOwned(topCtx, scene, 'rgba(229, 169, 60, 0.34)', 4.2, (owner) => owner === selectedId);
       strokeOwned(topCtx, scene, '#f8e6b8', 1.9, (owner) => owner === selectedId);
     }
+    if (scene.nuclear.length > 0) drawNuclear(topCtx, scene.nuclear, centroidOf, transform.k);
     if (scene.arrows.length > 0) drawAmbitions(topCtx, scene.arrows, centroidOf, transform.k);
     drawCapitals(topCtx, state, player, selectedId);
     topCtx.restore();

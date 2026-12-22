@@ -70,6 +70,10 @@ import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
 import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
 import { warEndBanner } from './game/warEnd';
+import { respondToStandoff } from './sim/military/combat';
+import { abandonNuclear, startNuclear } from './sim/nuclear/program';
+import { standoffOf } from './sim/nuclear/standoff';
+import { createStandoffDialog } from './ui/standoffDialog';
 import { opensWindow, type StateTileCommand, type TileCommand } from './game/tiles';
 import type { AdviceAction } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
@@ -702,6 +706,14 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       act((s) => setWarStance(s, playerId, enemy, stance));
     },
+    onStartNuclear: () => {
+      sound.click();
+      act((s) => startNuclear(s, playerId));
+    },
+    onAbandonNuclear: () => {
+      sound.click();
+      act((s) => abandonNuclear(s, playerId));
+    },
     onOpenProgramModal: (branch) => openProgramModal(branch),
     onCancelProgram: (programId) => {
       sound.click();
@@ -1038,6 +1050,19 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             closeDialog();
           }),
         );
+      } else if (standoffOf(state)) {
+        sound.war();
+        saveGame('autosave', state, history);
+        openDialog(
+          createStandoffDialog(state, (press) => {
+            sound.click();
+            const { fallout } = state.nuclear!;
+            state = respondToStandoff(state, press);
+            if (press && state.nuclear!.fallout === fallout) toasts.push({ tone: 'good', title: 'Kriz atlatıldı', text: 'Karşı taraf geri adım attı; savaş sürüyor.' });
+            closeDialog();
+          }),
+        );
+        dialog!.querySelector<HTMLElement>('[role="alertdialog"]')?.focus();
       } else if (state.pendingDecision) {
         sound.decision();
         saveGame('autosave', state, history);

@@ -1,3 +1,4 @@
+import { nextRedLine } from '../sim/nuclear/standoff';
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { frontKey } from '../sim/military/forces';
 import { ARMY_ROLES, frontBranchForces, groupPower, groupsOf } from '../sim/military/groups';
@@ -107,6 +108,8 @@ export function createWarRoomModal(
     const enDailyLoss = bd ? (isAtt ? bd.defenderLoss : bd.attackerLoss) : 0;
     const dailyDelta = (bd?.dailyDelta ?? 0) * sign;
 
+    const red = nextRedLine(state, war, enemy.id);
+    const redLine = red === null ? [] : [h('div', { className: 'war-redline', title: `Nükleer kırmızı çizgi: %${red}`, style: `left: ${50 + red / 2}%` })];
     const controlFill = h('div', { className: `war-bar-fill ${adv >= 0 ? 'pos' : 'neg'}` });
     const pct = ((adv + 100) / 200) * 100;
     controlFill.style.left = `${Math.min(50, pct)}%`;
@@ -119,7 +122,7 @@ export function createWarRoomModal(
           className: `mono ${adv > 0.5 ? 'pos' : adv < -0.5 ? 'neg' : ''}`,
           text: Math.abs(adv) < 0.5 ? 'Dengede' : `%${Math.round(Math.abs(adv))} ${adv > 0 ? 'lehine' : 'aleyhine'}`,
         }),
-        h('div', { className: 'war-track' }, [h('div', { className: 'war-zero' }), controlFill]),
+        h('div', { className: 'war-track' }, [h('div', { className: 'war-zero' }), controlFill, ...redLine]),
         h('span', {
           className: `mono hint`,
           text: `Günlük ivme: ${dailyDelta >= 0 ? '+' : '−'}%${formatDecimal(Math.abs(dailyDelta))}/gün`,

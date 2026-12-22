@@ -16,6 +16,8 @@ const baseHandlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): Mi
   onSetOccupationPolicy: () => {},
   onJumpCountry: () => {},
   onSetStance: (e, st) => calls.push(`stance:${e}:${st}`),
+  onStartNuclear() {},
+  onAbandonNuclear() {},
   onOpenProgramModal: () => calls.push('openProgram'),
   onCancelProgram: (pid) => calls.push(`cancelProgram:${pid}`),
   onUpgradeModel: (mid) => calls.push(`upgradeModel:${mid}`),

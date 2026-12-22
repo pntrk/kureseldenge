@@ -4,6 +4,7 @@ import { evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, guarante
 import { ARMS_PACKAGES, buyArms, evaluateArmsBuy, evaluateArmsExport, exportArms } from '../sim/diplomacy/arms';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, sendAid, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, declareWar } from '../sim/military/war';
+import { strikeBlock, strikeSite } from '../sim/nuclear/program';
 import { blockadeBlock, setBlockade } from '../sim/trade/straits';
 import type { GameState } from '../sim/types';
 import { lockReason } from './shortReason';
@@ -77,6 +78,10 @@ export function runTile(state: GameState, c: StateTileCommand): CommandResult {
       return done(exposeAmbition(state, target), `${name} ülkesinin gizli niyeti ifşa edildi`);
     case 'back':
       return done(backAmbition(state, target), `${name} hedefinde destekleniyor`);
+    case 'strikeSite': {
+      const block = strikeBlock(state, me, target);
+      return block ? refuse(block) : done(strikeSite(state, me, target), `${name} nükleer tesisi vuruldu`);
+    }
     case 'buyArms':
       return judged(evaluateArmsBuy(state, me, target, c.unit), () => buyArms(state, me, target, c.unit).state, `Alındı: ${ARMS_PACKAGES[c.unit].label}`);
     case 'sellArms':

@@ -18,6 +18,8 @@ const handlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): Milita
   onOpenPeaceTable: (e) => calls.push(`masa:${e}`),
   onSetOccupationPolicy: (id, p) => calls.push(`isgal:${id}:${p}`),
   onSetStance: (e, st) => calls.push(`stance:${e}:${st}`),
+  onStartNuclear() {},
+  onAbandonNuclear() {},
   onOpenProgramModal: () => calls.push('program'),
   onCancelProgram: (id) => calls.push(`iptal:${id}`),
   onUpgradeModel: (id) => calls.push(`gelistir:${id}`),

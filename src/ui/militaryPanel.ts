@@ -8,6 +8,7 @@ import { h, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
 import { formatInt } from './format';
 import { createChip, createFrontBar, createSegmentBar } from './gauges';
+import { createDeterrenceView } from './deterrenceView';
 import { createMilitaryDetails } from './militaryDetails';
 import { createPressGuard } from './pressGuard';
 import { createProductionView } from './productionView';
@@ -27,6 +28,8 @@ export interface MilitaryHandlers {
   onCancelProgram(programId: string): void;
   onUpgradeModel(modelId: ModelId): void;
   onJumpCountry(id: string): void;
+  onStartNuclear(): void;
+  onAbandonNuclear(): void;
   now?: () => number;
 }
 
@@ -126,6 +129,10 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   function press(tile: Tile<ArmyCommand>): void {
     if (!guard.accept(since)) return;
     if (tile.command?.kind === 'program') handlers.onOpenProgramModal();
+    else if (tile.command?.kind === 'deterrence') {
+      deterrence.reset();
+      views.show('deterrence');
+    }
     else if (tile.command?.kind === 'produce') {
       production.open();
       views.show('production');
@@ -150,7 +157,16 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     },
     now,
   });
-  const views = createViews({ main, production: production.el }, 'main');
+  const deterrence = createDeterrenceView({
+    onStart: handlers.onStartNuclear,
+    onAbandon: handlers.onAbandonNuclear,
+    onClose: () => {
+      views.back();
+      since = now();
+    },
+    now,
+  });
+  const views = createViews({ main, production: production.el, deterrence: deterrence.el }, 'main');
   const el = h('section', { className: 'panel military-panel' }, [views.el]);
 
   /** Uyarılar kalıcıdır: gün sayanı değişince ötekilerin düğmesi yerinde kalır. */
@@ -181,7 +197,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
 
   return {
     el,
-    back: () => (views.current === 'production' ? production.back() || views.back() : details.open && list.back()),
+    back: () => (views.current === 'production' ? production.back() || views.back() : views.current === 'deterrence' ? views.back() : details.open && list.back()),
     reset() {
       views.show('main');
       list.back();
@@ -192,6 +208,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       el.hidden = !me;
       if (!me) return;
       production.update(state);
+      deterrence.update(state);
       army.update(armyBar(state)!);
       doctrine.textContent = DOCTRINES[me.doctrine].short;
       drawAlerts(state);

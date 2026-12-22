@@ -1,4 +1,5 @@
 import { computeRankings } from '../game/history';
+import { shieldBadge } from '../game/deterrence';
 import { countryBars, type PowerBar } from '../game/indicators';
 import { powerText } from '../game/shortReason';
 import type { TileCommand } from '../game/tiles';
@@ -27,6 +28,8 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
   const regime = h('small');
   const rank = h('span', { className: 'card-rank', title: 'Dünya güç sırası' });
   const power = h('span', { className: 'card-power', title: 'Ordusunun seninkine oranı' });
+  const shield = h('span', { className: 'card-shield', role: 'img' });
+  let shieldKey = '';
   const closeBtn = h('button', { className: 'icon-btn card-close', type: 'button', title: 'Ülkene dön (Esc)', 'aria-label': 'Kartı kapat' }, [createIcon('close')]);
   closeBtn.addEventListener('click', () => o.onClose());
 
@@ -53,7 +56,7 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
   });
   const foot = h('div', { className: 'card-foot' }, [actions.more, detailsBtn]);
   const el = h('section', { className: 'country-card' }, [
-    h('header', { className: 'card-head' }, [flag, h('div', { className: 'card-name' }, [name, h('div', { className: 'card-sub' }, [regime, power])]), rank, closeBtn]),
+    h('header', { className: 'card-head' }, [flag, h('div', { className: 'card-name' }, [name, h('div', { className: 'card-sub' }, [regime, power, shield])]), rank, closeBtn]),
     relation.el,
     actions.row,
     barBox,
@@ -86,6 +89,16 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
       power.hidden = own;
       if (own) rank.textContent = `#${computeRankings(state).find((r) => r.id === id)!.powerRank}`;
       else if (versus && power.textContent !== versus) power.replaceChildren(createIcon('army'), versus);
+      const badge = shieldBadge(state, id);
+      const key = JSON.stringify(badge);
+      if (key !== shieldKey) {
+        shieldKey = key;
+        shield.hidden = !badge;
+        shield.className = `card-shield${badge?.tone === 'bad' ? ' is-armed' : ''}`;
+        shield.title = badge?.label ?? '';
+        shield.setAttribute('aria-label', badge?.label ?? '');
+        shield.replaceChildren(...(badge ? [createIcon(badge.icon), ...(badge.by ? [createCountryFlag(badge.by, { size: 'sm' })] : []), badge.text] : []));
+      }
       actions.update(state, id);
       closeBtn.hidden = own;
       relation.el.hidden = own || !me || el.classList.contains('is-sub');

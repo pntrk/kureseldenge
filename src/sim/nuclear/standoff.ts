@@ -6,11 +6,11 @@ import { syncInventory } from '../military/models';
 import { manpowerTotal } from '../military/units';
 import { warKey } from '../military/war';
 import { nextRandom } from '../rng';
-import { clamp, UNIT_TYPES, type Country, type GameState, type Standoff, type War } from '../types';
+import { clamp, UNIT_TYPES, type Country, type GameState, type Reason, type Standoff, type War } from '../types';
 import { isArmed, RED_LINES } from './shield';
 
 const RISKS = [0.12, 0.25, 0.4];
-const PRESS_THREAT = 8; // krizi tırmandıran oyuncunun tehdidi
+export const PRESS_THREAT = 8; // krizi tırmandıran oyuncunun tehdidi
 const FALLOUT_DAYS = 730;
 const LOSS = { gdp: 0.45, stability: 45, support: 40, forces: 0.5, relation: 40, credibility: 30 };
 
@@ -43,16 +43,21 @@ export function checkRedLine(state: GameState, war: War, peace: (state: GameStat
   return { ...state, nuclear: { ...state.nuclear!, standoff: { enemy, line, day: state.day } } };
 }
 
-/** Oyuncu direnirse nükleer felaket olasılığı (0–1). */
-export function standoffRisk(state: GameState, enemy: string): number {
+/** Riskin nedenleri; toplamı olasılıktır (0–1). */
+export function standoffReasons(state: GameState, enemy: string): Reason[] {
   const me = state.playerId!;
   const war = state.wars[warKey(me, enemy)];
   const line = standoffOf(state)?.line ?? war?.redLine ?? 0;
-  let risk = RISKS[Math.min(line, RISKS.length - 1)];
-  if (state.countries[enemy].regime === 'authoritarian') risk += 0.05;
-  if (war?.attacker === enemy) risk -= 0.04;
-  return isArmed(state, me) ? (risk * 2) / 3 : risk;
+  const at = Math.min(line, RISKS.length - 1);
+  const out: Reason[] = [{ label: `Cephe %${RED_LINES[at]} çizgisinde`, amount: RISKS[at] }];
+  if (state.countries[enemy].regime === 'authoritarian') out.push({ label: 'Otoriter yönetim', amount: 0.05 });
+  if (war?.attacker === enemy) out.push({ label: 'Savaşı o başlattı', amount: -0.04 });
+  if (isArmed(state, me)) out.push({ label: 'Senin de nükleer silahın var', amount: -out.reduce((sum, r) => sum + r.amount, 0) / 3 });
+  return out;
 }
+
+/** Oyuncu direnirse nükleer felaket olasılığı (0–1). */
+export const standoffRisk = (state: GameState, enemy: string): number => standoffReasons(state, enemy).reduce((sum, r) => sum + r.amount, 0);
 
 /** Oyuncunun kriz kararı: durursa tazminatla barış (`peace`), direnirse zar atılır. */
 export function resolveStandoff(state: GameState, press: boolean, peace: (state: GameState, enemy: string, option: 'reparations' | 'whitePeace') => GameState): GameState {

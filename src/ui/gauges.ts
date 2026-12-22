@@ -109,9 +109,10 @@ export function createSteps(label: string): { el: HTMLElement; update(v: { done:
 }
 
 /** Cephenin yeri: ortası denge, sağı senin lehine. */
-export function createFrontBar(): { el: HTMLElement; update(v: { advantage: number; text: string }): void } {
+export function createFrontBar(): { el: HTMLElement; update(v: { advantage: number; text: string; redLine?: number | null }): void } {
+  const line = h('i', { className: 'front-line' });
   const text = h('strong', { className: 'front-text' });
-  const el = h('div', { className: 'front-bar', role: 'img' }, [h('span', { className: 'front-track' }, [h('i', { className: 'front-fill' }), h('i', { className: 'front-pin' })]), text]);
+  const el = h('div', { className: 'front-bar', role: 'img' }, [h('span', { className: 'front-track' }, [h('i', { className: 'front-fill' }), line, h('i', { className: 'front-pin' })]), text]);
   return {
     el,
     update(v) {
@@ -121,7 +122,10 @@ export function createFrontBar(): { el: HTMLElement; update(v: { advantage: numb
       setVar(el, '--at', `${at}%`);
       setVar(el, '--from', `${Math.min(50, at)}%`);
       setVar(el, '--span', `${Math.abs(at - 50)}%`);
-      setAttr(el, 'aria-label', `Cephe: ${v.text}`);
+      const red = v.redLine ?? null;
+      line.hidden = red === null;
+      if (red !== null) setVar(el, '--line', `${50 + red / 2}%`);
+      setAttr(el, 'aria-label', `Cephe: ${v.text}${red === null ? '' : `, nükleer kırmızı çizgi %${red}`}`);
     },
   };
 }

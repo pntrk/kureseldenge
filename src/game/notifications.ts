@@ -20,9 +20,11 @@ export interface GameNotice {
 
 /** Tedarik kesintisi ve biten stok da olay penceresiyle bildirilir. */
 export type TradeNoticeKind = 'tradeCut' | 'stockOut';
+/** Nükleer silahın kullanılması. */
+export type NuclearNoticeKind = 'nuclearDisaster';
 
 export interface EventNotice {
-  kind: EventKind | TradeNoticeKind;
+  kind: EventKind | TradeNoticeKind | NuclearNoticeKind;
   countryId: string;
   countryName: string;
   day: number;
@@ -63,7 +65,47 @@ function tradeNotice(prev: GameState, next: GameState, player: string): EventNot
 export function playerEventNotices(prev: GameState, next: GameState): EventNotice[] {
   const player = next.playerId;
   if (!player) return [];
-  return [...newEvents(prev, next, player), ...tradeNotice(prev, next, player)];
+  return [...disaster(prev, next), ...newEvents(prev, next, player), ...tradeNotice(prev, next, player)];
+}
+
+function disaster(prev: GameState, next: GameState): EventNotice[] {
+  if (next.nuclear?.fallout === undefined || next.nuclear.fallout === prev.nuclear?.fallout) return [];
+  const entry = next.log.filter((l) => l.text.includes('nükleer silah kullandı')).at(-1);
+  const id = entry?.countryId ?? next.playerId!;
+  return [
+    {
+      kind: 'nuclearDisaster',
+      countryId: id,
+      countryName: next.countries[id]?.name ?? id,
+      day: next.day,
+      label: 'Nükleer felaket',
+      description: 'Kriz kontrolden çıktı ve nükleer silah kullanıldı. Bu savaşın kazananı yok.',
+      effects: ['Savaş durdu; iki ülkenin ekonomisi, ordusu ve kurumları ağır yıkıma uğradı.', 'Dünya ekonomisi iki yıl boyunca daha yavaş büyüyecek.'].join('\n'),
+    },
+  ];
+}
+
+/** Ortaya çıkan programlar, yeni nükleer güçler ve oyuncunun tesisine yapılan baskın. */
+function nuclearNotices(prev: GameState, next: GameState, player: string): GameNotice[] {
+  const [before, after] = [prev.nuclear, next.nuclear];
+  if (!before || !after || before === after) return [];
+  const out: GameNotice[] = [];
+  const add = (id: string, key: string, tone: NoticeTone, title: string, text: string) => out.push({ id: `nuclear-${key}-${id}@${next.day}`, tone, title, text, countryId: id });
+  for (const id in after.arms) {
+    if (before.arms[id]) continue;
+    if (id === player) add(id, 'armed', 'good', 'Nükleer güç oldun', 'Yapay zekâ ülkeler sana savaş açmaz; topraklarının yarısına gelen durur.');
+    else add(id, 'armed', 'alert', 'Yeni nükleer güç', `${nameOf(prev, next, id)} nükleer silaha sahip oldu.`);
+  }
+  for (const id in after.programs) {
+    const [was, now] = [before.programs[id], after.programs[id]];
+    if (!was) continue;
+    const struck = after.strikes[id] !== before.strikes[id];
+    if (struck && id === player) add(id, 'struck', 'alert', 'Nükleer tesisin vuruldu', 'Programın ilerlemesinin yarısı yok oldu.');
+    if (!now.known || was.known || struck) continue;
+    if (id === player) add(id, 'known', 'alert', 'Programın ortaya çıktı', 'Nükleer güçler ve komşuların tepkili; yaptırım ve baskın riski var.');
+    else add(id, 'known', 'alert', 'Gizli nükleer program', `${nameOf(prev, next, id)} gizlice nükleer silah geliştiriyor.`);
+  }
+  return out;
 }
 
 function newEvents(prev: GameState, next: GameState, player: string): EventNotice[] {
@@ -199,6 +241,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   }
 
   if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
+  out.push(...nuclearNotices(prev, next, player));
 
   const before = prev.victory?.streaks;
   const after = next.victory?.streaks;

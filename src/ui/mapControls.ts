@@ -1,3 +1,5 @@
+import { shieldBadge } from '../game/deterrence';
+import { NUCLEAR_COLOR } from '../map/nuclearLayer';
 import { ambitionLine } from '../game/ambitions';
 import type { IconId } from '../game/indicators';
 import { AMBITION_COLORS } from '../map/ambitionLayer';
@@ -74,6 +76,7 @@ const LEGENDS: Record<MapMode, LegendSpec> = {
     gradient: 'linear-gradient(90deg, #1b2a3b 0%, #5d3744 35%, #b4453d 70%, #e88347 100%)',
     minLabel: 'Sınırlı',
     maxLabel: 'Süper Güç',
+    items: [{ color: NUCLEAR_COLOR, label: 'Nükleer güç' }],
   },
   stability: {
     title: 'Siyasi İstikrar',
@@ -250,7 +253,8 @@ export function createMapControls(handlers: {
       return;
     }
     const intent = mode === 'intents' ? ambitionLine(state, info.countryId) : null;
-    const key = `${intent?.label}:${info.countryId}:${state.day}:${info.rawId}:${state.incomingProposals?.length ?? 0}`;
+    const shield = mode === 'military' ? shieldBadge(state, info.countryId) : null;
+    const key = `${shield?.label}:${intent?.label}:${info.countryId}:${state.day}:${info.rawId}:${state.incomingProposals?.length ?? 0}`;
     if (key !== lastKey) {
       lastKey = key;
       const player = state.playerId;
@@ -279,6 +283,7 @@ export function createMapControls(handlers: {
         if (hasOffer) statusParts.push('Bekleyen teklif');
       }
 
+      if (shield) statusParts.push(shield.label);
       const memberBlocs = Object.values(state.blocs ?? {})
         .filter((b) => b.members.includes(c.id))
         .map((b) => b.short);

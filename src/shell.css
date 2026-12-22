@@ -81,6 +81,10 @@
 .card-sub { display: flex; align-items: center; gap: 8px; min-height: 22px; }
 .card-power { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 20px; background: #33280f; color: var(--accent-bright); font-weight: 700; font-size: 12px; white-space: nowrap; }
 .card-power .icon { font-size: 14px; }
+.card-shield { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.card-shield[hidden] { display: none; }
+.card-shield.is-armed { color: #f4d35e; }
+.card-shield .icon { font-size: 16px; }
 .card-rank[hidden] + .card-close { margin-left: auto; }
 .card-foot { display: flex; gap: 8px; margin-top: 10px; }
 .card-foot .btn-secondary { flex: 1; width: auto; margin: 0; padding: 9px 8px; }

@@ -16,12 +16,12 @@ import { isArmed, shieldOf } from './shield';
 export const PROGRAM_SHARE = 0.004; // yıllık bedel, GSYİH payı
 const MIN_GDP = 2e11;
 const AI_POPULATION = 2e7; // yapay zekâda küçük ülke program başlatmaz
-const SANCTIONED = 0.6; // silahlı bir ülkenin yaptırımı altında programın hızı
+export const SANCTIONED = 0.6; // silahlı bir ülkenin yaptırımı altında programın hızı
 const QUIT_DAYS = 5 * 365; // bırakılan program bu kadar gün yeniden başlamaz
 const STRIKE_DAYS = 365;
 const REVEAL = { relation: -12, threat: 12, sanction: -25 };
 const QUIT = { credibility: 6, relation: 8 };
-const STRIKE = { relation: -35, threat: 10, setback: 0.5 };
+export const STRIKE = { relation: -35, threat: 10, setback: 0.5 };
 const FINISH_THREAT = 10;
 const MAX_AI_PROGRAMS = 2;
 const FEAR = -50; // silahlı komşusuna bundan soğuk olan program başlatır, bilinen tesisi bundan soğuk olan vurur
@@ -39,6 +39,9 @@ function withoutProgram(state: GameState, id: string): GameState {
 
 /** Programın süresi (yıl): gelişmiş teknoloji kısaltır. */
 export const programYears = (c: Country): number => clamp(4 - techScore(c) / 40, 2.5, 4);
+
+/** Silahlı bir ülkenin yaptırımı programı yavaşlatır. */
+export const isSlowed = (state: GameState, id: string): boolean => Object.keys(state.nuclear?.arms ?? {}).some((a) => isSanctioning(state, a, id));
 
 /** Programın ortaya çıkacağı ilerleme (0,25–0,75): ülkeye ve başlangıç gününe göre sabit. */
 export const revealPoint = (id: string, since: number): number => 0.25 + 0.5 * hash01(since, id);
@@ -126,7 +129,7 @@ export function stepNuclear(state: GameState): GameState {
     if (!c || !p) continue;
     const cost = (c.gdp * PROGRAM_SHARE) / 365;
     if (c.treasury < cost) continue; // parası yetmeyen program durur
-    const speed = Object.keys(next.nuclear!.arms).some((a) => isSanctioning(next, a, id)) ? SANCTIONED : 1;
+    const speed = isSlowed(next, id) ? SANCTIONED : 1;
     const progress = p.progress + speed / (365 * programYears(c));
     next = withProgram({ ...next, countries: { ...next.countries, [id]: { ...c, treasury: c.treasury - cost } } }, id, { ...p, progress });
     if (!p.known && progress >= revealPoint(id, p.since)) next = reveal(next, id);

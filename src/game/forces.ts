@@ -4,6 +4,8 @@ import { garrisonCoverage, warScoreFor } from '../sim/military/strategy';
 import { PLAYER_GRACE_DAYS, warsOf } from '../sim/military/war';
 import { UNITS } from '../sim/military/units';
 import { UNIT_TYPES, type Country, type FrontStance, type GameState, type UnitType } from '../sim/types';
+import { nextRedLine } from '../sim/nuclear/standoff';
+import { deterrenceNote, deterrenceView } from './deterrence';
 import { logShare, makeBar, type Chip, type PowerBar, type Tone } from './indicators';
 import { ready, type Tile } from './tiles';
 
@@ -52,6 +54,7 @@ export interface FrontRow {
   stance: FrontStance;
   score: number; // barış masasındaki savaş puanı
   deployed: number;
+  redLine: number | null; // düşmanın sıradaki nükleer kırmızı çizgisi (cephe yüzdesi)
 }
 
 /** Oyuncunun cepheleri, en kötüsü önde. */
@@ -71,6 +74,7 @@ export function frontRows(state: GameState): FrontRow[] {
         stance: attacking ? w.attackerStance : w.defenderStance,
         score: Math.round(warScoreFor(state, w, me.id)),
         deployed: state.deployments[frontKey(me.id, enemy)] ?? 0,
+        redLine: nextRedLine(state, w, enemy),
       };
     })
     .sort((a, b) => a.advantage - b.advantage || a.enemy.localeCompare(b.enemy));
@@ -94,12 +98,13 @@ export function armyAlerts(state: GameState): ArmyAlert[] {
   return out;
 }
 
-export type ArmyCommand = { kind: 'produce' | 'program' };
+export type ArmyCommand = { kind: 'produce' | 'program' | 'deterrence' };
 
-/** Üretim ve yerli program karoları. */
+/** Üretim, yerli program ve caydırıcılık karoları. */
 export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
   const me = playerOf(state);
   if (!me) return [];
+  const deterrence = deterrenceView(state);
   const orders = state.recruitment.filter((r) => r.countryId === me.id).length;
   const programs = me.programs ?? [];
   const slots = `${programs.length}/${MAX_ACTIVE_PROGRAMS}`;
@@ -117,6 +122,7 @@ export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
   return [
     ready({ id: 'produce', icon: 'plus', label: 'Üretim', note: orders > 0 ? `${orders} sipariş yolda` : 'sipariş yok', hint: 'Beş kuvvet için birlik üret', command: { kind: 'produce' } }),
     programs.length < MAX_ACTIVE_PROGRAMS ? program : { ...program, state: 'info', command: null, hint: 'Program yuvaları dolu' },
+    ...(deterrence ? [ready<ArmyCommand>({ id: 'deterrence', icon: 'nuclear', label: 'Caydırıcılık', note: deterrenceNote(state, deterrence), hint: 'Seni kimin koruduğu ve nükleer program', command: { kind: 'deterrence' } })] : []),
   ];
 }
 

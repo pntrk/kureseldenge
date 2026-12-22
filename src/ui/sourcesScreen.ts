@@ -11,6 +11,7 @@ export function createSourcesScreen(onClose: () => void): HTMLElement {
       ]),
       h('ul', { className: 'clean-list' }, [
         h('li', { text: 'Nüfus, GSYİH, işsizlik, askeri harcama, silahlı kuvvetler ve borç verileri: Dünya Bankası Açık Verisi (CC BY 4.0).' }),
+        h('li', { text: 'Nükleer başlık sayıları: SIPRI Yıllığı 2025 (Ocak 2025, yaklaşık değerler).' }),
         h('li', { text: 'Ülke sınırları: Natural Earth (kamu malı), world-atlas paketi aracılığıyla.' }),
         h('li', { text: 'Türkçe ülke adları: i18n-iso-countries (MIT).' }),
       ]),

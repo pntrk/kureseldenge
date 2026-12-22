@@ -7,6 +7,8 @@ import { coalitionAgainst, estimateWarThreat, TERRAIN_DEFS } from '../sim/milita
 import { warKindBetween } from '../sim/military/war';
 import { stepBlockades } from '../sim/trade/straits';
 import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
+import { STRIKE } from '../sim/nuclear/program';
+import { shieldOf } from '../sim/nuclear/shield';
 import type { Country, GameState } from '../sim/types';
 import { formatMoney, formatScore, formatShare } from '../ui/format';
 import { TREATY_CHIPS, up } from './actionCards';
@@ -87,7 +89,7 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
     case 'inviteBloc':
       return { gains: [good('bloc', '+1 üye')] };
     case 'ultimatum':
-      return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')], endProgram: [good('war', 'Program biter')] }[c.demand] };
+      return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')], endProgram: [good('nuclear', 'Program biter')] }[c.demand] };
     case 'expose': {
       const a = ambitionOf(state, c.target);
       const aimed = a?.target;
@@ -98,6 +100,11 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
     }
     case 'back':
       return { gains: [good('goal', 'Hedefi kolaylaşır')], notes: ['Hedefine ulaşırsa sana ilişki +15'] };
+    case 'strikeSite': {
+      const p = state.nuclear?.programs[c.target]?.progress ?? 0;
+      const at = (x: number) => `%${Math.floor(x * 100)}`;
+      return { gains: [good('nuclear', `${at(p)} → ${at(p * STRIKE.setback)}`)], notes: ['Bir yıl boyunca yeniden vurulamaz; karşılık savaş olabilir'] };
+    }
     case 'war':
       return warEffects(state, c.target);
     default:
@@ -115,15 +122,17 @@ function warEffects(state: GameState, target: string): { gains: Chip[]; losses: 
   const threat = estimateWarThreat(state, me.id, target);
   const terrain = TERRAIN_DEFS[them.terrain ?? 'plains'];
   const naval = warKindBetween(state, me.id, target) === 'naval';
+  const shield = shieldOf(state, target, me.id);
+  const nuclear = !shield ? [] : [shield.own ? 'Nükleer güç: ülkenin yarısına varınca nükleer kriz çıkar, ilhak edilemez' : `${state.countries[shield.by].name} ülkesinin nükleer şemsiyesi altında`];
   const spoils: Chip[] = [
-    { icon: 'goal', text: 'Toprak', tone: 'good' },
+    ...(shield?.own ? [] : [{ icon: 'goal', text: 'Toprak', tone: 'good' } as Chip]),
     { icon: 'money', text: 'Tazminat', tone: 'good' },
   ];
   const coalition = !coalitionAgainst(state, me.id) && (me.threat ?? 0) + threat.declareThreat >= COALITION_THREAT;
   return {
     gains: weaker ? spoils : [power, ...spoils],
     losses: weaker ? [power] : [],
-    notes: [`${naval ? 'Denizaşırı çıkarma · ' : ''}${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, `Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`, ...(coalition ? ['Bu tehditle sana karşı koalisyon kurulabilir'] : [])],
+    notes: [...nuclear, `${naval ? 'Denizaşırı çıkarma · ' : ''}${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, ...(shield?.own ? [] : [`Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`]), ...(coalition ? ['Bu tehditle sana karşı koalisyon kurulabilir'] : [])],
   };
 }
 

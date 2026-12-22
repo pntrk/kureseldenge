@@ -28,6 +28,7 @@ export type ConceptIcon =
   | 'threat'
   | 'exhaustion'
   | 'war'
+  | 'nuclear'
   | 'offer'
   | 'trade'
   | 'goal'

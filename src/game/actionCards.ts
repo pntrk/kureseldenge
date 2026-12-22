@@ -270,6 +270,18 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
         look: null,
       };
     }
+    case 'nuclear':
+      return {
+        icon: 'nuclear',
+        title: 'Nükleer silah peşinde',
+        flags: [target],
+        chips: [{ icon: 'nuclear', text: `%${Math.floor(state.nuclear!.programs[target].progress * 100)}`, tone: 'bad' }],
+        note: state.countries[target].name,
+        main: open('Ülkeye git', action),
+        look: null,
+      };
+    case 'reactor':
+      return { ...plain, icon: 'nuclear', title: 'Programın ortaya çıktı', chips: [{ icon: 'nuclear', text: `%${Math.floor(state.nuclear!.programs[me.id].progress * 100)}`, tone: 'plain' }], note: 'Baskın ve yaptırım riski', main: open('Orduyu aç', action) };
     case 'secret':
       return {
         icon: 'look',
