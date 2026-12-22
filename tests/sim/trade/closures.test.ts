@@ -7,7 +7,8 @@ import { needFrom, refreshShares, targetShares } from '../../../src/sim/trade/ne
 import { supplyRows } from '../../../src/sim/trade/view';
 import type { GameState } from '../../../src/sim/types';
 import { realWorld } from '../../realWorld';
-import { close, seal, setSupply, war } from './world';
+import { annex } from '../../../src/sim/military/combat';
+import { close, restrict, sanction, seal, setSupply, war } from './world';
 
 const g = realWorld();
 const day = (s: GameState): GameState => stepTrade({ ...s, day: s.day + 1 });
@@ -123,4 +124,34 @@ it('elde hiç açık satıcı kalmayınca değerler sınırda kalır', () => {
   expect(energy.cut).toBe(1);
   expect(substitution(energy)).toBe(0);
   expect(energy.stock).toBe(0);
+});
+
+it('kayıttan yüklenen oyun süren oyunla her gün aynı sonucu verir: saklanan dizinler sonucu değiştirmez', () => {
+  const lift = (s: GameState): GameState => ({ ...s, wars: {}, sanctions: {} });
+  const events: Record<number, (s: GameState) => GameState> = {
+    2: (s) => war(s, 'RUS', 'KAZ'), // Kazakistan üzerinden geçen yollar da kapanır
+    4: (s) => close(s, 'hormuz', 'IRN'),
+    6: (s) => sanction(s, 'USA', 'DEU'),
+    7: (s) => sanction(s, 'USA', 'CHN'), // yaptırım listesi büyür
+    8: (s) => seal(s, 'USA', 'JPN'),
+    10: (s) => annex(s, 'RUS', 'KAZ'),
+    12: (s) => restrict(s, 'AUS', 'IND', 'energy'),
+    14: (s) => war(s, 'DEU', 'AUT'),
+    16: open,
+    18: lift,
+    20: (s) => close(s, 'bosphorus', 'TUR', { RUS: 'peace' }),
+  };
+  const days: { before: GameState; after: GameState }[] = [];
+  let s = g;
+  for (let n = 1; n <= 40; n++) {
+    const before = { ...(events[n]?.(s) ?? s), day: s.day + 1 };
+    s = stepTrade(before);
+    days.push({ before, after: s });
+  }
+  // Süren oyun kesintisiz işledikten sonra: araya giren başka adım onun sakladıklarını silerdi
+  for (const { before, after } of days) expect(stepTrade(JSON.parse(JSON.stringify(before)) as GameState).trade, `${after.day}. gün`).toEqual(after.trade);
+  expect(days[5].after.trade!.supply.USA.industry.blocked).toEqual(['DEU']);
+  expect(days[6].after.trade!.supply.USA.industry.blocked).toEqual(['CHN', 'DEU']);
+  const cuts = days.map(({ after }) => Object.values(after.trade!.supply).filter((goods) => GOOD_IDS.some((good) => goods[good].cut > 0)).length);
+  expect(new Set(cuts).size).toBeGreaterThan(6); // olaylar gerçekten akışı değiştirdi
 });

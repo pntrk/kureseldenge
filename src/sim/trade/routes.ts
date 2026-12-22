@@ -1,4 +1,4 @@
-import { BASIN_COASTS, PRODUCTION, SEA_LANES, type BasinId } from '../../data/trade';
+import { BASIN_COASTS, SEA_LANES, type BasinId } from '../../data/trade';
 import { isAtWar } from '../military/war';
 import type { GameState, GoodId, StraitId, War } from '../types';
 import { barriersOf, blocksRoute, closedStraits } from './barriers';
@@ -89,7 +89,7 @@ for (const id of new Set(BASINS.flatMap((b) => BASIN_COASTS[b]))) HOME_COASTS.se
 
 const mergedCoasts = new WeakMap<Record<string, string>, Map<string, Coast>>();
 
-function coastlineOf(state: GameState, id: string): Coast {
+function coastlineOf(state: Pick<GameState, 'annexed'>, id: string): Coast {
   let merged = mergedCoasts.get(state.annexed);
   if (!merged) {
     merged = new Map(HOME_COASTS);
@@ -162,7 +162,6 @@ interface RouteTable {
   neighbors: Record<string, string[]>;
   peace: Routes;
   ports: Map<string, Harbour[]>; // kıyısız ülkelerin barıştaki limanları
-  through: Map<StraitId, [string, string][]> | null; // geçit → barıştaki yolu ondan geçen alıcı–satıcı çiftleri
   wars: string; // `wartime` hangi savaşlar ve engeller için geçerli
   wartime: Routes;
 }
@@ -185,62 +184,57 @@ function rowOf(routes: Routes, buyer: string): Map<string, Found | null> {
 
 const ALWAYS: Usable = () => true;
 
+let latest: { world: World; table: RouteTable } | null = null; // en son kurulan tablo: sonraki ilhakta çoğu yol ondan taşınır
+
+type World = Pick<GameState, 'annexed' | 'neighbors' | 'countries'>;
+
+const sameList = (a: readonly string[] | undefined, b: readonly string[] | undefined) => a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i]));
+
+/** Yolları iki dünya arasında değişebilecek ülkeler: komşusu ya da kıyısı değişenler ile limanı onlara bağlı kıyısızlar. */
+function rerouted(before: World, now: World): Set<string> {
+  const changed = new Set<string>();
+  const gone = new Set<string>(); // doğan ya da haritadan silinen
+  for (const id of new Set([...Object.keys(before.countries), ...Object.keys(now.countries)])) {
+    if (id in before.countries !== id in now.countries) gone.add(id);
+    if (gone.has(id) || !sameList(before.neighbors[id], now.neighbors[id]) || coastlineOf(before, id) !== coastlineOf(now, id)) changed.add(id);
+  }
+  const out = new Set(changed);
+  for (const id in now.countries) {
+    const near = now.neighbors[id] ?? NO_TRANSIT;
+    if (near.some((n) => gone.has(n)) || (coastlineOf(now, id) === INLAND && near.some((n) => changed.has(n) || now.neighbors[n]?.some((x) => changed.has(x))))) out.add(id);
+  }
+  return out;
+}
+
 function tableOf(state: GameState): RouteTable {
   let table = routeTables.get(state.annexed);
   if (!table || table.neighbors !== state.neighbors) {
-    table = { neighbors: state.neighbors, peace: new Map(), ports: new Map(), through: null, wars: '', wartime: new Map() };
+    table = { neighbors: state.neighbors, peace: new Map(), ports: new Map(), wars: '', wartime: new Map() };
+    if (latest) {
+      const moved = rerouted(latest.world, state);
+      for (const [id, list] of latest.table.ports) if (!moved.has(id)) table.ports.set(id, list);
+      for (const [buyer, row] of latest.table.peace) if (!moved.has(buyer)) table.peace.set(buyer, new Map([...row].filter(([seller]) => !moved.has(seller))));
+    }
     routeTables.set(state.annexed, table);
+    latest = { world: { annexed: state.annexed, neighbors: state.neighbors, countries: state.countries }, table };
   }
   return table;
 }
 
 /** Savaş yokken kullanılan yol; yalnız ilhakla değişir. İki taraf da hayatta ve farklı olmalıdır. */
 export function peaceRoute(state: GameState, buyer: string, seller: string): Found | null {
-  const table = tableOf(state);
-  const { ports } = table;
-  const peacePorts = (id: string) => {
-    let list = ports.get(id);
-    if (!list) ports.set(id, (list = harbours(state, id, ALWAYS)));
-    return list;
-  };
-  const row = rowOf(table.peace, buyer);
+  const { peace, ports } = tableOf(state);
+  const row = rowOf(peace, buyer);
   let route = row.get(seller);
-  if (route === undefined) row.set(seller, (route = findRoute(state, buyer, seller, ALWAYS, peacePorts)));
+  if (route === undefined) {
+    const peacePorts = (id: string) => {
+      let list = ports.get(id);
+      if (!list) ports.set(id, (list = harbours(state, id, ALWAYS)));
+      return list;
+    };
+    row.set(seller, (route = findRoute(state, buyer, seller, ALWAYS, peacePorts)));
+  }
   return route;
-}
-
-const sellerCache = new WeakMap<Record<string, string>, ReadonlySet<string>>();
-
-/** Bugün en az bir malın satıcısı olanlar; ilhak edilen bölgenin üretimi sahibinindir. */
-export function sellersOf(state: GameState): ReadonlySet<string> {
-  let out = sellerCache.get(state.annexed);
-  if (!out) {
-    out = new Set(Object.values(PRODUCTION).flatMap((byId) => Object.keys(byId).map((id) => state.annexed[id] ?? id)));
-    sellerCache.set(state.annexed, out);
-  }
-  return out;
-}
-
-const NO_PAIRS: readonly (readonly [string, string])[] = [];
-
-/** Barıştaki yolu bu geçitten geçen alıcı–satıcı çiftleri. */
-export function pairsThrough(state: GameState, strait: StraitId): readonly (readonly [string, string])[] {
-  const table = tableOf(state);
-  if (!table.through) {
-    table.through = new Map();
-    const sellers = [...sellersOf(state)].filter((id) => state.countries[id]);
-    for (const buyer in state.countries) {
-      for (const seller of sellers) {
-        if (buyer === seller) continue;
-        for (const s of peaceRoute(state, buyer, seller)?.straits ?? []) {
-          const list = table.through.get(s);
-          if (list) list.push([buyer, seller]);
-          else table.through.set(s, [[buyer, seller]]);
-        }
-      }
-    }
-  }
-  return table.through.get(strait) ?? NO_PAIRS;
 }
 
 /**

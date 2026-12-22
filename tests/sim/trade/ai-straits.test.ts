@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runAi, straitAction } from '../../../src/sim/ai';
 import { tick } from '../../../src/sim/game';
 import { warKey } from '../../../src/sim/military/war';
-import { closeBlock, seaPower, stepStraits, straitNeed } from '../../../src/sim/trade/straits';
+import { blockadeBlock, closeBlock, seaPower, stepStraits, straitNeed } from '../../../src/sim/trade/straits';
 import type { GameState, War } from '../../../src/sim/types';
 import { realWorld } from '../../realWorld';
 import { close, war } from './world';
@@ -68,16 +68,19 @@ describe('yapay zekâ geçitleri kapatır', () => {
 describe('yapay zekâ ablukası', () => {
   const base = withPower(war(g, 'USA', 'ROU'), 'ROU', 100);
 
-  it('en az 15 gemi ve iki kat güçle kurar; müttefik savaşında kurmaz', () => {
+  it('en az 15 gemi ve üç kat güçle kurar; müttefik savaşında kurmaz', () => {
     const strong = ships(base, 'USA', 15);
-    expect(seaPower(strong, 'USA')).toBeGreaterThan(200);
+    expect(seaPower(strong, 'USA')).toBeGreaterThan(300);
     expect(straitAction(strong, 'USA').trade!.blockades).toHaveProperty('USA>ROU');
     expect(straitAction(ships(base, 'USA', 14), 'USA').trade).not.toHaveProperty('blockades');
     const key = warKey('USA', 'ROU');
     const helping: GameState = { ...strong, wars: { [key]: { ...strong.wars[key], allyOf: 'BGR' } } };
     expect(straitAction(helping, 'USA').trade).not.toHaveProperty('blockades');
-    const match = withPower(strong, 'ROU', seaPower(strong, 'USA') / 1.9);
-    expect(straitAction(match, 'USA').trade).not.toHaveProperty('blockades');
+    // Oyuncu iki katla kurabilir; yapay zekâ üç kat arar
+    const ratio = (times: number) => withPower(withPower(base, 'ROU', 200_000), 'USA', times * 200_000);
+    expect(blockadeBlock(ratio(2.9), 'USA', 'ROU')).toBeNull();
+    expect(straitAction(ratio(2.9), 'USA').trade).not.toHaveProperty('blockades');
+    expect(straitAction(ratio(3.1), 'USA').trade!.blockades).toHaveProperty('USA>ROU');
   });
 });
 

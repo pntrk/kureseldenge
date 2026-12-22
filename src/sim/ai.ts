@@ -28,7 +28,7 @@ import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
 import { AI_RESTRICTION_DAYS } from './trade/goods';
 import { bestRestriction, relianceOn, restrictExport } from './trade/restrictions';
-import { blockadeBlock, canControl, closeStrait, DEPENDENT_NEED, forceBlock, forceOpen, setBlockade, straitNeed } from './trade/straits';
+import { blockadeBlock, blockadeRatio, canControl, closeStrait, DEPENDENT_NEED, forceBlock, forceOpen, setBlockade, straitNeed } from './trade/straits';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
 import { UNIT_TYPES, type Country, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type StraitId, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
@@ -46,6 +46,7 @@ const LOSING_CONTROL = -50; // kendi açısından denetim bunun altındaysa geç
 const CLOSURE_COOLDOWN_DAYS = 1095;
 const FORCE_PATIENCE_DAYS = 60;
 const FORCE_NEED = 0.1;
+const BLOCKADE_MARGIN = 3; // kurala göre iki kat yeter; donanmasını ancak bu üstünlükle bağlar
 const SOUR_TREATY_THRESHOLD = -30;
 const AI_TRADE_ROOM = 7;
 const SANCTION_MAX_DAYS = 730;
@@ -702,7 +703,7 @@ export function straitAction(state: GameState, id: string): GameState {
 
   if (own.length > 0 && next.countries[id].forces.navy >= MIN_NAVY_FOR_OVERSEAS * 3) {
     const rivals = own.map((w) => (w.attacker === id ? w.defender : w.attacker)).sort();
-    for (const rival of rivals) if (!blockadeBlock(next, id, rival)) next = setBlockade(next, id, rival, true);
+    for (const rival of rivals) if (!blockadeBlock(next, id, rival) && blockadeRatio(next, id, rival) >= BLOCKADE_MARGIN) next = setBlockade(next, id, rival, true);
   }
 
   for (const { strait, since } of shut) {

@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PRODUCTION } from '../../../src/data/trade';
 import { barriersOf } from '../../../src/sim/trade/barriers';
 import { GOOD_IDS } from '../../../src/sim/trade/goods';
-import { pairsThrough, peaceRoute, routeBetween } from '../../../src/sim/trade/routes';
+import { annex } from '../../../src/sim/military/combat';
+import { peaceRoute, routeBetween } from '../../../src/sim/trade/routes';
+import type { GameState } from '../../../src/sim/types';
 import { realWorld } from '../../realWorld';
 import { close, seal, war } from './world';
 
@@ -93,14 +95,29 @@ describe('kapalı geçitlerde yol', () => {
       expect(routeBetween(g, 'JPN', 'QAT')).not.toBeNull();
     }
   });
+});
 
-  it('geçitten geçen çiftler kaba taramayla aynıdır', () => {
-    const sellers = [...new Set(GOOD_IDS.flatMap((good) => Object.keys(PRODUCTION[good])))];
-    for (const strait of ['hormuz', 'gibraltar'] as const) {
-      const slow: string[] = [];
-      for (const buyer in g.countries) for (const seller of sellers) if (buyer !== seller && g.countries[seller] && peaceRoute(g, buyer, seller)?.straits.includes(strait)) slow.push(`${buyer}<${seller}`);
-      expect(pairsThrough(g, strait).map(([b, s]) => `${b}<${s}`).sort()).toEqual(slow.sort());
-      expect(slow.length).toBeGreaterThan(100);
+describe('ilhaktan sonra yollar', () => {
+  const sellers = [...new Set(GOOD_IDS.flatMap((good) => Object.keys(PRODUCTION[good])))];
+  const routesOf = (s: GameState, find: typeof peaceRoute) =>
+    Object.keys(s.countries).flatMap((buyer) => sellers.filter((x) => x !== buyer && s.countries[x]).map((seller) => [buyer, seller, find(s, buyer, seller)] as const));
+
+  it('ilhakın dokunmadığı çiftin yolu yeniden hesaplanmaz', () => {
+    const before = peaceRoute(g, 'JPN', 'QAT');
+    expect(peaceRoute(annex(g, 'BRA', 'BOL'), 'JPN', 'QAT')).toBe(before);
+  });
+
+  it('taşınan yollar baştan hesaplananla aynıdır: kıyısı, komşusu ya da limanı değişenler dahil', async () => {
+    let s = g;
+    routesOf(s, peaceRoute);
+    for (const [winner, loser] of [['ETH', 'ERI'], ['RUS', 'KAZ'], ['BRA', 'BOL'], ['SRB', 'MNE'], ['UGA', 'KEN'], ['HUN', 'HRV']]) {
+      s = annex(s, winner, loser);
+      vi.resetModules();
+      const fresh = await import('../../../src/sim/trade/routes');
+      expect(fresh.peaceRoute).not.toBe(peaceRoute); // ayrı modül: önbellekleri boş
+      expect(routesOf(s, peaceRoute), `${winner} ${loser}`).toEqual(routesOf(s, fresh.peaceRoute));
     }
+    expect(peaceRoute(s, 'ETH', 'BRA')?.via).toBeNull();
+    expect(peaceRoute(g, 'ETH', 'BRA')?.via).not.toBeNull();
   });
 });

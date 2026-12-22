@@ -1,11 +1,11 @@
 import { dayOffset } from '../stagger';
 import { clamp, type GameState, type GoodId, type GoodSupply, type SellerLoss, type TradeState } from '../types';
 import { barriersOf, blocksRoute, type Barriers } from './barriers';
-import { link, restrictedSellers, sanctionPartners, warPartners, type Partners } from './cuts';
+import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
 import { ADAPT_DAYS, AI_REFRESH_MONTHS, FILL_CUT_LIMIT, GOOD_IDS, GOODS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
 import { dependency, exportTotals, importValue, needFrom, refreshShares } from './network';
 import { expireRestrictions } from './restrictions';
-import { basinsOf, pairsThrough, peaceRoute, routeBetween, sellersOf, warSignature } from './routes';
+import { peaceRoute, routeBetween, warSignature, type Found } from './routes';
 import { copyTable } from '../table';
 
 export { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
@@ -53,76 +53,81 @@ function advanceAdapt(adapt: number, before: number, now: number): number {
   return next > 1 - 1e-9 ? 1 : next;
 }
 
-const NO_LINKS: Partners = new Map();
-
-/** Bugün yolu olmayan ya da uzayan çiftler (alıcı → satıcılar). */
-interface Closed {
-  all: Partners; // savaş yüzünden hiçbir malın geçemediği
-  sea: Partners; // geçit ya da abluka yüzünden çipten başka malın geçemediği
-  longer: Partners; // kapalı geçitten dolaşan
+/** Yolların bugünkü koşulları: savaşlar, engeller ve ilhaklar aynı kaldıkça aynı nesnedir. */
+interface Conditions {
+  neighbors: GameState['neighbors'];
+  key: string;
 }
 
-const ALL_OPEN: Closed = { all: NO_LINKS, sea: NO_LINKS, longer: NO_LINKS };
-const closedRouteCache = new WeakMap<Record<string, string>, { neighbors: GameState['neighbors']; key: string; closed: Closed }>();
+const conditionsCache = new WeakMap<Record<string, string>, Conditions>();
 
-/** Engellerin kesebileceği çiftler: kapalı geçitten geçenler, adı geçenler, ablukadakiler ve onların limanını kullananlar. */
-function eachBarredPair(state: GameState, barriers: Barriers, visit: (buyer: string, seller: string) => void): void {
-  const sellers = sellersOf(state);
-  for (const strait of barriers.full) for (const [buyer, seller] of pairsThrough(state, strait)) visit(buyer, seller);
-  const inland = barriers.sealed.size > 0 ? Object.keys(state.countries).filter((id) => basinsOf(state, id).length === 0) : [];
-  for (const id of new Set([...barriers.named.keys(), ...barriers.sealed, ...inland])) {
-    for (const seller of sellers) visit(id, seller);
-    if (sellers.has(id)) for (const buyer in state.countries) visit(buyer, id);
-  }
-}
-
-/** Savaş ve engeller yüzünden yolu kapanan ya da uzayan çiftler; savaşlar ve engeller aynı kaldıkça saklanır. */
-function closedRoutes(state: GameState): Closed {
-  const fighting = warPartners(state);
+/** Savaş ya da engel yoksa null: bütün yollar açıktır. */
+function conditionsOf(state: GameState): Conditions | null {
   const barriers = barriersOf(state);
-  if (fighting.size === 0 && !barriers) return ALL_OPEN;
-  const key = `${warSignature(state)}|${barriers?.key ?? ''}`;
-  const known = closedRouteCache.get(state.annexed);
-  if (known && known.neighbors === state.neighbors && known.key === key) return known.closed;
-  const closed: Closed = { all: new Map(), sea: new Map(), longer: new Map() };
-  const sellers = sellersOf(state);
-  const inland = (id: string) => basinsOf(state, id).length === 0;
-  const exists = (buyer: string, seller: string) => buyer !== seller && state.countries[buyer] !== undefined && state.countries[seller] !== undefined;
+  const wars = warSignature(state);
+  if (wars === '' && !barriers) return null;
+  const key = `${wars}|${barriers?.key ?? ''}`;
+  let out = conditionsCache.get(state.annexed);
+  if (!out || out.neighbors !== state.neighbors || out.key !== key) conditionsCache.set(state.annexed, (out = { neighbors: state.neighbors, key }));
+  return out;
+}
 
-  // Savaşın yolu kapatması ya da deniz engeline yöneltmesi yalnız geçilen ülke taraflardan biriyle savaşıyorsa olur
-  const checkWar = (buyer: string, seller: string) => {
-    if (!exists(buyer, seller)) return;
-    const route = peaceRoute(state, buyer, seller);
-    const hostile = route?.transits.some((t) => fighting.get(t)?.has(buyer) || fighting.get(t)?.has(seller));
-    if (!route || (hostile && !routeBetween(state, buyer, seller, 'chips'))) link(closed.all, buyer, seller);
-    else if (hostile && barriers && !routeBetween(state, buyer, seller)) link(closed.sea, buyer, seller);
-  };
-  for (const id of fighting.keys()) {
-    const wide = barriers !== null || inland(id); // kıyısı olan ikili, engel yokken denizden ticaret yapar
-    for (const seller of sellers) if (wide || inland(seller)) checkWar(id, seller);
-    if (sellers.has(id)) for (const buyer in state.countries) if (wide || inland(buyer)) checkWar(buyer, id);
+/** Bir pay tablosunun tedarikçileri ve barıştaki yolları; ilhaka kadar aynı kalır. */
+interface Links {
+  annexed: GameState['annexed'];
+  neighbors: GameState['neighbors'];
+  lines: readonly { seller: string; route: Found | null }[];
+  routes: Conditions | null; // `closed` hangi koşullar için geçerli
+  closed: readonly string[]; // yolu bugün kapalı olanlar
+  longer: readonly string[]; // bugün kapalı geçitten dolaşanlar
+  cuts: Cuts | null; // `blocked` hangi nedenler için geçerli
+  blocked: readonly string[];
+}
+
+const linksCache = new WeakMap<GoodSupply['shares'], Links>();
+
+function linksOf(state: GameState, id: string, g: GoodSupply): Links {
+  let out = linksCache.get(g.shares);
+  if (!out || out.annexed !== state.annexed || out.neighbors !== state.neighbors) {
+    const lines: { seller: string; route: Found | null }[] = [];
+    for (const seller in g.shares) if (state.countries[seller]) lines.push({ seller, route: peaceRoute(state, id, seller) });
+    out = { annexed: state.annexed, neighbors: state.neighbors, lines, routes: null, closed: NO_ONE, longer: NO_ONE, cuts: null, blocked: NO_ONE };
+    linksCache.set(g.shares, out);
   }
-  if (barriers) {
-    eachBarredPair(state, barriers, (buyer, seller) => {
-      if (!exists(buyer, seller) || closed.all.get(buyer)?.has(seller) || closed.sea.get(buyer)?.has(seller) || closed.longer.get(buyer)?.has(seller)) return;
-      const route = peaceRoute(state, buyer, seller);
-      if (route && blocksRoute(barriers, buyer, seller, route)) link(routeBetween(state, buyer, seller) ? closed.longer : closed.sea, buyer, seller);
-    });
+  return out;
+}
+
+/** `closed` ve `longer`'ı bugünkü koşullara getirir; yalnız savaşan ara ülkeden ya da engelden geçen yollar yeniden aranır. */
+function checkRoutes(state: GameState, id: string, good: GoodId, links: Links, routes: Conditions | null): void {
+  if (links.routes === routes) return;
+  const barriers = good === 'chips' ? null : barriersOf(state);
+  const wars = warPartners(state);
+  const closed: string[] = [];
+  const longer: string[] = [];
+  for (const { seller, route } of links.lines) {
+    const barred = route !== null && barriers !== null && blocksRoute(barriers, id, seller, route);
+    if (!barred && route && (route.transits.length === 0 || !route.transits.some((t) => wars.get(t)?.has(id) || wars.get(t)?.has(seller)))) continue;
+    if (!routeBetween(state, id, seller, good)) closed.push(seller);
+    else if (barred) longer.push(seller);
   }
-  closedRouteCache.set(state.annexed, { neighbors: state.neighbors, key, closed });
-  return closed;
+  links.routes = routes;
+  links.closed = closed;
+  links.longer = longer;
+  links.cuts = null;
 }
 
 /** Yolu uzayan ihtiyaçlar: çip dışındaki mallarda, bugün akışı süren payların toplamı. */
-function detourNeeds(state: GameState, trade: TradeState, longer: Partners): Record<string, number> {
+function detourNeeds(state: GameState, trade: TradeState, routes: Conditions | null): Record<string, number> {
   const needs: Record<string, number> = {};
   const now = { ...state, trade };
-  for (const [id, sellers] of longer) {
+  for (const id in trade.supply) {
     let total = 0;
     for (const good of GOOD_IDS) {
-      if (good === 'chips') continue;
-      const { blocked } = trade.supply[id][good];
-      for (const seller of sellers) if (!blocked.includes(seller)) total += needFrom(now, id, seller, good);
+      const g = trade.supply[id][good];
+      if (good === 'chips' || g.self >= 1) continue;
+      const links = linksOf(state, id, g);
+      checkRoutes(state, id, good, links, routes);
+      for (const seller of links.longer) if (!g.blocked.includes(seller)) total += needFrom(now, id, seller, good);
     }
     if (total > 0) needs[id] = round(total);
   }
@@ -135,14 +140,33 @@ function sumShares(g: GoodSupply, ids: readonly string[]): number {
   return Math.min(1, round(total));
 }
 
-/** Tedarikçilerden, verilen kümelerden birinde olanlar (alfabetik). */
-function blockedSellers(g: GoodSupply, sets: readonly (Set<string> | undefined)[]): readonly string[] {
-  const out: string[] = [];
-  for (const set of sets) if (set) for (const id of set) if (id in g.shares && !out.includes(id)) out.push(id);
-  return out.length > 1 ? out.sort() : out;
+const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+type Foes = Set<string> | undefined;
+
+/** Bir ülkenin bir maldaki tedarikçilerini bugün kesebilecek her şey. */
+interface Cuts {
+  enemies: Foes;
+  sanctioned: Foes;
+  barred: Foes; // ihracatını kısıtlayanlar
+  routes: Conditions | null;
 }
 
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+/** Bugün akışı kesik tedarikçiler (alfabetik); paylar ve nedenler aynı kaldıkça saklanır. */
+function blockedSellers(state: GameState, id: string, good: GoodId, g: GoodSupply, cuts: Cuts): readonly string[] {
+  const { enemies, sanctioned, barred, routes } = cuts;
+  if (!enemies && !sanctioned && !barred && !routes) return NO_ONE;
+  const links = linksOf(state, id, g);
+  checkRoutes(state, id, good, links, routes);
+  const known = links.cuts;
+  if (known && known.enemies === enemies && known.sanctioned === sanctioned && known.barred === barred) return links.blocked;
+  const blocked: string[] = [];
+  for (const seller in g.shares) if (enemies?.has(seller) || sanctioned?.has(seller) || barred?.has(seller) || links.closed.includes(seller)) blocked.push(seller);
+  if (blocked.length > 1) blocked.sort();
+  links.cuts = cuts;
+  return (links.blocked = blocked);
+}
+
 
 /** Kesintideyken stokun ne hızla doldurulabileceği (0–1). */
 export function fillRate(cut: number): number {
@@ -195,18 +219,22 @@ function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blo
 /** Satıcıların kesilen ihracat payları. */
 function sellerLosses(state: GameState, trade: TradeState, cutBuyers: readonly [string, GoodId][]): TradeState['losses'] {
   if (cutBuyers.length === 0) return Object.keys(trade.losses).length === 0 ? trade.losses : {};
-  const lost: Record<string, Partial<Record<GoodId, number>>> = {};
+  const lost = new Map<string, Partial<Record<GoodId, number>>>();
   for (const [id, good] of cutBuyers) {
     const g = trade.supply[id][good];
     const value = importValue(state, id, good);
-    for (const seller of g.blocked) (lost[seller] ??= {})[good] = (lost[seller][good] ?? 0) + value * (g.shares[seller] ?? 0);
+    for (const seller of g.blocked) {
+      let goods = lost.get(seller);
+      if (!goods) lost.set(seller, (goods = {}));
+      goods[good] = (goods[good] ?? 0) + value * (g.shares[seller] ?? 0);
+    }
   }
   const out: TradeState['losses'] = {};
-  for (const seller in lost) {
+  for (const [seller, values] of lost) {
     const goods: Partial<Record<GoodId, SellerLoss>> = {};
     for (const good of GOOD_IDS) {
       const total = trade.exports[good][seller] ?? 0;
-      const share = total > 0 ? Math.min(1, round((lost[seller][good] ?? 0) / total)) : 0;
+      const share = total > 0 ? Math.min(1, round((values[good] ?? 0) / total)) : 0;
       if (share <= 0) continue;
       const before = trade.losses[seller]?.[good];
       goods[good] = { lost: share, adapt: advanceAdapt(before?.adapt ?? 0, before?.lost ?? 0, share) };
@@ -254,6 +282,9 @@ function refreshSlots(state: GameState): string[][] {
   return slots;
 }
 
+/** Son günlük adımın bıraktığı tablo ve kesinti nedenleri: ülkenin nedenleri aynıysa kesik tedarikçileri de dünkülerdir. */
+let lastStep: { supply: TradeState['supply']; routes: Conditions | null; causes: readonly ReadonlyMap<string, unknown>[] } | null = null;
+
 /** Ticaretin günlük adımı: `state.day` yeni gündür. Yalnız etkilenen ülkeler işlenir; ötekilerin kaydı aynı nesne kalır. */
 export function stepTrade(previous: GameState): GameState {
   const state = expireRestrictions(previous);
@@ -261,14 +292,20 @@ export function stepTrade(previous: GameState): GameState {
   if (!before) return state;
   const sanctions = sanctionPartners(state);
   const wars = warPartners(state);
-  const closed = closedRoutes(state);
+  const routes = conditionsOf(state);
   const restricted = restrictedSellers(state);
   const restless = unsettledCountries(before.supply);
   const today = (state.day + REFRESH_DAYS / 2) % AI_REFRESH_DAYS;
   const due = refreshSlots(state)[(AI_REFRESH_DAYS - today) % AI_REFRESH_DAYS];
 
-  const ids = new Set<string>([...restless, ...due, ...sanctions.keys(), ...wars.keys(), ...closed.all.keys(), ...closed.sea.keys()]);
-  for (const id of restricted.keys()) ids.add(id);
+  const causes = [wars, sanctions, restricted];
+  const known = lastStep?.supply === before.supply && lastStep.routes === routes ? lastStep.causes : null;
+  const calm = known !== null && causes.every((map, i) => map === known[i]);
+  const isCalm = (id: string) => calm || (known !== null && causes.every((map, i) => map.get(id) === known[i].get(id)));
+
+  const ids = new Set<string>(restless); // kesintide olan herkes buradadır
+  for (const id of due) ids.add(id);
+  if (!calm) for (const id in before.supply) if (!isCalm(id)) ids.add(id);
   if (state.playerId) ids.add(state.playerId);
 
   let supply = before.supply;
@@ -284,17 +321,14 @@ export function stepTrade(previous: GameState): GameState {
     const months = id === state.playerId ? (slot % REFRESH_DAYS === 0 ? 1 : 0) : slot === 0 ? AI_REFRESH_MONTHS : 0;
     const enemies = wars.get(id);
     const sanctioned = sanctions.get(id);
-    const lost = closed.all.get(id);
-    const shut = closed.sea.get(id);
     const limits = restricted.get(id);
+    const settled = isCalm(id);
     let changed: Record<GoodId, GoodSupply> | null = null;
     let treasury = country.treasury;
     for (const good of GOOD_IDS) {
       const g = goods[good];
       if (g.self >= 1) continue;
-      const barred = limits?.get(good);
-      const away = good === 'chips' ? undefined : shut;
-      const blocked = enemies || sanctioned || lost || barred || away ? blockedSellers(g, [enemies, sanctioned, lost, barred, away]) : NO_ONE;
+      const blocked = settled ? g.blocked : blockedSellers(state, id, good, g, { enemies, sanctioned, barred: limits?.get(good), routes });
       const { next, cost } = stepGood(state, id, good, g, blocked, months, treasury);
       treasury -= cost;
       if (next.cut > 0) cutBuyers.push([id, good]);
@@ -311,11 +345,15 @@ export function stepTrade(previous: GameState): GameState {
     }
   }
   if (supply !== before.supply) {
-    const next = new Set(restless);
-    for (const id of settledNow) next.delete(id);
-    for (const id of unsettledNow) next.add(id);
+    let next = restless;
+    if (settledNow.some((id) => restless.has(id)) || unsettledNow.some((id) => !restless.has(id))) {
+      next = new Set(restless);
+      for (const id of settledNow) next.delete(id);
+      for (const id of unsettledNow) next.add(id);
+    }
     unsettledCache.set(supply, next);
   }
+  lastStep = { supply, routes, causes };
 
   let trade: TradeState = supply === before.supply ? before : { ...before, supply };
   if (state.day % REFRESH_DAYS === 0) trade = { ...trade, exports: exportTotals({ ...state, trade }) };
@@ -326,7 +364,7 @@ export function stepTrade(previous: GameState): GameState {
     const { detours: _over, ...rest } = trade;
     trade = rest;
   } else if (barriers && (trade.detours?.key !== barriers.key || state.day % REFRESH_DAYS === 0)) {
-    trade = { ...trade, detours: { key: barriers.key, needs: detourNeeds(state, trade, closed.longer) } };
+    trade = { ...trade, detours: { key: barriers.key, needs: detourNeeds(state, trade, routes) } };
   }
   return trade === before && countries === state.countries ? state : { ...state, countries, trade };
 }

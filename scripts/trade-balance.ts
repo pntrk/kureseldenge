@@ -33,7 +33,11 @@ function run(seed: number) {
   const wars = new Set<string>();
   const sanctions = new Set<string>();
   const restrictions = new Set<string>();
+  const closures = { tam: new Set<string>(), secici: new Set<string>() };
+  const blockades = new Set<string>();
+  const forced = new Set<string>();
   const shortYears = new Set<number>();
+  let shortDays = 0;
   let lossSum = 0;
   let samples = 0;
   let ms = 0;
@@ -46,7 +50,13 @@ function run(seed: number) {
     for (const [key, w] of Object.entries(g.wars)) wars.add(`${key}@${w.since}`);
     for (const key in g.sanctions) sanctions.add(key);
     for (const [key, r] of Object.entries(g.trade!.restrictions)) restrictions.add(`${key}@${r.since}`);
-    if (g.countries[PLAYER] && GOOD_IDS.some((good) => shortage(g, PLAYER, good) > 0)) shortYears.add(Math.floor(day / 365));
+    for (const [key, c] of Object.entries(g.trade!.closures ?? {})) closures[c.targets ? 'secici' : 'tam'].add(`${key}@${c.since}`);
+    for (const [key, b] of Object.entries(g.trade!.blockades ?? {})) blockades.add(`${key}@${b.since}`);
+    for (const [key, f] of Object.entries(g.trade!.forced ?? {})) forced.add(`${key}@${f.until}`);
+    if (g.countries[PLAYER] && GOOD_IDS.some((good) => shortage(g, PLAYER, good) > 0)) {
+      shortYears.add(Math.floor(day / 365));
+      shortDays++;
+    }
     if (day % SAMPLE_DAYS === 0) {
       let lost = 0;
       for (const id in g.countries) for (const r of tradeGrowth(g, id)) lost += r.amount * g.countries[id].gdp;
@@ -64,7 +74,12 @@ function run(seed: number) {
     savas: wars.size,
     yaptirim: sanctions.size,
     kisitlama: restrictions.size,
+    tam: closures.tam.size, // herkese kapatma
+    secici: closures.secici.size,
+    abluka: blockades.size,
+    zorla: forced.size,
     stokCezasiYil: shortYears.size,
+    stokCezasiGun: shortDays,
     ticaretKaybiPuan: round(lossSum / samples, 3),
     msYil: Math.round(ms / YEARS),
   };
