@@ -1,6 +1,6 @@
 # Arayüzün sadeleşmesi ve oyunlaşması
 
-Durum: onay bekliyor (22 Aralık 2026). Kullanıcı taslağı gördü ve "yeni düzen" yolunu seçti. Aşağıda **(öneri)** yazan kurallar taslakta görünmeyen ya da taslaktakinden farklı olan kararlardır.
+Durum: onaylandı (22 Aralık 2026). Kullanıcı taslağı gördü, "yeni düzen" yolunu seçti ve bu belgeyi onayladı. Aşağıda **(öneri)** yazan kurallar taslakta görünmeyen ya da taslaktakinden farklı olan kararlardır.
 
 ## Amaç ve neden
 
