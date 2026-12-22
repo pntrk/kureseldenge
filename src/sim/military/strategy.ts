@@ -1,3 +1,4 @@
+import { fuelShortfall } from '../trade/effects';
 import { energyPactShield } from '../diplomacy/effects';
 import { isEnergyExporter } from '../identity';
 import { appendLog, logForPlayer } from '../log';
@@ -349,7 +350,8 @@ export function fuelSupplyFactor(state: GameState, countryId: string, forces?: F
 
   // Altyapı + sanayi teknolojisi ikmal esnekliği sağlar
   fuel += c.spending.infrastructure * 1.4 + tech.supplyBonus * 0.6;
-  return clamp(fuel, 0.45, 1.0);
+  // Karşılanamayan enerji ithalatı, öteki etkenler ne kadar iyi olursa olsun depoyu boşaltır
+  return clamp(Math.min(1, fuel) - fuelShortfall(state, countryId), 0.45, 1.0);
 }
 
 /** Savaş yorgunluğunun muharebe gücüne çarpanı (0.65..1.0). */

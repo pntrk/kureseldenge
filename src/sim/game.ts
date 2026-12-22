@@ -2,7 +2,7 @@ import { assignPersonalities } from './personality';
 import { initVictory, stepVictory } from './victory';
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
 import { buildInitialBlocs, stepDiplomacyMaintenance } from './diplomacy/actions';
-import { buildDiplomacyIndex, diplomaticFiscalMods, diplomaticGrowth, driftRelations } from './diplomacy/effects';
+import { buildDiplomacyIndex, diplomaticFiscalMods, diplomaticGrowth, driftRelations, SANCTION_LOSS_LABEL } from './diplomacy/effects';
 import { DIFFICULTY_PROFILES } from './diplomacy/geopolitics';
 import { stepEconomy } from './economy';
 import { resourceGrowth, stepEnergy } from './energy';
@@ -20,6 +20,7 @@ import { dropStaleWarCalls } from './military/war';
 import { ensureCountryFields } from './military/units';
 import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
+import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeStability } from './trade/effects';
 import { stepTrade } from './trade/flow';
 import { buildTrade } from './trade/network';
 import type { Change, Country, DifficultyId, GameState, LogEntry } from './types';
@@ -112,7 +113,7 @@ function playerEvents(day: number, before: Country, after: Country): LogEntry[] 
 
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
-  const state = stepTrade({ ...previous, day });
+  const state = delayAdvancedOrders(stepTrade({ ...previous, day }));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];
@@ -126,18 +127,22 @@ export function tick(previous: GameState): GameState {
     const g2 = militaryGrowth(state, id, stratIdx);
     const g3 = eventGrowth(state, id);
     const g4 = resourceGrowth(state, id, index);
+    const g5 = tradeGrowth(state, id, g1.find((r) => r.label === SANCTION_LOSS_LABEL)?.amount);
     const growth =
-      g2.length === 0 && g3.length === 0 && g4.length === 0
+      g2.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0
         ? g1
-        : g1.length === 0 && g3.length === 0 && g4.length === 0
+        : g1.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0
           ? g2
-          : [...g1, ...g2, ...g3, ...g4];
+          : [...g1, ...g2, ...g3, ...g4, ...g5];
     const s1 = militaryStability(state, id, stratIdx);
     const s2 = eventStability(state, id);
     const s3 = supportStability(country);
-    const stab = s1.length === 0 && s2.length === 0 ? s3 : [...s1, ...s2, ...s3];
+    const s4 = tradeStability(state, id);
+    const stab = s1.length === 0 && s2.length === 0 && s4.length === 0 ? s3 : [...s1, ...s2, ...s3, ...s4];
     const isPlayer = id === state.playerId;
-    const fiscal = diplomaticFiscalMods(state, id, index);
+    const importUnemp = importUnemployment(state, id);
+    const mods = diplomaticFiscalMods(state, id, index);
+    const fiscal = importUnemp > 0 ? { ...mods, importUnemployment: importUnemp } : mods;
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
     if (isPlayer) {

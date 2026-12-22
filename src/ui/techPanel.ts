@@ -1,4 +1,5 @@
 import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
+import { chipSpeed } from '../sim/trade/effects';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import type { GameState, TechId } from '../sim/types';
 import { h } from './dom';
@@ -28,7 +29,7 @@ export function createTechPanel(handlers: TechPanelHandlers): {
       return;
     }
     const slots = maxResearchSlots(me);
-    const rate = dailyResearchPoints(me);
+    const rate = dailyResearchPoints(me) * chipSpeed(state, me.id);
     const available = TECH_IDS.filter((id) => !canStartResearch(me, id));
 
     rateText = h('span', { className: 'mono', text: `+${formatDecimal(rate)} puan/gün` });
@@ -146,7 +147,7 @@ export function createTechPanel(handlers: TechPanelHandlers): {
   function updateLive(state: GameState): void {
     const me = state.playerId ? state.countries[state.playerId] : null;
     if (!me) return;
-    const rate = dailyResearchPoints(me);
+    const rate = dailyResearchPoints(me) * chipSpeed(state, me.id);
     const perSlot = rate / Math.max(me.research.length, 1);
     if (rateText) rateText.textContent = `+${formatDecimal(rate)} puan/gün`;
     if (scoreText) scoreText.textContent = `${me.techs.length} / ${TECH_IDS.length} (%${Math.round(techScore(me))})`;

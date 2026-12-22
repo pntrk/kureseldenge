@@ -1,3 +1,4 @@
+import { chipSpeed } from '../trade/effects';
 import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } from '../diplomacy/effects';
 import { logForPlayer } from '../log';
 import type { Country, GameState, TechId } from '../types';
@@ -160,7 +161,7 @@ export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameS
     if (c.research.length === 0) continue;
     changed = true;
     const dipBonus = diplomaticResearchBonus(state, id, idx);
-    const rate = dailyResearchPoints(c, dipBonus) / c.research.length;
+    const rate = (dailyResearchPoints(c, dipBonus) * chipSpeed(state, id)) / c.research.length;
     const remaining: Country['research'] = [];
     let techs = c.techs;
     for (const r of c.research) {

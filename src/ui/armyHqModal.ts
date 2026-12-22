@@ -252,7 +252,7 @@ export function createArmyHqModal(
               );
               const elapsed = Math.max(0, state.day - (o.startedDay ?? o.arrives - totalDays));
               const pct = Math.min(99, Math.max(2, Math.round((elapsed / totalDays) * 100)));
-              const rem = Math.max(1, o.arrives - state.day);
+              const rem = Math.max(1, Math.ceil(o.arrives - state.day));
               const bar = h('div', { className: 'tech-bar-fill' });
               bar.style.width = `${pct}%`;
               return h('div', { className: 'hq-queue-item' }, [
@@ -262,7 +262,7 @@ export function createArmyHqModal(
                     h('strong', { text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId, custom)?.name : undefined) ?? UNITS[o.unitType].label}` }),
                     h('span', {
                       className: 'mono hint',
-                      text: `${o.source === 'import' ? 'İthalat' : 'Yerli Üretim'} · ${formatDate(o.arrives)} (${rem} gün)`,
+                      text: `${o.source === 'import' ? 'İthalat' : 'Yerli Üretim'} · ${formatDate(Math.ceil(o.arrives))} (${rem} gün)`,
                     }),
                   ]),
                   h('div', { className: 'tech-track' }, [bar]),
@@ -284,7 +284,7 @@ export function createArmyHqModal(
             { className: 'hq-queue-list' },
             programs.map((p) => {
               const pct = Math.min(99, Math.round((p.progress / Math.max(p.totalDays, 1)) * 100));
-              const rem = Math.max(1, p.totalDays - p.progress);
+              const rem = Math.max(1, Math.ceil(p.totalDays - p.progress));
               const stalled = me.treasury < p.dailyCost;
               const bar = h('div', { className: 'tech-bar-fill' });
               bar.style.width = `${pct}%`;

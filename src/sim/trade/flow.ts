@@ -157,7 +157,7 @@ function unsettled(goods: Record<GoodId, GoodSupply>): boolean {
 const unsettledCache = new WeakMap<TradeState['supply'], Set<string>>();
 
 /** Günlük adım bu kümeyi yeni kayda taşır; başka yerde değişen kayıt (ilhak, stok hedefi) baştan taranır. */
-function unsettledCountries(supply: TradeState['supply']): Set<string> {
+export function unsettledCountries(supply: TradeState['supply']): Set<string> {
   let out = unsettledCache.get(supply);
   if (!out) {
     out = new Set();

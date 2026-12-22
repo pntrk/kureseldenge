@@ -1,3 +1,4 @@
+import { ADVANCED_GENERATION, chipSpeed } from '../trade/effects';
 import { logForPlayer } from '../log';
 import { TECHS } from '../tech/catalog';
 import type {
@@ -258,13 +259,15 @@ export function stepPrograms(state: GameState): GameState {
     const remaining: DefenseProgram[] = [];
 
     for (const p of list) {
-      if (treasury < p.dailyCost) {
+      const speed = p.generation >= ADVANCED_GENERATION ? chipSpeed(state, id) : 1; // çip eksiği ileri programı yavaşlatır
+      const cost = p.dailyCost * speed;
+      if (treasury < cost) {
         remaining.push(p);
         continue;
       }
-      treasury = Math.max(0, treasury - p.dailyCost);
+      treasury = Math.max(0, treasury - cost);
       countryChanged = true;
-      const nextProgress = p.progress + 1;
+      const nextProgress = p.progress + speed;
       if (nextProgress >= p.totalDays) {
         if (!customChanged) {
           customModels = { ...customModels };

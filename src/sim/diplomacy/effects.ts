@@ -6,9 +6,9 @@ import { pairKey, RELATION_LIMITS } from './relations';
 const TRADE_GROWTH_PER_WORLD_SHARE = 0.06; // ortakların dünya GSYİH payı × 0,06
 const MAX_TRADE_GROWTH = 0.015;
 export const MAX_TRADE_PARTNERS = 10;
-const SANCTION_IMPACT = 0.02 * 10; // yaptırım uygulayanların dünya GSYİH payı başına büyüme kaybı
-const MAX_SANCTION_LOSS = 0.03;
-const SANCTION_COST_PER_SANCTION = 0.001;
+const SANCTION_IMPACT = 0.1; // yaptırım uygulayanların dünya GSYİH payı başına büyüme kaybı; asıl zarar kesilen mallardan doğar
+const MAX_SANCTION_LOSS = 0.015;
+export const SANCTION_LOSS_LABEL = 'Maruz kalınan yaptırımlar';
 const INDUSTRY_TRADE_MULT = 1.5; // sanayi ülkesi ticaretten daha çok kazanır
 const ENERGY_SANCTION_MULT = 1.5; // enerji ithalatçısına enerji ihracatçısının yaptırımı daha çok acıtır
 const DRIFT_RATE = 0.01;
@@ -295,7 +295,6 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
   const invest = index.partnersByType.investment?.[countryId];
   const credit = index.partnersByType.creditLine?.[countryId];
   const sanctioners = index.sanctionedBy[countryId];
-  const imposed = index.sanctionsImposed[countryId] ?? 0;
 
   let blocEconomicBonus = 0;
   const memberBlocs = worldGdp > 0 ? getBlocLookup(state.blocs)?.econByMember[countryId] : undefined;
@@ -314,7 +313,7 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
   }
 
   const geoPenalties = geopoliticalGrowthPenalties(state, countryId);
-  if (!partners && !customs && !energy && !invest && !credit && !sanctioners && imposed === 0 && blocEconomicBonus === 0 && geoPenalties.length === 0) {
+  if (!partners && !customs && !energy && !invest && !credit && !sanctioners && blocEconomicBonus === 0 && geoPenalties.length === 0) {
     return [];
   }
 
@@ -386,10 +385,9 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
     }
     const share = shareSum / worldGdp;
     const mult = energyHit ? ENERGY_SANCTION_MULT : 1;
-    reasons.push({ label: 'Maruz kalınan yaptırımlar', amount: -mult * Math.min(MAX_SANCTION_LOSS, SANCTION_IMPACT * share) });
+    reasons.push({ label: SANCTION_LOSS_LABEL, amount: -mult * Math.min(MAX_SANCTION_LOSS, SANCTION_IMPACT * share) });
   }
 
-  if (imposed > 0) reasons.push({ label: 'Uygulanan yaptırımlar', amount: -SANCTION_COST_PER_SANCTION * imposed });
   for (let i = 0; i < geoPenalties.length; i++) reasons.push(geoPenalties[i]);
   return reasons;
 }

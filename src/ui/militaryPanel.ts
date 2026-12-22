@@ -377,7 +377,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
         const curProg = cur?.programs?.find((x) => x.id === p.id);
         if (!cur || !curProg) return;
         const pct = Math.min(99, Math.round((curProg.progress / Math.max(curProg.totalDays, 1)) * 100));
-        const rem = Math.max(1, curProg.totalDays - curProg.progress);
+        const rem = Math.max(1, Math.ceil(curProg.totalDays - curProg.progress));
         const stalled = cur.treasury < curProg.dailyCost;
         fill.style.width = `${pct}%`;
         meta.textContent = stalled
@@ -519,7 +519,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
                     className: 'mono',
                     text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId, custom)?.name : undefined) ?? UNITS[o.unitType].short}${o.source === 'import' ? ' (İthalat)' : ''}`,
                   }),
-                  h('span', { className: 'hint mono', text: formatDate(o.arrives) }),
+                  h('span', { className: 'hint mono', text: formatDate(Math.ceil(o.arrives)) }),
                 ]),
               ),
             ),

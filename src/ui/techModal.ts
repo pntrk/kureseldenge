@@ -1,4 +1,5 @@
 import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
+import { chipSpeed } from '../sim/trade/effects';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import type { GameState, TechId } from '../sim/types';
 import { h } from './dom';
@@ -22,7 +23,7 @@ export function createTechModal(
     const state = getState();
     const me = state.playerId ? state.countries[state.playerId] : null;
     if (!me) return;
-    const rate = dailyResearchPoints(me);
+    const rate = dailyResearchPoints(me) * chipSpeed(state, me.id);
     const slots = maxResearchSlots(me);
     flagSlot.replaceChildren(createCountryFlag(me.id, { size: 'md', name: me.name }));
     subText.textContent = `${me.name} · +${formatDecimal(rate)} Ar-Ge puanı/gün · ${me.research.length}/${slots} aktif yuva · ${me.techs.length}/${TECH_IDS.length} tamamlandı (%${Math.round(techScore(me))})`;

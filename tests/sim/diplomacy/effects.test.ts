@@ -41,17 +41,17 @@ describe('diplomasinin etkileri', () => {
     expect(diplomaticGrowth(g, 'X', 7e12)[0].amount).toBeGreaterThan(diplomaticGrowth(g, 'Y', 7e12)[0].amount * 10);
   });
 
-  it('yaptırım hedefin büyümesini düşürür, uygulayana küçük maliyet', () => {
+  it('yaptırım hedefin büyümesini düşürür; uygulayanın bedeli akışı kesilen mallardan doğar', () => {
     const g = imposeSanction(createGame([makeCountry({ id: 'A', gdp: 5e12 }), makeCountry({ id: 'B' })], 'A'), 'A', 'B');
     const target = diplomaticGrowth(g, 'B', 1e13).find((r) => r.label === 'Maruz kalınan yaptırımlar')!;
-    expect(target.amount).toBeCloseTo(-0.03);
-    expect(diplomaticGrowth(g, 'A', 1e13)).toEqual([{ label: 'Uygulanan yaptırımlar', amount: -0.001 }]);
+    expect(target.amount).toBeCloseTo(-0.015, 6);
+    expect(diplomaticGrowth(g, 'A', 1e13)).toEqual([]);
   });
 
   it('küçük ülkenin yaptırımı orantılı ve küçüktür', () => {
     const g = imposeSanction(createGame([makeCountry({ id: 'A', gdp: 1e11 }), makeCountry({ id: 'B' })], 'A'), 'A', 'B');
     const target = diplomaticGrowth(g, 'B', 1e13).find((r) => r.label === 'Maruz kalınan yaptırımlar')!;
-    expect(target.amount).toBeCloseTo(-0.002); // −0.02 × 0.01 × 10
+    expect(target.amount).toBeCloseTo(-0.001, 6); // −0,1 × 0,01
   });
 
   it('stepEconomy ek büyüme nedenlerini GSYİH değişimine katar ve toplam kuralı tutar', () => {

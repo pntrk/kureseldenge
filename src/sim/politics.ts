@@ -1,3 +1,4 @@
+import { foodSupportDrag } from './trade/effects';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { diplomaticSupportDrag } from './diplomacy/geopolitics';
 import { electionPeriod } from './identity';
@@ -35,7 +36,7 @@ export function supportTarget(state: GameState, id: string, idx?: StrategicIndex
   const overextPenalty = -0.18 * overextensionOf(state, id, idx);
   const dipDrag = diplomaticSupportDrag(state, id, dipIdx);
   const fatigue = electionPeriod(c.regime) === null ? 0 : Math.max(MAX_FATIGUE, (FATIGUE_PER_YEAR * Math.max(0, state.day - c.govSince)) / 365);
-  return 55 - 1.5 * (c.unemployment - 6) - 60 * Math.max(0, c.taxRate - 0.3) + 0.3 * (c.stability - 50) + war + exhaustionPenalty + overextPenalty + dipDrag + fatigue;
+  return 55 - 1.5 * (c.unemployment - 6) - 60 * Math.max(0, c.taxRate - 0.3) + 0.3 * (c.stability - 50) + war + exhaustionPenalty + overextPenalty + dipDrag + foodSupportDrag(state, id) + fatigue;
 }
 
 /** Desteğin istikrara günlük etkisi; otoriter rejimde düşük destek iki kat acıtır. */

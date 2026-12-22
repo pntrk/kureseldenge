@@ -29,7 +29,7 @@ export function stepEconomy(
   extraGrowth: Reason[] = [],
   extraStability: Reason[] = [],
   recordChanges = true,
-  fiscalMods?: { taxBonus: number; interestCut: number; unemploymentPressure?: number },
+  fiscalMods?: { taxBonus: number; interestCut: number; unemploymentPressure?: number; importUnemployment?: number },
 ): { next: Country; changes: Change[] } {
   const totalSpending = c.spending.health + c.spending.education + c.spending.infrastructure + c.spending.military;
   const debtRatio = c.debt / c.gdp;
@@ -37,6 +37,7 @@ export function stepEconomy(
   const taxBonus = fiscalMods?.taxBonus ?? 0;
   const interestCut = fiscalMods?.interestCut ?? 0;
   const unempPressure = fiscalMods?.unemploymentPressure ?? 0;
+  const importUnemp = fiscalMods?.importUnemployment ?? 0;
 
   if (!recordChanges) {
     let annualGrowth =
@@ -61,7 +62,7 @@ export function stepEconomy(
 
     const k = UNEMPLOYMENT_ADJUST;
     const unempVal = clamp(
-      c.unemployment + k * (5 + unempPressure - c.unemployment) + k * 30 * (c.taxRate - 0.25) + k * -40 * (c.spending.infrastructure - 0.04),
+      c.unemployment + k * (5 + unempPressure + importUnemp - c.unemployment) + k * 30 * (c.taxRate - 0.25) + k * -40 * (c.spending.infrastructure - 0.04),
       LIMITS.unemployment[0],
       LIMITS.unemployment[1],
     );
@@ -138,6 +139,7 @@ export function stepEconomy(
       { label: 'Vergi yükü', amount: k * 30 * (c.taxRate - 0.25) },
       { label: 'Altyapı yatırımı', amount: k * -40 * (c.spending.infrastructure - 0.04) },
       ...(unempPressure > 0 ? [{ label: 'Gümrük / sanayi rekabeti', amount: k * unempPressure }] : []),
+      ...(importUnemp > 0 ? [{ label: 'Sanayi girdisi eksiği', amount: k * importUnemp }] : []),
     ],
     LIMITS.unemployment[0],
     LIMITS.unemployment[1],
