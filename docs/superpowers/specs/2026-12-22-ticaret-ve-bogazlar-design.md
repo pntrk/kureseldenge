@@ -218,5 +218,6 @@ Tasarımın sustuğu yerlerde verilen kararlar. Kullanıcı bu bölümün uygula
 | Herkese kapatma, tohum başına en çok | 3 | 3 | 3 |
 | Türkiye'de stok cezası, en kötü tohum (gün) | 0 | 107 | 365 |
 | Yerli üretim programı, tohum başına ortanca / en çok | – | 14 / 230 | |
+| Bir oyun yılı, tek süreç, dört koşunun ortalaması (ms) | 2018 | 2043 | +%10 |
 
 Programlar, bir ülke büyük satıcıları ilhak edip tek satıcı hâline geldiğinde çoğalır: 230 programlı tohumda ABD 168 ülkenin asıl çip satıcısı olmuştu. Ağ erimez; dünyanın enerjide dışa bağımlılığı on yılda %27,7'den %20–24'e iner.
