@@ -66,6 +66,7 @@ function routeText(state: GameState, buyer: string, seller: string, good: GoodId
   const usual = routeBetween(state, buyer, seller, 'chips'); // engelsiz yol
   const route = routeBetween(state, buyer, seller, good) ?? usual;
   if (!route) return 'yol yok';
+  if (good === 'chips' && !route.land) return 'hava'; // çip uçakla taşınır: geçitler onu ilgilendirmez
   const way = route.land ? 'kara' : route.straits.length > 0 ? [...route.straits].reverse().map((s) => STRAIT_NAMES[s]).join(', ') : 'deniz';
   const extra = [...(route.via ? [nameOf(state, route.via)] : []), ...(route !== usual ? ['uzayan yol'] : [])];
   return extra.length > 0 ? `${way} (${extra.join(', ')})` : way;
@@ -82,6 +83,37 @@ function supplierRow(state: GameState, buyer: string, seller: string, good: Good
     status: cause ? 'cut' : risk ? 'risk' : 'open',
     note: cause ? cutNote(state, seller, buyer, good)! : risk ? 'ilişki gergin' : 'açık',
   };
+}
+
+export interface TradeLine {
+  seller: string;
+  good: GoodId; // bu satıcıdan en çok muhtaç olunan mal
+  need: number;
+  land: boolean;
+  status: SupplierRow['status'];
+  straits: readonly StraitId[]; // malın geliş yönünde; çipte boş
+}
+
+const MIN_LINE_NEED = 0.02;
+
+/** Haritada çizilecek tedarik yolları: satıcı başına en yüksek mal, paya göre azalan. Kesik yolun olağan geçitleri yazılır. */
+export function tradeLines(state: GameState, id: string, max = 12): TradeLine[] {
+  const goods = state.trade?.supply[id];
+  if (!goods || !state.countries[id]) return [];
+  const best = new Map<string, { good: GoodId; need: number }>();
+  for (const good of GOOD_IDS) {
+    for (const seller in goods[good].shares) {
+      const need = needFrom(state, id, seller, good);
+      if (need >= MIN_LINE_NEED && need > (best.get(seller)?.need ?? 0) && state.countries[seller]) best.set(seller, { good, need });
+    }
+  }
+  return [...best]
+    .sort(([a, x], [b, y]) => y.need - x.need || (a < b ? -1 : 1))
+    .slice(0, max)
+    .map(([seller, { good, need }]) => {
+      const route = routeBetween(state, id, seller, good) ?? routeBetween(state, id, seller, 'chips');
+      return { seller, good, need, land: route?.land ?? false, status: supplierRow(state, id, seller, good).status, straits: good === 'chips' ? [] : [...(route?.straits ?? [])].reverse() };
+    });
 }
 
 /** Ülkenin dört maldaki tedarik durumu. */

@@ -93,6 +93,18 @@ const LEGENDS: Record<MapMode, LegendSpec> = {
     midLabel: '45 Gergin',
     maxLabel: '85+ Kritik',
   },
+  trade: {
+    title: 'Bağımlılık ve Tedarik Yolları',
+    gradient: 'linear-gradient(90deg, #1b2a3b 0%, #5f553d 50%, #e5a93c 100%)',
+    minLabel: '%0',
+    midLabel: '%15',
+    maxLabel: '%30+ muhtaç',
+    items: [
+      { color: '#f4c55b', label: 'Açık yol' },
+      { color: '#f09654', label: 'İlişki gergin (noktalı)' },
+      { color: '#eb6054', label: 'Kesik yol (kesikli)' },
+    ],
+  },
 };
 
 export interface MapOverlayControls {
@@ -163,7 +175,8 @@ export function createMapControls(handlers: {
         h('span', { text: spec.maxLabel ?? '' }),
       ]);
       children.push(bar, ticks);
-    } else if (spec.items) {
+    }
+    if (spec.items) {
       const row = h(
         'div',
         { className: 'map-legend-items' },

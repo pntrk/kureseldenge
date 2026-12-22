@@ -4,7 +4,7 @@ import { h } from './dom';
 /** Oyun içi klavye kısayolları (Ayarlar penceresinde listelenir). */
 const SHORTCUTS: [string, string][] = [
   ['Boşluk', 'Duraklat / devam et'],
-  ['1–8', 'Harita modları'],
+  ['1–9', 'Harita modları'],
   ['H', 'Hedefler'],
   ['B', 'Ticaret'],
   ['O', 'Ordu karargâhı'],

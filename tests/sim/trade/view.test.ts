@@ -235,4 +235,10 @@ describe('geçit özetleri', () => {
     expect(blockadeRows(on, 'TUR')[1]).toMatchObject({ on: true, block: null });
     expect(blockadeRows(seal(fighting, 'GRC', 'TUR'), 'TUR')[1].against).toBe(true);
   });
+
+  it('çip havadan gelir: tedarikçi satırında geçit yazılmaz', () => {
+    const chips = supplyRows(world, 'DEU').find((r) => r.good === 'chips')!.suppliers;
+    expect(chips.map((s) => s.route).every((r) => r === 'hava' || r.startsWith('kara'))).toBe(true);
+    expect(chips.some((s) => s.route === 'hava')).toBe(true);
+  });
 });

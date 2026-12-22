@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createBottomSheet, type SheetDetent } from '../../src/ui/bottomSheet';
+import { MAP_MODES } from '../../src/map/renderer';
+import { createMapControls } from '../../src/ui/mapControls';
 import { createMobileNav } from '../../src/ui/mobileNav';
 import { createMobileShell } from '../../src/ui/mobileShell';
 
@@ -159,5 +161,33 @@ describe('mobil kabuk', () => {
     drag(handle, 400, 500);
     expect(t.shell.current).toBeNull();
     expect(t.shell.el.querySelector('.mnav-btn.active')).toBeNull();
+  });
+});
+
+describe('harita katmanları', () => {
+  const controls = () => {
+    const modes: string[] = [];
+    const c = createMapControls({ onMode: (m) => modes.push(m), onZoomIn() {}, onZoomOut() {}, onResetView() {}, onFocusPlayer() {}, onToggleFx: () => true, initialFxEnabled: true });
+    const root = document.createElement('div');
+    root.append(...c.elements);
+    return { c, root, modes };
+  };
+
+  it('dokuz katman, 1–9 tuşlarıyla; Ticaret dokuzuncudur', () => {
+    const { root, modes } = controls();
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.map-mode-btn')];
+    expect(buttons.map((b) => b.title.match(/\((\d)\)/)![1]).join('')).toBe('123456789');
+    buttons[8].click();
+    expect(modes).toEqual(['trade']);
+    expect(MAP_MODES.find((m) => m.key === '9')).toMatchObject({ id: 'trade', label: 'Ticaret' });
+  });
+
+  it('Ticaret açıklaması hem renk ölçeğini hem yol türlerini yazar', () => {
+    const { c, root } = controls();
+    c.setMode('trade');
+    const legend = root.querySelector('.map-legend')!;
+    expect(legend.querySelector('.map-legend-gradient')).not.toBeNull();
+    expect(legend.textContent).toContain('%30');
+    for (const label of ['Açık yol', 'İlişki gergin', 'Kesik yol']) expect(legend.textContent).toContain(label);
   });
 });

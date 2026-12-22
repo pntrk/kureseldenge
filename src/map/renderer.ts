@@ -3,15 +3,20 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
 import type { MultiLineString } from 'geojson';
 import { CAPITALS } from '../data/capitals';
+import { STRAITS } from '../data/trade';
 import { alliesIndex, buildDiplomacyIndex } from '../sim/diplomacy/effects';
 import { getRelation } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
 import { coalitionAgainst } from '../sim/military/strategy';
 import { isAtWar } from '../sim/military/war';
 import { techScore } from '../sim/tech/engine';
-import type { GameState } from '../sim/types';
+import { relianceOn } from '../sim/trade/restrictions';
+import { tradeLines, type TradeLine } from '../sim/trade/view';
+import type { GameState, StraitId } from '../sim/types';
+import { lerpColor, multiStopColor, type RGB } from './colors';
 import { arcControlPoint, CombatFxEngine, quadPoint, type WarArcGeometry } from './combatFx';
 import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo';
+import { drawTradeLayer, straitMarks, tradeFill } from './tradeLayer';
 
 const COLORS = {
   background: '#060e18',
@@ -47,7 +52,7 @@ const COLORS = {
 
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 
-export type MapMode = 'political' | 'relations' | 'gdp' | 'military' | 'stability' | 'alliances' | 'tech' | 'threat';
+export type MapMode = 'political' | 'relations' | 'gdp' | 'military' | 'stability' | 'alliances' | 'tech' | 'threat' | 'trade';
 
 export const MAP_MODES: readonly { id: MapMode; label: string; key: string }[] = [
   { id: 'political', label: 'Siyasi', key: '1' },
@@ -58,25 +63,12 @@ export const MAP_MODES: readonly { id: MapMode; label: string; key: string }[] =
   { id: 'alliances', label: 'Bloklar', key: '6' },
   { id: 'tech', label: 'Teknoloji', key: '7' },
   { id: 'threat', label: 'Tehdit', key: '8' },
+  { id: 'trade', label: 'Ticaret', key: '9' },
 ];
 
 /** İlhak edilmiş bir bölgenin bugünkü sahibi (yoksa kendisi). */
 export function ownerOf(state: GameState, id: string): string {
   return state.annexed[id] ?? id;
-}
-
-type RGB = readonly [number, number, number];
-
-function lerpColor(a: RGB, b: RGB, t: number): string {
-  const k = Math.max(0, Math.min(1, t));
-  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
-}
-
-function multiStopColor(stops: readonly RGB[], t: number): string {
-  const k = Math.max(0, Math.min(1, t));
-  const scaled = k * (stops.length - 1);
-  const idx = Math.min(stops.length - 2, Math.floor(scaled));
-  return lerpColor(stops[idx], stops[idx + 1], scaled - idx);
 }
 
 const RELATION_STOPS = { hostile: [0xc4, 0x48, 0x3a] as RGB, neutral: [0x25, 0x37, 0x4a] as RGB, friendly: [0x3d, 0x8e, 0x64] as RGB };
@@ -183,6 +175,8 @@ export function createMapView(
   const sharedBorders = opts.sharedBorders ?? {};
   let projectedBorders = new Map<string, [number, number][][]>();
   let projectedCapitals: { id: string; name: string; pt: [number, number]; tier: 1 | 2 }[] = [];
+  let projectedStraits = new Map<StraitId, [number, number]>();
+  let tradeView: { state: GameState; focus: string; lines: TradeLine[] } | null = null;
   let oceanGradient: CanvasGradient | null = null;
   let transform: ZoomTransform = zoomIdentity;
   let meta: ProjectedMeta[] = [];
@@ -300,6 +294,12 @@ export function createMapView(
       }
     }
 
+    projectedStraits = new Map();
+    for (const [id, { point }] of Object.entries(STRAITS) as [StraitId, (typeof STRAITS)[StraitId]][]) {
+      const pt = projection([point[0], point[1]]);
+      if (pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) projectedStraits.set(id, [pt[0], pt[1]]);
+    }
+
     if (ctx) {
       oceanGradient = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.62);
       oceanGradient.addColorStop(0, '#122942');
@@ -333,9 +333,14 @@ export function createMapView(
     alliedAny: Set<string>,
     warAny: Set<string>,
     scale: { minLog: number; maxLog: number },
+    focus: string | null,
   ): string {
     const c = state.countries[owner];
     if (!c) return COLORS.unplayable;
+    if (mode === 'trade') {
+      if (owner === focus) return owner === player ? COLORS.player : '#3574a8';
+      return tradeFill(focus ? relianceOn(state, focus, owner) : 0);
+    }
     if (mode === 'political') {
       if (owner === player) return COLORS.player;
       if (player && isAtWar(state, player, owner)) return COLORS.enemy;
@@ -377,6 +382,12 @@ export function createMapView(
     if (warAny.has(owner)) return '#7c2e2b';
     if (alliedAny.has(owner)) return '#29435c';
     return '#1c2a39';
+  }
+
+  /** Odağın tedarik yolları; aynı gün aynı ülke için bir kez hesaplanır. */
+  function tradeLinesOf(state: GameState, focus: string): TradeLine[] {
+    if (tradeView?.state !== state || tradeView.focus !== focus) tradeView = { state, focus, lines: tradeLines(state, focus) };
+    return tradeView.lines;
   }
 
   function centroidOf(id: string): [number, number] | null {
@@ -524,6 +535,7 @@ export function createMapView(
       warAny.add(war.attacker);
       warAny.add(war.defender);
     }
+    const arcFocus = selectedId && state.countries[selectedId] ? selectedId : player;
     const scale = mode === 'gdp' || mode === 'military' ? computeScaleBounds(state, mode) : { minLog: 0, maxLog: 1 };
 
     // Kıta sahanlığı / kıyı sığ deniz halesi
@@ -544,7 +556,7 @@ export function createMapView(
       ctx.fillStyle =
         owner === null || !state.countries[owner]
           ? COLORS.unplayable
-          : countryFill(state, owner, mode, player, playerAllies, playerTrades, playerCoalition, alliedAny, warAny, scale);
+          : countryFill(state, owner, mode, player, playerAllies, playerTrades, playerCoalition, alliedAny, warAny, scale, arcFocus);
       ctx.fill(meta[i].path);
       if (landTexturePattern && owner !== null) {
         ctx.fillStyle = landTexturePattern;
@@ -635,8 +647,7 @@ export function createMapView(
     }
 
     // Canlı diplomatik, ticaret, enerji ve elçi koridorları
-    const arcFocus = selectedId && state.countries[selectedId] ? selectedId : player;
-    if (arcFocus) {
+    if (arcFocus && mode !== 'trade') {
       const origin = centroidOf(arcFocus);
       if (origin) {
         const allies = alliesMap[arcFocus] ?? [];
@@ -737,6 +748,16 @@ export function createMapView(
         }
       }
     }
+
+    // Tedarik yolları (Ticaret modu)
+    const tradeLayer = {
+      focus: arcFocus ?? '',
+      at: centroidOf,
+      strait: (id: StraitId) => projectedStraits.get(id) ?? null,
+      k: transform.k,
+      phase: fxEnabled ? ambientPhase : 0,
+    };
+    if (mode === 'trade' && arcFocus) drawTradeLayer(ctx, { ...tradeLayer, lines: tradeLinesOf(state, arcFocus), marks: [] });
 
     // Aktif savaş cephe hatları, kayan çarpışma işaretçisi ve çok katmanlı canlı çatışma efektleri
     const warsToDraw = Object.entries(state.wars).filter(
@@ -873,6 +894,12 @@ export function createMapView(
 
     // Ekran uzayında net, çakışmasız ve yakınlaştırmaya duyarlı ülke adları
     drawLabels(state, player, selectedId, w, h);
+    // Geçit simgeleri ülke adlarının üstünde: kapalı geçit her modda görünür
+    ctx.save();
+    ctx.translate(transform.x, transform.y);
+    ctx.scale(transform.k, transform.k);
+    drawTradeLayer(ctx, { ...tradeLayer, lines: [], marks: straitMarks(state, mode) });
+    ctx.restore();
     if (fxEnabled && warArcs.length > 0) {
       combatFx.drawScreenFloats(ctx, transform);
     }
@@ -998,6 +1025,7 @@ export function createMapView(
     if ((st.envoys?.length ?? 0) > 0) return true;
     const focus = current.selectedId && st.countries[current.selectedId] ? current.selectedId : st.playerId;
     if (!focus) return false;
+    if (current.mode === 'trade') return true;
     return Object.values(st.treaties).some((t) => t.a === focus || t.b === focus);
   }
 
