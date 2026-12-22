@@ -1,6 +1,6 @@
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
-import { imposedTerms } from './warEnd';
+import { imposedTerms, nuclearRuin } from './warEnd';
 import type { EventKind, ForcedPassage, GameState, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
@@ -69,7 +69,7 @@ export function playerEventNotices(prev: GameState, next: GameState): EventNotic
 }
 
 function disaster(prev: GameState, next: GameState): EventNotice[] {
-  if (next.nuclear?.fallout === undefined || next.nuclear.fallout === prev.nuclear?.fallout) return [];
+  if (!nuclearRuin(prev, next)) return [];
   const entry = next.log.filter((l) => l.text.includes('nükleer silah kullandı')).at(-1);
   const id = entry?.countryId ?? next.playerId!;
   return [
@@ -185,7 +185,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
     for (const [key, w] of Object.entries(prev.wars)) {
       if (w.attacker !== player && w.defender !== player) continue;
       const after = next.wars[key];
-      if (after && after.since === w.since) continue;
+      if ((after && after.since === w.since) || nuclearRuin(prev, next)) continue; // felaketi kendi penceresi anlatır
       const enemy = w.attacker === player ? w.defender : w.attacker;
       const terms = imposedTerms(prev, next, enemy);
       out.push({

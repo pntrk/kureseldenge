@@ -112,7 +112,7 @@ export function createSteps(label: string): { el: HTMLElement; update(v: { done:
 export function createFrontBar(): { el: HTMLElement; update(v: { advantage: number; text: string; redLine?: number | null }): void } {
   const line = h('i', { className: 'front-line' });
   const text = h('strong', { className: 'front-text' });
-  const el = h('div', { className: 'front-bar', role: 'img' }, [h('span', { className: 'front-track' }, [h('i', { className: 'front-fill' }), line, h('i', { className: 'front-pin' })]), text]);
+  const el = h('div', { className: 'front-bar', role: 'img' }, [h('span', { className: 'front-track' }, [h('i', { className: 'front-fill' }), h('i', { className: 'front-pin' }), line]), text]);
   return {
     el,
     update(v) {

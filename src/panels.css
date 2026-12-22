@@ -302,3 +302,5 @@
 .standoff-risk .ring { flex: none; }
 .standoff-risk ul { flex: 1; margin: 0; }
 .standoff-risk li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.deterrence .ring:disabled, .standoff-risk .ring:disabled { opacity: 1; cursor: default; }
+.warcall-choice-btn.btn-primary .hint { color: inherit; opacity: 0.85; }

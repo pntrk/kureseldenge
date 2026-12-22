@@ -7,8 +7,10 @@ import type { GameState } from '../../src/sim/types';
 import { createCountryCard } from '../../src/ui/countryCard';
 import { createDeterrenceView } from '../../src/ui/deterrenceView';
 import { createFrontBar } from '../../src/ui/gauges';
+import { createMilitaryPanel } from '../../src/ui/militaryPanel';
 import { createPeaceModal } from '../../src/ui/peaceModal';
 import { createStandoffDialog } from '../../src/ui/standoffDialog';
+import { createWarStrip } from '../../src/ui/warStrip';
 import { patch } from '../sim/ambition/world';
 import { arm, nuclearWorld, withProgram } from '../sim/nuclear/world';
 
@@ -141,6 +143,20 @@ describe('cephe ve barış masası', () => {
     bar.update({ advantage: 20, text: '%20 lehine' });
     expect(line.hidden).toBe(true);
     expect(bar.el.getAttribute('aria-label')).toBe('Cephe: %20 lehine');
+  });
+
+  it('ordu panelindeki cephe ve üst şerit de çizgiyi gösterir', () => {
+    const panel = createMilitaryPanel(new Proxy({ now: () => 1e6 }, { get: (t, k) => (k === 'now' ? t.now : () => {}) }) as never);
+    panel.update(fighting(20));
+    expect(panel.el.querySelector<HTMLElement>('.front-line')!.hidden).toBe(false);
+    panel.update({ ...fighting(20), nuclear: { arms: {}, programs: {}, strikes: {} } });
+    expect(panel.el.querySelector<HTMLElement>('.front-line')!.hidden).toBe(true);
+    const strip = createWarStrip({ onOpenWarRoom() {} } as never);
+    strip.update(fighting(20));
+    const line = strip.el.querySelector<HTMLElement>('.war-redline')!;
+    expect(line.style.left).toBe('75%');
+    strip.update(fighting(60, 1));
+    expect(line.style.left).toBe('87.5%');
   });
 
   it('barış masasında nükleer güçte ilhak ve uydu kapalıdır, nedeni yazar', () => {

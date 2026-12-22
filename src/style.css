@@ -896,6 +896,10 @@ button.active {
   overflow: hidden;
 }
 
+.war-redline[hidden] {
+  display: none;
+}
+
 .war-redline {
   position: absolute;
   top: -3px;

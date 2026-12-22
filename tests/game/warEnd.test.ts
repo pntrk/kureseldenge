@@ -6,6 +6,7 @@ import { annex, resolveCombat, settlePeace } from '../../src/sim/military/combat
 import { warKey } from '../../src/sim/military/war';
 import type { GameState } from '../../src/sim/types';
 import { ambitionWorld, patch } from '../sim/ambition/world';
+import { arm, nuclearWorld } from '../sim/nuclear/world';
 
 const none = new Set<string>();
 /** OYN (oyuncu) ile UZK savaşta; cephe `control` OYN'nin lehine. */
@@ -44,6 +45,14 @@ describe('savaşın bitişi', () => {
     const [note] = noticesBetween(before, after);
     expect(note).toMatchObject({ tone: 'alert', title: 'Savaşı kaybettin' });
     expect(note.text).toBe('UZK ile savaş ağır koşullarla bitti: ordun silahsızlandırıldı, beş yıl ağır silah yok.');
+  });
+
+  it('nükleer felaketle biten savaş barış sayılmaz', () => {
+    const before = fighting(60, arm({ ...nuclearWorld(), ambitions: { active: {}, rest: {} } }, 'UZK'));
+    const after: GameState = { ...before, wars: {}, nuclear: { ...before.nuclear!, fallout: 700 } };
+    expect(newAchievements(before, after, none)).not.toContain('PEACEMAKER');
+    expect(noticesBetween(before, after).map((n) => n.title)).not.toContain('Savaş sona erdi');
+    expect(warEndBanner(before, after, 'UZK', 'Uzak')).toMatchObject({ tone: 'alert', kicker: 'Nükleer Felaket', title: 'Kazananı Olmayan Savaş' });
   });
 
   it('ekran şeridi yenilgide zafer kutlamaz', () => {

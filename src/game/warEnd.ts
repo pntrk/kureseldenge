@@ -16,8 +16,12 @@ export function imposedTerms(prev: GameState, next: GameState, enemy: string): s
   return terms;
 }
 
+/** Bu arada nükleer silah kullanıldı mı? Böyle biten savaş ne zaferdir ne barış. */
+export const nuclearRuin = (prev: GameState, next: GameState): boolean => next.nuclear?.fallout !== undefined && next.nuclear.fallout !== prev.nuclear?.fallout;
+
 /** Oyuncunun bir savaşı bitince ekranın üstünde çıkan şerit. */
 export function warEndBanner(prev: GameState, next: GameState, enemy: string, enemyName: string): { tone: 'alert' | 'victory'; kicker: string; title: string; detail: string } {
+  if (nuclearRuin(prev, next)) return { tone: 'alert', kicker: 'Nükleer Felaket', title: 'Kazananı Olmayan Savaş', detail: `${enemyName} ile savaş, iki ülke de yıkılınca durdu.` };
   const terms = imposedTerms(prev, next, enemy);
   if (terms.length > 0) return { tone: 'alert', kicker: 'Ağır Yenilgi', title: `${enemyName} Karşısında Yenildin`, detail: `Barışın bedeli: ${terms.join(', ')}.` };
   return next.annexed[enemy] === next.playerId

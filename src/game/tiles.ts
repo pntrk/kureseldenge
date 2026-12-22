@@ -264,7 +264,7 @@ function nuclearTiles(state: GameState, target: string): Tile[] {
       icon: 'air',
       label: 'Tesisi vur',
       cost: costChip(state, 'strikeSite'),
-      effects: [{ icon: 'nuclear', text: '−50%', tone: 'good' }, down('relation')],
+      effects: [{ icon: 'nuclear', text: '−%50', tone: 'good' }, down('relation')],
       hint: 'Nükleer tesise hava baskını: programın yarısı yok olur, ilişkiler çöker',
       command: { kind: 'strikeSite', target },
       confirm: true,

@@ -1,5 +1,6 @@
 import { nextRedLine, PRESS_THREAT, standoffOf, standoffReasons, standoffRisk } from '../sim/nuclear/standoff';
 import { RED_LINES } from '../sim/nuclear/shield';
+import { evaluatePeaceOption } from '../sim/military/strategy';
 import { warKey } from '../sim/military/war';
 import type { GameState } from '../sim/types';
 import { h } from './dom';
@@ -47,7 +48,7 @@ export function createStandoffDialog(state: GameState, onChoose: (press: boolean
       h('p', { text: `Ülkenin ${REACHED[line]} elinde. ${name} nükleer güç: ilerlersen nükleer silah kullanmakla tehdit ediyor. Kullanırsa iki ülke de yıkılır, kazanan olmaz.` }),
       h('div', { className: 'standoff-risk' }, [ring.el, h('ul', { className: 'clean-list' }, standoffReasons(state, enemy).map((r) => h('li', {}, [h('span', { text: r.label }), h('strong', { text: `${r.amount < 0 ? '−' : '+'}${Math.abs(Math.round(r.amount * 100))}` })])))]),
       h('div', { className: 'warcall-options' }, [
-        choice(false, 'btn-primary', 'Dur: barış yap', 'Savaş biter · üç yıl tazminat alırsın · risk yok'),
+        choice(false, 'btn-primary', 'Dur: barış yap', `Savaş biter · üç yıl tazminat alırsın · Tehdit +${evaluatePeaceOption(state, me, enemy, 'reparations').threatGain}`),
         choice(true, 'btn-danger-subtle', `Diren: ${percent(risk)} felaket riski`, `${won} · Tehdit +${PRESS_THREAT}`),
       ]),
     ]),

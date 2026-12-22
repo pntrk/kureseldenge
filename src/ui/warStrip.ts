@@ -1,5 +1,6 @@
 import { STANCE_DEFS } from '../sim/military/units';
 import { warsOf } from '../sim/military/war';
+import { nextRedLine } from '../sim/nuclear/standoff';
 import type { GameState } from '../sim/types';
 import { h } from './dom';
 import { formatInt } from './format';
@@ -15,6 +16,7 @@ interface WarCardRefs {
   statusEl: HTMLElement;
   metaEl: HTMLElement;
   fillEl: HTMLElement;
+  lineEl: HTMLElement;
   trackEl: HTMLElement;
 }
 
@@ -56,7 +58,8 @@ export function createWarStrip(handlers: WarStripHandlers): {
           const statusEl = h('span', { className: 'mono war-strip-pct' });
           const metaEl = h('span', { className: 'war-strip-meta mono' });
           const fillEl = h('div', { className: 'war-bar-fill' });
-          const trackEl = h('div', { className: 'war-track' }, [h('div', { className: 'war-zero' }), fillEl]);
+          const lineEl = h('div', { className: 'war-redline' });
+          const trackEl = h('div', { className: 'war-track' }, [h('div', { className: 'war-zero' }), fillEl, lineEl]);
           const bgImg = h('img', {
             className: 'war-strip-bg',
             src: w.kind === 'naval' ? THEATER_IMAGES.naval : THEATER_IMAGES.land,
@@ -79,7 +82,7 @@ export function createWarStrip(handlers: WarStripHandlers): {
             ]),
           ]);
           btn.addEventListener('click', () => handlers.onOpenWarRoom(enemyId));
-          return { enemyId, el: btn, statusEl, metaEl, fillEl, trackEl };
+          return { enemyId, el: btn, statusEl, metaEl, fillEl, lineEl, trackEl };
         });
         el.replaceChildren(...cards.map((c) => c.el));
       }
@@ -100,6 +103,10 @@ export function createWarStrip(handlers: WarStripHandlers): {
         card.fillEl.style.left = `${start}%`;
         card.fillEl.style.width = `${Math.abs(pct - 50)}%`;
         card.fillEl.className = `war-bar-fill ${adv >= 0 ? 'pos' : 'neg'} ${Math.abs(delta) > 0.05 ? 'is-live' : ''}`;
+
+        const red = nextRedLine(state, w, card.enemyId);
+        card.lineEl.hidden = red === null;
+        if (red !== null) card.lineEl.style.left = `${50 + red / 2}%`;
 
         const myStance = STANCE_DEFS[isAtt ? w.attackerStance : w.defenderStance].label;
         const days = Math.max(1, state.day - w.since);

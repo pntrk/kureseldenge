@@ -1,6 +1,6 @@
 import { getStore, type DesktopBridge, type KeyValueStore } from '../platform/desktop';
 import type { GameState, VictoryPath } from '../sim/types';
-import { imposedTerms } from './warEnd';
+import { imposedTerms, nuclearRuin } from './warEnd';
 
 /** Steam başarımları; kimlikler Steamworks'teki API adlarıyla aynıdır (docs/steam.md). */
 export const ACHIEVEMENTS: readonly { id: string; name: string; description: string }[] = [
@@ -34,7 +34,7 @@ export function newAchievements(prev: GameState, next: GameState, unlocked: Read
     DECADE: next.day >= 3650,
     // "Arasına gir": ilk 10 içinde başlayan ülke hemen almaz; dışarıdan giriş gerekir.
     TOP_TEN_ECONOMY: gdpRank(next, player) <= 10 && gdpRank(prev, player) > 10,
-    PEACEMAKER: Object.entries(prev.wars).some(([key, w]) => {
+    PEACEMAKER: !nuclearRuin(prev, next) && Object.entries(prev.wars).some(([key, w]) => {
       if (w.attacker !== player && w.defender !== player) return false;
       const enemy = w.attacker === player ? w.defender : w.attacker;
       return !(key in next.wars) && next.countries[enemy] !== undefined && imposedTerms(prev, next, enemy).length === 0; // yenilgi barış sayılmaz

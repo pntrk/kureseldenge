@@ -78,7 +78,8 @@
 .ambition-target { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; }
 .ambition-detail { min-width: 0; color: #b7c8d9; }
 .ambition-state strong { margin-left: auto; color: var(--accent-bright); font-size: 14px; }
-.card-sub { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.card-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 22px; }
+.card-sub > * { white-space: nowrap; }
 .card-power { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 20px; background: #33280f; color: var(--accent-bright); font-weight: 700; font-size: 12px; white-space: nowrap; }
 .card-power .icon { font-size: 14px; }
 .card-shield { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
