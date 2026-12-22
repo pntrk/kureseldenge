@@ -4056,7 +4056,7 @@ button.active {
 .goals-victory-banner { margin: 8px 0 4px; padding: 10px 14px; border: 1px solid var(--brass-border, #8a6d3b); background: var(--brass-soft, rgba(200, 160, 80, 0.12)); border-radius: 8px; font-weight: 700; color: var(--accent-bright, #f3c969); }
 
 /* Ticaret penceresi */
-.trade-dialog { max-width: 860px; width: min(860px, 94vw); max-height: 88vh; overflow-y: auto; }
+.trade-dialog { max-width: 860px; width: min(860px, 94vw); max-height: 96vh; overflow-y: auto; }
 .trade-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 12px; }
 .trade-cards[hidden], .trade-stock[hidden] { display: none; }
 .trade-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border, #2a3a4c); border-radius: 10px; background: var(--surface-elevated, #13202e); }
@@ -4069,7 +4069,7 @@ button.active {
 .trade-supplier .link-inline { text-align: left; }
 .trade-supplier .mono { text-align: right; }
 .trade-status { font-size: 0.76rem; color: var(--muted, #8fa1b3); white-space: nowrap; }
-.trade-supplier.is-risk .trade-status { color: var(--accent-bright, #f3c969); }
+.trade-supplier.is-risk .trade-status { grid-column: 1 / -1; margin-top: -6px; color: var(--accent-bright, #f3c969); }
 .trade-supplier.is-cut .trade-status { color: var(--neg, #e05d5d); font-weight: 700; }
 .trade-others { font-size: 0.78rem; }
 .trade-stock { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border, #2a3a4c); }

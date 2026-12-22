@@ -196,8 +196,8 @@ export function sellerChoices(state: GameState, id: string, good: GoodId, max = 
   const held = g.adapt < 1 ? g.blocked.reduce((sum, x) => sum + (g.shares[x] ?? 0), 0) : 0; // kesik pay telafi bitene dek yerinde durur
   const need = dependency(state, id, good) * (1 - held);
   const best = Object.keys(goal).sort((a, b) => goal[b] - goal[a] || (a < b ? -1 : 1));
-  const ids = new Set([...stars.filter((x) => state.countries[x]), ...best].slice(0, max));
-  return [...ids]
+  const ids = [...stars, ...best.filter((x) => !stars.includes(x))].slice(0, max);
+  return ids
     .map((seller) => {
       const { need: now, route: _route, ...row } = supplierRow(state, id, seller, good);
       const preferred = stars.includes(seller);

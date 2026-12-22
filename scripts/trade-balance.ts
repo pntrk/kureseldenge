@@ -12,7 +12,7 @@ import { createGame, tick } from '../src/sim/game';
 import { respondToWarCall } from '../src/sim/military/war';
 import { tradeGrowth } from '../src/sim/trade/effects';
 import { shortage } from '../src/sim/trade/flow';
-import { GOOD_IDS } from '../src/sim/trade/goods';
+import { AI_STOCK_DAYS, GOOD_IDS } from '../src/sim/trade/goods';
 import type { Country, GameState } from '../src/sim/types';
 
 const PLAYER = 'TUR';
@@ -36,6 +36,8 @@ function run(seed: number) {
   const closures = { tam: new Set<string>(), secici: new Set<string>() };
   const blockades = new Set<string>();
   const forced = new Set<string>();
+  const programs = new Set<string>();
+  let cautious = 0; // yapay zekânın 90 günlük stok hedefleri (örnek günlerin toplamı)
   const shortYears = new Set<number>();
   let shortDays = 0;
   let lossSum = 0;
@@ -53,6 +55,7 @@ function run(seed: number) {
     for (const [key, c] of Object.entries(g.trade!.closures ?? {})) closures[c.targets ? 'secici' : 'tam'].add(`${key}@${c.since}`);
     for (const [key, b] of Object.entries(g.trade!.blockades ?? {})) blockades.add(`${key}@${b.since}`);
     for (const [key, f] of Object.entries(g.trade!.forced ?? {})) forced.add(`${key}@${f.until}`);
+    for (const [key, p] of Object.entries(g.trade!.programs ?? {})) programs.add(`${key}@${p.since}`);
     if (g.countries[PLAYER] && GOOD_IDS.some((good) => shortage(g, PLAYER, good) > 0)) {
       shortYears.add(Math.floor(day / 365));
       shortDays++;
@@ -60,6 +63,7 @@ function run(seed: number) {
     if (day % SAMPLE_DAYS === 0) {
       let lost = 0;
       for (const id in g.countries) for (const r of tradeGrowth(g, id)) lost += r.amount * g.countries[id].gdp;
+      for (const goods of Object.values(g.trade!.supply)) for (const good of GOOD_IDS) if (goods[good].target === AI_STOCK_DAYS) cautious++;
       lossSum += (-lost / worldGdp(g)) * 100;
       samples++;
     }
@@ -78,6 +82,8 @@ function run(seed: number) {
     secici: closures.secici.size,
     abluka: blockades.size,
     zorla: forced.size,
+    yerliUretim: programs.size,
+    temkinliStok: round(cautious / samples, 1), // aynı anda kaç malda
     stokCezasiYil: shortYears.size,
     stokCezasiGun: shortDays,
     ticaretKaybiPuan: round(lossSum / samples, 3),

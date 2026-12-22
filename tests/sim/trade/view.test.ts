@@ -51,6 +51,7 @@ describe('satıcı seçimi ve yerli üretim görünümü', () => {
     expect(pick).toMatchObject({ preferred: false, status: 'open', now: needFrom(g, 'TUR', 'AZE', 'energy') });
     expect(pick.then).toBeGreaterThan(pick.now);
     let s = setPreferred(g, 'TUR', 'energy', 'AZE', true);
+    expect(sellerChoices(s, 'TUR', 'energy')).toHaveLength(8); // yıldız listeyi kısaltmaz
     expect(sellerChoices(s, 'TUR', 'energy').find((c) => c.id === 'AZE')).toMatchObject({ preferred: true, then: pick.then });
     for (let i = 0; i < 720; i++) s = day(s);
     expect(needFrom(s, 'TUR', 'AZE', 'energy')).toBeCloseTo(pick.then, 2);

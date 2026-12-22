@@ -198,3 +198,25 @@ Geçit kuralları da önce atılacak bir prototipte denendi (16 tohum, 10'ar yı
 11. **Panama yalnız fiyatı etkiler.** Oyunun yollarında hiçbir ülkenin barıştaki en kısa yolu Panama'dan geçmiyor; iki okyanusa kıyısı olan ülkeler kanala ihtiyaç duymuyor. Pasifik'i ikiye bölmek de denendi, en muhtaç ülke bile ihtiyacının %2,7'sini oradan aldı. Kapanınca enerji fiyatı artar, kimsenin arzı kesilmez, yolu uzamaz.
 
 **Ölçüt değişikliği (onaylandı).** "Türkiye ile pasif oyunda stok bitmesinden doğan ceza 10 yılın en çok birinde görülür" ölçütü takvim yılıyla sayılınca bir tohumda aşılıyor: Suudi Arabistan'ın Türkiye'yi yendiği savaşta tek bir abluka yılbaşını aşıyor, yaklaşık 5 aylık ceza iki yıl sayılıyor. Yeni ölçüt: 10 yılda toplam en çok 365 gün.
+
+### Uzun vade bölümü (plan 17) için düzeltmeler
+
+Tasarımın sustuğu yerlerde verilen kararlar. Kullanıcı bu bölümün uygulanmasını bana bıraktı; hepsi geri alınabilir.
+
+12. **Yerli üretimin bedeli peşindir, program iptal edilmez.** Bedel, süre ve kazanç başlamadan görünür. Temiz Enerji ve Otomasyon'un payı bir kez işlenir; eski kayıtlarda tamamlanmış teknolojinin payı da eklenir.
+13. **"Payın %40'ı" ithalat içindeki paydır** ve ancak o satıcıdan gelen ihtiyaç %5'i aşıyorsa sayılır. Kimse küçük bir ihtiyaç için anlaşma aramaz.
+14. **Yapay zekâ risk geçince stok hedefini başlangıca döndürür** (bütün satıcılarının payı %30'un altında ya da ilişkisi 20 ve üstü). Soğuk ilişkili bir satıcıdan ihtiyacının %30'undan fazlasını alıyorsa ve hazinesi bedelin üç katıysa yerli üretime de başlar. İlk denemede her riskli mal yetiyordu; altı yılda 175 program çıktı ve bağımlılık ağı eridi.
+15. **Danışmanın üç uyarısı:** soğuk ilişkili tek satıcıdan gelen ihtiyaç %40'ı aşınca; stok 30 günün ve oyuncunun hedefinin altına inince; ihtiyacın %10'u aynı riskli yoldan gelince. Kesik malda yalnız kesinti uyarısı konuşur.
+16. **Riskli yol**, oyunun kurallarıyla gerçekten kapanabilecek yoldur: ara ülkeyle ya da geçidi denetleyenle ilişkin −25'in altında, ya da denetleyen bir savaşı kaybediyor (hâkimiyet −25 ve altı).
+
+**Ölçüm** (`scripts/trade-balance.ts`, 16 tohum, 10 yıl, pasif Türkiye; önceki sürüm ac56c40 ile yan yana):
+
+| | Önce | Sonra | Sınır |
+|---|---|---|---|
+| Dünya GSYİH (trilyon $) | 167,1 | 171,4 | ±%5 |
+| Savaş / yaptırım / kısıtlama | 60 / 166 / 9 | 64 / 175 / 8 | |
+| Herkese kapatma, tohum başına en çok | 3 | 3 | 3 |
+| Türkiye'de stok cezası, en kötü tohum (gün) | 0 | 107 | 365 |
+| Yerli üretim programı, tohum başına ortanca / en çok | – | 14 / 230 | |
+
+Programlar, bir ülke büyük satıcıları ilhak edip tek satıcı hâline geldiğinde çoğalır: 230 programlı tohumda ABD 168 ülkenin asıl çip satıcısı olmuştu. Ağ erimez; dünyanın enerjide dışa bağımlılığı on yılda %27,7'den %20–24'e iner.
