@@ -9,12 +9,14 @@ import { TECHS, type TechEffects } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tech/engine';
 import { chipSpeed } from '../sim/trade/effects';
+import { GOOD_IDS } from '../sim/trade/goods';
 import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
 import type { Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
 import { victoryProgress } from '../sim/victory';
 import { formatMoney } from '../ui/format';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
 import type { Chip, IconId } from './indicators';
+import { GOOD_ICONS } from './supply';
 
 /** Tek tıkla biten işler: durumu değiştirir. */
 export type StateCommand =
@@ -123,6 +125,7 @@ export function techChips(e: TechEffects): Chip[] {
     ['army', share(unit) || share(e.intelBonus) || share(e.cyberDefense) || share(e.electronicWarfare) || share(e.supplyBonus) || share(e.productionCostCut) || share(e.productionTimeCut)],
     ['stability', points(e.stabilityBonus)],
     ['tech', share(e.researchSpeed) || points(e.extraResearchSlot)],
+    ...GOOD_IDS.map((good): [IconId, string] => [GOOD_ICONS[good], points((e.selfSupply?.[good] ?? 0) * 100)]),
   ];
   return effects.filter(([, text]) => text).map(([icon, text]) => ({ icon, text, tone: 'good' }));
 }

@@ -5,6 +5,8 @@ import { deleteSave, getLatestSave, listSaves, loadSave, saveGame } from '../../
 import { modelDef } from '../../src/sim/military/models';
 import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { advanceDays, createGame, tick } from '../../src/sim/game';
+import { stepTrade } from '../../src/sim/trade/flow';
+import { setPreferred, startDomestic } from '../../src/sim/trade/selfReliance';
 import type { GameState } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
 import { realWorld } from '../realWorld';
@@ -72,6 +74,56 @@ describe('kayıt sistemi', () => {
       expect(s.trade).toEqual(fresh.trade);
       expect(() => advanceDays(s, 40)).not.toThrow();
     });
+  });
+
+  describe('yerli üretim ve öncelik kayıtları', () => {
+    const base = () => {
+      const g = realWorld();
+      const rich = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, treasury: 1e12, techs: [...g.countries.TUR.techs, 'eco_green' as const] } } };
+      return advanceDays(setPreferred(startDomestic(rich, 'TUR', 'energy'), 'TUR', 'energy', 'AZE', true), 3);
+    };
+    const put = (state: unknown) =>
+      localStorage.setItem('kuresel-denge:save:slot-1', JSON.stringify({ version: 5, slotId: 'slot-1', savedAt: 1, summary: {}, state, history: [] }));
+    const onlyTrade = (s: GameState, days: number) => {
+      let next = s;
+      for (let i = 0; i < days; i++) next = stepTrade({ ...next, day: next.day + 1 });
+      return next.trade;
+    };
+
+    it('program, yıldız ve teknoloji payı birebir döner; program aynı gün biter', () => {
+      const g = base();
+      expect(g.trade!.supply.TUR.energy).toMatchObject({ preferred: ['AZE'], tech: 0.1 });
+      saveGame('slot-1', g, []);
+      const back = loadSave('slot-1')!.state;
+      expect(back.trade).toEqual(g.trade);
+      expect(onlyTrade(back, 400)).toEqual(onlyTrade(g, 400));
+      expect(onlyTrade(back, 400)!.supply.TUR.energy.built).toBe(0.05);
+    });
+
+    it.each([
+      ['olmayan ülkeye yıldız', { preferred: ['YOK'] }],
+      ['üç yıldız', { preferred: ['AZE', 'IRQ', 'RUS'] }],
+      ['sınırı aşan üretim', { built: 9 }],
+      ['sayı olmayan teknoloji payı', { tech: 'x' }],
+    ])('bozuk mal alanı (%s) düşer, ağ korunur', (_label, patch) => {
+      const g = base();
+      const { preferred: _p, built: _b, tech: _t, ...energy } = g.trade!.supply.TUR.energy;
+      put({ ...g, trade: { ...g.trade!, supply: { ...g.trade!.supply, TUR: { ...g.trade!.supply.TUR, energy: { ...energy, ...patch } } } } });
+      const { trade } = loadSave('slot-1')!.state;
+      expect(trade!.supply.TUR.energy).toEqual(energy);
+      expect(trade!.programs).toEqual(g.trade!.programs);
+    });
+
+    it.each([['metin', 'x'], ['olmayan ülke', { YOK: { good: 'energy', since: 0, until: 9 } }], ['olmayan mal', { TUR: { good: 'su', since: 0, until: 9 } }], ['bitişsiz', { TUR: { good: 'energy', since: 0, until: null } }]])(
+      'bozuk program (%s) düşer, ağ korunur',
+      (_label, programs) => {
+        const g = base();
+        put({ ...g, trade: { ...g.trade!, programs } });
+        const { trade } = loadSave('slot-1')!.state;
+        expect(trade).not.toHaveProperty('programs');
+        expect(trade!.supply).toEqual(g.trade!.supply);
+      },
+    );
   });
 
   describe('geçit ve abluka kayıtları', () => {

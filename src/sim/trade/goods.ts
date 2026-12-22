@@ -6,15 +6,16 @@ export interface GoodSpec {
   importShare: number; // bağımlılık 1 iken yıllık ithalatın GSYİH'ye oranı
   distanceScale: number; // büyüdükçe uzaklık önemsizleşir
   mainExports: readonly ResourceId[]; // bu mal, hangi ana ihracat kalemlerinin karşılığı
+  domesticMax: number; // yerli üretimle kazanılabilecek en çok öz yeterlilik
 }
 
 export const GOOD_IDS: readonly GoodId[] = ['energy', 'food', 'industry', 'chips'];
 
 export const GOODS: Record<GoodId, GoodSpec> = {
-  energy: { label: 'Enerji', startStock: 45, importShare: 0.06, distanceScale: 3, mainExports: ['oil', 'gas'] },
-  food: { label: 'Gıda', startStock: 45, importShare: 0.03, distanceScale: 3, mainExports: ['agriculture'] },
-  industry: { label: 'Sanayi ürünü', startStock: 30, importShare: 0.08, distanceScale: 7, mainExports: ['industry'] },
-  chips: { label: 'Çip', startStock: 30, importShare: 0.015, distanceScale: 20, mainExports: ['tech'] },
+  energy: { label: 'Enerji', startStock: 45, importShare: 0.06, distanceScale: 3, mainExports: ['oil', 'gas'], domesticMax: 0.25 },
+  food: { label: 'Gıda', startStock: 45, importShare: 0.03, distanceScale: 3, mainExports: ['agriculture'], domesticMax: 0.25 },
+  industry: { label: 'Sanayi ürünü', startStock: 30, importShare: 0.08, distanceScale: 7, mainExports: ['industry'], domesticMax: 0.25 },
+  chips: { label: 'Çip', startStock: 30, importShare: 0.015, distanceScale: 20, mainExports: ['tech'], domesticMax: 0.15 },
 };
 
 export const STRAIT_NAMES: Record<StraitId, string> = {
@@ -45,6 +46,13 @@ export const AI_REFRESH_MONTHS = 6; // yapay zekâ ülkeleri bu kadar ayda bir, 
 export const REFRESH_SHIFT = 1 / 3; // bir yenilemede hedefle farkın en çok bu kadarı kapanır
 export const MAX_SUPPLIERS = 16;
 export const MIN_SHARE = 0.005;
+
+// Tedarikçi önceliği ve yerli üretim
+export const PRIORITY_MULT = 2;
+export const MAX_PREFERRED = 2; // mal başına
+export const DOMESTIC_STEP = 0.05; // bir programın bağımlılıktan düştüğü pay
+export const DOMESTIC_DAYS = 365;
+export const DOMESTIC_COST = 0.005; // GSYİH payı, başlarken
 
 // Satıcının kaybı (ihracatının tamamı kesilirse yıllık büyüme)
 export const SELLER_LOSS_MAIN = 0.04;

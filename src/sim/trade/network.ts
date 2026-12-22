@@ -4,7 +4,7 @@ import { pairKey, relationByKey } from '../diplomacy/relations';
 import type { Country, GameState, GoodId, GoodSupply, StraitClosure, StraitId, TradeState } from '../types';
 import { barriersOf, blocksRoute } from './barriers';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
-import { blockadeKey, closureKey, GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
+import { blockadeKey, closureKey, GOOD_IDS, GOODS, MAX_PREFERRED, MAX_SUPPLIERS, MIN_SHARE, PRIORITY_MULT, REFRESH_SHIFT, restrictionKey, STOCK_MAX, STRAIT_NAMES } from './goods';
 import { peaceRoute, routeBetween, type Found } from './routes';
 
 const NO_ONE: readonly string[] = [];
@@ -107,8 +107,14 @@ function offersFor(state: GameState, buyer: string, good: GoodId): Offer[] {
   return offers;
 }
 
-/** Bugünkü koşullarda payların yöneldiği değerler; akışı kesik olanlar ve `exclude` dışarıda kalır. */
-export function targetShares(state: GameState, buyer: string, good: GoodId, exclude: readonly string[] = NO_ONE): Record<string, number> {
+/** Bugünkü koşullarda payların yöneldiği değerler; akışı kesik olanlar ve `exclude` dışarıda kalır. `stars` verilmezse alıcının kendi öncelikleri geçerlidir. */
+export function targetShares(
+  state: GameState,
+  buyer: string,
+  good: GoodId,
+  exclude: readonly string[] = NO_ONE,
+  stars: readonly string[] | undefined = state.trade?.supply[buyer]?.[good].preferred,
+): Record<string, number> {
   const wars = warPartners(state);
   const enemies = wars.get(buyer);
   const sanctioned = sanctionPartners(state).get(buyer);
@@ -134,6 +140,7 @@ export function targetShares(state: GameState, buyer: string, good: GoodId, excl
     w *= Math.max(MIN_RELATION_MULT, 1 + relationByKey(state, offer.pair) / 100);
     if (trade?.includes(seller) || customs?.includes(seller)) w *= TRADE_TREATY_MULT;
     if (energy?.includes(seller)) w *= ENERGY_PACT_MULT;
+    if (stars?.includes(seller)) w *= PRIORITY_MULT;
     weights.push([seller, w]);
     total += w;
   }
@@ -200,7 +207,7 @@ export function exportTotals(state: GameState): TradeState['exports'] {
 function newSupply(state: GameState, id: string, good: GoodId): GoodSupply {
   const self = baseSelfSufficiency(state.countries[id], good);
   const stock = GOODS[good].startStock;
-  return { self, shares: self >= 1 ? {} : targetShares(state, id, good), stock, target: stock, blocked: [], cut: 0, adapt: 0 };
+  return { self, shares: self >= 1 ? {} : targetShares(state, id, good, NO_ONE, NO_ONE), stock, target: stock, blocked: [], cut: 0, adapt: 0 };
 }
 
 /** Ağı baştan kurar (yeni oyun ya da ağı olmayan eski kayıt). */
@@ -215,6 +222,13 @@ export function buildTrade(state: GameState): TradeState {
   return { ...trade, exports: exportTotals({ ...state, trade }) };
 }
 
+function withoutStar(g: GoodSupply, id: string): GoodSupply {
+  if (!g.preferred?.includes(id)) return g;
+  const { preferred, ...rest } = g;
+  const left = preferred.filter((x) => x !== id);
+  return left.length > 0 ? { ...rest, preferred: left } : rest;
+}
+
 /** İlhak: kurbanın üretimi, stoku ve alıcılardaki payı ilhak edene geçer; kurbanı gösteren kayıt kalmaz. `before` ilhaktan önceki durumdur. */
 export function mergeTrade(before: GameState, trade: TradeState, conqueror: string, victim: string): TradeState {
   const supply: TradeState['supply'] = {};
@@ -225,13 +239,13 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
     for (const good of GOOD_IDS) {
       const g = goods[good];
       const share = g.shares[victim];
-      if (share === undefined && !g.blocked.includes(victim)) continue;
+      if (share === undefined && !g.blocked.includes(victim) && !g.preferred?.includes(victim)) continue;
       const { [victim]: _gone, ...shares } = g.shares;
       if (id !== conqueror && share !== undefined) shares[conqueror] = (shares[conqueror] ?? 0) + share;
       const blocked = g.blocked.filter((x) => x !== victim);
       const kept = id === conqueror ? tidy(Object.entries(shares)) : shares;
       changed ??= { ...goods };
-      changed[good] = { ...g, shares: kept, blocked, cut: blocked.reduce((s, x) => s + (kept[x] ?? 0), 0), adapt: blocked.length > 0 ? g.adapt : 0 };
+      changed[good] = { ...withoutStar(g, victim), shares: kept, blocked, cut: blocked.reduce((s, x) => s + (kept[x] ?? 0), 0), adapt: blocked.length > 0 ? g.adapt : 0 };
     }
     supply[id] = changed ?? goods;
   }
@@ -247,7 +261,8 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
       const self = Math.min(1, (a.self * gdpMine + b.self * gdpTheirs + (trade.exports[good][victim] ?? 0) / need) / (gdpMine + gdpTheirs));
       const [importsMine, importsTheirs] = [(1 - a.self) * gdpMine, (1 - b.self) * gdpTheirs];
       const stock = importsMine > 0 ? Math.min(STOCK_MAX, a.stock + (b.stock * importsTheirs) / importsMine) : a.stock;
-      merged[good] = { ...a, self, stock, ...(self >= 1 ? { shares: {}, blocked: [], cut: 0, adapt: 0 } : {}) };
+      const { preferred: _stars, ...plain } = a;
+      merged[good] = self >= 1 ? { ...plain, self, stock, shares: {}, blocked: [], cut: 0, adapt: 0 } : { ...a, self, stock };
     }
     supply[conqueror] = merged;
   }
@@ -259,12 +274,14 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
     exports[good] = rest;
   }
   const { [victim]: _loss, ...losses } = trade.losses;
+  const { [victim]: _program, ...programs } = trade.programs ?? {};
   return {
     supply,
     exports,
     losses,
     restrictions: Object.fromEntries(Object.entries(trade.restrictions).filter(([, r]) => r.by !== victim && r.target !== victim)),
     alerts: Object.fromEntries(Object.entries(trade.alerts).filter(([k]) => !k.split(':').includes(victim))),
+    ...(Object.keys(programs).length > 0 ? { programs } : {}),
     ...(trade.closures ? { closures: closuresWithout(trade.closures, victim) } : {}),
     ...(trade.blockades ? { blockades: Object.fromEntries(Object.entries(trade.blockades).filter(([, b]) => b.by !== victim && b.target !== victim)) } : {}),
     ...(trade.forced ? { forced: Object.fromEntries(Object.entries(trade.forced).filter(([, f]) => f.by !== victim && f.against !== victim)) } : {}),
@@ -340,14 +357,39 @@ function hasValidGates(trade: unknown, state: GameState): boolean {
   );
 }
 
+/** Yıldız, yerli üretim ve teknoloji kayıtları; bozuk olan atılır, ağ korunur. */
+function withValidPlans(trade: TradeState, state: GameState): TradeState {
+  const known = (id: unknown) => typeof id === 'string' && id in state.countries;
+  const validGood = (g: GoodSupply, good: GoodId) =>
+    (g.preferred === undefined || (Array.isArray(g.preferred) && g.preferred.length <= MAX_PREFERRED && g.preferred.every(known))) &&
+    (g.built === undefined || isAmount(g.built, GOODS[good].domesticMax)) &&
+    (g.tech === undefined || isAmount(g.tech, 1));
+  let { supply } = trade;
+  for (const id in trade.supply) {
+    for (const good of GOOD_IDS) {
+      const g = supply[id][good];
+      if (validGood(g, good)) continue;
+      const { preferred: _p, built: _b, tech: _t, ...core } = g;
+      supply = { ...supply, [id]: { ...supply[id], [good]: core } };
+    }
+  }
+  const { programs, ...rest } = trade;
+  const validPrograms =
+    programs === undefined ||
+    (isRecord(programs) && Object.entries(programs).every(([id, p]) => known(id) && isRecord(p) && GOOD_IDS.includes(p.good as GoodId) && isAmount(p.since) && isAmount(p.until)));
+  if (validPrograms) return supply === trade.supply ? trade : { ...trade, supply };
+  return { ...rest, supply };
+}
+
 /**
  * Kayıttaki ağ; yoksa ya da bozuksa baştan kurulur. Eski kayıtlarda süren enerji şantajı (`legacyLeverage`)
  * aynı süreyle enerji kısıtlamasına çevrilir.
  */
 export function restoreTrade(raw: unknown, legacyLeverage: unknown, state: GameState): TradeState {
   if (isTradeState(raw, state)) {
-    if (hasValidGates(raw, state)) return raw;
-    const { closures: _c, blockades: _b, forced: _f, detours: _d, ...core } = raw;
+    const trade = withValidPlans(raw, state);
+    if (hasValidGates(raw, state)) return trade;
+    const { closures: _c, blockades: _b, forced: _f, detours: _d, ...core } = trade;
     return core;
   }
   const trade = buildTrade(state);

@@ -1,4 +1,4 @@
-import type { TechBranch, TechId } from '../types';
+import type { GoodId, TechBranch, TechId } from '../types';
 
 export interface TechEffects {
   infantryBonus?: number; // ör. +0.15 = %15
@@ -18,6 +18,7 @@ export interface TechEffects {
   cyberDefense?: number; // düşman hava/SİHA ve yıpranma baskısı azaltımı
   electronicWarfare?: number; // düşman hava/SİHA etkinliğini kırar
   intelBonus?: number; // tüm cephelerde genel muharebe verimliliği
+  selfSupply?: Partial<Record<GoodId, number>>; // dışa bağımlılıktan düşen pay (0–1)
 }
 
 export interface TechDef {
@@ -125,8 +126,8 @@ export const TECHS: Record<TechId, TechDef> = {
     description: 'Enerji bağımsızlığı dış şoklara karşı dayanıklılığı ve toplumsal istikrarı güçlendirir.',
     cost: 340,
     prereq: 'eco_finance',
-    summary: 'Yıllık büyüme +%0,8, istikrar hedefi +5',
-    effects: { gdpGrowth: 0.008, stabilityBonus: 5 },
+    summary: 'Yıllık büyüme +%0,8, istikrar hedefi +5, enerji bağımlılığı −10 puan',
+    effects: { gdpGrowth: 0.008, stabilityBonus: 5, selfSupply: { energy: 0.1 } },
   },
   eco_ai: {
     id: 'eco_ai',
@@ -175,8 +176,8 @@ export const TECHS: Record<TechId, TechDef> = {
     description: 'Robotik üretim ve gelişmiş Ar-Ge laboratuvarları aynı anda iki teknoloji araştırmasına izin verir.',
     cost: 340,
     prereq: 'ind_modular',
-    summary: '+1 eşzamanlı Ar-Ge yuvası, Ar-Ge hızı +%15',
-    effects: { extraResearchSlot: 1, researchSpeed: 0.15 },
+    summary: '+1 eşzamanlı Ar-Ge yuvası, Ar-Ge hızı +%15, sanayi bağımlılığı −5 puan',
+    effects: { extraResearchSlot: 1, researchSpeed: 0.15, selfSupply: { industry: 0.05 } },
   },
   ind_logistics: {
     id: 'ind_logistics',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardsFor } from '../../src/game/actionCards';
+import { cardsFor, techChips } from '../../src/game/actionCards';
 import { labOf } from '../../src/game/research';
 import { createGame } from '../../src/sim/game';
 import { TECH_IDS, TECHS } from '../../src/sim/tech/catalog';
@@ -10,6 +10,11 @@ import { makeCountry } from '../helpers';
 
 const world = (c: Partial<Country> = {}) => createGame([makeCountry({ id: 'TUR', ...c })], 'TUR');
 const EXTRA = TECH_IDS.find((t) => TECHS[t].effects.extraResearchSlot)!;
+
+it('bağımlılığı azaltan teknolojinin rozeti kazanılan puanı yazar', () => {
+  expect(techChips(TECHS.eco_green.effects)).toContainEqual({ icon: 'energy', text: '+10', tone: 'good' });
+  expect(techChips(TECHS.ind_automation.effects)).toContainEqual({ icon: 'industry', text: '+5', tone: 'good' });
+});
 
 describe('laboratuvar', () => {
   it('boş yuvada üç öneri: seçim sırası yapay zekâyla, süre eylem kartıyla aynı', () => {

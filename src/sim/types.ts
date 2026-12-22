@@ -419,6 +419,16 @@ export interface GoodSupply {
   blocked: string[]; // akışı kesik tedarikçiler
   cut: number; // ithalatın bugün kesik payı, 0–1
   adapt: number; // telafinin ilerlemesi, 0–1
+  preferred?: readonly string[]; // oyuncunun yıldız verdiği tedarikçiler
+  built?: number; // yerli üretim programlarının kazandırdığı öz yeterlilik, 0–1
+  tech?: number; // teknolojilerden işlenen öz yeterlilik, 0–1
+}
+
+/** Bir malda bağımlılığı azaltan program; bedeli başlarken ödenmiştir. */
+export interface DomesticProgram {
+  good: GoodId;
+  since: number;
+  until: number;
 }
 
 /** Satıcının, akışı kesilen alıcılardan doğan kaybı. */
@@ -466,6 +476,7 @@ export interface TradeState {
   closures?: Record<string, StraitClosure>; // anahtar `geçit:kapatan`
   blockades?: Record<string, Blockade>; // anahtar `kuran>hedef`
   forced?: Partial<Record<StraitId, ForcedPassage>>;
+  programs?: Record<string, DomesticProgram>; // ülke → süren yerli üretim programı
   detours?: { key: string; needs: Record<string, number> }; // kapalı geçit yüzünden yolu uzayan ihtiyaç (0–1 payların toplamı)
 }
 

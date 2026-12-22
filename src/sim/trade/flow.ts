@@ -5,6 +5,7 @@ import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
 import { ADAPT_DAYS, AI_REFRESH_MONTHS, FILL_CUT_LIMIT, GOOD_IDS, GOODS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
 import { dependency, exportTotals, importValue, needFrom, refreshShares } from './network';
 import { expireRestrictions } from './restrictions';
+import { finishDomestic, withTechSelf } from './selfReliance';
 import { peaceRoute, routeBetween, warSignature, type Found } from './routes';
 import { copyTable } from '../table';
 
@@ -286,7 +287,7 @@ let lastStep: { supply: TradeState['supply']; routes: Conditions | null; causes:
 
 /** Ticaretin günlük adımı: `state.day` yeni gündür. Yalnız etkilenen ülkeler işlenir; ötekilerin kaydı aynı nesne kalır. */
 export function stepTrade(previous: GameState): GameState {
-  const state = expireRestrictions(previous);
+  const state = finishDomestic(expireRestrictions(previous));
   const before = state.trade;
   if (!before) return state;
   const sanctions = sanctionPartners(state);
@@ -325,8 +326,13 @@ export function stepTrade(previous: GameState): GameState {
     let changed: Record<GoodId, GoodSupply> | null = null;
     let treasury = country.treasury;
     for (const good of GOOD_IDS) {
-      const g = goods[good];
+      let g = goods[good];
       if (g.self >= 1) continue;
+      if (months > 0 || id === state.playerId) {
+        const improved = withTechSelf(g, country.techs, good);
+        if (improved !== g) (changed ??= { ...goods })[good] = g = improved;
+        if (g.self >= 1) continue;
+      }
       const blocked = settled ? g.blocked : blockedSellers(state, id, good, g, { enemies, sanctioned, barred: limits?.get(good), routes });
       const { next, cost } = stepGood(state, id, good, g, blocked, months, treasury);
       treasury -= cost;
