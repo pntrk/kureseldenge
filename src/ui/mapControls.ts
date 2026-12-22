@@ -1,4 +1,6 @@
+import type { IconId } from '../game/indicators';
 import { MAP_MODES, type HoverInfo, type MapMode } from '../map/renderer';
+import { MARK_COLORS } from '../map/tradeLayer';
 import { CAPITALS } from '../data/capitals';
 import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
@@ -10,6 +12,7 @@ import type { GameState, RegimeId } from '../sim/types';
 import { h } from './dom';
 import { createCountryFlag } from './emblems';
 import { formatDecimal, formatInt, formatMoney } from './format';
+import { createIcon } from './icons';
 
 const REGIME_LABELS: Record<RegimeId, string> = {
   democracy: 'Demokrasi',
@@ -24,13 +27,19 @@ function formatPopCompact(n: number): string {
   return formatInt(n);
 }
 
+interface LegendItem {
+  color: string;
+  label: string;
+}
+
 interface LegendSpec {
   title: string;
   gradient?: string;
   minLabel?: string;
   midLabel?: string;
   maxLabel?: string;
-  items?: { color: string; label: string }[];
+  items?: LegendItem[];
+  marks?: LegendItem[]; // geçitler
 }
 
 const LEGENDS: Record<MapMode, LegendSpec> = {
@@ -104,7 +113,27 @@ const LEGENDS: Record<MapMode, LegendSpec> = {
       { color: '#f09654', label: 'İlişki gergin (noktalı)' },
       { color: '#eb6054', label: 'Kesik yol (kesikli)' },
     ],
+    marks: [
+      { color: MARK_COLORS.open, label: 'Açık' },
+      { color: MARK_COLORS.limited, label: 'Bazılarına kapalı' },
+      { color: MARK_COLORS.closed, label: 'Kapalı' },
+      { color: MARK_COLORS.forced, label: 'Donanmayla açık' },
+    ],
   },
+};
+
+/** Sütunda hep duran modlar; öteki beşi "Bütün harita modları" ile açılır. */
+export const MAIN_MODES: readonly MapMode[] = ['political', 'alliances', 'military', 'trade'];
+const MODE_ICONS: Record<MapMode, IconId> = {
+  political: 'world',
+  relations: 'relation',
+  gdp: 'money',
+  military: 'army',
+  stability: 'stability',
+  alliances: 'bloc',
+  tech: 'tech',
+  threat: 'threat',
+  trade: 'trade',
 };
 
 export interface MapOverlayControls {
@@ -120,31 +149,42 @@ export function createMapControls(handlers: {
   onResetView(): void;
   onFocusPlayer(): void;
 }): MapOverlayControls {
-  // Sol alt: harita modu seçici + dinamik lejant
-  const modeButtons = MAP_MODES.map((m) => {
-    const b = h('button', { className: 'map-mode-btn', title: `${m.label} haritası (${m.key})` }, [
-      h('span', { className: 'map-mode-key', text: m.key }),
-      h('span', { text: m.label }),
-    ]);
-    b.addEventListener('click', () => handlers.onMode(m.id));
-    return { id: m.id, el: b };
-  });
-  const modeBar = h('div', { className: 'map-mode-bar', role: 'toolbar', 'aria-label': 'Harita katmanları' }, modeButtons.map((x) => x.el));
-  const legendEl = h('div', { className: 'map-legend' });
-  const bottomLeft = h('div', { className: 'map-dock-bl' }, [legendEl, modeBar]);
-
-  // Sağ üst: kamera kontrolleri
-  const mkCamBtn = (text: string, title: string, onClick: () => void) => {
-    const b = h('button', { className: 'map-cam-btn', text, title, 'aria-label': title });
+  // Ülke kartının solundaki sütun: harita modları, altında görüş düğmeleri; açıklama kutusu sütunun solunda
+  const mkButton = (className: string, icon: IconId, title: string, onClick: () => void) => {
+    const b = h('button', { className: `map-btn ${className}`, type: 'button', title, 'aria-label': title }, [createIcon(icon)]);
     b.addEventListener('click', onClick);
     return b;
   };
-  const topRight = h('div', { className: 'map-dock-tr' }, [
-    mkCamBtn('+', 'Yakınlaştır', handlers.onZoomIn),
-    mkCamBtn('−', 'Uzaklaştır', handlers.onZoomOut),
-    mkCamBtn('Dünya', 'Tüm dünyayı sığdır', handlers.onResetView),
-    mkCamBtn('Ülkem', 'Ülkene odaklan (Home)', handlers.onFocusPlayer),
+  const byMain = [...MAP_MODES].sort((a, b) => Number(MAIN_MODES.includes(b.id)) - Number(MAIN_MODES.includes(a.id)));
+  const modeButtons = byMain.map((m) => ({ id: m.id, el: mkButton('map-mode-btn', MODE_ICONS[m.id], `${m.label} haritası (${m.key})`, () => handlers.onMode(m.id)) }));
+  const more = mkButton('map-more', 'chevron', 'Bütün harita modları', () => {
+    expanded = !expanded;
+    sync();
+  });
+  const legendEl = h('div', { className: 'map-legend' });
+  const dock = h('div', { className: 'map-dock' }, [
+    legendEl,
+    h('div', { className: 'map-column' }, [
+      h('div', { className: 'map-group', role: 'toolbar', 'aria-label': 'Harita modu' }, [...modeButtons.map((x) => x.el), more]),
+      h('div', { className: 'map-group map-view', role: 'toolbar', 'aria-label': 'Görüş' }, [
+        mkButton('', 'plus', 'Yakınlaştır', handlers.onZoomIn),
+        mkButton('', 'minus', 'Uzaklaştır', handlers.onZoomOut),
+        mkButton('', 'fit', 'Tüm dünyayı sığdır', handlers.onResetView),
+        mkButton('', 'home', 'Ülkene odaklan (Home)', handlers.onFocusPlayer),
+      ]),
+    ]),
   ]);
+  let expanded = false;
+  let mode: MapMode = 'political';
+
+  function sync(): void {
+    for (const b of modeButtons) {
+      b.el.hidden = !expanded && b.id !== mode && !MAIN_MODES.includes(b.id);
+      b.el.setAttribute('aria-pressed', String(b.id === mode));
+    }
+    more.setAttribute('aria-expanded', String(expanded));
+    legendEl.hidden = mode === 'political' && !expanded;
+  }
 
   // Zengin Hover Bilgi Kartı
   const tooltip = h('div', { className: 'map-tooltip', hidden: 'true' });
@@ -163,24 +203,25 @@ export function createMapControls(handlers: {
       ]);
       children.push(bar, ticks);
     }
-    if (spec.items) {
-      const row = h(
+    const itemRow = (items: LegendItem[], round: boolean) =>
+      h(
         'div',
-        { className: 'map-legend-items' },
-        spec.items.map((it) => {
+        { className: `map-legend-items${round ? ' is-marks' : ''}` },
+        items.map((it) => {
           const swatch = h('span', { className: 'map-legend-swatch' });
           swatch.style.backgroundColor = it.color;
           return h('span', { className: 'map-legend-item' }, [swatch, h('span', { text: it.label })]);
         }),
       );
-      children.push(row);
-    }
+    if (spec.items) children.push(itemRow(spec.items, false));
+    if (spec.marks) children.push(h('div', { className: 'map-legend-title', text: 'Geçitler' }), itemRow(spec.marks, true));
     legendEl.replaceChildren(...children);
   }
 
-  function setMode(mode: MapMode): void {
-    for (const b of modeButtons) b.el.classList.toggle('active', b.id === mode);
-    renderLegend(mode);
+  function setMode(next: MapMode): void {
+    mode = next;
+    renderLegend(next);
+    sync();
   }
 
   let lastKey = '';
@@ -303,7 +344,7 @@ export function createMapControls(handlers: {
   setMode('political');
 
   return {
-    elements: [bottomLeft, topRight, tooltip],
+    elements: [dock, tooltip],
     setMode,
     updateTooltip,
   };

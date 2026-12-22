@@ -16,7 +16,7 @@ const LINE_COLORS: Record<TradeLine['status'], string> = {
   risk: 'rgba(240, 150, 84, 0.9)',
   cut: 'rgba(235, 96, 84, 0.95)',
 };
-const MARK_COLORS: Record<StraitStatus, string> = { open: '#f4e3b5', limited: '#f4c55b', closed: '#f27266', forced: '#6db6f2' };
+export const MARK_COLORS: Record<StraitStatus, string> = { open: '#f4e3b5', limited: '#f4c55b', closed: '#f27266', forced: '#6db6f2' };
 
 /** Odaktaki ülkenin bu ülkeye bağımlılığının rengi. */
 export function tradeFill(need: number): string {

@@ -80,7 +80,6 @@ function newEvents(prev: GameState, next: GameState, player: string): EventNotic
 
 const nameOf = (prev: GameState, next: GameState, id: string) => next.countries[id]?.name ?? prev.countries[id]?.name ?? id;
 
-/** İki durum arasındaki farktan oyuncuyu ilgilendiren olayları çıkarır (saf). */
 /** Kapanan ve zorla açılan geçitler ile oyuncuya konan ablukalar; oyuncunun kendi kararları kart vermez. */
 function straitNotices(prev: GameState, next: GameState, player: string): GameNotice[] {
   const out: GameNotice[] = [];

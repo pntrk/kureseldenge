@@ -20,6 +20,7 @@ export const ICONS: Record<IconId, { label: string; paths: string[] }> = {
   trade: { label: 'Ticaret', paths: ['M3 14h18l-2.5 5H6z', 'M6 14V9h9l3 5', 'M9 9V5h3v4'] },
   goal: { label: 'Hedef', paths: [circle(12, 12, 8.5), circle(12, 12, 4.5), 'M12 12h.01'] },
   world: { label: 'Dünya', paths: [circle(12, 12, 8.5), 'M3.5 12h17', 'M12 3.5c3 3 3 14 0 17', 'M12 3.5c-3 3-3 14 0 17'] },
+  fit: { label: 'Dünyayı sığdır', paths: ['M4 9V4h5', 'M15 4h5v5', 'M20 15v5h-5', 'M9 20H4v-5'] },
   bloc: { label: 'Blok', paths: [circle(12, 6, 2.5), circle(6, 17, 2.5), circle(18, 17, 2.5), 'M10.8 8.3l-3.6 6.4', 'M13.2 8.3l3.6 6.4', 'M8.5 17h7'] },
   lock: { label: 'Kilitli', paths: ['M7.5 11h9a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 18.5v-6A1.5 1.5 0 0 1 7.5 11z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'] },
   search: { label: 'Ara', paths: [circle(11, 11, 6), 'M15.5 15.5L20 20'] },

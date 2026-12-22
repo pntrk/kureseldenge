@@ -529,10 +529,6 @@ button.active {
   overflow: hidden;
 }
 
-.game.log-collapsed {
-  grid-template-rows: 52px 1fr 38px;
-}
-
 
 /* Olay penceresi açık: seçili hız bekliyor, kapanınca oradan sürecek */
 
@@ -577,22 +573,6 @@ button.active {
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-
-.map-dock-bl {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  z-index: 10;
-  pointer-events: none;
-}
-
-.map-dock-bl > * {
-  pointer-events: auto;
 }
 
 .map-legend {
@@ -644,62 +624,6 @@ button.active {
   height: 9px;
   border-radius: 2px;
   flex-shrink: 0;
-}
-
-.map-mode-bar {
-  display: inline-flex;
-  background: rgba(15, 27, 41, 0.94);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 3px;
-  gap: 2px;
-  backdrop-filter: blur(6px);
-}
-
-.map-mode-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: transparent;
-  border: 0;
-  border-radius: 3px;
-  padding: 5px 9px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.map-mode-btn:hover:not(:disabled) {
-  background: var(--surface-elevated);
-  color: var(--text);
-}
-
-.map-mode-btn.active {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.map-mode-key {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  opacity: 0.7;
-}
-
-.map-dock-tr {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: flex;
-  gap: 4px;
-  z-index: 10;
-}
-
-.map-cam-btn {
-  background: rgba(15, 27, 41, 0.92);
-  border: 1px solid var(--border);
-  padding: 5px 9px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  backdrop-filter: blur(6px);
 }
 
 .map-tooltip {
@@ -1907,12 +1831,6 @@ button.active {
   gap: 8px;
 }
 
-
-.map-cam-btn.is-fx-on {
-  border-color: rgba(229, 169, 60, 0.5);
-  color: var(--accent);
-}
-
 /* Harita Üstü Canlı Savaş Şeridi */
 .war-strip {
   position: absolute;
@@ -3111,8 +3029,7 @@ button.active {
 /* ───────────── Telefon oyun ekranı: tam ekran harita + ince üst şerit ───────────── */
 
 @media (max-width: 760px) {
-  .game,
-  .game.log-collapsed {
+  .game {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: calc(var(--hud-h) + env(safe-area-inset-top)) 1fr;
     grid-template-areas:
@@ -3136,56 +3053,16 @@ button.active {
   /* Sağ bölge telefonda açılır menü olur */
 
   /* Harita kontrolleri: sağ üstte dikey sütun */
-  .map-dock-tr {
-    top: 10px;
-    right: 10px;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .map-cam-btn {
-    min-width: 40px;
-    min-height: 40px;
-    padding: 0 6px;
-    font-size: 11px;
-  }
 
   /* Katman çubuğu ve gösterge: alt çubuğun hemen üstünde, yatay kaydırılabilir tek satır */
-  .map-dock-bl {
-    left: 0;
-    right: 0;
-    bottom: 8px;
-    align-items: stretch;
-    padding: 0 10px;
-    transition: opacity 160ms ease;
-  }
   .map-legend {
     min-width: 0;
     align-self: flex-start;
     max-width: calc(100% - 60px);
     padding: 6px 8px;
   }
-  .map-mode-bar {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-    max-width: 100%;
-  }
-  .map-mode-bar::-webkit-scrollbar {
-    display: none;
-  }
-  .map-mode-btn {
-    flex: 0 0 auto;
-    min-height: 36px;
-  }
-  .map-mode-key {
-    display: none;
-  }
-  .game.sheet-open .map-dock-bl,
   .game.sheet-open .map-tooltip {
     opacity: 0;
-    pointer-events: none;
-  }
-  .game.sheet-open .map-dock-bl > * {
     pointer-events: none;
   }
 
@@ -4189,9 +4066,7 @@ button.active {
 
 
 /* Harita Kontrolleri ve İpucu Kutusu */
-.map-legend,
-.map-mode-bar,
-.map-cam-btn {
+.map-legend {
   background: rgba(9, 19, 31, 0.9);
   border-color: rgba(45, 75, 108, 0.85);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);

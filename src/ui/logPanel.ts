@@ -14,11 +14,11 @@ const FILTERS: { id: LogFilter; label: string }[] = [
   { id: 'events', label: 'Olaylar' },
 ];
 
-function classifyEntry(text: string): LogCategoryKind {
+export function classifyEntry(text: string): LogCategoryKind {
   const lower = text.toLocaleLowerCase('tr');
   if (/ kesintisi: | stoğu tükendi: |kısıtla/.test(lower)) return 'economy'; // tedarik kaydı: metindeki "savaş" ve "yaptırım" yalnız nedendir
-  if (/savaş|ilhak|barış|cephe|asker|sınırda|darbe|ültimatom/.test(lower)) return 'war';
-  if (/anlaşma|pakt|ittifak|yaptırım|yardım|yakınlaşma|teklifi|reddedildi|elçi|garanti|blok|nota/.test(lower)) return 'diplomacy';
+  if (/savaş|ilhak|barış|cephe|asker|sınırda|darbe|ültimatom|abluka|geçidi|geçit/.test(lower)) return 'war';
+  if (/anlaşma|pakt|ittifak|yaptırım|yardım|yakınlaşma|teklifi|reddedildi|elçi|garanti|blok|nota|imzalandı/.test(lower)) return 'diplomacy';
   if (/hazine|borç|istikrar|ekonomik|patlama|kaynak|teknoloji|büyüme|enerji|ticaret|gümrük/.test(lower)) return 'economy';
   return 'events';
 }
@@ -30,15 +30,11 @@ const CAT_LABELS: Record<LogCategoryKind, string> = {
   events: 'Olay',
 };
 
-export function createLogPanel(handlers: {
-  onSelectCountry(id: string): void;
-  onToggleCollapse(collapsed: boolean): void;
-}): {
+export function createLogPanel(handlers: { onSelectCountry(id: string): void }): {
   el: HTMLElement;
   update(log: LogEntry[]): void;
 } {
   let filter: LogFilter = 'all';
-  let collapsed = false;
   let lastLog: LogEntry[] = [];
 
   const list = h('ul', { className: 'log-list' });
@@ -46,21 +42,9 @@ export function createLogPanel(handlers: {
     const b = h('button', { className: 'seg-btn log-filter-btn', text: f.label });
     b.addEventListener('click', () => {
       filter = f.id;
-      if (collapsed) {
-        collapsed = false;
-        collapseBtn.textContent = 'Daralt';
-        handlers.onToggleCollapse(false);
-      }
       renderList();
     });
     return { id: f.id, el: b };
-  });
-
-  const collapseBtn = h('button', { className: 'btn-subtle btn-xs', text: 'Daralt', title: 'Olay günlüğünü daralt/genişlet' });
-  collapseBtn.addEventListener('click', () => {
-    collapsed = !collapsed;
-    collapseBtn.textContent = collapsed ? 'Genişlet' : 'Daralt';
-    handlers.onToggleCollapse(collapsed);
   });
 
   const header = h('div', { className: 'log-header' }, [
@@ -68,7 +52,6 @@ export function createLogPanel(handlers: {
       h('h2', { text: 'Küresel Haber ve Olay Akışı' }),
       h('div', { className: 'seg-group', role: 'tablist', 'aria-label': 'Günlük filtresi' }, filterBtns.map((b) => b.el)),
     ]),
-    collapseBtn,
   ]);
 
   const el = h('section', { className: 'log-panel' }, [header, list]);

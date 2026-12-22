@@ -49,6 +49,7 @@ import { showGameOver } from './ui/gameOver';
 import { createHud } from './ui/hud';
 import { measureInsets } from './ui/insets';
 import { createLogPanel } from './ui/logPanel';
+import { createNewsStrip } from './ui/newsStrip';
 import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
@@ -805,9 +806,16 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const gameEl = h('div', { className: 'game' });
   const log = createLogPanel({
-    onSelectCountry: selectAndFocus,
-    onToggleCollapse: (collapsed) => {
-      gameEl.classList.toggle('log-collapsed', collapsed);
+    onSelectCountry: (id) => {
+      news.close();
+      selectAndFocus(id);
+    },
+  });
+  const news = createNewsStrip({
+    panel: log.el,
+    onToggle: () => {
+      sound.click();
+      refreshPanels();
     },
   });
 
@@ -832,7 +840,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const sideMenu = createSideMenu({ onSelect: (id) => openPlace(id, togglePanel) });
 
   const rightSide = h('aside', { className: 'side' }, [countryCard.el]);
-  const logBar = h('footer', { className: 'log' }, [log.el]);
+  const logBar = h('footer', { className: 'log' }, [news.el]);
   gameEl.append(hud.el, mobileMenu.el, mapArea, sideMenu.el, drawer.el, rightSide, logBar);
 
   // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
@@ -1019,7 +1027,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   /** Yalnızca görünen panelleri yeniler; gizli panel açıldığı anda yenilenir. */
   function refreshPanels(): void {
     const shown = (id: MobileTab): boolean =>
-      mobileShell.attached ? mobileShell.current === id : id === 'country' || id === 'log' || drawer.current === id;
+      mobileShell.attached ? mobileShell.current === id : id === 'country' || (id === 'log' ? news.open : drawer.current === id);
     const me = state.countries[playerId];
     if (shown('country')) {
       const id = selectedId ?? playerId;
@@ -1031,6 +1039,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (shown('military')) military.update(state, selectedId);
     if (shown('tech')) techPanel.update(state);
     if (shown('log')) log.update(state.log);
+    if (!mobileShell.attached) news.update(state.log);
   }
 
   function render(): void {
@@ -1170,7 +1179,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([hud.closePopover, mobileMenu.close, closeSheet, drawer.close, clearSelection])) openSettings();
+      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeSheet, drawer.close, clearSelection])) openSettings();
       return;
     }
 

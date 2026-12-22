@@ -35,6 +35,7 @@ export type ConceptIcon =
 export type IconId =
   | ConceptIcon
   | 'world'
+  | 'fit'
   | 'bloc'
   | 'lock'
   | 'search'

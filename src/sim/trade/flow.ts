@@ -167,7 +167,6 @@ function blockedSellers(state: GameState, id: string, good: GoodId, g: GoodSuppl
   return (links.blocked = blocked);
 }
 
-
 /** Kesintideyken stokun ne hızla doldurulabileceği (0–1). */
 export function fillRate(cut: number): number {
   return Math.max(0, 1 - cut / FILL_CUT_LIMIT);

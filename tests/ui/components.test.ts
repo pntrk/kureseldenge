@@ -211,7 +211,7 @@ describe('arayüz bileşenleri', () => {
 
   it('günlük en yeni kaydı üstte gösterir, süzgeç ve tıklama çalışır', () => {
     const selected: string[] = [];
-    const p = createLogPanel({ onSelectCountry: (id) => selected.push(id), onToggleCollapse: () => {} });
+    const p = createLogPanel({ onSelectCountry: (id) => selected.push(id) });
     p.update([
       { day: 0, countryId: 'A', text: 'eski anlaşma' },
       { day: 5, countryId: 'B', text: 'yeni savaş ilanı' },
@@ -225,7 +225,7 @@ describe('arayüz bileşenleri', () => {
   });
 
   it('günlüğe olay eklenince eski satırlar yerinde kalır, klavye odağı kaybolmaz', () => {
-    const p = createLogPanel({ onSelectCountry: () => {}, onToggleCollapse: () => {} });
+    const p = createLogPanel({ onSelectCountry: () => {} });
     document.body.replaceChildren(p.el);
     const [old, mid, fresh] = [0, 5, 9].map((day) => ({ day, countryId: 'A', text: `olay ${day}` }));
     p.update([old, mid]);

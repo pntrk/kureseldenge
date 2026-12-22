@@ -74,7 +74,7 @@
 
 /* Eylem kartları */
 .action-cards {
-  position: absolute; z-index: 12; left: calc(var(--in-left, 0px) + 12px); right: calc(var(--in-right, 0px) + 12px); bottom: calc(var(--in-bottom, 0px) + 12px);
+  position: absolute; z-index: 12; left: calc(var(--in-left, 0px) + 12px); right: calc(var(--in-right, 0px) + 66px); bottom: calc(var(--in-bottom, 0px) + 12px);
   display: flex; justify-content: center; align-items: flex-end; gap: 12px; pointer-events: none; container-type: inline-size;
 }
 .action-card {
@@ -156,7 +156,7 @@
 
 /* ───────────── Masaüstü: harita bütün pencerede, parçalar üstünde ───────────── */
 @media (min-width: 761px) {
-  .game, .game.log-collapsed { display: block; position: relative; height: 100vh; min-height: 0; overflow: hidden; }
+  .game { display: block; position: relative; height: 100vh; min-height: 0; overflow: hidden; }
   .map-area { position: absolute; inset: 0; margin: 0; }
 
   .hud-box, .side-menu, .drawer, .side, .log {
@@ -195,15 +195,42 @@
   .menu-btn { height: 56px; }
 }
 
-/* Ara düzen: günlük ve harita düğmeleri yeni yerlerine taşınana kadar */
+/* Harita sütunu: ülke kartının solunda, kart gizliyse sağ kenarda */
 @media (min-width: 761px) {
-  .log { left: 14px; right: 14px; bottom: 12px; height: 130px; }
-  .log-collapsed .log { height: 42px; }
-  .map-dock-bl { left: 104px; bottom: calc(var(--in-bottom, 0px) + 10px); }
-  .map-dock-tr { top: 92px; right: calc(var(--in-right, 0px) + 10px); }
-  .toast-host { right: calc(var(--in-right, 0px) + 10px); bottom: calc(var(--in-bottom, 0px) + 10px); }
-  .action-cards:not([hidden]) ~ .toast-host { bottom: calc(var(--in-bottom, 0px) + 160px); }
+  .map-dock { top: 92px; right: calc(var(--in-right, 0px) + 12px); }
+  .toast-host { top: 146px; bottom: auto; right: calc(var(--in-right, 0px) + 68px); z-index: 14; }
+  .log { left: 14px; right: 14px; bottom: 12px; height: 42px; overflow: visible; z-index: 23; }
 }
+.map-dock { position: absolute; z-index: 11; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.map-dock > * { pointer-events: auto; }
+.map-column { display: grid; gap: 8px; }
+.map-group { display: grid; gap: 2px; padding: 3px; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: 12px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
+.map-btn { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #b7c8d9; font-size: 19px; }
+.map-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.map-btn[aria-pressed='true'], .map-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.map-more .icon { transform: rotate(90deg); transition: transform 120ms ease; font-size: 15px; }
+.map-more[aria-expanded='true'] .icon { transform: rotate(-90deg); }
+.map-dock .map-legend { width: 230px; min-width: 0; padding: 10px 12px; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: 12px; }
+.map-legend-items { gap: 5px 10px; }
+.map-legend-gradient + .map-legend-ticks + .map-legend-items { margin-top: 8px; }
+.map-legend-items + .map-legend-title { margin-top: 9px; }
+.is-marks .map-legend-swatch { border-radius: 50%; }
+
+/* Haber şeridi */
+.news { position: relative; height: 100%; }
+.news-bar { width: 100%; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; border-radius: var(--panel-radius); background: transparent; color: var(--text); font-size: 13px; text-align: left; }
+.news-bar:hover:not(:disabled) { background: var(--surface-hover); }
+.news-bar > .icon { flex: none; transform: rotate(-90deg); color: var(--muted); font-size: 16px; }
+.news-bar[aria-expanded='true'] > .icon { transform: rotate(90deg); }
+.news-items { flex: 1; min-width: 0; display: flex; gap: 26px; overflow: hidden; }
+.news-item { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.news-item > * { flex: none; }
+.news-item .log-cat-wrap { width: auto; min-width: 0; }
+.news-item .news-text { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.news-item small { color: var(--muted); font-size: 11.5px; }
+.news-empty { color: var(--muted); }
+.news-box { position: absolute; left: 0; right: 0; bottom: calc(100% + 9px); height: 45vh; overflow: hidden; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: var(--panel-radius); box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.5); }
+@media (max-width: 1100px) { .news-item:nth-child(3) { display: none; } }
 
 @media (min-width: 761px) and (max-width: 1180px) {
   .game.drawer-open .side { display: none; }
@@ -257,6 +284,6 @@
   .mobile-menu button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font-size: 15px; text-align: left; }
   .mobile-menu .icon { font-size: 20px; color: #b7c8d9; }
 
-  .map-dock-tr { display: none; }
-  .game:not(.show-modes) .map-dock-bl { display: none; }
+  .game:not(.show-modes) .map-dock, .map-view { display: none; }
+  .map-dock { right: 10px; bottom: 10px; }
 }
