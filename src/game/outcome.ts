@@ -1,0 +1,195 @@
+import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
+import { getRelation } from '../sim/diplomacy/relations';
+import { strength } from '../sim/military/forces';
+import { coalitionAgainst, estimateWarThreat, TERRAIN_DEFS } from '../sim/military/strategy';
+import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
+import type { Country, GameState, TreatyType } from '../sim/types';
+import { formatMoney, formatScore, formatShare } from '../ui/format';
+import { down, TREATY_CHIPS, up } from './actionCards';
+import type { Chip, IconId } from './indicators';
+import { powerText } from './shortReason';
+import { runTile } from './tileCommands';
+import type { StateTileCommand } from './tiles';
+
+/** Onaydan önce gösterilen özet: komutun gerçekte yapacağı değişiklikler ve süreğen etkileri. */
+export interface Outcome {
+  headings: [string, string]; // sol ve sağ sütun
+  gains: Chip[];
+  losses: Chip[];
+  angry: { id: string; delta: number }[]; // ilişkisi düşen öteki ülkeler, en büyük düşüş önde
+  angryTotal: number;
+  enemies: string[]; // bu komutla sana karşı savaşa girecek ülkeler
+  dropped: TreatyType[]; // yan sonuç olarak bozulacak anlaşmalar
+  notes: string[];
+}
+
+const MAX_ANGRY = 6;
+const MAX_NOTES = 3;
+const MIN_CHANGE = 0.5;
+const NOTABLE_NEED = 0.01;
+const NOTABLE_LOSS = 0.0005;
+const COALITION_THREAT = 55; // bu tehditten sonra koalisyon kurulabilir
+
+const signed = (x: number): string => `${x < 0 ? '−' : '+'}${formatScore(Math.abs(x))}`;
+
+const STATS: { icon: IconId; read(c: Country): number; badWhenUp?: true }[] = [
+  { icon: 'stability', read: (c) => c.stability },
+  { icon: 'people', read: (c) => c.support },
+  { icon: 'credibility', read: (c) => c.credibility ?? 75 },
+  { icon: 'threat', read: (c) => c.threat ?? 0, badWhenUp: true },
+  { icon: 'bloc', read: (c) => c.blocLoyalty ?? 85 },
+];
+
+/** Yan etki çözümlemesi olan komutların simülasyondaki adı. */
+function actionKind(c: StateTileCommand): DiplomaticActionKind | null {
+  switch (c.kind) {
+    case 'treaty':
+      return c.type;
+    case 'guarantee':
+    case 'inviteBloc':
+    case 'ultimatum':
+      return c.kind;
+    case 'buyArms':
+      return 'armsBuy';
+    case 'sellArms':
+      return 'armsExport';
+    default:
+      return null;
+  }
+}
+
+/** Tek günlük farktan okunamayan, sonradan süren etkiler. */
+function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losses?: Chip[]; notes?: string[] } {
+  const good = (icon: IconId, text: string): Chip => ({ icon, text, tone: 'good' });
+  const split = (chips: Chip[]) => ({ gains: chips.filter((x) => x.tone === 'good'), losses: chips.filter((x) => x.tone === 'bad') });
+  switch (c.kind) {
+    case 'treaty':
+      return split(TREATY_CHIPS[c.type]);
+    case 'cancelTreaty':
+      return split(TREATY_CHIPS[c.type].map((x) => (x.tone === 'good' ? { ...x, text: x.text === '▲' ? '▼' : '▲', tone: 'bad' } : x.icon === 'war' ? good('war', 'Yükümlülük biter') : { ...x, text: '▲', tone: 'good' })));
+    case 'recallEnvoy':
+      return { notes: ['Elçinin günlük etkisi durur; harcanan sermaye geri gelmez'] };
+    case 'guarantee':
+      return { gains: [up('relation')], losses: [{ icon: 'war', text: 'Yükümlülük', tone: 'bad' }] };
+    case 'liftSanction':
+      return { gains: [good('trade', 'Ticaret açılır')] };
+    case 'blockade':
+      return { gains: [good('trade', 'Onlara ▼')], notes: ['Donanma gücün ablukalar arasında bölünür'] };
+    case 'liftBlockade':
+      return { notes: ['Denizden ticareti yeniden açılır'] };
+    case 'buyArms':
+      return { gains: [up('army')] };
+    case 'sellArms':
+      return { losses: [down('army')] };
+    case 'inviteBloc':
+      return { gains: [good('bloc', '+1 üye')] };
+    case 'ultimatum':
+      return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')] }[c.demand] };
+    case 'war':
+      return warEffects(state, c.target);
+    default:
+      return {};
+  }
+}
+
+function warEffects(state: GameState, target: string): { gains: Chip[]; losses: Chip[]; notes: string[] } {
+  const me = state.countries[state.playerId!];
+  const them = state.countries[target];
+  const mine = strength(me, state.customModels);
+  const theirs = strength(them, state.customModels);
+  const weaker = theirs > mine * 1.15;
+  const power: Chip = { icon: 'army', text: powerText(mine, theirs), tone: weaker ? 'bad' : 'good' };
+  const threat = estimateWarThreat(state, me.id, target);
+  const terrain = TERRAIN_DEFS[them.terrain ?? 'plains'];
+  const spoils: Chip[] = [
+    { icon: 'goal', text: 'Toprak', tone: 'good' },
+    { icon: 'money', text: 'Tazminat', tone: 'good' },
+  ];
+  const coalition = !coalitionAgainst(state, me.id) && (me.threat ?? 0) + threat.declareThreat >= COALITION_THREAT;
+  return {
+    gains: weaker ? spoils : [power, ...spoils],
+    losses: weaker ? [power] : [],
+    notes: [`${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, `Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`, ...(coalition ? ['Bu tehditle sana karşı koalisyon kurulabilir'] : [])],
+  };
+}
+
+function sanctionEffects(state: GameState, target: string): { gains: Chip[]; losses: Chip[]; notes: string[] } {
+  const { theirs, ours, theirLoss, ourLoss, cutAlready } = sanctionImpact(state, state.playerId!, target);
+  if (cutAlready) return { gains: [], losses: [], notes: ['Aranızdaki ticaret zaten kesik; yaptırım yeni açık doğurmaz'] };
+  const side = (needs: GoodNeed[], loss: number): Chip[] => [
+    ...needs.filter((n) => n.need >= NOTABLE_NEED).map((n): Chip => ({ icon: 'supply', text: `${n.label} ${formatShare(n.need)}`, tone: 'bad' })),
+    ...(loss >= NOTABLE_LOSS ? [{ icon: 'money', text: `Yılda −${formatShare(loss)}`, tone: 'bad' } as Chip] : []),
+  ];
+  const gains = side(theirs, theirLoss);
+  const losses = side(ours, ourLoss);
+  return { gains, losses, notes: gains.length + losses.length === 0 ? ['Aranızda kayda değer ticaret yok'] : [] };
+}
+
+/** Komutu kopya durumda çalıştırır; öncesiyle sonrasını karşılaştırır. Verilen durum değişmez. */
+export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
+  const me = state.playerId!;
+  const { target } = c;
+  const after = runTile(state, c).state;
+  const [was, is] = [state.countries[me], after.countries[me]];
+  const gains: Chip[] = [];
+  const losses: Chip[] = [];
+  const add = (icon: IconId, text: string, isGood: boolean, tone: Chip['tone'] = isGood ? 'good' : 'bad') => (isGood ? gains : losses).push({ icon, text, tone });
+
+  const spent = Math.round((is.diplomaticCapital ?? 100) - (was.diplomaticCapital ?? 100));
+  if (spent !== 0) add('capital', signed(spent), spent > 0, 'cost');
+  const money = is.treasury - was.treasury;
+  if (Math.abs(money) >= 1) add('money', `${money < 0 ? '−' : '+'}${formatMoney(Math.abs(money))}`, money > 0);
+  for (const { icon, read, badWhenUp } of STATS) {
+    const change = read(is) - read(was);
+    if (Math.abs(change) >= MIN_CHANGE) add(icon, signed(change), badWhenUp ? change < 0 : change > 0);
+  }
+  const relation = getRelation(after, me, target) - getRelation(state, me, target);
+  if (Math.abs(relation) >= MIN_CHANGE) add('relation', signed(relation), relation > 0);
+  const shaken = (after.countries[target]?.stability ?? 0) - state.countries[target].stability;
+  if (shaken <= -MIN_CHANGE) add('stability', `Onlara ${signed(shaken)}`, true);
+
+  const known = (chips: Chip[], icon: IconId) => chips.some((x) => x.icon === icon);
+  const extra = c.kind === 'sanction' ? sanctionEffects(state, target) : lasting(state, c);
+  // Sayısı bilinen etkinin oku yinelenmez
+  const fresh = (chips: Chip[] = []) => chips.filter((x) => !(['▲', '▼'].includes(x.text) && (known(gains, x.icon) || known(losses, x.icon))));
+  const allGains = [...fresh(extra.gains), ...gains];
+  const allLosses = [...fresh(extra.losses), ...losses];
+
+  const mine = (key: string, wars: GameState['wars']) => wars[key].attacker === me || wars[key].defender === me;
+  const enemies = Object.keys(after.wars)
+    .filter((key) => !(key in state.wars) && mine(key, after.wars))
+    .map((key) => (after.wars[key].attacker === me ? after.wars[key].defender : after.wars[key].attacker))
+    .filter((id) => id !== target)
+    .sort();
+  const angry = Object.keys(state.countries)
+    .filter((id) => id !== me && id !== target && !enemies.includes(id))
+    .map((id) => ({ id, delta: getRelation(after, me, id) - getRelation(state, me, id) }))
+    .filter((x) => x.delta <= -MIN_CHANGE)
+    .sort((a, b) => a.delta - b.delta);
+  const cancelled = c.kind === 'cancelTreaty' ? c.type : null;
+  const dropped = new Set(
+    Object.entries(state.treaties)
+      .filter(([key, t]) => !(key in after.treaties) && (t.a === me || t.b === me) && t.type !== cancelled)
+      .map(([, t]) => t.type),
+  );
+
+  const kind = actionKind(c);
+  const fx = kind ? analyzeDiplomaticAction(state, me, target, kind) : null;
+  const notes = [
+    ...(fx && fx.secondarySanctioners.length > 0 ? [`${fx.secondarySanctioners.map((x) => x.name).join(', ')} ikincil yaptırım uygular`] : []),
+    ...(extra.notes ?? []),
+    ...(fx?.economicTradeOff ? [fx.economicTradeOff] : []),
+    ...(fx?.domesticReason ? [`İç kamuoyu: ${fx.domesticReason}`] : []),
+  ];
+
+  return {
+    headings: c.kind === 'sanction' ? ['Onlara', 'Sana'] : ['Kazanç', 'Kayıp'],
+    gains: allGains,
+    losses: allLosses,
+    angry: angry.slice(0, MAX_ANGRY),
+    angryTotal: angry.length,
+    enemies,
+    dropped: [...dropped],
+    notes: notes.slice(0, MAX_NOTES),
+  };
+}

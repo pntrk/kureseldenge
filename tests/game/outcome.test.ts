@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import type { Chip } from '../../src/game/indicators';
+import { outcomeOf } from '../../src/game/outcome';
+import { powerText } from '../../src/game/shortReason';
+import { runTile } from '../../src/game/tileCommands';
+import { sendEnvoy } from '../../src/sim/diplomacy/actions';
+import { capitalCostFor } from '../../src/sim/diplomacy/geopolitics';
+import { adjustRelation, getRelation, guaranteeKey } from '../../src/sim/diplomacy/relations';
+import { grantTreatyDirect } from '../../src/sim/diplomacy/treaties';
+import { createGame } from '../../src/sim/game';
+import { strength } from '../../src/sim/military/forces';
+import { declareWar } from '../../src/sim/military/war';
+import { sanctionImpact } from '../../src/sim/trade/view';
+import type { Country, GameState } from '../../src/sim/types';
+import { makeCountry } from '../helpers';
+import { tradeWorld } from '../sim/trade/world';
+
+const IDS = ['TUR', 'GRC', 'BGR', 'ITA', 'ESP', 'FRA', 'USA'];
+const patch = (g: GameState, id: string, c: Partial<Country>): GameState => ({ ...g, countries: { ...g.countries, [id]: { ...g.countries[id], ...c } } });
+const base = patch({ ...createGame(IDS.map((id) => makeCountry({ id, name: id, terrain: 'plains', gdp: id === 'USA' ? 2e13 : 4e11 })), 'TUR', { TUR: ['GRC', 'BGR'], GRC: ['TUR'], BGR: ['TUR'] }), blocs: {} }, 'TUR', { stability: 60, credibility: 80, threat: 0 });
+const chip = (chips: Chip[], icon: string) => chips.find((c) => c.icon === icon)?.text;
+const war = { kind: 'war', target: 'GRC' } as const;
+
+describe('onay özeti', () => {
+  it('savaş: gerçekleşenle aynıdır; bozulan paktın bedeli ve savaşa girecek müttefik yazar', () => {
+    const g = grantTreatyDirect(grantTreatyDirect(base, 'TUR', 'GRC', 'nonAggression'), 'GRC', 'BGR', 'alliance');
+    const o = outcomeOf(g, war);
+    const after = declareWar(g, 'TUR', 'GRC');
+    expect(o.headings).toEqual(['Kazanç', 'Kayıp']);
+    expect(o.enemies).toEqual(['BGR']);
+    expect(o.dropped).toEqual(['nonAggression']);
+    expect(o.losses).toContainEqual({ icon: 'stability', text: '−10', tone: 'bad' });
+    expect(o.losses).toContainEqual({ icon: 'credibility', text: `−${g.countries.TUR.credibility - after.countries.TUR.credibility}`, tone: 'bad' });
+    expect(chip(o.losses, 'threat')).toBe(`+${after.countries.TUR.threat - g.countries.TUR.threat}`);
+    expect(chip(o.losses, 'relation')).toBe(`−${getRelation(g, 'TUR', 'GRC') - getRelation(after, 'TUR', 'GRC')}`);
+    expect(o.angry.map((a) => a.id)).toContain('ITA'); // söz bozmak bütün ilişkileri düşürür
+    expect(o.angry.map((a) => a.id)).not.toContain('BGR'); // savaşa giren ayrıca sayılmaz
+  });
+
+  it('garantör, hami ve koalisyon üyeleri de savaşa girecekler arasındadır', () => {
+    const guaranteed = { ...base, guarantees: { [guaranteeKey('ITA', 'GRC')]: { guarantor: 'ITA', target: 'GRC', since: 0 } } };
+    expect(outcomeOf(guaranteed, war).enemies).toEqual(['ITA']);
+    expect(outcomeOf(patch(base, 'GRC', { overlordId: 'ESP' }), war).enemies).toEqual(['ESP']);
+    const coalition = { ...base, coalitions: { TUR: { targetId: 'TUR', members: ['FRA', 'USA'], formedDay: 0, lastInterventionDay: 0 } } };
+    const expected = Object.values(declareWar(coalition, 'TUR', 'GRC').wars).map((w) => w.defender).filter((id) => id !== 'GRC').sort();
+    expect(expected).toEqual(['FRA', 'USA']);
+    expect(outcomeOf(coalition, war).enemies).toEqual(expected);
+  });
+
+  it('geçidi zorla açana savaşta pakt cezası yazmaz', () => {
+    const g = grantTreatyDirect(base, 'TUR', 'GRC', 'nonAggression');
+    const forced = { ...g, trade: { ...g.trade!, forced: { bosporus: { strait: 'bosporus', by: 'GRC', against: 'TUR', until: 90 } } } } as unknown as GameState;
+    const o = outcomeOf(forced, war);
+    expect(chip(o.losses, 'stability')).toBeUndefined();
+    expect(chip(o.losses, 'credibility')).toBeUndefined();
+  });
+
+  it('savaş notları: arazi, ilhak tehdidi ve koalisyon eşiği', () => {
+    const o = outcomeOf(patch(patch(base, 'GRC', { terrain: 'mountain' }), 'TUR', { threat: 50 }), war);
+    expect(o.notes).toHaveLength(3);
+    expect(o.notes[0]).toContain('%26');
+    expect(o.notes[1]).toMatch(/ilhak.*tehdit/i);
+    expect(o.notes[2]).toContain('oalisyon');
+    expect(chip(o.gains, 'army')).toBe(powerText(strength(base.countries.TUR), strength(base.countries.GRC)));
+  });
+
+  it('ittifak: ordu kazanç, yükümlülük ve sermaye kayıp', () => {
+    const g = adjustRelation(base, 'TUR', 'GRC', 90);
+    const o = outcomeOf(g, { kind: 'treaty', target: 'GRC', type: 'alliance' });
+    expect(chip(o.gains, 'army')).toBe('▲');
+    expect(chip(o.losses, 'war')).toBe('Yükümlülük');
+    expect(chip(o.losses, 'capital')).toBe(`−${capitalCostFor(g, 'alliance')}`);
+    expect(o.notes.join(' ')).toContain('Savaş çağrısı');
+  });
+
+  it('yaptırım altındaki ülkeyle ticaret: cezalandıracak büyük güç bayrağıyla ve adıyla', () => {
+    const g = { ...adjustRelation(base, 'TUR', 'GRC', 90), sanctions: { 'USA>GRC': { by: 'USA', target: 'GRC', since: 0 } } };
+    const o = outcomeOf(g, { kind: 'treaty', target: 'GRC', type: 'trade' });
+    expect(o.angry.map((a) => a.id)).toEqual(['USA']);
+    expect(o.notes[0]).toBe('USA ikincil yaptırım uygular');
+    expect(chip(o.gains, 'money')).toBe('▲');
+    expect(o.gains.filter((c) => c.icon === 'relation')).toHaveLength(1); // sayısı bilinen etkinin oku yinelenmez
+  });
+
+  it('tepki listesi en çok altı, büyük düşüş önde; fazlası sayılır', () => {
+    const many = createGame(['TUR', 'GRC', ...'ABCDEFGHI'].map((id) => makeCountry({ id, name: id })), 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
+    const o = outcomeOf(grantTreatyDirect(many, 'TUR', 'GRC', 'nonAggression'), war);
+    expect(o.angry).toHaveLength(6);
+    expect(o.angryTotal).toBe(9);
+    expect([...o.angry].sort((a, b) => a.delta - b.delta)).toEqual(o.angry);
+  });
+
+  it('yaptırım: iki tarafın kaybı ve bozulacak anlaşmalar', () => {
+    const g = grantTreatyDirect(tradeWorld(), 'TUR', 'IRQ', 'trade');
+    const o = outcomeOf(g, { kind: 'sanction', target: 'IRQ' });
+    const impact = sanctionImpact(g, 'TUR', 'IRQ');
+    expect(o.headings).toEqual(['Onlara', 'Sana']);
+    expect(impact.ours[0].label).toBe('Enerji');
+    expect(o.losses.some((c) => c.icon === 'supply' && c.text.startsWith('Enerji %36'))).toBe(true);
+    expect(o.gains.length).toBeGreaterThan(0);
+    expect(chip(o.losses, 'relation')).toBe('−30');
+    expect(o.dropped).toEqual(['trade']);
+    expect(outcomeOf({ ...g, sanctions: { 'IRQ>TUR': { by: 'IRQ', target: 'TUR', since: 0 } } }, { kind: 'sanction', target: 'IRQ' }).notes[0]).toContain('zaten kesik');
+  });
+
+  it('iptal: ilişki ve itibar kaybı, giden yararlar; öteki geri almalar da kaybını söyler', () => {
+    const g = sendEnvoy(grantTreatyDirect(base, 'TUR', 'GRC', 'alliance'), 'TUR', 'GRC').state;
+    const o = outcomeOf(g, { kind: 'cancelTreaty', target: 'GRC', type: 'alliance' });
+    expect(chip(o.losses, 'relation')).toBe('−20');
+    expect(chip(o.losses, 'credibility')).toMatch(/^−\d+$/);
+    expect(chip(o.losses, 'army')).toBe('▼');
+    expect(chip(o.gains, 'war')).toBe('Yükümlülük biter');
+    expect(o.dropped).toEqual([]);
+    expect(outcomeOf(g, { kind: 'recallEnvoy', target: 'GRC' }).notes[0]).toContain('ermaye geri gelmez');
+  });
+
+  it('nota ve ültimatom hedefin kaybını kazanç sütununda gösterir', () => {
+    expect(chip(outcomeOf(base, { kind: 'note', target: 'GRC' }).gains, 'stability')).toMatch(/^Onlara −/);
+    const strong = patch(base, 'TUR', { troops: 4e6, forces: { ...base.countries.TUR.forces, infantry: 4e6, armor: 50_000 } });
+    const o = outcomeOf(strong, { kind: 'ultimatum', target: 'GRC', demand: 'reparations' });
+    expect(o.gains.filter((c) => c.icon === 'money').length).toBeGreaterThan(0);
+    expect(chip(o.losses, 'threat')).toMatch(/^\+/);
+  });
+
+  it('hesap durumu değiştirmez ve komutun sonucuyla aynı duruma dayanır', () => {
+    const copy = structuredClone(base);
+    outcomeOf(base, war);
+    expect(base).toEqual(copy);
+    expect(runTile(base, war).ok).toBe(true);
+  });
+});
