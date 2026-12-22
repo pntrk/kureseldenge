@@ -31,6 +31,17 @@ describe('çatışma ve ilhak', () => {
     expect(g.deployments['B>A']).toBeLessThanOrEqual(g.countries.B.troops);
   });
 
+  it('aynı gün birden çok savaş işlenince önceki durum değişmez', () => {
+    let g = front(400_000, 300_000);
+    g = setDeployment(setDeployment(declareWar(g, 'B', 'C'), 'B', 'A', 150_000), 'B', 'C', 100_000);
+    const before = structuredClone(g);
+    for (const table of [g.countries, g.deployments, g.wars, ...Object.values(g.countries)]) Object.freeze(table);
+    const next = resolveCombat(g);
+    expect(g).toEqual(before);
+    for (const id of ['A', 'B', 'C']) expect(next.countries[id].troops).toBeLessThan(g.countries[id].troops);
+    expect(resolveCombat(before)).toEqual(next);
+  });
+
   it('savunan avantajı: eşit kuvvette saldıran geri düşer', () => {
     expect(resolveCombat(front(100_000, 100_000)).wars[warKey('A', 'B')].control).toBeLessThan(0);
   });

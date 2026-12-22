@@ -202,7 +202,13 @@ function applyBranchCasualties(
   return { forces, troops: manpowerTotal(forces), losses, inventory: synced.inventory };
 }
 
-function fight(state: GameState, key: string, war: War): GameState {
+/** Günün savaşlarının ortak kullandığı kopyalar: her savaşta 211 ülkelik tabloyu yeniden kopyalamamak için. */
+interface DayTables {
+  countries: GameState['countries'] | null;
+  deployments: GameState['deployments'] | null;
+}
+
+function fight(state: GameState, key: string, war: War, day: DayTables): GameState {
   const att = state.countries[war.attacker];
   const def = state.countries[war.defender];
   if (!att || !def || !canDeployTo(state, war.attacker, war.defender)) return state;
@@ -363,7 +369,9 @@ function fight(state: GameState, key: string, war: War): GameState {
   const lossD = Math.min(dFront + dReserve, 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defStance.casualtyMult * defAttrition);
 
   const fromFront = Math.min(dFront, lossD);
-  const deployments = { ...state.deployments };
+  // Tablo bugün bu adımda kopyalandıysa üstüne yazılır; değilse (ilk savaş ya da ilhak sonrası) kopyalanır
+  const deployments = state.deployments === day.deployments ? day.deployments : (day.deployments = { ...state.deployments });
+  const countries = state.countries === day.countries ? day.countries : (day.countries = { ...state.countries });
   const setFront = (fKey: string, value: number) => (value > 0 ? (deployments[fKey] = value) : delete deployments[fKey]);
   if (aFront > 0) setFront(frontKey(war.attacker, war.defender), aFront - lossA);
   if (dFront > 0) setFront(frontKey(war.defender, war.attacker), dFront - fromFront);
@@ -392,14 +400,12 @@ function fight(state: GameState, key: string, war: War): GameState {
     defenderBranches: defFrontForces,
   };
 
+  countries[war.attacker] = { ...att, forces: nextAttForces.forces, troops: nextAttForces.troops, inventory: nextAttForces.inventory };
+  countries[war.defender] = { ...def, forces: nextDefForces.forces, troops: nextDefForces.troops, inventory: nextDefForces.inventory };
   let next: GameState = {
     ...state,
     deployments,
-    countries: {
-      ...state.countries,
-      [war.attacker]: { ...att, forces: nextAttForces.forces, troops: nextAttForces.troops, inventory: nextAttForces.inventory },
-      [war.defender]: { ...def, forces: nextDefForces.forces, troops: nextDefForces.troops, inventory: nextDefForces.inventory },
-    },
+    countries,
     wars: {
       ...state.wars,
       [key]: {
@@ -433,9 +439,10 @@ function fight(state: GameState, key: string, war: War): GameState {
 /** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa (YZ için) ilhak. */
 export function resolveCombat(state: GameState): GameState {
   let next = state;
+  const day: DayTables = { countries: null, deployments: null };
   for (const key of Object.keys(state.wars).sort()) {
     const war = next.wars[key];
-    if (war) next = fight(next, key, war);
+    if (war) next = fight(next, key, war, day);
   }
   return next;
 }

@@ -29,7 +29,7 @@ import { AI_RESTRICTION_DAYS } from './trade/goods';
 import { bestRestriction, relianceOn, restrictExport } from './trade/restrictions';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
-import { UNIT_TYPES, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
+import { UNIT_TYPES, type Country, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
@@ -56,10 +56,16 @@ export function aiActsToday(day: number, countryIndex: number): boolean {
 }
 
 export function topCountriesByGdp(state: GameState, n = TOP_GDP_CANDIDATES): string[] {
-  return Object.values(state.countries)
-    .sort((x, y) => y.gdp - x.gdp || (x.id < y.id ? -1 : 1))
-    .slice(0, n)
-    .map((c) => c.id);
+  const top: Country[] = []; // büyükten küçüğe; eşitlikte kimlik sırası
+  for (const id in state.countries) {
+    const c = state.countries[id];
+    let at = top.length;
+    while (at > 0 && (c.gdp > top[at - 1].gdp || (c.gdp === top[at - 1].gdp && c.id < top[at - 1].id))) at--;
+    if (at >= n) continue;
+    top.splice(at, 0, c);
+    if (top.length > n) top.pop();
+  }
+  return top.map((c) => c.id);
 }
 
 function economyAction(state: GameState, id: string): GameState {

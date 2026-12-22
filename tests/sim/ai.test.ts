@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiActsToday, runAi } from '../../src/sim/ai';
+import { aiActsToday, runAi, topCountriesByGdp } from '../../src/sim/ai';
 import { adjustRelation, hasTreaty, isSanctioning, treatyKey } from '../../src/sim/diplomacy/relations';
 import { imposeSanction, proposeTreaty } from '../../src/sim/diplomacy/treaties';
 import { createGame, tick } from '../../src/sim/game';
@@ -117,4 +117,9 @@ describe('yapay zekâ', () => {
     expect(Object.keys(g.treaties).length).toBeGreaterThan(0);
   });
 
+  it('en büyük ekonomiler, tam sıralamanın başıyla aynıdır (eşitlikte kimlik sırası)', () => {
+    const g = createGame(Array.from({ length: 60 }, (_, i) => makeCountry({ id: `K${(i * 37) % 60}`, gdp: 1e10 * ((i * 13) % 11) + 1e9 })), null, {});
+    const all = Object.values(g.countries).sort((x, y) => y.gdp - x.gdp || (x.id < y.id ? -1 : 1)).map((c) => c.id);
+    for (const n of [1, 5, 20, 60, 100]) expect(topCountriesByGdp(g, n)).toEqual(all.slice(0, n));
+  });
 });
