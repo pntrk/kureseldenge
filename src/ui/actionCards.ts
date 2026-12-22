@@ -1,0 +1,80 @@
+import type { ActionCard, CardCommand } from '../game/actionCards';
+import type { AdviceAction } from '../game/advisor';
+import { h, syncChildren } from './dom';
+import { createCountryFlag } from './emblems';
+import { createChip } from './gauges';
+import { createIcon } from './icons';
+
+/** Yeni gelen ya da yeri değişen kart bu süre boyunca tıklama almaz: çift tıklama, yerine kayan karta işlemesin. */
+export const SETTLE_MS = 400;
+
+interface Options {
+  onCommand(c: CardCommand): void;
+  onLook(a: AdviceAction): void;
+  onSnooze(id: string): void;
+  now?: () => number;
+}
+
+function createCard(first: ActionCard, settled: () => boolean, o: Options): { el: HTMLElement; update(card: ActionCard): void } {
+  let card = first;
+  let shown = '';
+  const icon = h('span', { className: 'action-icon' });
+  const title = h('h3');
+  const later = h('button', { className: 'icon-btn action-later', type: 'button', title: '30 gün sonra hatırlat', 'aria-label': 'Sonra' }, [createIcon('later')]);
+  const flags = h('span', { className: 'action-flags' });
+  const note = h('span', { className: 'action-note' });
+  const chips = h('span', { className: 'action-chips' });
+  const main = h('button', { className: 'btn-primary action-main', type: 'button' });
+  const look = h('button', { className: 'btn-secondary action-look', type: 'button', title: 'İlgili yere git', 'aria-label': 'Bak' }, [createIcon('look')]);
+  const el = h('article', {}, [h('header', {}, [icon, title, later]), h('div', { className: 'action-row' }, [flags, note, chips]), h('footer', {}, [main, look])]);
+
+  const press = (button: HTMLElement, run: () => void) => button.addEventListener('click', () => settled() && run());
+  press(main, () => o.onCommand(card.main.command));
+  press(look, () => card.look && o.onLook(card.look));
+  press(later, () => o.onSnooze(card.id));
+
+  return {
+    el,
+    update(next) {
+      card = next;
+      const key = JSON.stringify(next);
+      if (key === shown) return;
+      shown = key;
+      el.className = `action-card sev-${card.severity}`;
+      el.title = card.hint;
+      icon.replaceChildren(createIcon(card.icon));
+      title.textContent = card.title;
+      later.hidden = card.severity === 'critical';
+      flags.replaceChildren(...card.flags.map((id) => createCountryFlag(id, { size: 'sm' })));
+      note.textContent = card.note;
+      chips.replaceChildren(...card.chips.map(createChip));
+      main.textContent = card.main.blocked ?? card.main.label;
+      main.disabled = card.main.blocked !== null;
+      look.hidden = card.look === null;
+    },
+  };
+}
+
+/** Haritanın altındaki eylem kartları. Aynı kimlikli kartın düğümü korunur. */
+export function createActionCards(o: Options): { el: HTMLElement; update(cards: ActionCard[]): void } {
+  const now = o.now ?? (() => performance.now());
+  const el = h('section', { className: 'action-cards', 'aria-label': 'Yapılacaklar' });
+  el.hidden = true;
+  let shown = new Map<string, { view: ReturnType<typeof createCard>; at: number; since: number }>();
+
+  return {
+    el,
+    update(cards) {
+      const next: typeof shown = new Map();
+      cards.forEach((card, at) => {
+        const old = shown.get(card.id);
+        const view = old?.view ?? createCard(card, () => now() - (shown.get(card.id)?.since ?? 0) >= SETTLE_MS, o);
+        next.set(card.id, { view, at, since: old && old.at === at ? old.since : now() });
+        view.update(card);
+      });
+      shown = next;
+      syncChildren(el, [...shown.values()].map((x) => x.view.el));
+      el.hidden = cards.length === 0;
+    },
+  };
+}

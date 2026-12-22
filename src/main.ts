@@ -69,13 +69,14 @@ import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
-import { createTradeModal } from './ui/tradeModal';
+import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
 import { supplyRows } from './sim/trade/view';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { closeStrait, forceOpen, openStrait, setBlockade } from './sim/trade/straits';
-import { createAdvisorCard } from './ui/advisorCard';
-import { adviseFor } from './game/advisor';
+import { createActionCards } from './ui/actionCards';
+import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
+import type { AdviceAction } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
 import { createToastHost } from './ui/toasts';
 import { VICTORY_NAMES } from './sim/victory';
@@ -311,7 +312,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(goals.el, () => goals.update(state, history));
   };
 
-  const openTrade = (tab: 'supply' | 'straits' = 'supply') => {
+  const openTrade = (tab: TradeTab = 'supply') => {
     sound.click();
     const trade = createTradeModal(state, {
       onStockTarget: (good, days) => act((s) => setStockTarget(s, playerId, good, days)),
@@ -540,17 +541,37 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     syncClock();
   };
 
-  const advisor = createAdvisorCard({
-    onAction: (action) => {
+  const openAdvice = (action: AdviceAction) => {
+    if (action.kind === 'trade') openTrade(action.tab);
+    else if (action.kind === 'goals') openGoals();
+    else {
       sound.click();
       if (action.kind === 'tab') openPanel(action.tab);
-      else if (action.kind === 'country') selectAndFocus(action.id);
-      else if (action.kind === 'trade') openTrade(action.tab);
-      else openGoals();
+      else selectAndFocus(action.id);
+    }
+  };
+  const snoozed = new Map<string, number>(); // öneri → yeniden görüneceği gün; yalnız bu oturumda
+  const actionCards = createActionCards({
+    onCommand: (c) => {
+      if (c.kind === 'open') return openAdvice(c.action);
+      if (c.kind === 'peaceTable') return openPeaceTable(c.id);
+      const done = runCardCommand(state, c);
+      if (!done.ok) sound.click();
+      else if (c.kind === 'research') sound.select();
+      else sound.treaty();
+      act(() => done.state);
+      if (done.ok && c.kind === 'propose') return; // imzanın bildirimi zaten gelir
+      toasts.push({ tone: done.ok ? 'good' : 'alert', title: done.ok ? 'Tamam' : 'Olmadı', text: done.message });
+    },
+    onLook: openAdvice,
+    onSnooze: (id) => {
+      sound.click();
+      snoozed.set(id, state.day + SNOOZE_DAYS);
+      render();
     },
   });
   const toasts = createToastHost();
-  mapArea.append(...mapView.layers, warStrip.el, warBanner.el, advisor.el, toasts.el, ...mapControls.elements);
+  mapArea.append(...mapView.layers, warStrip.el, warBanner.el, actionCards.el, toasts.el, ...mapControls.elements);
 
   const hud = createHud({
     onSpeed: (s) => {
@@ -1025,7 +1046,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     warStrip.update(state);
     sideMenu.setBadges(menuBadges(state));
     if (lastHover) updateTooltip();
-    advisor.update(adviseFor(state));
+    actionCards.update(cardsFor(state, snoozed));
     const me = state.countries[playerId];
     refreshPanels();
     activeModalRefresh?.();

@@ -6,6 +6,8 @@ import { formatInt, formatMoney, formatShare } from './format';
 import { createStraitPane, type StraitHandlers } from './straitPane';
 import { createTabs } from './tabs';
 
+export type TradeTab = 'supply' | 'dependents' | 'straits';
+
 export interface TradeHandlers extends StraitHandlers {
   onStockTarget(good: GoodId, days: number): void;
   onRestrict(target: string, good: GoodId, on: boolean): void;
@@ -31,7 +33,7 @@ function stockHint(row: SupplyRow): string {
 }
 
 /** Ticaret penceresi: neyi kimden aldığın ve kimin sana muhtaç olduğu. Açıkken her gün `update` ile yenilenir. */
-export function createTradeModal(state: GameState, handlers: TradeHandlers, tab: 'supply' | 'straits' = 'supply'): TradeModal {
+export function createTradeModal(state: GameState, handlers: TradeHandlers, tab: TradeTab = 'supply'): TradeModal {
   const countryButton = (id: string, name: string) => {
     const b = h('button', { className: 'link-inline', text: name, 'data-key': `go:${id}` });
     b.addEventListener('click', () => {

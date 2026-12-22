@@ -72,6 +72,35 @@
 .country-card .country-panel { margin-top: 12px; padding: 12px 0 0; border: 0; border-top: 1px solid #18304a; }
 .country-meta { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
 
+/* Eylem kartları */
+.action-cards {
+  position: absolute; z-index: 12; left: calc(var(--in-left, 0px) + 12px); right: calc(var(--in-right, 0px) + 12px); bottom: calc(var(--in-bottom, 0px) + 12px);
+  display: flex; justify-content: center; align-items: flex-end; gap: 12px; pointer-events: none; container-type: inline-size;
+}
+.action-card {
+  --sev: var(--info); flex: 0 1 272px; min-width: 0; padding: 11px 13px 13px; pointer-events: auto;
+  background: var(--panel-bg); border: 1px solid var(--panel-line); border-top: 3px solid var(--sev); border-radius: var(--panel-radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.sev-critical { --sev: var(--neg); }
+.sev-warning { --sev: var(--accent); }
+.sev-opportunity { --sev: var(--pos); }
+.action-card header { display: flex; align-items: center; gap: 10px; }
+.action-icon { flex: none; display: flex; font-size: 22px; color: var(--sev); }
+.action-card h3 { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.25; }
+.action-later { flex: none; margin: -4px -6px -4px 0; color: var(--muted); }
+.action-row { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 8px 0 11px; }
+.action-flags { flex: none; display: flex; gap: 4px; }
+.action-flags:empty, .action-note:empty { display: none; }
+.action-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+.action-chips { flex: none; display: flex; gap: 5px; margin-left: auto; }
+.action-card footer { display: flex; gap: 8px; }
+.action-card .action-main { flex: 1; width: auto; min-width: 0; margin: 0; }
+.action-card .action-look { flex: none; width: 44px; margin: 0; padding: 0; display: grid; place-items: center; font-size: 18px; }
+@container (max-width: 815px) { .action-card:nth-child(n + 3) { display: none; } }
+@container (max-width: 539px) { .action-card:nth-child(n + 2) { display: none; } }
+@media (max-width: 1180px) { .action-card:nth-child(n + 3) { display: none; } }
+@media (max-width: 760px) { .action-cards { display: none; } } /* telefon düzeni gelene kadar */
+
 /* Ayarlar: simge listesi */
 .icon-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 14px; margin: 10px 0 4px; }
 .icon-key > div { display: flex; align-items: center; gap: 9px; font-size: 13px; }
@@ -166,14 +195,14 @@
   .menu-btn { height: 56px; }
 }
 
-/* Ara düzen: günlük, danışman ve harita düğmeleri yeni yerlerine taşınana kadar */
+/* Ara düzen: günlük ve harita düğmeleri yeni yerlerine taşınana kadar */
 @media (min-width: 761px) {
   .log { left: 14px; right: 14px; bottom: 12px; height: 130px; }
   .log-collapsed .log { height: 42px; }
-  .advisor-card { left: 104px; top: 92px; }
   .map-dock-bl { left: 104px; bottom: calc(var(--in-bottom, 0px) + 10px); }
   .map-dock-tr { top: 92px; right: calc(var(--in-right, 0px) + 10px); }
   .toast-host { right: calc(var(--in-right, 0px) + 10px); bottom: calc(var(--in-bottom, 0px) + 10px); }
+  .action-cards:not([hidden]) ~ .toast-host { bottom: calc(var(--in-bottom, 0px) + 160px); }
 }
 
 @media (min-width: 761px) and (max-width: 1180px) {

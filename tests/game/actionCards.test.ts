@@ -70,7 +70,7 @@ describe('eylem kartları', () => {
     for (const id of ['GRC', 'BGR']) g = run(withOffers(g, offer(id, 'researchPact')), card(withOffers(g, offer(id, 'researchPact')), 'proposals')).state;
     g = withOffers(g, offer('ITA', 'researchPact'), offer('ESP', 'researchPact'));
     const c = card(g, 'proposals');
-    expect(c.main.label).toBe('Hepsini kabul et');
+    expect(c.main.label).toBe('1 tanesini kabul et'); // düğme gerçekten olacak olanı yazar
     const r = run(g, c);
     expect(r.state.incomingProposals.map((p) => p.from)).toEqual(['ESP']);
     expect(r.message).toBe('1 teklif kabul edildi, 1 teklif bekliyor');

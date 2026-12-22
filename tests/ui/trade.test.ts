@@ -57,6 +57,13 @@ describe('ticaret penceresi', () => {
     expect(dry.textContent).toMatch(/Stok bitti.*%27/);
   });
 
+  it('istenen sekmeyle açılır', () => {
+    const handlers = new Proxy({}, { get: () => () => {} }) as Parameters<typeof createTradeModal>[1];
+    const active = (tab?: 'straits') => createTradeModal(tradeWorld(), handlers, tab).el.querySelector('.tab.active')!.textContent;
+    expect(active()).toBe('Tedarik');
+    expect(active('straits')).toBe('Geçitler');
+  });
+
   it('stok kaydırıcısı hedefi bildirir ve bedelini yazar', () => {
     const { el, calls, modal } = open(tradeWorld());
     const s = slider(el, 'energy');
