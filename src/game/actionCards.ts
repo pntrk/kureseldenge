@@ -79,13 +79,13 @@ export function safeOffers(state: GameState): string[] {
 }
 
 /** Teklifleri sırayla kabul eder; önceki kabulün riskli ya da geçersiz yaptığı teklif listede kalır. */
-function acceptSafe(state: GameState, ids: string[]): { state: GameState; accepted: number } {
+function acceptSafe(state: GameState, ids: string[]): { state: GameState; accepted: string[] } {
   let next = state;
-  let accepted = 0;
+  const accepted: string[] = [];
   for (const id of ids) {
     if (!safeOffers(next).includes(id)) continue;
     next = respondToProposal(next, id, true);
-    accepted++;
+    accepted.push(id);
   }
   return { state: next, accepted };
 }
@@ -152,13 +152,14 @@ function supplyCard(state: GameState, me: Country, action: AdviceAction): CardBo
 function offersCard(state: GameState, action: AdviceAction): CardBody {
   const offers = state.incomingProposals;
   const safe = safeOffers(state);
-  const shown = safe.length > 0 ? offers.filter((p) => safe.includes(p.id)) : offers;
-  const count = acceptSafe(state, safe).accepted;
+  const { accepted } = acceptSafe(state, safe);
+  const shown = safe.length > 0 ? offers.filter((p) => accepted.includes(p.id)) : offers; // düğmenin kabul edeceği teklifler
+  const count = accepted.length;
   const label = count < offers.length ? `${count} tanesini kabul et` : count > 1 ? 'Hepsini kabul et' : 'Kabul et';
   return {
     icon: 'offer',
     title: `${offers.length} teklif bekliyor`,
-    flags: [...new Set(offers.map((p) => p.from))].slice(0, MAX_FLAGS),
+    flags: [...new Set(shown.map((p) => p.from))].slice(0, MAX_FLAGS),
     chips: uniqueByIcon(shown.flatMap(offerChips)).slice(0, MAX_EFFECTS),
     note: '',
     main: safe.length > 0 ? { label, command: { kind: 'acceptOffers', ids: safe }, blocked: null } : open('İncele', action),
@@ -168,7 +169,8 @@ function offersCard(state: GameState, action: AdviceAction): CardBody {
 
 function researchCard(state: GameState, me: Country, action: AdviceAction): CardBody {
   const tech = TECHS[rankResearch(state, me.id)[0]];
-  const days = Math.ceil(tech.cost / (dailyResearchPoints(me) * chipSpeed(state, me.id)));
+  const rate = (dailyResearchPoints(me) * chipSpeed(state, me.id)) / (me.research.length + 1); // puan projelere bölünür
+  const days = Math.ceil(tech.cost / rate);
   return {
     icon: 'tech',
     title: 'Laboratuvar boş',
@@ -267,9 +269,14 @@ export function runCardCommand(state: GameState, c: StateCommand): { state: Game
     }
     case 'acceptOffers': {
       const { state: next, accepted } = acceptSafe(state, c.ids);
-      if (accepted === 0) return refuse('Teklifler tek tek incelenmeli');
-      const left = c.ids.filter((id) => next.incomingProposals.some((p) => p.id === id)).length;
-      return { state: next, ok: true, message: `${accepted} teklif kabul edildi${left > 0 ? `, ${left} teklif bekliyor` : ''}` };
+      if (accepted.length === 0) return refuse('Teklifler tek tek incelenmeli');
+      const left = next.incomingProposals.filter((p) => c.ids.includes(p.id));
+      const waiting = left.filter((p) => proposalStillValid(next, p)).length;
+      const capped = left.filter((p) => !proposalStillValid(next, p)).map((p) => nameOf(p.from)); // ertesi gün düşer: söylenmezse sessizce kaybolur
+      const parts = [`${accepted.length} teklif kabul edildi`];
+      if (waiting > 0) parts.push(`${waiting} teklif bekliyor`);
+      if (capped.length > 0) parts.push(`${capped.join(', ')} anlaşma sınırına takıldı`);
+      return { state: next, ok: true, message: parts.join(', ') };
     }
     case 'research': {
       const block = canStartResearch(state.countries[player], c.tech);

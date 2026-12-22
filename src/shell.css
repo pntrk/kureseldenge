@@ -74,6 +74,7 @@
 
 /* Eylem kartları */
 .action-cards {
+  transition: visibility 0s 400ms; /* afiş kapanınca hemen tıklanmasın */
   position: absolute; z-index: 12; left: calc(var(--in-left, 0px) + 12px); right: calc(var(--in-right, 0px) + 66px); bottom: calc(var(--in-bottom, 0px) + 12px);
   display: flex; justify-content: center; align-items: flex-end; gap: 12px; pointer-events: none; container-type: inline-size;
 }
@@ -81,6 +82,7 @@
   --sev: var(--info); flex: 0 1 272px; min-width: 0; padding: 11px 13px 13px; pointer-events: auto;
   background: var(--panel-bg); border: 1px solid var(--panel-line); border-top: 3px solid var(--sev); border-radius: var(--panel-radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
 }
+.war-banner-host:not([hidden]) ~ .action-cards { visibility: hidden; transition: none; }
 .sev-critical { --sev: var(--neg); }
 .sev-warning { --sev: var(--accent); }
 .sev-opportunity { --sev: var(--pos); }
@@ -269,6 +271,8 @@
 @media (min-width: 761px) and (max-width: 1100px) {
   .ring-label { display: none; }
   .hud-speed-btn { width: 28px; }
+  /* Tehdit ve yorgunluk da görününce sekiz halka sığmaz: hazine ve tedarik dışında doluluk yeter */
+  .hud-gauges:has(.ring:nth-child(7)) .ring:not(:nth-child(3), :nth-child(4)) .ring-text { display: none; }
 }
 @media (min-width: 761px) and (max-width: 900px) {
   .hud-gauges .ring-dial { width: 30px; height: 30px; font-size: 14px; }
@@ -276,6 +280,8 @@
   .ring-trend { display: none; }
   .ring:not(:nth-child(3), :nth-child(4)) .ring-text { display: none; } /* hazine ve tedarik dışında halkanın doluluğu yeter */
   .map-dock .map-legend { width: 210px; }
+  .hud-gauges:has(.ring:nth-child(7)) .ring { gap: 3px; padding: 0; }
+  .hud-gauges:has(.ring:nth-child(7)) .ring-dial { width: 26px; height: 26px; }
 }
 
 /* ───────────── Telefon: halkalar üstte, tarih ve hız altında ───────────── */
@@ -288,6 +294,7 @@
   .hud-gauges { grid-column: 1 / -1; grid-row: 1; height: 46px; justify-content: space-around; }
   .hud-gauges .ring { padding: 0; min-width: 44px; min-height: 44px; justify-content: center; }
   .hud-gauges .ring-dial { width: 40px; height: 40px; font-size: 18px; }
+  .hud-gauges:has(.ring:nth-child(8)) .ring { min-width: 40px; }
   .hud-gauges .ring-text, .hud-tools { display: none; }
   .hud-time { grid-row: 2; justify-content: space-between; }
   .hud-speed-btn { width: 46px; height: 40px; }
@@ -306,7 +313,7 @@
   /* Harita modu: menüden açılan adlı liste; açıklama seçili modda üstte kalır */
   .map-dock { top: 10px; left: 10px; right: 10px; flex-direction: column; align-items: flex-start; }
   .war-strip:not([hidden]) ~ .map-dock, .war-strip:not([hidden]) ~ .toast-host { top: 90px; }
-  .game.show-modes .action-cards { display: none; }
+  .game.show-modes .action-cards, .game.sheet-open .map-dock { display: none; }
   .map-column { width: 100%; }
   .map-group { grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
   .game:not(.show-modes) .map-column, .map-view, .map-more { display: none; }

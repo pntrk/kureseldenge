@@ -491,6 +491,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       { el: rightSide, side: 'right' },
       { el: logBar, side: 'bottom' },
     ]);
+    insets.bottom = Math.max(insets.bottom, mobileShell.covers); // telefonda ülke, açık sayfanın üstünde kalan haritada ortalanır
     mapView.setInsets(insets);
     for (const [side, px] of Object.entries(insets)) mapArea.style.setProperty(`--in-${side}`, `${px}px`);
   };
@@ -501,8 +502,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (!state.countries[owner]) return;
     selectedId = owner;
     sound.select();
-    mapView.focusCountry(owner);
     mobileShell.onCountrySelected(); // telefonda arama, bildirim ve "bak" da ülke kartını açar
+    syncInsets();
+    mapView.focusCountry(owner);
     render();
   };
 
@@ -598,8 +600,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       { id: 'settings', label: 'Ayarlar', icon: 'settings' },
     ],
     onSelect: (id) => {
-      if (id === 'home') focusPlayer();
-      else if (id === 'goals') openGoals();
+      if (id === 'home') {
+        mobileShell.open('country');
+        focusPlayer();
+      } else if (id === 'goals') openGoals();
       else if (id === 'news') mobileShell.show('log');
       else if (id === 'modes') gameEl.classList.toggle('show-modes');
       else if (id === 'search') hud.focusSearch();
@@ -826,7 +830,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       refreshPanels();
     },
   });
-  const openPanel = (id: PanelId) => (mobileShell.attached ? mobileShell.show(id) : drawer.open(id));
+  const openPanel = (id: PanelId) => (mobileShell.attached ? mobileShell.open(id) : drawer.open(id));
   const togglePanel = (id: PanelId) => (mobileShell.attached ? mobileShell.show(id) : drawer.toggle(id));
   const openPlace = (id: MenuId, panel: (id: PanelId) => void) => {
     if (id === 'trade') openTrade();
@@ -850,7 +854,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       drawer.restore();
       refreshPanels();
     },
-    onSheetChange: (open) => gameEl.classList.toggle('sheet-open', open),
+    onSheetChange: (open) => {
+      gameEl.classList.toggle('sheet-open', open);
+      syncInsets();
+    },
     onShow: () => refreshPanels(),
   });
   gameEl.append(mobileShell.el);

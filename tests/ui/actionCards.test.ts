@@ -51,10 +51,12 @@ describe('eylem kartları', () => {
   });
 
   it('ana düğme komutu, bak öneriyi, sonra kimliği bildirir', () => {
-    const { c, got, show } = setup();
+    const { c, got, show, clock } = setup();
     show(offers);
     main(c, 0).click();
+    clock.t += 400;
     c.el.querySelector<HTMLButtonElement>('.action-look')!.click();
+    clock.t += 400;
     c.el.querySelector<HTMLButtonElement>('.action-later')!.click();
     expect(got).toEqual(['acceptOffers', { kind: 'tab', tab: 'diplomacy' }, 'proposals']);
   });
@@ -79,6 +81,18 @@ describe('eylem kartları', () => {
     clock.t += 400;
     main(c, 0).click();
     expect(got).toEqual(['acceptOffers', 'research']);
+  });
+
+  it('ikinci tıklama, aynı kartın değişen komutuna da işlemez', () => {
+    const { c, got, show, clock } = setup();
+    show(offers);
+    main(c, 0).click();
+    c.update([{ ...offers, main: { label: 'İncele', command: { kind: 'open', action: { kind: 'goals' } }, blocked: null } }]);
+    main(c, 0).click();
+    expect(got).toEqual(['acceptOffers']);
+    clock.t += 400;
+    main(c, 0).click();
+    expect(got).toEqual(['acceptOffers', 'open']);
   });
 
   it('metin değişince düğüm ve odak korunur, güncel komut çalışır', () => {

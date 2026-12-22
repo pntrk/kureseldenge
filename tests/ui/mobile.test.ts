@@ -203,6 +203,27 @@ describe('mobil kabuk', () => {
     expect(Object.entries(drawerPanels).filter(([, p]) => !p.hidden).map(([id]) => id)).toEqual([drawer.current]);
   });
 
+  it('open açık paneli kapatmaz; başka panel açıkken istenen panele geçer', () => {
+    const t = setup();
+    t.shell.attach();
+    t.shell.open('economy');
+    t.shell.open('economy');
+    expect(t.shell.current).toBe('economy');
+    t.shell.open('country');
+    expect(t.shell.current).toBe('country');
+  });
+
+  it('yarım açık sayfa haritanın altını kapatır; kapalı ve tam sayfa pay bırakmaz', () => {
+    const t = setup();
+    Object.defineProperty(t.shell.el.querySelector('.sheet')!, 'offsetHeight', { value: 420 });
+    t.shell.attach();
+    expect(t.shell.covers).toBe(0);
+    t.shell.open('country');
+    expect(t.shell.covers).toBe(420);
+    drag(t.shell.el.querySelector('.sheet-handle')!, 500, 400);
+    expect(t.shell.covers).toBe(0);
+  });
+
   it('bağlanmadan show etkisizdir', () => {
     const t = setup();
     t.shell.show('economy');

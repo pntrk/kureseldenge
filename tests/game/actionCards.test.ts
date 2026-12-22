@@ -64,16 +64,26 @@ describe('eylem kartları', () => {
     expect(runCardCommand(g, { kind: 'acceptOffers', ids: ['ITA-alliance'] })).toMatchObject({ ok: false, state: g });
   });
 
-  it('ilk kabul ötekini riskli ya da geçersiz yaparsa o teklif bekler ve ileti bunu söyler', () => {
+  it('sınıra takılan teklifin bayrağı kartta yoktur; ileti kimin dışarıda kaldığını söyler', () => {
     // Üst sınır 3: iki ortak varken üç teklif gelirse ilki sınırı doldurur
     let g = world();
     for (const id of ['GRC', 'BGR']) g = run(withOffers(g, offer(id, 'researchPact')), card(withOffers(g, offer(id, 'researchPact')), 'proposals')).state;
     g = withOffers(g, offer('ITA', 'researchPact'), offer('ESP', 'researchPact'));
     const c = card(g, 'proposals');
     expect(c.main.label).toBe('1 tanesini kabul et'); // düğme gerçekten olacak olanı yazar
+    expect(c.flags).toEqual(['ITA']);
     const r = run(g, c);
     expect(r.state.incomingProposals.map((p) => p.from)).toEqual(['ESP']);
-    expect(r.message).toBe('1 teklif kabul edildi, 1 teklif bekliyor');
+    expect(r.message).toBe('1 teklif kabul edildi, ESP anlaşma sınırına takıldı');
+  });
+
+  it('araştırma süresi, puan süren projelerle bölüşülünce uzar', () => {
+    const days = (g: GameState) => parseInt(card(g, 'research').chips.at(-1)!.text);
+    const g = patch(world(), 'TUR', { techs: Object.keys(TECHS).filter((id) => TECHS[id as keyof typeof TECHS].effects.extraResearchSlot) as Country['techs'] });
+    const top = rankResearch(g, 'TUR');
+    const busy = patch(g, 'TUR', { research: [{ techId: top.at(-1)!, progress: 0, cost: 1e6 }] });
+    expect(rankResearch(busy, 'TUR')[0]).toBe(top[0]);
+    expect(Math.abs(days(busy) - 2 * days(g))).toBeLessThanOrEqual(1);
   });
 
   it('araştır, yapay zekânın sıralamasındaki ilk teknolojiyi başlatır', () => {

@@ -31,11 +31,16 @@ export function createMobileShell(opts: {
   el: HTMLElement;
   attach(): void;
   detach(): void;
+  /** Sekmeye dokunma: açık olan panele ikinci dokunuş sayfayı kapatır. */
   show(tab: MobileTab): void;
+  /** Paneli açar; zaten açıksa açık kalır. */
+  open(tab: MobileTab): void;
   close(): void;
   onCountrySelected(): void;
   setBadges(badges: Record<MenuId, number>): void;
   readonly current: MobileTab | null;
+  /** Yarım açık sayfanın haritanın altından kapattığı pay (piksel). */
+  readonly covers: number;
   readonly attached: boolean;
 } {
   let attached = false;
@@ -81,6 +86,10 @@ export function createMobileShell(opts: {
     opts.onShow?.(tab);
   }
 
+  const open = (tab: MobileTab) => {
+    if (tab !== current || sheet.detent === 'closed') show(tab);
+  };
+
   function close(): void {
     sheet.setDetent('closed');
     current = null;
@@ -109,12 +118,16 @@ export function createMobileShell(opts: {
       opts.onDetach?.();
     },
     show,
+    open,
     close,
     onCountrySelected() {
       if (attached && sheet.detent === 'closed') show('country');
     },
     get current() {
       return current;
+    },
+    get covers() {
+      return sheet.detent === 'half' ? sheet.el.offsetHeight : 0;
     },
     get attached() {
       return attached;
