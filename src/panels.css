@@ -84,3 +84,34 @@
 .lab-branch { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px; font-size: 13px; }
 .lab-branch .icon { color: var(--tone); }
 .lab-cancel p { margin: 6px 0; }
+
+/* Ordu */
+.military-panel { display: grid; gap: 12px; }
+.army-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.army-head .power-bar { padding: 0; border: 0; }
+.army-doctrine { color: var(--muted); font-size: 12px; }
+.army-alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.alert-button { padding: 0; border: 0; background: none; }
+.alert-button .chip { text-decoration: underline; text-underline-offset: 2px; }
+.fronts { display: grid; gap: 8px; }
+.front { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #5a2e33; border-radius: 12px; background: #1a1520; }
+.front-name { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.front-name small { margin-left: auto; color: var(--muted); }
+.front-actions, .panel-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.front-actions button, .panel-foot button { min-height: 38px; margin: 0; }
+.forces { display: grid; }
+.force-row { display: grid; grid-template-columns: 38px 74px 1fr 62px; align-items: center; gap: 10px; min-height: 42px; padding: 3px 4px; border: 0; border-top: 1px solid #18304a; border-radius: 0; background: none; color: inherit; text-align: left; }
+.force-row:first-child { border-top: 0; }
+.force-row:hover:not(:disabled) { background: #12263b; }
+.force-row .power-bar { grid-template-columns: auto 1fr; gap: 9px; padding: 0; border: 0; }
+.force-row .power-bar > .icon { display: none; }
+.force-row .seg { width: 7px; }
+.force-name { font-size: 13px; font-weight: 600; }
+.force-count { text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.military-details { display: grid; gap: 14px; }
+.details-section { display: grid; gap: 8px; }
+.details-section h3 { margin: 0; }
+@media (pointer: coarse) {
+  .front-name, .front .seg-btn, .front-actions button, .panel-foot button, .alert-button, .force-row,
+  .details-body button, .details-body select { min-height: 44px; }
+}

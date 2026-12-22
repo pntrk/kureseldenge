@@ -669,14 +669,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       act((s) => setOccupationPolicy(s, playerId, regionId, policy));
     },
-    onPeace: (target) => {
-      const { state: next, result } = proposePeace(state, playerId, target);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.click();
-      render();
-      return result;
-    },
     onSetStance: (enemy, stance) => {
       sound.click();
       act((s) => setWarStance(s, playerId, enemy, stance));
@@ -1105,7 +1097,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   /** Açık panelin alt görünümünü kapatır. */
   const closePanelView = (): boolean => {
     const tab = mobileShell.attached ? mobileShell.current : drawer.current;
-    return tab === 'tech' && techPanel.back();
+    return tab === 'tech' ? techPanel.back() : tab === 'military' && military.back();
   };
   const closeSheet = (): boolean => {
     if (mobileShell.current === null) return false;

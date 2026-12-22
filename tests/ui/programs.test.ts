@@ -6,15 +6,15 @@ import { createMilitaryPanel, type MilitaryHandlers } from '../../src/ui/militar
 import { createProgramModal } from '../../src/ui/programModal';
 import { makeCountry } from '../helpers';
 
+let clock = 0;
 const baseHandlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
   onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
   onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
-  onPeace: (t) => {
-    calls.push(`peace:${t}`);
-    return { accepted: false, score: 0, threshold: 0, reasons: [] };
-  },
+  onOpenPeaceTable: (e) => calls.push(`masa:${e}`),
+  onSetOccupationPolicy: () => {},
+  onJumpCountry: () => {},
   onSetStance: (e, st) => calls.push(`stance:${e}:${st}`),
   onOpenProgramModal: () => calls.push('openProgram'),
   onCancelProgram: (pid) => calls.push(`cancelProgram:${pid}`),
@@ -23,7 +23,7 @@ const baseHandlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): Mi
 });
 
 describe('askeri panel — savunma sanayii bölümü', () => {
-  it('Savunma Sanayii başlığı ve + Program Başlat düğmesi görünür; yürüyen program ilerleme çubuğu ve iptal gösterir', () => {
+  it('Program Başlat düğmesi; yürüyen program ilerleme çubuğu, iptal ikinci adım ister', () => {
     const calls: string[] = [];
     let g = createGame(
       [
@@ -38,10 +38,11 @@ describe('askeri panel — savunma sanayii bölümü', () => {
       ],
       'TUR',
     );
-    const panel = createMilitaryPanel(baseHandlers(calls));
+    const panel = createMilitaryPanel(baseHandlers(calls, { now: () => (clock += 1000) }));
     panel.update(g);
+    panel.el.querySelector<HTMLButtonElement>('.details-toggle')!.click();
     expect(panel.el.textContent).toContain('Savunma Sanayii');
-    const openBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent === '+ Program Başlat')!;
+    const openBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent === 'Program başlat')!;
     expect(openBtn).toBeDefined();
     openBtn.click();
     expect(calls).toEqual(['openProgram']);
@@ -60,8 +61,16 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     expect(panel.el.textContent).toContain('Hazine yetersiz');
 
     // İptal düğmesi çalışır
-    const cancelBtn = [...panel.el.querySelectorAll<HTMLButtonElement>('.program-card button')].find((b) => b.textContent === 'İptal')!;
-    cancelBtn.click();
+    const press = (text: string) => [...panel.el.querySelectorAll<HTMLButtonElement>('.program-card button')].find((b) => b.textContent === text)!.click();
+    press('İptal');
+    expect(panel.el.textContent).toContain('geri gelmez');
+    expect(panel.el.querySelector('.program-card button')!.textContent).toBe('Vazgeç');
+    press('Vazgeç');
+    expect(calls).toEqual(['openProgram']);
+    press('İptal');
+    expect(panel.back()).toBe(true); // Esc onayı kapatır
+    press('İptal');
+    press('İptal et');
     expect(calls.at(-1)).toBe(`cancelProgram:${g.countries.TUR.programs[0].id}`);
   });
 
@@ -84,8 +93,9 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     const days = g.countries.BRA.programs[0].totalDays;
     for (let d = 0; d < days; d++) g = stepPrograms(g);
 
-    const panel = createMilitaryPanel(baseHandlers(calls));
+    const panel = createMilitaryPanel(baseHandlers(calls, { now: () => (clock += 1000) }));
     panel.update(g);
+    panel.el.querySelector<HTMLButtonElement>('.details-toggle')!.click();
     expect(panel.el.textContent).toContain('Osório II');
     const upBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Geliştir'))!;
     expect(upBtn).toBeDefined();

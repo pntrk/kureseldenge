@@ -259,9 +259,9 @@ const MIN_POWER = 1000;
 
 const segmentsOf = (x: number) => Math.round(10 * ratio(x));
 /** Değerin `floor` ile `top` arasındaki logaritmik yeri. */
-const logShare = (value: number, floor: number, top: number) => (top > floor ? Math.log(Math.max(value, floor) / floor) / Math.log(top / floor) : 0);
+export const logShare = (value: number, floor: number, top: number) => (top > floor ? Math.log(Math.max(value, floor) / floor) / Math.log(top / floor) : 0);
 
-const makeBar = (id: PowerBar['id'], icon: IconId, label: string, share: number, words: Words): PowerBar => {
+export const makeBar = (id: PowerBar['id'], icon: IconId, label: string, share: number, words: Words): PowerBar => {
   const segments = segmentsOf(share);
   return {
     id,

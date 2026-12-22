@@ -3,133 +3,165 @@ import { describe, expect, it } from 'vitest';
 import { ownerOf } from '../../src/map/renderer';
 import { MODELS } from '../../src/data/models';
 import { createGame } from '../../src/sim/game';
+import { createOccupation } from '../../src/sim/military/strategy';
 import { formatInt } from '../../src/ui/format';
 import { declareWar, warKey } from '../../src/sim/military/war';
+import type { Country, GameState } from '../../src/sim/types';
 import { createGameOver, showGameOver } from '../../src/ui/gameOver';
 import { createMilitaryPanel, type MilitaryHandlers } from '../../src/ui/militaryPanel';
 import { makeCountry } from '../helpers';
+import { visibleText } from './visible';
 
 const handlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
   onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
   onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
-  onPeace: (t) => {
-    calls.push(`peace:${t}`);
-    return { accepted: false, score: -5, threshold: 0, reasons: [{ label: 'Cephe durumu', amount: -5 }] };
-  },
+  onOpenPeaceTable: (e) => calls.push(`masa:${e}`),
+  onSetOccupationPolicy: (id, p) => calls.push(`isgal:${id}:${p}`),
   onSetStance: (e, st) => calls.push(`stance:${e}:${st}`),
+  onOpenProgramModal: () => calls.push('program'),
+  onCancelProgram: (id) => calls.push(`iptal:${id}`),
+  onUpgradeModel: (id) => calls.push(`gelistir:${id}`),
+  onJumpCountry: (id) => calls.push(`git:${id}`),
   ...over,
 });
 
-const setup = () => {
+const NAMES: Record<string, string> = { TUR: 'Türkiye', GRC: 'Yunanistan', BGR: 'Bulgaristan', SYR: 'Suriye', JPN: 'Japonya' };
+const world = (me: Partial<Country> = {}): GameState => ({
+  ...createGame(Object.entries(NAMES).map(([id, name]) => makeCountry({ id, name, ...(id === 'TUR' ? me : {}) })), 'TUR', { TUR: ['GRC', 'BGR', 'SYR'], GRC: ['TUR'], BGR: ['TUR'], SYR: ['TUR'], JPN: [] }),
+  blocs: {},
+});
+const attacked = (g: GameState, ...by: string[]) => by.reduce((s, id) => declareWar(s, id, 'TUR'), g);
+const setup = (state: GameState) => {
   const calls: string[] = [];
-  const g = createGame(
-    [makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' }), makeCountry({ id: 'JPN', name: 'Japonya' })],
-    'TUR',
-    { TUR: ['GRC'], GRC: ['TUR'], JPN: [] },
-  );
-  const panel = createMilitaryPanel(handlers(calls));
-  const button = (text: string) => [...panel.el.querySelectorAll('button')].find((b) => b.textContent === text);
-  return { calls, g, panel, button };
+  const clock = { t: 1000 };
+  const panel = createMilitaryPanel(handlers(calls, { now: () => clock.t }));
+  document.body.replaceChildren(panel.el);
+  panel.update(state);
+  const shown = (root: ParentNode = panel.el) => [...root.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
+  const button = (text: string, root?: ParentNode) => shown(root).find((b) => b.textContent!.trim() === text) ?? shown(root).find((b) => b.textContent!.includes(text));
+  const press = (text: string, root?: ParentNode) => {
+    clock.t += 1000;
+    button(text, root)!.click();
+  };
+  const front = (name: string) => [...panel.el.querySelectorAll<HTMLElement>('.front')].find((f) => f.textContent!.includes(name))!;
+  return { calls, clock, panel, button, press, front, text: () => visibleText(panel.el) };
 };
+const words = (text: string) => (text.match(/\p{L}{2,}/gu) ?? []).length;
 
 describe('askeri panel', () => {
-  it('ordu özeti, birlik üretimi, grup ataması ve karargâh', () => {
-    const { calls, g, panel, button } = setup();
-    panel.update(g);
-    expect(panel.el.textContent).toContain('Yedek / Cephede400.000 / 0');
-    expect(panel.el.textContent).toContain('Kuvvet Envanteri');
-    expect(panel.el.textContent).toContain('Kıyı yok');
-    button('+50.000 asker')!.click();
-    button('Zırhlı')!.click();
-    button('+200 araç')!.click();
-    const sel = panel.el.querySelector<HTMLSelectElement>('select.quick-select')!;
+  it('barışta ve iki savaşta ilk görünüm en çok 45 kelime', () => {
+    const t = setup(world());
+    expect(words(t.text())).toBeLessThanOrEqual(45);
+    expect(t.panel.el.querySelectorAll('.force-row')).toHaveLength(5);
+    expect(t.panel.el.querySelectorAll('.front')).toHaveLength(0);
+    t.panel.update({ ...attacked(world(), 'GRC', 'BGR'), day: 100 });
+    expect(t.panel.el.querySelectorAll('.front')).toHaveLength(2);
+    expect(words(t.text())).toBeLessThanOrEqual(45);
+  });
+
+  it('duruş, harekât ve barış düğmeleri doğru düşmanla çağrılır; ad haritaya götürür', () => {
+    const t = setup(attacked(world(), 'GRC', 'BGR'));
+    const front = t.front('Bulgaristan');
+    expect(t.button('Savunma', front)!.getAttribute('aria-pressed')).toBe('true');
+    for (const text of ['Taarruz', 'Harekât', 'Barış', 'Bulgaristan']) t.press(text, front);
+    expect(t.calls).toEqual(['stance:BGR:assault', 'room:BGR', 'masa:BGR', 'git:BGR']);
+  });
+
+  it('dört savaşta hepsi listelenir, en kötüsü önde', () => {
+    const base = world();
+    let g = attacked({ ...base, neighbors: { ...base.neighbors, JPN: ['TUR'], TUR: [...base.neighbors.TUR, 'JPN'] } }, 'GRC', 'BGR', 'SYR', 'JPN');
+    const key = warKey('SYR', 'TUR');
+    g = { ...g, wars: { ...g.wars, [key]: { ...g.wars[key], control: 35 } } };
+    const t = setup(g);
+    const fronts = [...t.panel.el.querySelectorAll('.front')];
+    expect(fronts).toHaveLength(4);
+    expect(fronts[0].textContent).toContain('Suriye');
+    expect(fronts[0].textContent).toContain('%35 aleyhine');
+  });
+
+  it('gün geçince cephelerin sırası değişirse elin altına gelen düğme hemen basılmaz', () => {
+    const g = attacked(world(), 'GRC', 'BGR');
+    const t = setup(g);
+    const second = [...t.panel.el.querySelectorAll('.front')][1].textContent!.includes('Bulgaristan') ? 'BGR' : 'GRC';
+    const key = warKey(second, 'TUR');
+    t.clock.t += 1000;
+    t.panel.update({ ...g, wars: { ...g.wars, [key]: { ...g.wars[key], control: 40 } } });
+    t.clock.t += 100;
+    t.button('Taarruz', t.panel.el.querySelector('.front')!)!.click();
+    expect(t.calls).toEqual([]);
+  });
+
+  it('karolar ve altlık: program penceresi, karargâh', () => {
+    const t = setup(world());
+    t.press('Yerli program');
+    t.press('Karargâh');
+    expect(t.calls).toEqual(['program', 'hq:groups']);
+  });
+
+  it('kapalı Ayrıntı boştur; açılınca güç, yedek, koruma ve gruplar', () => {
+    const t = setup(world());
+    expect(t.panel.el.querySelector('.details-body')!.childElementCount).toBe(0);
+    t.press('Ayrıntı');
+    for (const part of ['Kalite', 'Yedek 400.000', 'Cephede 0', '1 Ocak 2026', 'M60T ×', 'Merkez Yedek']) expect(t.text().replace(/\s+/g, ' ')).toContain(part);
+    t.press('Yeni grup');
+    expect(t.calls).toEqual(['hq:groups']);
+  });
+
+  it('grup ataması Ayrıntı’dan çalışır; gün geçince seçim listesi aynı düğüm kalır, sayılar değişir', () => {
+    const g = world();
+    const t = setup(g);
+    t.press('Ayrıntı');
+    const sel = t.panel.el.querySelector<HTMLSelectElement>('select.quick-select')!;
     sel.value = 'GRC';
     sel.dispatchEvent(new Event('change'));
-    button('Ordu Karargâhını Aç (O)')!.click();
-    const groupId = g.armyGroups[0].id;
-    expect(calls).toEqual(['order:infantry:50000', 'order:armor:200:altay', `assign:${groupId}:GRC`, 'hq:groups']);
-    expect(button('Deniz')!.disabled).toBe(true);
+    expect(t.calls).toEqual([`assign:${g.armyGroups[0].id}:GRC`]);
+    const order = { countryId: 'TUR', unitType: 'infantry' as const, count: 7000, arrives: 60 };
+    t.panel.update({ ...g, day: 3, recruitment: [order], countries: { ...g.countries, TUR: { ...g.countries.TUR, troops: 410_000 } } });
+    expect(t.panel.el.querySelector('select.quick-select')).toBe(sel);
+    expect(t.text()).toContain('410.000');
+    expect(t.text()).toContain('+7.000 Piyade');
   });
 
-  it('ilk yıl barış koruması gösterilir, sonra kaybolur', () => {
-    const { g, panel } = setup();
-    panel.update(g);
-    const grace = () => panel.el.querySelector<HTMLElement>('p.hint')!;
-    expect(grace().textContent).toContain('İlk yıl barış koruması');
-    expect(grace().textContent).toContain('1 Ocak 2026');
-    panel.update({ ...g, day: 365 });
-    expect(grace().hidden).toBe(true);
+  it('boş cephe uyarısı grup atamasını açar', () => {
+    const t = setup(attacked(world(), 'GRC'));
+    t.press('Cephe boş');
+    expect(t.panel.el.querySelector('select.quick-select')).not.toBeNull();
   });
 
-  it('üretim düğmesi sınıra takılan siparişin gerçek maliyetini gösterir', () => {
-    const { panel } = setup();
-    const tiny = createGame([makeCountry({ id: 'TUR', name: 'Türkiye', population: 2e6, gdp: 2e10, troops: 10_000 })], 'TUR', { TUR: [] });
-    panel.update(tiny);
-    expect(panel.el.textContent).toContain('(maks 20.000)');
-  });
-
-  it('kabul edilen barış sonucu savaş bittikten sonra da gösterilir', () => {
-    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
-    let current = declareWar(g, 'GRC', 'TUR');
-    const panel = createMilitaryPanel(
-      handlers([], {
-        onPeace: () => {
-          current = { ...current, wars: {} };
-          panel.update(current);
-          return { accepted: true, score: 5, threshold: 0, reasons: [{ label: 'Savaş süresi', amount: 5 }] };
-        },
-      }),
-    );
-    panel.update(current);
-    [...panel.el.querySelectorAll('button')].find((b) => b.textContent === 'Barış öner')!.click();
-    expect(panel.el.textContent).toContain('Barış: Kabul edildi');
-  });
-
-  it('ülke seçiliyken de kendi ordunu ve bütün savaşları gösterir', () => {
-    const calls: string[] = [];
-    const g = createGame(['TUR', 'GRC', 'BGR'].map((id) => makeCountry({ id, name: id })), 'TUR', { TUR: ['GRC', 'BGR'], GRC: ['TUR'], BGR: ['TUR'] });
-    const panel = createMilitaryPanel(handlers(calls, { onOpenPeaceTable: (id) => calls.push(`masa:${id}`) }));
-    panel.update(declareWar(declareWar({ ...g, blocs: {} }, 'GRC', 'TUR'), 'BGR', 'TUR'));
-    const cards = [...panel.el.querySelectorAll('.war-card')];
-    expect(cards).toHaveLength(2);
-    const press = (text: string) => [...cards[1].querySelectorAll('button')].find((b) => b.textContent === text)!.click();
-    press('Taarruz');
-    press('Harekât Odasını Aç');
-    press('Barış Masası');
-    const enemy = calls[0].split(':')[1];
-    expect(['GRC', 'BGR']).toContain(enemy);
-    expect(calls).toEqual([`stance:${enemy}:assault`, `room:${enemy}`, `masa:${enemy}`]);
-    expect(panel.el.textContent).toContain('+10.000 asker');
-  });
-
-  it('savaşta cephe durumu, duruş, harekât odası ve barış sonucu', () => {
-    const { calls, g, panel, button } = setup();
-    const w = declareWar(g, 'GRC', 'TUR');
-    panel.update({ ...w, wars: { [warKey('GRC', 'TUR')]: { ...w.wars[warKey('GRC', 'TUR')], control: 35 } } });
-    expect(panel.el.textContent).toContain('%35 aleyhine');
-    expect(button('Savunma')!.classList.contains('active')).toBe(true);
-    button('Taarruz')!.click();
-    button('Harekât Odasını Aç')!.click();
-    button('Barış öner')!.click();
-    expect(calls).toEqual(['stance:GRC:assault', 'room:GRC', 'peace:GRC']);
-    expect(panel.el.textContent).toContain('Reddedildi');
+  it('işgal politikası Ayrıntı’dan değişir', () => {
+    const t = setup({ ...world(), occupations: { IRQ: createOccupation('IRQ', 'Irak', 'TUR', 300, 1e11, 4e7) } });
+    t.press('Ayrıntı');
+    expect(t.text()).toContain('Direniş');
+    t.press('Sıkıyönetim');
+    expect(t.calls).toEqual(['isgal:IRQ:harsh']);
   });
 
   it('yapı değişmezse düğmeler korunur, canlı değerler güncellenir', () => {
-    const { g, panel, button } = setup();
-    panel.update(g);
-    const b = button('+10.000 asker');
-    panel.update({ ...g, day: 3, countries: { ...g.countries, TUR: { ...g.countries.TUR, troops: 410_000 } } });
-    expect(button('+10.000 asker')).toBe(b);
-    expect(panel.el.textContent).toContain('410.000 / 0');
+    const g = attacked(world(), 'GRC');
+    const t = setup(g);
+    const row = t.panel.el.querySelector('.force-row')!;
+    const stance = t.button('Taarruz')!;
+    const tur = g.countries.TUR;
+    t.panel.update({ ...g, day: 3, countries: { ...g.countries, TUR: { ...tur, forces: { ...tur.forces, infantry: 1234 } } } });
+    expect(t.panel.el.querySelector('.force-row')).toBe(row);
+    expect(t.button('Taarruz')).toBe(stance);
+    expect(row.textContent).toContain('1.234');
+  });
+
+  it('silahsızlanma Ayrıntı’da bitiş günüyle yazar', () => {
+    const t = setup(world({ demilitarizedUntil: 400 }));
+    expect(t.text()).toContain('Silahsız 400 gün');
+    t.press('Ayrıntı');
+    expect(t.text()).toContain('yalnız piyade eğitilebilir');
   });
 
   it('oyuncu ilhak edilmişse panel çökmez', () => {
-    const { g, panel } = setup();
+    const t = setup(world());
+    const g = world();
     const { TUR: _gone, ...rest } = g.countries;
-    expect(() => panel.update({ ...g, countries: rest })).not.toThrow();
+    expect(() => t.panel.update({ ...g, countries: rest })).not.toThrow();
   });
 });
 
@@ -164,6 +196,8 @@ describe('askeri panel: model seçimi', () => {
       { TUR: ['GRC'], GRC: ['TUR'] },
     );
     const panel = createMilitaryPanel(handlers(calls));
+    panel.update(g);
+    panel.el.querySelector<HTMLButtonElement>('.details-toggle')!.click();
     const button = (text: string) => [...panel.el.querySelectorAll('button')].find((b) => b.textContent === text);
     return { calls, g, panel, button };
   };
@@ -172,7 +206,6 @@ describe('askeri panel: model seçimi', () => {
 
   it('zırhlı seçilince TUR için Altay listede seçili, Leopard 2A7 kilitli ve gerekçeli', () => {
     const { g, panel, button } = turSetup();
-    panel.update(g);
     expect(panel.el.querySelector('.model-list')).toBeNull(); // piyade: model yok
     button('Zırhlı')!.click();
     const altay = rowOf(panel.el, 'Altay')!;
