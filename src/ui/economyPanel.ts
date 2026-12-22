@@ -1,3 +1,4 @@
+import { dailyBudget, DEBT_INTEREST } from '../game/budget';
 import { isEnergyExporter } from '../sim/identity';
 import { SPENDING_KEYS, type Change, type Country, type SpendingKey, type StatKey } from '../sim/types';
 import { h } from './dom';
@@ -29,7 +30,6 @@ const STAT_LABELS: Record<StatKey, string> = {
 
 const MONEY_STATS = new Set<StatKey>(['gdp', 'treasury', 'debt']);
 const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);
-const DEBT_INTEREST = 0.03;
 
 /** Ekranda sıfır olarak görünecek kadar küçük değerler gösterilmez. */
 function visible(stat: StatKey, n: number): boolean {
@@ -220,9 +220,7 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
       // Günlük bütçe dengesi ve gider dağılımı
       const totalSpendingRatio = SPENDING_KEYS.reduce((acc, k) => acc + country.spending[k], 0);
       const annualInterest = country.debt * DEBT_INTEREST;
-      const dailyRev = (country.gdp * country.taxRate) / 365;
-      const dailyExp = (country.gdp * totalSpendingRatio + annualInterest) / 365;
-      const net = dailyRev - dailyExp;
+      const { revenue: dailyRev, expense: dailyExp, net } = dailyBudget(country);
       const maxFlow = Math.max(dailyRev, dailyExp, 1);
       revFill.style.width = `${Math.min(100, (dailyRev / maxFlow) * 100).toFixed(1)}%`;
       expFill.style.width = `${Math.min(100, (dailyExp / maxFlow) * 100).toFixed(1)}%`;

@@ -70,8 +70,17 @@ export interface RankedCountry {
 
 export type RankingMetric = 'power' | 'gdp' | 'military' | 'population' | 'stability';
 
-/** Tüm yaşayan ülkelerin küresel sıralamalarını ve bileşik güç endeksini hesaplar. */
+let latest: { countries: GameState['countries']; models: GameState['customModels']; items: RankedCountry[] } | null = null;
+
+/** Tüm yaşayan ülkelerin küresel sıralamaları ve bileşik güç endeksi. Aynı günün sonucu yeniden hesaplanmaz; dönen diziyi değiştirme. */
 export function computeRankings(state: GameState): RankedCountry[] {
+  if (latest?.countries !== state.countries || latest.models !== state.customModels) {
+    latest = { countries: state.countries, models: state.customModels, items: rankAll(state) };
+  }
+  return latest.items;
+}
+
+function rankAll(state: GameState): RankedCountry[] {
   const list = Object.values(state.countries);
   if (list.length === 0) return [];
 
