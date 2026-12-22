@@ -1,0 +1,177 @@
+# Ticaret, bağımlılık ve boğazlar
+
+Durum: onay bekliyor. Dört aşamalı derinlik yolunun ilki (sonrakiler: nükleer caydırıcılık ve kriz tırmanması, hedefi olan yapay zekâ, istihbarat ve belirsizlik).
+
+## Amaç ve neden
+
+Kullanıcı oyunun gerçekçiliğini ve stratejik derinliğini üst seviyeye taşımak istiyor. Bugün ticaret tek bir büyüme yüzdesi: kimin kime ne sattığı yok, yaptırım uygulamanın bedeli hedef kim olursa olsun aynı, boğazların bir anlamı yok. Bu aşama ülkeleri birbirine muhtaç kılar. Oyuncu "kime bağımlıyım, kim bana bağımlı, yol nereden geçiyor" sorularıyla karar verir.
+
+## Hedefler
+
+1. Her ülkenin dört malda dışa bağımlılığı, tedarikçileri, yolu ve stoku olur ve oyuncu bunu tek ekranda okur.
+2. Yaptırım, savaş ve kapanan geçitler gerçek bir akışı keser. Bedel, bağımlılığın büyüklüğüne göre iki tarafa da işler.
+3. Yedi geçit kapatılabilir, abluka altına alınabilir, zorla açılabilir.
+4. Yapay zekâ aynı kurallarla oynar.
+
+## Hedef dışı
+
+- Mal miktarı, fiyat pazarlığı ve sözleşme yönetimi (tam piyasa yaklaşımı).
+- Boru hattı veya liman inşası, tek tek gemi hareketi.
+- Dört mal dışındaki mallar; enflasyon ve kur.
+- Sonraki üç aşamanın konuları.
+
+## İstenmeyenler
+
+- Oyuncunun muhasebe yapmak zorunda kalması. Hiç dokunmayan oyuncu barışta cezalandırılmaz.
+- Nedeni görünmeyen ceza. Her etki kaynağıyla yazılır (ör. "Enerji kesintisi: Rusya, savaş").
+- Dünyanın sürekli kapalı geçitlerle felç olması.
+- Pencere yağmuru.
+- Tahminî payların resmî istatistik gibi sunulması.
+
+## Yaklaşımlar
+
+| Yol | Artısı | Eksisi |
+|---|---|---|
+| **Bağımlılık ağı (seçilen)** | Az sayıyla çok karar; okunaklı | Paylar tahminî |
+| Tam piyasa | En ayrıntılı | Muhasebeye kayar, dengesi en zor |
+| Yalnız geçit ve yaptırım | En hızlı | Kimin kime muhtaç olduğu görünmez |
+
+Kullanıcı bağımlılık ağını seçti. Aşağıdaki kurallar ve sayılar önerimdir.
+
+## Ölçüm (kuralların dayanağı)
+
+Oyunun 193 ülkelik verisiyle, oyun koduna dokunmadan bir deneme hesabı yapıldı. Üretim ağırlıkları kabaca girildi.
+
+- **Türkiye, enerji:** baş tedarikçiler Irak %18, Rusya %17, Suudi Arabistan %15 çıktı. Azerbaycan listeye giremedi. Yalnızca coğrafya yetmiyor; bilinen büyük boru hatları için kısa bir düzeltme tablosu gerekiyor.
+- **Almanya:** Rusya %27, ABD %14, Kanada %10. **Japonya:** Rusya %22, ABD %16, Kanada ve Avustralya %12. Japonya'da Rusya ve Kanada fazla, Körfez az; ağırlıklar kurulumda ayarlanmalı.
+- **Hürmüz ve Boğazlar gerçek düğüm:** alternatif deniz yolu yok, kapanınca arz kesiliyor. Hürmüz'de kesinti 63 ülkede enerji ihtiyacının %3'ünü aşıyor. Boğazlar'da 7 ülke etkileniyor (Moldova %39, Bulgaristan %34, Ermenistan %27).
+- **Süveyş:** kapanınca enerji kesilmiyor, yol Ümit Burnu'na uzuyor. Süveyş, Babülmendep, Malakka, Cebelitarık ve Panama bu yüzden "pahalılaştıran" geçitlerdir.
+- **Hız:** yollar önbellekteyken bütün dünyanın paylarını yenilemek 4,7 ms, yolları baştan kurmak 18 ms. Ayda bir yenileme yılda yaklaşık 60 ms demek. Her gün yenileme 1,7 saniye ederdi; bir oyun yılının süre sınırı 3 saniye.
+- **Tayvan veride yok** (Dünya Bankası ayrı veri yayımlamıyor). Çip arzı Güney Kore, Çin, ABD ve Japonya ağırlıklı başlar.
+
+## Kurallar
+
+### Mallar
+
+| Mal | Başlangıç stoku* | Stok bitince (e = karşılanamayan ihtiyaç payı, 0–1) |
+|---|---|---|
+| Enerji | 45 gün | Büyüme −%10 × e / yıl; cephe yakıtı −0,5 × e |
+| Gıda | 45 gün | İstikrar hedefi −60 × e puan; halk desteği hedefi −40 × e puan |
+| Sanayi ürünü | 30 gün | Büyüme −%4 × e / yıl; işsizlik hedefi +10 × e puan |
+| Çip | 30 gün | Ar-Ge hızı −%60 × e; 3. ve 4. nesil silah üretimi ve programları −%60 × e hızla |
+
+*Gün, normal ithalatın kaç günlük karşılığı olduğudur.
+
+### Bağımlılık ve paylar
+
+- **Öz yeterlilik:** ülkenin o malda kendi karşıladığı pay. Büyük ülkeler için elle hazırlanmış tablo, diğerleri için ana ihracatından tahmin. Bağımlılık = 1 − öz yeterlilik.
+- **Tedarikçi payı:** üretim ağırlığı × yol yakınlığı × ilişki × anlaşma ile orantılıdır. Ticaret anlaşması ve gümrük birliği ×1,5; enerji için enerji paktı ×2; oyuncunun öncelik verdiği tedarikçi ×2 (mal başına en fazla iki). Savaş, yaptırım ve ihracat kısıtlaması payı keser.
+- **Yenileme:** her ülke payını 30 günde bir, kendi gününde yeniler. Paylar tek yenilemede farkın en çok üçte biri kadar kayar. Kesintiler ise aynı gün işler.
+- **Yollar:** komşular ve tek transit ülkeli kara yolu; yoksa deniz havzaları (Karadeniz, Akdeniz, Atlantik, Kızıldeniz, Basra Körfezi, Hint Okyanusu, Pasifik) arasında en kısa yol. Kıyısız ülke bir komşusunun limanını kullanır. Transit ülke taraflardan biriyle savaştaysa kara yolu kapanır.
+- **Görünüm:** ilk altı tedarikçi ayrı, kalanı "Diğer" olarak gösterilir.
+
+### Kesinti nasıl işler
+
+1. Kapanan payın %25'i hemen başka satıcılardan karşılanır. Bu oran 180 günde %80'e çıkar. Açık tedarikçi kalmadıysa telafi yoktur.
+2. Karşılanamayan bölüm stoktan yenir.
+3. Stok bitince tablodaki etki başlar. Akış dönünce etki aynı gün biter, stok yavaşça dolar.
+4. Uzayan yol arzı kesmez: o malda geçitten geçen her 10 puanlık pay için yıllık −%0,05 büyüme.
+
+**Satıcı da kaybeder:** ihracatının kesilen payı oranında, o mal ana ihracatıysa yılda en çok −%4, değilse en çok −%1 büyüme. Alıcı bulma, 1. maddedeki telafiyle aynı hızda olur.
+
+### Yaptırım ve ihracat kısıtlaması
+
+- **Yaptırım** bugünkü tek düğme olarak kalır, ama dört malın akışını iki yönde de keser. Bugünkü sabit bedel (%0,1) kalkar. Düğmenin yanında önce hesap görünür: "Onlara: enerji %22 açık · Sana: gıda %8 açık".
+- **İhracat kısıtlaması (yeni):** tek mal, tek hedef. Yaptırımdan hafiftir: ilişki −15, diplomatik sermaye harcar. Bugünkü "enerji şantajı"nın yerini alır; eski kayıtlardaki şantajlar süreleri bitene dek enerji kısıtlaması sayılır.
+- Aynı olay iki kez cezalandırılmaz: bugünkü yaptırım büyüme kaybı yarıya iner. Yaptırım ile kesintilerin toplam büyüme etkisi yılda −%6 ile sınırlanır.
+- Ticaret anlaşmalarının bugünkü büyüme katkısı aynen kalır.
+
+### Geçitler
+
+| Geçit | Kıyıdaş (denetleyen) | Tam kapanınca enerji fiyatı hedefi |
+|---|---|---|
+| Türk Boğazları | Türkiye | +0,10 |
+| Hürmüz | İran, Umman | +0,50 |
+| Süveyş | Mısır | +0,10 |
+| Babülmendep | Yemen, Cibuti | +0,10 |
+| Malakka | Malezya, Endonezya, Singapur | +0,10 |
+| Cebelitarık | İspanya, Fas, Birleşik Krallık | +0,05 |
+| Panama | Panama | +0,05 |
+
+Denetim, kıyıdaş ülke ilhak edilirse ilhak edene geçer. Uydu ülkenin geçidini efendisi de kapatabilir.
+
+- **Seçici kapatma:** belirli bir ülkeye giden ve o ülkeden gelen akış durur. Savaştaki düşmana bedelsizdir. Barışta hedefle ilişki −25, itibar −5.
+- **Tam kapatma:** herkes etkilenir. Geçitten geçen ihtiyacı %5'i aşan her ülkeyle, o yüzde kadar ilişki kaybı (en çok −25); tehdit +15; itibar −15. Türk Boğazları'nda barışta itibar kaybı iki kattır, çünkü ticaret gemilerinin geçişi antlaşmayla güvence altındadır. Kapalı kaldıkça her 30 günde bir diplomatik sermaye gider; sermaye bitince geçit açılır.
+- **Abluka:** savaştaki ülke, düşmanından en az 2 kat güçlü donanmaya sahipse düşmanın bütün deniz ticaretini keser. Oran 1,5'in altına inince abluka kalkar.
+- **Zorla açma:** kapatanın donanmasından en az 1,5 kat güçlü donanması olan ülke geçidi 90 gün açar. Kapatanla ilişki −40 olur ve kapatan ona itibar kaybetmeden savaş açabilir.
+
+### Oyuncunun kararları
+
+- **Stok hedefi:** mal başına 0–180 gün. Doldurmak hazineden, tutmak yılda stok değerinin %2'si kadar gider.
+- **Yerli üretim:** GSYİH'nın %0,5'i ve 365 gün karşılığında o malda bağımlılık −5 puan. Mal başına en çok 25, çipte 15 puan. Aynı anda bir program.
+- **Tedarikçiye öncelik, ihracat kısıtlaması, yaptırım, geçit ve abluka kararları.**
+- **Teknoloji:** Temiz Enerji enerji bağımlılığını 10, Otomasyon sanayi bağımlılığını 5 puan azaltır.
+
+### Yapay zekâ
+
+- Tedarikçisi payın %40'ını aşıyor ve ilişki 10'un altındaysa başka bir üreticiyle anlaşma arar, stok hedefini 90 güne çıkarır.
+- Bir malda %30'dan fazla bağımlı olduğu ülkeye saldırmak ve yaptırım koymak için bugünkünden daha güçlü bir neden ister (düşmanlık eşiği 15 puan sertleşir).
+- İlişki −40'ın altındaysa, hedefin bağımlılığı %15'i aşıyorsa ve kendi kaybı hedefinkinin yarısından azsa ihracatı kısıtlar.
+- Geçidi savaşta düşmanına kapatır. Tam kapatmayı yalnızca kaybettiği bir savaşta düşünür.
+- Geçide bağımlılığı %10'u aşan güçlü donanmalı ülke, 60 gün kapalı kalan geçidi zorla açar.
+
+## Ekranlar
+
+- **Ticaret penceresi** (üst çubukta düğme ve kısayol; mobilde tam ekran): her mal için bağımlılık, stok, tedarikçi listesi, yol ve durum; altında kararlar. İkinci sekme "Bana bağımlı olanlar", üçüncü sekme "Geçitler". Pencerede "Paylar oyun içi tahmindir" notu bulunur.
+
+```
+ENERJİ   dışa bağımlılık %72 · stok 45 gün          (sayılar örnek)
+  Irak         %18   kara          ▲ savaş riski
+  Rusya        %17   Boğazlar      ● açık
+  Azerbaycan   %14   kara          ● açık
+  [Stok hedefi 45 gün ▸]  [Yerli üretim başlat]
+```
+
+- **Ekonomi sekmesi:** dört malın tek satırlık özeti; tıklanınca pencere açılır.
+- **Ülke paneli:** "Sen ona %…, o sana %… bağımlı" (en yüksek mal).
+- **Harita:** dokuzuncu mod "Ticaret". Seçili ülkenin yolları ve bağımlılık renkleri görünür. Geçit simgeleri bu modda, kapalı olanlar her modda görünür.
+- **Olay penceresi (oyunu durdurur):** yalnızca oyuncunun bir malda ihtiyacının %5'ten fazlası kesilince ve bir stok tükenince. Aynı neden 90 gün içinde yeniden pencere açmaz, bildirim olur.
+- **Danışman:** tek tedarikçiye %40'tan fazla bağımlılık, 30 günün altına inen stok, riskli yol.
+
+## Kabul ölçütleri
+
+8 tohumda 10'ar yıl, oyuncu pasifken:
+
+- Dünya GSYİH'sı 10 yıl sonunda bugünkü sürümden en çok %5 sapar.
+- Mevcut savaş, anlaşma ve hız testleri sınırları gevşetilmeden geçer; ortalama oyun yılı en çok %10 yavaşlar.
+- Tohum başına en çok 3 tam geçit kapatma.
+- Türkiye ile pasif oyunda stok bitmesinden doğan ceza 10 yılın en çok birinde görülür.
+- Seçilen 12 büyük ekonominin her birinde, gerçekte önde gelen en az iki enerji tedarikçisi oyundaki ilk beşte yer alır.
+
+Senaryo testleri:
+
+- Hürmüz bir yıl tam kapanınca enerji fiyatı 1,4'ü aşar; Japonya, Güney Kore ve Hindistan'ın büyümesi 0,5–2 puan düşer; Irak, Katar ve Kuveyt daha ağır kaybeder.
+- Süveyş kapanınca hiçbir ülkede arz kesilmez, taşıma bedeli görünür.
+- Boğazlar kapanınca Bulgaristan ve Moldova enerji açığı verir; Türkiye'nin itibarı ve ilişkileri düşer.
+- Oyuncu en büyük tedarikçisine yaptırım koyarsa, önizlemedeki açık ile gerçekleşen açık aynıdır.
+
+Tablolardaki katsayılar başlangıç değeridir; bu ölçütler tutana dek ayarlanabilir. Ölçütlerin kendisi değişecekse kullanıcıya sorulur.
+
+## Yayın sırası
+
+Her bölüm tek başına oynanabilir ve yapay zekâ payını içerir.
+
+1. **Ağ ve kesinti:** mallar, paylar, stok, yaptırımın yeni bedeli, ihracat kısıtlaması, Ticaret penceresi.
+2. **Geçitler:** kapatma, abluka, zorla açma, harita modu.
+3. **Uzun vade:** yerli üretim, tedarikçi önceliği, yapay zekânın çeşitlendirmesi, danışman, son denge turu.
+
+## Kısıtlar
+
+- Arayüz Türkçe. Web, mobil ve masaüstü sürümleri çalışır.
+- Eski kayıtlar açılır; ağ ilk günde kurulur.
+- Simülasyon belirlenimlidir: aynı tohum ve kararlar aynı sonucu verir.
+- İlhakta kurbanın üretimi, stoku ve geçit denetimi ilhak edene geçer; geride sahipsiz kayıt kalmaz.
+
+## Kurucuya kalanlar
+
+Üretim ve öz yeterlilik tablolarının son değerleri, boru hattı düzeltme tablosu, sermaye maliyetleri, simgeler, renkler, kısayol harfi ve kısa metinler.
