@@ -111,7 +111,7 @@ Kurallar:
 
 Arada kalan değerler sarıdır. Eşikler bugünkü üst çubukla aynıdır; hazine ve tedarik yenidir.
 
-- **Hazine (öneri):** Bütün ülkeler oyuna yaklaşık 1,3 aylık parayla başlıyor, 5. yılda ortanca 15 ay oluyor. Bu yüzden renk paranın azlığına değil bütçenin yönüne bakar; yoksa oyun kırmızı bir halkayla başlardı.
+- **Hazine (öneri):** Bütün ülkeler oyuna yaklaşık 1,3 aylık parayla başlıyor, 5. yılda ortanca 15 ay oluyor. Bu yüzden renk paranın azlığına değil bütçenin yönüne bakar; yoksa oyun kırmızı bir halkayla başlardı. Bu kuralla ilk gün 193 ülkenin 189'u yeşildir.
 - **Tedarik (öneri):** Taslakta "%72 dış" yazıyordu. Bu sayı yıllarca değişmediği için oyuncuya bir şey yaptırmıyor. Halka bunun yerine "Açık", "12 gün" ya da "Bitti" der; dışa bağımlılık ülke kartındaki çubukta durur.
 - Yön oku yalnız günlük değişimi hesaplanan değerlerde çıkar: istikrar ve hazine.
 - Halkaya tıklanınca küçük bir açıklama açılır: değer, en etkili üç neden (varsa) ve ilgili panele giden düğme.
@@ -129,7 +129,7 @@ Seçim yokken oyuncunun ülkesi, bir ülke seçiliyken o ülke görünür. Kendi
 | Tedarik | Dört malda ortalama kendine yeterlik | Kırılgan / Orta / Sağlam / Sağlam |
 | İtibar | Uluslararası itibar | Düşük / Orta / Yüksek / Yüksek |
 
-Logaritmik ölçek gereklidir: düz ölçekte ABD ve Çin dışındaki herkes tek bölmede kalır. 1. yıl kaydında bu ölçek ülkeleri 0'dan 10'a yayıyor; Türkiye ekonomide 7, orduda 7, teknolojide 1, tedarikte 5 bölme alıyor. İtibarın kelimesi üst halkayla aynı eşikten gelir (50 altı "Düşük"). Bir mal kesikse Tedarik'in kelimesi "Kesik" olur.
+Logaritmik ölçek gereklidir: düz ölçekte ekonomide 193 ülkenin 177'si hiç bölme alamaz. 1. yıl kaydında bu ölçek ülkeleri 0'dan 10'a yayıyor; Türkiye ekonomide 7, orduda 7, teknolojide 1, tedarikte 5 bölme alıyor. İtibarın kelimesi üst halkayla aynı eşikten gelir (50 altı "Düşük"). Bir mal kesikse Tedarik'in kelimesi "Kesik" olur.
 
 Aynı kart başka ülkelerde ilişki göstergesiyle başlar. "Ayrıntı" düğmesi kartı aşağı doğru genişletir ve bugünkü bütün satırları, bayrak altı blokları ve son yıl çizgilerini gösterir.
 
