@@ -1,14 +1,14 @@
-import { envoysOf } from '../sim/diplomacy/actions';
-import type { TradableUnit } from '../sim/diplomacy/arms';
-import { analyzeDiplomaticAction } from '../sim/diplomacy/geopolitics';
-import { hasTreaty, isSanctioning } from '../sim/diplomacy/relations';
+import { blocsOf, envoysOf, evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, sendDiplomaticNote, ULTIMATUM_DEMANDS, ULTIMATUM_SPECS } from '../sim/diplomacy/actions';
+import { ARMS_PACKAGES, armsPackagePrice, evaluateArmsBuy, evaluateArmsExport, TRADABLE_UNITS, type TradableUnit } from '../sim/diplomacy/arms';
+import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
+import { hasTreaty, isGuaranteeing, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, isAtWar } from '../sim/military/war';
 import { blockadeKey } from '../sim/trade/goods';
 import { blockadeBlock } from '../sim/trade/straits';
 import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } from '../sim/types';
-import { formatScore } from '../ui/format';
-import { costChip, down, envoyBlock, TREATY_CHIPS, up } from './actionCards';
+import { formatMoney, formatScore } from '../ui/format';
+import { costChip, down, envoyBlock, lackingCapital, TREATY_CHIPS, up } from './actionCards';
 import type { Chip, IconId } from './indicators';
 import { lockReason, shortReason } from './shortReason';
 
@@ -85,23 +85,21 @@ export function treatyTile(state: GameState, target: string, type: TreatyType): 
   if (isAtWar(state, me, target)) return locked(look, 'Savaştasınız');
   const t = judged(look, evaluateProposal(state, me, target, type));
   // Bağlayıcı ya da yan etkisi olan anlaşma basmadan önce okunsun
-  return { ...t, confirm: t.state === 'ready' && (type === 'alliance' || analyzeDiplomaticAction(state, me, target, type).riskLevel !== 'low') };
+  return { ...t, confirm: t.state === 'ready' && (type === 'alliance' || risky(state, target, type)) };
 }
 
-function envoyTile(state: GameState, target: string): Tile {
+const MISSIONS: Record<EnvoyMission, Pick<Tile, 'id' | 'icon' | 'label' | 'effects' | 'hint'> & { working: string }> = {
+  improve: { id: 'envoy', icon: 'envoy', label: 'Elçi', effects: [up('relation')], hint: 'İlişkiyi her gün biraz iyileştirir', working: 'Elçi ilişki geliştiriyor' },
+  undermine: { id: 'undermine', icon: 'pressure', label: 'Baskı elçisi', effects: [{ icon: 'stability', text: '▼', tone: 'good' }, down('relation')], hint: 'Hedefin istikrarını her gün biraz sarsar, ilişkiyi bozar', working: 'Elçi baskı yapıyor' },
+};
+
+function envoyTile(state: GameState, target: string, mission: EnvoyMission): Tile {
   const me = state.playerId!;
+  const { working, ...face } = MISSIONS[mission];
   const there = envoysOf(state, me).find((e) => e.to === target);
-  const look: Look = {
-    id: 'envoy',
-    icon: 'envoy',
-    label: 'Elçi',
-    cost: there ? null : costChip(state, 'envoy'), // görev değişimi bedelsiz
-    effects: [up('relation')],
-    hint: 'İlişkiyi her gün biraz iyileştirir',
-    command: { kind: 'envoy', target, mission: 'improve' },
-  };
-  if (there?.mission === 'improve') return active(look, 'Elçi ilişki geliştiriyor', { kind: 'recallEnvoy', target });
-  return unless(isAtWar(state, me, target) ? 'Savaştasınız' : envoyBlock(state, me, target), look);
+  const look: Look = { ...face, cost: there ? null : costChip(state, 'envoy'), command: { kind: 'envoy', target, mission } }; // görev değişimi bedelsiz
+  if (there?.mission === mission) return active(look, working, { kind: 'recallEnvoy', target });
+  return unless(isAtWar(state, me, target) ? 'Savaştasınız' : there ? null : envoyBlock(state, me, target), look);
 }
 
 function sanctionTile(state: GameState, target: string): Tile {
@@ -138,6 +136,129 @@ function blockadeTile(state: GameState, target: string): Tile {
 
 const vassalTile: Tile = { ...ready({ id: 'vassal', icon: 'vassal', label: 'Uydu devletin', hint: 'Sana her yıl GSYİH’sinin %5’i kadar pay öder; ona savaş açılamaz', command: null, note: 'yıllık %5 pay' }), state: 'info' };
 
+/** Karşı tarafta yan etki doğuran iş önce özetlenir. */
+const risky = (state: GameState, target: string, action: DiplomaticActionKind): boolean => analyzeDiplomaticAction(state, state.playerId!, target, action).riskLevel !== 'low';
+
+function guaranteeTile(state: GameState, target: string): Tile {
+  const me = state.playerId!;
+  const look: Look = {
+    id: 'guarantee',
+    icon: 'guarantee',
+    label: 'Garanti',
+    cost: costChip(state, 'guarantee'),
+    effects: [up('relation'), { icon: 'war', text: 'Yükümlülük', tone: 'bad' }],
+    hint: 'Bağımsızlığını güvenceye alır: saldırıya uğrarsa savaşa çağrılırsın',
+    command: { kind: 'guarantee', target },
+    confirm: true,
+  };
+  if (isGuaranteeing(state, me, target)) return active(look, 'Bağımsızlığını garanti ediyorsun', { kind: 'revokeGuarantee', target });
+  return unless(isAtWar(state, me, target) ? 'Savaştasınız' : lackingCapital(state, me, 'guarantee'), look);
+}
+
+const ARMS_LABELS: Record<TradableUnit, string> = { armor: 'zırhlı araç', air: 'savaş uçağı', navy: 'savaş gemisi', drones: 'SİHA' };
+
+function armsTile(state: GameState, target: string, unit: TradableUnit, deal: 'buy' | 'sell'): Tile {
+  const me = state.playerId!;
+  const buying = deal === 'buy';
+  const price = formatMoney(armsPackagePrice(state.countries[buying ? target : me], unit, state.customModels));
+  const label = `${ARMS_PACKAGES[unit].count} ${ARMS_LABELS[unit]}`;
+  const capital = costChip(state, buying ? 'armsBuy' : 'armsExport');
+  const look: Look = {
+    id: `${deal}-${unit}`,
+    icon: 'arms',
+    label,
+    cost: buying ? { icon: 'money', text: price, tone: 'cost' } : capital,
+    effects: buying ? [up('army'), capital] : [{ icon: 'money', text: `+${price}`, tone: 'good' }],
+    hint: buying ? `${label} satın al` : `${label} sat`,
+    command: { kind: buying ? 'buyArms' : 'sellArms', target, unit },
+    confirm: risky(state, target, buying ? 'armsBuy' : 'armsExport'),
+  };
+  return judged(look, buying ? evaluateArmsBuy(state, me, target, unit) : evaluateArmsExport(state, me, target, unit));
+}
+
+function techTransferTile(state: GameState, target: string): Tile {
+  const ev = evaluateTechTransfer(state, state.playerId!, target);
+  return judged(
+    {
+      id: 'techTransfer',
+      icon: 'tech',
+      label: 'Teknoloji transferi',
+      cost: { icon: 'money', text: formatMoney(ev.price), tone: 'cost' },
+      effects: [up('tech'), costChip(state, 'techTransfer')],
+      hint: ev.techName ? `${ev.techName} araştırmasını hızlandırır` : 'Bir teknolojinin araştırmasını hızlandırır',
+      command: { kind: 'techTransfer', target },
+    },
+    ev,
+  );
+}
+
+function inviteTiles(state: GameState, target: string): Tile[] {
+  const me = state.playerId!;
+  return blocsOf(state, me)
+    .filter((b) => b.leaderId === me && !b.members.includes(target))
+    .map((b) =>
+      judged(
+        { id: `invite-${b.id}`, icon: 'bloc', label: `${b.short} daveti`, cost: costChip(state, 'inviteBloc'), effects: [up('bloc'), up('relation')], hint: `${b.name} bloğuna davet et`, command: { kind: 'inviteBloc', target, blocId: b.id }, confirm: risky(state, target, 'inviteBloc') },
+        evaluateInviteToBloc(state, me, target, b.id),
+      ),
+    );
+}
+
+function noteTile(state: GameState, target: string): Tile {
+  const trial = sendDiplomaticNote(state, state.playerId!, target);
+  return unless(trial.ok ? null : trial.message, {
+    id: 'note',
+    icon: 'note',
+    label: 'Nota',
+    cost: costChip(state, 'note'),
+    effects: [{ icon: 'stability', text: '▼', tone: 'good' }, down('relation')],
+    hint: 'Hedefin istikrarını ve halk desteğini sarsar',
+    command: { kind: 'note', target },
+    confirm: true,
+  });
+}
+
+const DEMANDS: Record<UltimatumDemand, { label: string; gain: Chip }> = {
+  liftSanctions: { label: 'Yaptırımı kaldırt', gain: up('trade') },
+  openTrade: { label: 'Ticarete zorla', gain: up('trade') },
+  reparations: { label: 'Haraç iste', gain: up('money') },
+  vassalize: { label: 'Uydu yap', gain: up('vassal') },
+};
+
+const ultimatumTile = (state: GameState, target: string, demand: UltimatumDemand): Tile =>
+  judged(
+    {
+      id: `ultimatum-${demand}`,
+      icon: 'ultimatum',
+      label: DEMANDS[demand].label,
+      cost: costChip(state, 'ultimatum'),
+      effects: [DEMANDS[demand].gain, { icon: 'threat', text: '▲', tone: 'bad' }],
+      hint: ULTIMATUM_SPECS[demand].summary,
+      command: { kind: 'ultimatum', target, demand },
+      confirm: true,
+    },
+    evaluateUltimatum(state, state.playerId!, target, demand),
+  );
+
+/** Tek seferlik mali yardım: GSYİH'nin binde biri, hazinedeki paradan fazla olamaz. */
+export function aidAmount(state: GameState): number {
+  const me = state.countries[state.playerId!];
+  return Math.max(0, Math.min(me.gdp / 1000, me.treasury));
+}
+
+function aidTile(state: GameState, target: string): Tile {
+  const amount = aidAmount(state);
+  return unless(amount > 0 ? null : 'Hazine boş', {
+    id: 'aid',
+    icon: 'aid',
+    label: 'Mali yardım',
+    cost: { icon: 'money', text: formatMoney(amount), tone: 'cost' },
+    effects: [up('relation')],
+    hint: 'Para gönderir, ilişkiyi iyileştirir',
+    command: { kind: 'aid', target },
+  });
+}
+
 const canDealWith = (state: GameState, target: string): boolean => Boolean(state.playerId && state.countries[state.playerId] && state.countries[target] && target !== state.playerId);
 
 /** Ülke kartının ilk görünümü: o ülkeyle en sık yapılan işler. */
@@ -156,9 +277,58 @@ export function mainTiles(state: GameState, target: string): Tile[] {
   return [
     treatyTile(state, target, 'trade'),
     treatyTile(state, target, 'researchPact'),
-    envoyTile(state, target),
+    envoyTile(state, target, 'improve'),
     vassal ? vassalTile : treatyTile(state, target, 'alliance'),
     sanctionTile(state, target),
     ...(vassal ? [] : [warTile(state, target)]),
   ];
+}
+
+export type GroupId = 'economy' | 'defense' | 'science' | 'pressure' | 'help';
+export interface TileGroup {
+  id: GroupId;
+  label: string;
+  sections: { title: string; tiles: Tile[] }[]; // başlıksız bölümün adı boştur
+}
+
+/** Ülkeyle yapılabilecek bütün işler, beş başlık altında. */
+export function allTiles(state: GameState, target: string): TileGroup[] {
+  if (!canDealWith(state, target)) return [];
+  const treaties = (...types: TreatyType[]) => types.map((t) => treatyTile(state, target, t));
+  const plain = (tiles: Tile[]) => ({ title: '', tiles });
+  const arms = (deal: 'buy' | 'sell') => TRADABLE_UNITS.map((u) => armsTile(state, target, u, deal));
+  const vassal = state.countries[target].overlordId === state.playerId;
+  const atWar = isAtWar(state, state.playerId!, target);
+  return [
+    { id: 'economy', label: 'Ekonomi', sections: [plain(treaties('trade', 'customsUnion', 'energyPact', 'investment', 'creditLine'))] },
+    {
+      id: 'defense',
+      label: 'Savunma',
+      sections: [
+        plain([...treaties('nonAggression'), ...(vassal ? [vassalTile] : treaties('alliance')), ...treaties('militaryAccess', 'militaryBase', 'intelSharing'), guaranteeTile(state, target)]),
+        { title: 'Silah al', tiles: arms('buy') },
+        { title: 'Silah sat', tiles: arms('sell') },
+      ],
+    },
+    { id: 'science', label: 'Bilim', sections: [plain([...treaties('researchPact'), techTransferTile(state, target), ...inviteTiles(state, target)])] },
+    {
+      id: 'pressure',
+      label: 'Baskı',
+      sections: [
+        plain([
+          sanctionTile(state, target),
+          envoyTile(state, target, 'undermine'),
+          noteTile(state, target),
+          ...ULTIMATUM_DEMANDS.map((d) => ultimatumTile(state, target, d)),
+          ...(vassal ? [] : [warTile(state, target)]),
+          ...(atWar ? [blockadeTile(state, target)] : []),
+        ]),
+      ],
+    },
+    { id: 'help', label: 'Yardım', sections: [plain([aidTile(state, target), envoyTile(state, target, 'improve')])] },
+  ];
+}
+
+export function findTile(state: GameState, target: string, id: string): Tile | null {
+  return mainTiles(state, target).find((t) => t.id === id) ?? allTiles(state, target).flatMap((g) => g.sections.flatMap((s) => s.tiles)).find((t) => t.id === id) ?? null;
 }

@@ -98,7 +98,7 @@ function uniqueByIcon(chips: Chip[]): Chip[] {
 
 export const costChip = (state: GameState, action: DiplomaticActionKind): Chip => ({ icon: 'capital', text: `${capitalCostFor(state, action)}`, tone: 'cost' });
 
-function lackingCapital(state: GameState, id: string, action: DiplomaticActionKind): string | null {
+export function lackingCapital(state: GameState, id: string, action: DiplomaticActionKind): string | null {
   const { ok, cost, have } = canAffordCapital(state, id, action);
   return ok ? null : `${cost - have} sermaye eksik`;
 }

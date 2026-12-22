@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { lockReason, powerText, shortReason } from '../../src/game/shortReason';
-import { mainTiles, treatyTile, type Tile } from '../../src/game/tiles';
-import { sendEnvoy } from '../../src/sim/diplomacy/actions';
+import { aidAmount, allTiles, findTile, mainTiles, treatyTile, type Tile } from '../../src/game/tiles';
+import { sendEnvoy, ULTIMATUM_DEMANDS } from '../../src/sim/diplomacy/actions';
+import { TRADABLE_UNITS } from '../../src/sim/diplomacy/arms';
 import { capitalCostFor } from '../../src/sim/diplomacy/geopolitics';
 import { adjustRelation, getRelation, pairKey } from '../../src/sim/diplomacy/relations';
-import { evaluateProposal, grantTreatyDirect } from '../../src/sim/diplomacy/treaties';
+import { ALL_TREATY_TYPES, evaluateProposal, grantTreatyDirect } from '../../src/sim/diplomacy/treaties';
 import { createGame } from '../../src/sim/game';
 import { canDeclareWar } from '../../src/sim/military/war';
 import type { Country, GameState } from '../../src/sim/types';
@@ -96,6 +97,54 @@ describe('ana karolar', () => {
     expect(mainTiles(friendly, 'YOK')).toEqual([]);
     expect(mainTiles(friendly, 'TUR')).toEqual([]);
     expect(mainTiles({ ...friendly, playerId: null }, 'GRC')).toEqual([]);
+  });
+});
+
+const every = (g: GameState, target = 'GRC') => allTiles(g, target).flatMap((x) => x.sections.flatMap((s) => s.tiles));
+const withBloc = (g: GameState, members: string[]): GameState => ({ ...g, blocs: { birlik: { id: 'birlik', name: 'Ege Birliği', short: 'EGE', kind: 'economic', leaderId: 'TUR', members, foundedDay: 0, summary: '' } as unknown as GameState['blocs'][string] } });
+
+describe('bütün eylemler', () => {
+  it('bugünkü her eylemin karosu vardır, beş başlık altında', () => {
+    expect(allTiles(friendly, 'GRC').map((x) => x.label)).toEqual(['Ekonomi', 'Savunma', 'Bilim', 'Baskı', 'Yardım']);
+    const ids = every(friendly).map((t) => t.id);
+    for (const t of ALL_TREATY_TYPES) expect(ids).toContain(t);
+    for (const id of ['envoy', 'undermine', 'guarantee', 'sanction', 'aid', 'techTransfer', 'note', 'war']) expect(ids).toContain(id);
+    for (const u of TRADABLE_UNITS) expect(ids).toEqual(expect.arrayContaining([`buy-${u}`, `sell-${u}`]));
+    for (const d of ULTIMATUM_DEMANDS) expect(ids).toContain(`ultimatum-${d}`);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('ad en çok üç kelime, not en çok 24 karakter ve kesilmemiş', () => {
+    const poor = patch(friendly, 'TUR', { diplomaticCapital: 0, treasury: 0 });
+    const worlds = [friendly, poor, war(friendly, 'TUR', 'GRC'), patch(friendly, 'GRC', { overlordId: 'TUR' }), patch(friendly, 'GRC', { overlordId: 'BGR' }), patch(friendly, 'TUR', { overlordId: 'GRC' }), sanction(friendly, 'GRC', 'TUR'), relation(friendly, 'GRC', -100), withBloc(friendly, ['TUR'])];
+    for (const g of worlds) {
+      for (const t of [...every(g), ...mainTiles(g, 'GRC')]) {
+        expect(t.label.split(' ').length, t.label).toBeLessThanOrEqual(3);
+        expect(t.note.length, t.note).toBeLessThanOrEqual(24);
+        expect(t.note, t.id).not.toContain('…');
+        if (t.state === 'locked' || t.state === 'refused') expect(t.note, t.id).not.toBe('');
+      }
+    }
+  });
+
+  it('savaşta anlaşmalar kilitli, abluka görünür; baskı elçisi elçinin görevini bedelsiz değiştirir', () => {
+    const w = war(friendly, 'TUR', 'GRC');
+    for (const t of ALL_TREATY_TYPES) expect(findTile(w, 'GRC', t)).toMatchObject({ state: 'locked', note: 'savaştasınız' });
+    expect(findTile(w, 'GRC', 'blockade')).toMatchObject({ state: 'locked', note: 'kıyı gerekir' });
+    expect(findTile(friendly, 'GRC', 'blockade')).toBeNull();
+    const sent = patch(sendEnvoy(friendly, 'TUR', 'GRC').state, 'TUR', { diplomaticCapital: 0 });
+    expect(findTile(sent, 'GRC', 'undermine')).toMatchObject({ state: 'ready', cost: null, command: { kind: 'envoy', mission: 'undermine' } });
+  });
+
+  it('liderliğindeki blok için davet karosu; üyeyse yok', () => {
+    expect(findTile(withBloc(friendly, ['TUR']), 'GRC', 'invite-birlik')).toMatchObject({ label: 'EGE daveti', command: { kind: 'inviteBloc', blocId: 'birlik' } });
+    expect(findTile(withBloc(friendly, ['TUR', 'GRC']), 'GRC', 'invite-birlik')).toBeNull();
+  });
+
+  it('yardım hazineyi aşmaz; hazine boşken kilitli', () => {
+    expect(aidAmount(friendly)).toBe(4e8);
+    expect(aidAmount(patch(friendly, 'TUR', { treasury: 1e6 }))).toBe(1e6);
+    expect(findTile(patch(friendly, 'TUR', { treasury: 0 }), 'GRC', 'aid')).toMatchObject({ state: 'locked', note: 'hazine boş' });
   });
 });
 
