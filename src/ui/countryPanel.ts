@@ -13,10 +13,9 @@ import { techScore } from '../sim/tech/engine';
 import { UNIT_TYPES, type GameState, type GoodId, type ModelBranch } from '../sim/types';
 import { mutualDependency, type GoodNeed } from '../sim/trade/view';
 import { h } from './dom';
-import { createBlocEmblem, createCountryFlag } from './emblems';
+import { createBlocEmblem } from './emblems';
 import { formatDate, formatDecimal, formatInt, formatMoney, formatShare } from './format';
 import { createSparkline } from './sparkline';
-import { createSceneBanner } from './visualAssets';
 
 const GOOD_IN: Record<GoodId, string> = { energy: 'enerjide', food: 'gıdada', industry: 'sanayi ürününde', chips: 'çipte' };
 const MIN_TIE = 0.01;
@@ -29,32 +28,22 @@ function tradeTie(state: GameState, player: string, other: string): [string, str
   return parts ? [['Karşılıklı ihtiyaç', `${parts[0].toLocaleUpperCase('tr')}${parts.slice(1)} bağımlı`]] : [];
 }
 
-export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
+/** Ülke kartının "Ayrıntı" bölümü: sayısal satırlar, bloklar ve son yılın çizgileri. */
+export function createCountryPanel(): {
   el: HTMLElement;
-  update(state: GameState, selectedId: string | null, history: HistorySample[]): void;
+  update(state: GameState, id: string, history: HistorySample[]): void;
 } {
   const el = h('section', { className: 'panel country-panel' });
 
   return {
     el,
-    update(state, selectedId, history) {
-      const country = selectedId ? (state.countries[selectedId] ?? null) : null;
-      if (!country) {
-        el.replaceChildren(h('p', { className: 'hint', text: 'İncelemek için haritada bir ülkeye tıkla.' }));
-        return;
-      }
+    update(state, id, history) {
+      const country = state.countries[id];
+      if (!country) return;
 
-      const rankings = computeRankings(state);
-      const rank = rankings.find((r) => r.id === country.id);
+      const rank = computeRankings(state).find((r) => r.id === id);
       const player = state.playerId;
       const isPlayer = player === country.id;
-
-      const headerRight: HTMLElement[] = [];
-      if (!isPlayer && player && state.countries[player]) {
-        const backBtn = h('button', { className: 'btn-subtle btn-xs', text: 'Ülkeme Dön' });
-        backBtn.addEventListener('click', () => handlers.onFocusPlayer());
-        headerRight.push(backBtn);
-      }
 
       const metaParts: string[] = [];
       if (rank) metaParts.push(`#${rank.powerRank} Güç · #${rank.gdpRank} GSYİH · #${rank.militaryRank} Ordu`);
@@ -147,18 +136,8 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
             ]
           : [];
 
-      const headerBanner = createSceneBanner({
-        scene: 'briefing',
-        compact: true,
-        className: 'country-banner',
-        leftNode: createCountryFlag(country.id, { size: 'lg', name: country.name }),
-        title: country.name,
-        subtitle: metaParts.join(' · '),
-        rightNode: headerRight.length > 0 ? h('div', { className: 'country-banner-actions' }, headerRight) : undefined,
-      });
-
       el.replaceChildren(
-        headerBanner,
+        h('p', { className: 'country-meta', text: metaParts.join(' · ') }),
         ...blocBadges,
         h(
           'dl',

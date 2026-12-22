@@ -37,6 +37,7 @@ import { declareWar, proposePeace, respondToWarCall, setDoctrine, setWarStance, 
 import { cancelResearch, startResearch } from './sim/tech/engine';
 import type { DifficultyId, GameState, ModelBranch } from './sim/types';
 import { createArmyHqModal, type HqTab } from './ui/armyHqModal';
+import { createCountryCard } from './ui/countryCard';
 import { createCountryPanel } from './ui/countryPanel';
 import { createDecisionDialog } from './ui/decisionDialog';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
@@ -753,7 +754,20 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onOpenTree: openTechTree,
   });
 
-  const countryPanel = createCountryPanel({ onFocusPlayer: focusPlayer });
+  const countryPanel = createCountryPanel();
+  const countryCard = createCountryCard({
+    details: countryPanel.el,
+    onClose: () => {
+      sound.click();
+      clearSelection();
+      closeSheet();
+    },
+    onDetails: () => {
+      sound.click();
+      refreshPanels();
+    },
+    onOpen: (id) => openPlace(id, openPanel),
+  });
 
   const economy = createEconomyPanel({
     onTrade: openTrade,
@@ -779,6 +793,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     panels: { economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el },
     onChange: (id) => {
       sideMenu.setActive(id);
+      gameEl.classList.toggle('drawer-open', id !== null); // dar pencerede panel açıkken ülke kartı gizlenir
       refreshPanels();
     },
   });
@@ -794,13 +809,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
   const sideMenu = createSideMenu({ onSelect: (id) => openPlace(id, togglePanel) });
 
-  const rightSide = h('aside', { className: 'side' }, [countryPanel.el]);
+  const rightSide = h('aside', { className: 'side' }, [countryCard.el]);
   const logBar = h('footer', { className: 'log' }, [log.el]);
   gameEl.append(hud.el, mobileMenu.el, mapArea, sideMenu.el, drawer.el, rightSide, logBar);
 
   // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
   const mobileShell = createMobileShell({
-    panels: { country: countryPanel.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
+    panels: { country: countryCard.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
     onDetach: () => {
       drawer.restore();
       refreshPanels();
@@ -984,7 +999,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const shown = (id: MobileTab): boolean =>
       mobileShell.attached ? mobileShell.current === id : id === 'country' || id === 'log' || drawer.current === id;
     const me = state.countries[playerId];
-    if (shown('country')) countryPanel.update(state, selectedId, history);
+    if (shown('country')) {
+      const id = selectedId ?? playerId;
+      countryCard.update(state, id);
+      if (countryCard.detailsOpen) countryPanel.update(state, id, history);
+    }
     if (shown('economy') && me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
     if (shown('diplomacy')) diplomacy.update(state, selectedId);
     if (shown('military')) military.update(state, selectedId);

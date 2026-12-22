@@ -204,7 +204,7 @@ describe('ticaretin öteki girişleri', () => {
 
   it('ülke paneli iki yöndeki en yüksek bağımlılığı yazar; %1 altında yazmaz', () => {
     const text = (s: GameState, id: string) => {
-      const p = createCountryPanel({ onFocusPlayer() {} });
+      const p = createCountryPanel();
       p.update(s, id, []);
       return p.el.textContent!;
     };

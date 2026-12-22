@@ -7,6 +7,9 @@
   --track: #1d334c;
 }
 
+/* Gizli öğe, sınıfı ne derse desin görünmez */
+[hidden] { display: none !important; }
+
 .icon { width: 1em; height: 1em; flex: none; }
 
 .tone-good { --tone: var(--pos); }
@@ -51,6 +54,24 @@
 .relation-row { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 14px; }
 .relation-value { color: var(--tone); font-size: 13px; }
 
+/* Ülke kartı */
+.country-card { padding: 14px; }
+.card-head { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+.card-flag { flex: none; display: flex; }
+.card-name { min-width: 0; }
+.card-name h2 { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.card-name small { color: var(--muted); font-size: 12.5px; }
+.card-rank { flex: none; margin-left: auto; min-width: 44px; height: 44px; padding: 0 6px; display: grid; place-items: center; border-radius: 12px; border: 1px solid #7b5d20; background: #33280f; color: var(--accent-bright); font-weight: 700; font-size: 15px; }
+.card-close { flex: none; margin: 0 -6px 0 -4px; }
+.country-card > .relation-gauge { margin-bottom: 12px; }
+.card-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card-details .icon { transition: transform 120ms ease; transform: rotate(90deg); }
+.card-details[aria-expanded='true'] .icon { transform: rotate(-90deg); }
+.card-links + .card-details { margin-top: 8px; }
+.card-links[hidden] + .card-details { margin-top: 12px; }
+.country-card .country-panel { margin-top: 12px; padding: 12px 0 0; border: 0; border-top: 1px solid #18304a; }
+.country-meta { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+
 /* Ayarlar: simge listesi */
 .icon-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 14px; margin: 10px 0 4px; }
 .icon-key > div { display: flex; align-items: center; gap: 9px; font-size: 13px; }
@@ -84,7 +105,6 @@
 .hud-search, .gauge-pop {
   position: absolute; top: calc(100% + 8px); z-index: 60; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: var(--panel-radius); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
 }
-.hud-search[hidden], .gauge-pop[hidden], .gauge-pop ul[hidden] { display: none; }
 .hud-search { right: 0; width: 292px; padding: 10px; }
 .hud-search-input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg); color: var(--text); font-size: 14px; }
 .hud-search-results { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -132,12 +152,11 @@
   .menu-btn[aria-pressed='true'], .menu-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 
   .drawer { top: 92px; left: 104px; bottom: 66px; width: 380px; z-index: 21; display: flex; flex-direction: column; overflow: hidden; }
-  .drawer[hidden] { display: none; }
   .drawer-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; border-bottom: 1px solid #18304a; }
   .drawer-head h2 { margin: 0; font-size: 16px; }
   .drawer-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
-  .side { top: 92px; right: 14px; width: 292px; max-height: calc(100% - 92px - 66px); z-index: 20; }
+  .side { top: 92px; right: 14px; width: 292px; max-height: calc(100% - 92px - 66px); z-index: 20; overflow-y: auto; overscroll-behavior: contain; }
 
   /* Haritanın görünen kısmına ortalananlar: kenar paylarını main.ts yazar */
   .war-strip, .war-banner-host { left: calc((var(--in-left, 0px) + 100% - var(--in-right, 0px)) / 2); }
@@ -155,6 +174,10 @@
   .map-dock-bl { left: 104px; bottom: calc(var(--in-bottom, 0px) + 10px); }
   .map-dock-tr { top: 92px; right: calc(var(--in-right, 0px) + 10px); }
   .toast-host { right: calc(var(--in-right, 0px) + 10px); bottom: calc(var(--in-bottom, 0px) + 10px); }
+}
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .game.drawer-open .side { display: none; }
 }
 
 /* Halkalar sığmadıkça aralık ve yazı küçülür; en dar masaüstünde yalnız değer kalır */
@@ -202,7 +225,6 @@
     position: fixed; z-index: 60; top: calc(var(--hud-h) + env(safe-area-inset-top) + 6px); right: 8px; width: 220px; display: grid; padding: 6px;
     background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: var(--panel-radius); box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
   }
-  .mobile-menu[hidden] { display: none; }
   .mobile-menu button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font-size: 15px; text-align: left; }
   .mobile-menu .icon { font-size: 20px; color: #b7c8d9; }
 

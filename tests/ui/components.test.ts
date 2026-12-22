@@ -139,7 +139,7 @@ describe('arayüz bileşenleri', () => {
   });
 
   it('ülke paneli yapay zekâ ülkesinin tutumunu gösterir, oyuncununkini göstermez', () => {
-    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const p = createCountryPanel();
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
     p.update({ ...g, personalities: { GRC: 'mercantile' } }, 'GRC', []);
     expect(p.el.textContent).toContain('Tutum');
@@ -149,7 +149,7 @@ describe('arayüz bileşenleri', () => {
   });
 
   it('oyuncu kıvılcım grafikleri yalnız son bir yılı (52 örnek + bugün) çizer', () => {
-    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const p = createCountryPanel();
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' })], 'TUR');
     const history = Array.from({ length: 120 }, (_, i) => ({ day: i * 7, gdp: 1e12, treasury: 1e10, debt: 1e11, stability: 60, strength: 1e5 }));
     p.update({ ...g, day: 900 }, 'TUR', history);
@@ -157,28 +157,20 @@ describe('arayüz bileşenleri', () => {
     expect(line.getAttribute('d')!.match(/[ML]/g)).toHaveLength(53);
   });
 
-  it('ülke paneli boşken yönlendirme gösterir', () => {
-    const p = createCountryPanel({ onFocusPlayer: () => {} });
-    const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' })], 'TUR');
-    p.update(g, null, []);
-    expect(p.el.textContent).toContain('haritada bir ülkeye tıkla');
-    p.update(g, 'TUR', []);
-    expect(p.el.textContent).toContain('Türkiye');
-  });
-
-  it('ülke paneli askeri gücü gösterir; başka ülkede ülkeme dön düğmesi çalışır', () => {
-    let focused = 0;
-    const p = createCountryPanel({ onFocusPlayer: () => focused++ });
+  it('ülke paneli sırayı, araziyi, ilişkiyi ve askeri gücü yazar; ad ve bayrak karttadır', () => {
+    const p = createCountryPanel();
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
     p.update(g, 'GRC', []);
+    expect(p.el.querySelector('.country-meta')!.textContent).toMatch(/#\d Güç · #\d GSYİH · #\d Ordu/);
+    expect(p.el.querySelector('.country-meta')!.textContent).toContain('Kara ülkesi');
     expect(p.el.textContent).toContain('Asker / Güç');
     expect(p.el.textContent).toContain('Doktrin');
-    [...p.el.querySelectorAll('button')].find((b) => b.textContent === 'Ülkeme Dön')!.click();
-    expect(focused).toBe(1);
+    expect(p.el.querySelector('button')).toBeNull();
+    expect(p.el.textContent).not.toContain('Yunanistan');
   });
 
   it('ülke paneli öne çıkan silahları gösterir (TUR: Altay veya M60T geçer)', () => {
-    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const p = createCountryPanel();
     const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye', coastal: true }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'GRC');
     p.update(g, 'TUR', []);
     expect(p.el.textContent).toContain('Öne çıkan silahlar');
@@ -186,7 +178,7 @@ describe('arayüz bileşenleri', () => {
   });
 
   it('ülke kartı kimliği gösterir: ihracat, rejim, destek, seçim', () => {
-    const p = createCountryPanel({ onFocusPlayer: () => {} });
+    const p = createCountryPanel();
     const g = createGame(
       [
         makeCountry({ id: 'SAU', name: 'Suudi Arabistan', exports: ['oil'], regime: 'authoritarian', support: 48 }),

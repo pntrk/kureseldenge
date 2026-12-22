@@ -4222,30 +4222,6 @@ button.active {
   padding: 12px 14px 14px;
 }
 
-.country-banner {
-  margin-bottom: 10px;
-  border-color: var(--brass-border);
-}
-
-.country-banner .scene-banner-img {
-  opacity: 0.56;
-}
-
-.country-banner .scene-banner-title {
-  font-size: 1.28rem;
-  color: #f8f2e4;
-}
-
-.country-banner .scene-banner-sub {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: #aec2d7;
-}
-
-.country-banner-actions {
-  flex-shrink: 0;
-}
-
 .country-bloc-strip {
   display: flex;
   flex-wrap: wrap;
