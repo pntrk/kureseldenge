@@ -1,7 +1,10 @@
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
-import type { EventKind, GameState } from '../sim/types';
+import type { EventKind, ForcedPassage, GameState, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
+import { barriersOf } from '../sim/trade/barriers';
+import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
+import { DEPENDENT_NEED, straitNeed } from '../sim/trade/straits';
 import { VICTORY_NAMES } from '../sim/victory';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -78,6 +81,46 @@ function newEvents(prev: GameState, next: GameState, player: string): EventNotic
 const nameOf = (prev: GameState, next: GameState, id: string) => next.countries[id]?.name ?? prev.countries[id]?.name ?? id;
 
 /** İki durum arasındaki farktan oyuncuyu ilgilendiren olayları çıkarır (saf). */
+/** Kapanan ve zorla açılan geçitler ile oyuncuya konan ablukalar; oyuncunun kendi kararları kart vermez. */
+function straitNotices(prev: GameState, next: GameState, player: string): GameNotice[] {
+  const out: GameNotice[] = [];
+  const shutBefore = new Set(barriersOf(prev)?.full);
+  for (const { strait, by, targets } of Object.values(next.trade?.closures ?? {})) {
+    if (targets || by === player || shutBefore.has(strait)) continue;
+    shutBefore.add(strait); // iki kıyıdaş aynı gün kapatırsa tek kart
+    const { need, good } = straitNeed(next, player, strait);
+    const mine = good && need >= DEPENDENT_NEED ? ` İhtiyacının %${Math.round(need * 100)} kadarı (${GOODS[good].label.toLocaleLowerCase('tr')}) bu yoldan geliyor.` : '';
+    out.push({
+      id: `strait-${strait}@${next.day}`,
+      tone: 'alert',
+      title: `${STRAIT_NAMES[strait]} kapandı`,
+      text: `${nameOf(prev, next, by)} geçidi herkese kapattı.${mine}`,
+      countryId: by,
+    });
+  }
+  for (const [strait, f] of Object.entries(next.trade?.forced ?? {}) as [StraitId, ForcedPassage][]) {
+    if (f.by === player || prev.trade?.forced?.[strait]?.until === f.until) continue;
+    out.push({
+      id: `strait-force-${strait}@${next.day}`,
+      tone: f.against === player ? 'alert' : 'info',
+      title: `${STRAIT_NAMES[strait]} zorla açıldı`,
+      text: `${nameOf(prev, next, f.by)} donanmasıyla açtı; ${f.until - next.day} gün kapatılamaz.`,
+      countryId: f.by,
+    });
+  }
+  for (const [key, b] of Object.entries(next.trade?.blockades ?? {})) {
+    if (b.target !== player || prev.trade?.blockades?.[key]?.since === b.since) continue;
+    out.push({
+      id: `blockade-${key}@${next.day}`,
+      tone: 'alert',
+      title: 'Deniz ablukası',
+      text: `${nameOf(prev, next, b.by)} seni denizden ablukaya aldı: deniz yoluyla alım ve satımın durdu.`,
+      countryId: b.by,
+    });
+  }
+  return out;
+}
+
 export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   const player = next.playerId;
   if (prev === next || !player) return [];
@@ -153,6 +196,8 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
       });
     }
   }
+
+  if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
 
   const before = prev.victory?.streaks;
   const after = next.victory?.streaks;

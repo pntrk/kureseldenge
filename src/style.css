@@ -5551,6 +5551,23 @@ button.active {
 .trade-dependent button:not(.link-inline) { flex: none; }
 .trade-dependent .hint { margin: 0; font-size: 0.76rem; }
 .trade-note { margin: 14px 0 0; }
+.trade-straits { margin-top: 12px; }
+.trade-straits > .hint { font-size: 0.78rem; }
+.strait-subtitle { margin: 18px 0 4px; font-size: 1rem; }
+.strait-row { padding: 9px 0; border-bottom: 1px solid var(--border, #2a3a4c); font-size: 0.84rem; }
+.strait-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.strait-head .trade-status { margin-left: auto; white-space: normal; }
+.strait-row[data-status='limited'] .trade-status, .strait-row[data-status='forced'] .trade-status { color: var(--accent-bright, #f3c969); }
+.strait-row[data-status='closed'] .trade-status { color: var(--neg, #e05d5d); font-weight: 700; }
+.strait-targets, .strait-actions { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 6px 8px; margin: 7px 0 0; }
+.strait-targets[hidden], .strait-actions[hidden], .strait-actions [hidden] { display: none; }
+.strait-target .link-inline { color: var(--accent-bright, #f3c969); text-decoration: underline; }
+.trade-blockades { font-size: 0.84rem; }
+.strait-target { padding: 2px 9px; border: 1px solid var(--border, #2a3a4c); border-radius: 999px; font-size: 0.78rem; }
+.strait-select { flex: 0 1 260px; min-width: 0; padding: 6px 8px; border: 1px solid var(--border, #2a3a4c); border-radius: 6px; background: var(--surface, #0f1924); color: inherit; font: inherit; font-size: 0.82rem; }
+.strait-block { margin: 5px 0 0; font-size: 0.76rem; }
+.strait-preview { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--neg, #e05d5d); background: var(--surface, #0f1924); line-height: 1.45; }
+.strait-preview p { margin: 0; }
 .sanction-preview { margin: 6px 0 10px; font-size: 0.8rem; }
 
 .trade-mini { display: block; width: 100%; margin: 10px 0; padding: 10px 12px; text-align: left; border: 1px solid var(--border, #2a3a4c); border-radius: 8px; background: var(--surface-elevated, #13202e); color: inherit; font: inherit; cursor: pointer; }

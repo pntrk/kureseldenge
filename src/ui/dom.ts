@@ -12,3 +12,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   el.append(...children);
   return el;
 }
+
+/** İçerik yenilenirken odağı aynı `data-key` taşıyan düğmede tutar. */
+export function keepFocus(root: HTMLElement, render: () => void): void {
+  const active = document.activeElement;
+  const key = active instanceof HTMLElement && root.contains(active) ? active.dataset.key : undefined;
+  render();
+  if (key) [...root.querySelectorAll<HTMLElement>('[data-key]')].find((b) => b.dataset.key === key)?.focus();
+}

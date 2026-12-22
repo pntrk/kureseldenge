@@ -4,10 +4,13 @@ import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
 import { needCut, setStockTarget, stepTrade, substitution } from '../../../src/sim/trade/flow';
 import { GOOD_IDS, sellerWeight } from '../../../src/sim/trade/goods';
 import { dependency, importValue } from '../../../src/sim/trade/network';
-import { dependentRows, mutualDependency, sanctionImpact, supplyRows, type GoodNeed } from '../../../src/sim/trade/view';
-import type { GameState, GoodId } from '../../../src/sim/types';
+import { blockadeRows, closureImpact, dependentRows, mutualDependency, sanctionImpact, straitRows, straitStatus, straitTargets, supplyRows, type GoodNeed } from '../../../src/sim/trade/view';
+import { closeStrait, forceOpen, seaPower, setBlockade } from '../../../src/sim/trade/straits';
+import { capitalCostFor } from '../../../src/sim/diplomacy/geopolitics';
+import { energyTarget } from '../../../src/sim/energy';
+import type { GameState, GoodId, StraitId } from '../../../src/sim/types';
 import { realWorld } from '../../realWorld';
-import { restrict, sanction, setSupply, tradeWorld, war } from './world';
+import { close, restrict, sanction, seal, setSupply, tradeWorld, war } from './world';
 
 const day = (s: GameState): GameState => stepTrade({ ...s, day: s.day + 1 });
 const row = (s: GameState, good: GoodId) => supplyRows(s, 'TUR').find((r) => r.good === good)!;
@@ -152,5 +155,84 @@ describe('karşılıklı bağımlılık', () => {
     expect(m.aOnB).toMatchObject({ good: 'energy', label: 'Enerji' });
     expect(m.aOnB!.need).toBeCloseTo(0.36, 9);
     expect(m.bOnA).toBeNull();
+  });
+});
+
+describe('geçit özetleri', () => {
+  const world: GameState = { ...realWorld(), day: 100 };
+  const strait = (s: GameState, id: string) => straitRows(s, 'TUR').find((r) => r.strait === id)!;
+
+  it.each([
+    ['bosphorus', 'TUR', world],
+    ['bosphorus', 'TUR', { ...world, countries: { ...world.countries, TUR: { ...world.countries.TUR, credibility: 10, threat: 95 } }, relations: { ...world.relations, 'BGR|TUR': -95 } }],
+    ['suez', 'EGY', { ...world, playerId: 'EGY' }],
+    ['hormuz', 'OMN', { ...close(world, 'hormuz', 'IRN'), playerId: 'OMN' }],
+  ] as [StraitId, string, GameState][])('%s (%s): önizleme, uygulanan kapatmayla aynıdır', (id, by, state) => {
+    const impact = closureImpact(state, id, by);
+    const after = closeStrait(state, id, by, null);
+    const losses = Object.keys(state.countries)
+      .map((c) => ({ id: c, loss: getRelation(state, by, c) - getRelation(after, by, c) }))
+      .filter((x) => x.loss > 0)
+      .sort((a, b) => b.loss - a.loss || (a.id < b.id ? -1 : 1));
+    expect(losses.length).toBeGreaterThan(5);
+    expect(impact.countries).toBe(losses.length);
+    expect(impact.worst.map(({ id: c, loss }) => ({ id: c, loss }))).toEqual(losses.slice(0, 5));
+    const [a, b] = [state.countries[by], after.countries[by]];
+    expect(impact.credibility).toBe((b.credibility ?? 75) - (a.credibility ?? 75));
+    expect(impact.threat).toBe((b.threat ?? 0) - (a.threat ?? 0));
+    expect(impact.price).toBeCloseTo(energyTarget(after) - energyTarget(state), 9);
+    expect(impact.start).toBe((a.diplomaticCapital ?? 100) - (b.diplomaticCapital ?? 100));
+    expect(impact.hold).toBe(capitalCostFor(state, 'holdStrait'));
+  });
+
+  it('yedi geçit sabit sırada; Türkiye yalnız Boğazları denetler', () => {
+    const rows = straitRows(world, 'TUR');
+    expect(rows.map((r) => r.name)).toEqual(['Türk Boğazları', 'Hürmüz', 'Süveyş', 'Babülmendep', 'Malakka', 'Cebelitarık', 'Panama']);
+    expect(rows.filter((r) => r.mine).map((r) => r.strait)).toEqual(['bosphorus']);
+    expect(rows[1].controllers.map((c) => c.name)).toEqual([world.countries.IRN.name, world.countries.OMN.name]);
+    expect(rows.every((r) => r.status === 'open' && r.note === 'açık' && !r.shut && !r.against && r.targets.length === 0)).toBe(true);
+    expect(rows[1].need).toBeGreaterThan(0);
+    expect(rows[1].good).not.toBeNull();
+  });
+
+  it('dört durumun notu', () => {
+    const iran = world.countries.IRN.name;
+    const limited = close(world, 'hormuz', 'IRN', { IRQ: 'war', JPN: 'peace' });
+    expect(strait(limited, 'hormuz')).toMatchObject({ status: 'limited', note: '2 ülkeye kapalı', against: false });
+    expect(strait(close(world, 'hormuz', 'IRN', { TUR: 'war', JPN: 'peace' }), 'hormuz')).toMatchObject({ status: 'limited', note: `sana kapalı (${iran})`, against: true });
+    const shut = close(limited, 'hormuz', 'OMN');
+    expect(strait(shut, 'hormuz')).toMatchObject({ status: 'closed', note: `herkese kapalı (${world.countries.OMN.name})`, against: true });
+    const navy = { ...shut.countries.TUR, forces: { ...shut.countries.TUR.forces, navy: 100000 } };
+    const forced = forceOpen({ ...shut, countries: { ...shut.countries, TUR: navy } }, 'hormuz', 'TUR');
+    expect(straitStatus(forced, 'hormuz')).toBe('forced');
+    expect(strait(forced, 'hormuz').note).toBe(`${world.countries.TUR.name} açık tutuyor (90 gün)`);
+    const mine = close(world, 'bosphorus', 'TUR', { RUS: 'war', BGR: 'peace' });
+    expect(strait(mine, 'bosphorus').targets).toEqual([
+      { id: 'BGR', name: world.countries.BGR.name, war: false },
+      { id: 'RUS', name: world.countries.RUS.name, war: true },
+    ]);
+    expect(strait(closeStrait(world, 'bosphorus', 'TUR', null), 'bosphorus')).toMatchObject({ shut: true, against: false, closeBlock: 'Geçit zaten kapalı' });
+  });
+
+  it('hedef listesi önce düşmanları, sonra ihtiyaca göre muhtaçları verir', () => {
+    const list = straitTargets(war(world, 'TUR', 'JPN'), 'bosphorus', 'TUR');
+    expect(list[0]).toMatchObject({ id: 'JPN', war: true });
+    const rest = list.slice(1);
+    expect(rest.every((t) => !t.war && t.need >= 0.005)).toBe(true);
+    expect(rest.map((t) => t.need)).toEqual([...rest.map((t) => t.need)].sort((a, b) => b - a));
+    expect(list.some((t) => t.id === 'TUR')).toBe(false);
+  });
+
+  it('abluka satırları düşmanları ve seni ablukaya alanları verir', () => {
+    expect(blockadeRows(world, 'TUR')).toEqual([]);
+    const fighting = war(war(world, 'TUR', 'GRC'), 'TUR', 'ARM');
+    const rows = blockadeRows(fighting, 'TUR');
+    expect(rows.map((r) => r.id)).toEqual(['ARM', 'GRC']);
+    expect(rows[0]).toMatchObject({ on: false, against: false, block: 'Hedefin kıyısı yok' });
+    expect(rows[1].ratio).toBeCloseTo(seaPower(world, 'TUR') / seaPower(world, 'GRC'), 9);
+    const weak = { ...fighting.countries.GRC, forces: { ...fighting.countries.GRC.forces, navy: 1 } };
+    const on = setBlockade({ ...fighting, countries: { ...fighting.countries, GRC: weak } }, 'TUR', 'GRC', true);
+    expect(blockadeRows(on, 'TUR')[1]).toMatchObject({ on: true, block: null });
+    expect(blockadeRows(seal(fighting, 'GRC', 'TUR'), 'TUR')[1].against).toBe(true);
   });
 });

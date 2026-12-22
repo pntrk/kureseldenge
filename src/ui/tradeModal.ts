@@ -1,11 +1,12 @@
 import { GOOD_IDS, STOCK_MAX } from '../sim/trade/goods';
 import { dependentRows, supplyRows, type DependentRow, type SupplierRow, type SupplyRow } from '../sim/trade/view';
 import type { GameState, GoodId } from '../sim/types';
-import { h } from './dom';
+import { h, keepFocus } from './dom';
 import { formatInt, formatMoney, formatShare } from './format';
+import { createStraitPane, type StraitHandlers } from './straitPane';
 import { createTabs } from './tabs';
 
-export interface TradeHandlers {
+export interface TradeHandlers extends StraitHandlers {
   onStockTarget(good: GoodId, days: number): void;
   onRestrict(target: string, good: GoodId, on: boolean): void;
   onSelectCountry(id: string): void;
@@ -145,9 +146,11 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers): Tra
     h('p', { className: 'hint', text: 'Kısıtlama yalnız o malı keser; ilişkiyi 15 puan düşürür ve satışından da olursun. Enerjide aradaki enerji paktını bitirir.' }),
     dependents,
   ]);
+  const straits = createStraitPane(handlers, countryButton);
   const tabs = createTabs([
     { id: 'supply', label: 'Tedarik', el: supplyPane },
     { id: 'dependents', label: 'Bana bağımlı olanlar', el: dependentPane },
+    { id: 'straits', label: 'Geçitler', el: straits.el },
   ]);
   const empty = h('p', { className: 'hint', text: 'Ticaret verisi yok.' });
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
@@ -173,15 +176,8 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers): Tra
     if (rows.length === 0) return;
     for (const c of cards) c.update(rows.find((r) => r.good === c.good)!);
     updateDependents(dependentRows(s, s.playerId!));
+    straits.update(s, s.playerId!);
   };
   update(state);
   return { el: overlay, update };
-}
-
-/** İçerik yenilenirken odağı aynı `data-key` taşıyan düğmede tutar. */
-function keepFocus(root: HTMLElement, render: () => void): void {
-  const active = document.activeElement;
-  const key = active instanceof HTMLElement && root.contains(active) ? active.dataset.key : undefined;
-  render();
-  if (key) [...root.querySelectorAll<HTMLElement>('[data-key]')].find((b) => b.dataset.key === key)?.focus();
 }

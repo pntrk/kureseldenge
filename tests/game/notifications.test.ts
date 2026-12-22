@@ -7,7 +7,8 @@ import { stepTrade } from '../../src/sim/trade/flow';
 import { declareWar } from '../../src/sim/military/war';
 import type { GameState } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
-import { setSupply, tradeWorld, war as atWar } from '../sim/trade/world';
+import { realWorld } from '../realWorld';
+import { close, seal, setSupply, tradeWorld, war as atWar } from '../sim/trade/world';
 
 const world = () =>
   createGame(
@@ -103,5 +104,39 @@ describe('tedarik kesintisi bildirimleri', () => {
     const cut = setSupply(day(atWar(only, 'TUR', 'RUS'), 1), 'TUR', { energy: { stock: 0.1 } });
     const list = playerEventNotices(cut, day(cut, 2));
     expect(list).toEqual([expect.objectContaining({ kind: 'stockOut', label: 'Stok tükendi', effects: expect.stringContaining('karşılanamıyor') })]);
+  });
+});
+
+describe('geçit bildirimleri', () => {
+  const g: GameState = { ...realWorld(), day: 50 };
+  const name = (id: string) => g.countries[id].name;
+
+  it('aynı gün kapanan iki geçit iki kart verir; ihtiyacı yazar', () => {
+    const japan: GameState = { ...g, playerId: 'JPN' };
+    const cards = noticesBetween(japan, close(close(close(japan, 'hormuz', 'IRN'), 'hormuz', 'OMN'), 'panama', 'PAN'));
+    expect(cards.map((c) => c.id)).toEqual(['strait-hormuz@50', 'strait-panama@50']);
+    expect(cards[0]).toMatchObject({ tone: 'alert', title: 'Hürmüz kapandı', countryId: 'IRN' });
+    expect(cards[0].text).toMatch(new RegExp(`^${name('IRN')} geçidi herkese kapattı\\. İhtiyacının %\\d+ kadarı \\(.+\\) bu yoldan geliyor\\.$`));
+    expect(cards[1].text).toBe(`${name('PAN')} geçidi herkese kapattı.`); // Panama'ya kayda değer ihtiyacı yok
+  });
+
+  it('oyuncunun kendi kapatması, seçici kapatma ve süren kapatma kart vermez', () => {
+    expect(noticesBetween(g, close(g, 'bosphorus', 'TUR'))).toEqual([]);
+    expect(noticesBetween(g, close(g, 'hormuz', 'IRN', { JPN: 'war' }))).toEqual([]);
+    const shut = close(g, 'hormuz', 'IRN');
+    expect(noticesBetween(shut, { ...shut, day: 51 })).toEqual([]);
+    expect(noticesBetween(shut, close(shut, 'hormuz', 'OMN'))).toEqual([]);
+  });
+
+  it('zorla açma ve oyuncuya konan abluka kart verir', () => {
+    const shut = close(g, 'bosphorus', 'TUR');
+    const forced: GameState = { ...shut, trade: { ...shut.trade!, closures: {}, forced: { bosphorus: { by: 'USA', against: 'TUR', until: 140 } } } };
+    expect(noticesBetween(shut, forced)).toEqual([
+      { id: 'strait-force-bosphorus@50', tone: 'alert', title: 'Türk Boğazları zorla açıldı', text: `${name('USA')} donanmasıyla açtı; 90 gün kapatılamaz.`, countryId: 'USA' },
+    ]);
+    const mine: GameState = { ...forced, trade: { ...forced.trade!, forced: { bosphorus: { by: 'TUR', against: 'IRN', until: 140 } } } };
+    expect(noticesBetween(shut, mine)).toEqual([]);
+    expect(noticesBetween(g, seal(g, 'USA', 'TUR'))).toEqual([expect.objectContaining({ id: 'blockade-USA>TUR@50', tone: 'alert', title: 'Deniz ablukası', countryId: 'USA' })]);
+    expect(noticesBetween(g, seal(g, 'USA', 'IRN'))).toEqual([]);
   });
 });

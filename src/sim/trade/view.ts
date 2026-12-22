@@ -1,12 +1,16 @@
-import { getRelation, isSanctioning } from '../diplomacy/relations';
-import { isAtWar } from '../military/war';
-import type { GameState, GoodId } from '../types';
+import { STRAITS } from '../../data/trade';
+import { capitalCostFor } from '../diplomacy/geopolitics';
+import { getRelation, isSanctioning, RELATION_LIMITS } from '../diplomacy/relations';
+import { isAtWar, warsOf } from '../military/war';
+import { clamp, type GameState, type GoodId, type StraitId } from '../types';
+import { barriersOf } from './barriers';
 import { cutCause, cutNote, type CutCause } from './cuts';
 import { fillRate, needCut, shortage, stockDays, substitution } from './flow';
-import { GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
+import { blockadeKey, closureKey, GOOD_IDS, GOODS, NOTABLE_NEED, restrictionKey, sellerWeight, SHOCK_CAP, STOCK_HOLDING, STRAIT_NAMES } from './goods';
 import { dependency, importValue, needFrom } from './network';
 import { restrictionBlock } from './restrictions';
 import { routeBetween } from './routes';
+import { blockadeBlock, blockadeRatio, canControl, closeBlock, closureCredibility, closureRelationLoss, closuresAgainst, controllersOf, forceBlock, straitNeed, THREAT_ON_CLOSE } from './straits';
 
 /** Arayüzün okuduğu ticaret özetleri. Bütün paylar ihtiyacın payıdır (0–1). */
 
@@ -199,4 +203,146 @@ function mainNeed(state: GameState, buyer: string, seller: string): GoodNeed | n
 /** İki ülkenin birbirine en çok muhtaç olduğu mallar; kayda değer değilse null. */
 export function mutualDependency(state: GameState, a: string, b: string): { aOnB: GoodNeed | null; bOnA: GoodNeed | null } {
   return { aOnB: mainNeed(state, a, b), bOnA: mainNeed(state, b, a) };
+}
+
+export type StraitStatus = 'open' | 'limited' | 'closed' | 'forced';
+
+export interface StraitRow {
+  strait: StraitId;
+  name: string;
+  status: StraitStatus;
+  note: string;
+  controllers: { id: string; name: string }[];
+  need: number; // ülkenin bu geçitten geçen en yüksek ihtiyacı
+  good: GoodId | null;
+  mine: boolean; // ülke geçidi kapatabilir
+  shut: boolean; // ülke geçidi herkese kapattı
+  targets: { id: string; name: string; war: boolean }[]; // ülkenin adıyla kapattıkları
+  closeBlock: string | null; // herkese neden kapatamaz
+  namedBlock: string | null; // tek ülkeye neden kapatamaz
+  against: boolean; // geçit bu ülkeye kapalı
+  forceBlock: string | null;
+}
+
+const STRAIT_IDS = Object.keys(STRAITS) as StraitId[];
+const MIN_TARGET_NEED = 0.005;
+const WORST_SHOWN = 5;
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'tr');
+
+export function straitStatus(state: GameState, strait: StraitId): StraitStatus {
+  if ((state.trade?.forced?.[strait]?.until ?? 0) > state.day) return 'forced';
+  const barriers = barriersOf(state);
+  if (barriers?.full.includes(strait)) return 'closed';
+  return Object.values(state.trade?.closures ?? {}).some((c) => c.strait === strait) ? 'limited' : 'open';
+}
+
+function straitNote(state: GameState, strait: StraitId, id: string, status: StraitStatus): string {
+  const closures = Object.values(state.trade?.closures ?? {}).filter((c) => c.strait === strait);
+  const names = (ids: string[]) => ids.map((x) => nameOf(state, x)).join(', ');
+  if (status === 'forced') {
+    const { by, until } = state.trade!.forced![strait]!;
+    return `${nameOf(state, by)} açık tutuyor (${until - state.day} gün)`;
+  }
+  if (status === 'closed') return `herkese kapalı (${names(closures.filter((c) => !c.targets).map((c) => c.by))})`;
+  if (status === 'open') return 'açık';
+  const againstMe = closures.filter((c) => c.targets && id in c.targets);
+  if (againstMe.length > 0) return `sana kapalı (${names(againstMe.map((c) => c.by))})`;
+  return `${new Set(closures.flatMap((c) => Object.keys(c.targets ?? {}))).size} ülkeye kapalı`;
+}
+
+/** Yedi geçidin bu ülke için durumu ve verebileceği kararlar. */
+export function straitRows(state: GameState, id: string): StraitRow[] {
+  return STRAIT_IDS.map((strait) => {
+    const status = straitStatus(state, strait);
+    const mine = canControl(state, strait, id);
+    const own = state.trade?.closures?.[closureKey(strait, id)];
+    const targets = Object.entries(own?.targets ?? {}).map(([target, kind]) => ({ id: target, name: nameOf(state, target), war: kind === 'war' }));
+    const other = Object.keys(state.countries).find((c) => c !== id && !(c in (own?.targets ?? {})));
+    return {
+      strait,
+      name: STRAIT_NAMES[strait],
+      status,
+      note: straitNote(state, strait, id, status),
+      controllers: controllersOf(state, strait).map((c) => ({ id: c, name: nameOf(state, c) })),
+      ...straitNeed(state, id, strait),
+      mine,
+      shut: own !== undefined && own.targets === null,
+      targets: targets.sort(byName),
+      closeBlock: closeBlock(state, strait, id, null),
+      namedBlock: other ? closeBlock(state, strait, id, other) : 'Geçersiz hedef',
+      against: closuresAgainst(state, strait, id).length > 0,
+      forceBlock: forceBlock(state, strait, id),
+    };
+  });
+}
+
+/** Geçidin adıyla kapatılabileceği ülkeler: önce savaştaki düşmanlar, sonra geçide en muhtaç olanlar. */
+export function straitTargets(state: GameState, strait: StraitId, by: string): { id: string; name: string; need: number; war: boolean }[] {
+  return Object.keys(state.countries)
+    .filter((id) => id !== by)
+    .map((id) => ({ id, name: nameOf(state, id), need: straitNeed(state, id, strait).need, war: isAtWar(state, by, id) }))
+    .filter((t) => t.war || t.need >= MIN_TARGET_NEED)
+    .sort((a, b) => Number(b.war) - Number(a.war) || b.need - a.need || (a.id < b.id ? -1 : 1));
+}
+
+export interface ClosureImpact {
+  countries: number; // ilişkisi düşecek ülke sayısı
+  worst: { id: string; name: string; loss: number }[];
+  credibility: number; // değişim (eksi)
+  threat: number;
+  price: number; // enerji fiyatı hedefindeki artış (0–1)
+  start: number; // sermaye: kapatırken
+  hold: number; // sermaye: 30 günde bir
+}
+
+/** Geçidi herkese kapatmanın bugünkü bedeli; uygulanınca olacak değişimle aynıdır. */
+export function closureImpact(state: GameState, strait: StraitId, by: string): ClosureImpact {
+  const hurt: ClosureImpact['worst'] = [];
+  for (const id in state.countries) {
+    if (id === by) continue;
+    const relation = getRelation(state, by, id);
+    const loss = relation - clamp(relation - closureRelationLoss(straitNeed(state, id, strait).need), ...RELATION_LIMITS);
+    if (loss > 0) hurt.push({ id, name: nameOf(state, id), loss });
+  }
+  hurt.sort((a, b) => b.loss - a.loss || (a.id < b.id ? -1 : 1));
+  const { credibility = 75, threat = 0 } = state.countries[by];
+  return {
+    countries: hurt.length,
+    worst: hurt.slice(0, WORST_SHOWN),
+    credibility: clamp(credibility + closureCredibility(state, strait, by), 0, 100) - credibility,
+    threat: clamp(threat + THREAT_ON_CLOSE, 0, 100) - threat,
+    price: barriersOf(state)?.full.includes(strait) ? 0 : STRAITS[strait].price,
+    start: capitalCostFor(state, 'closeStrait'),
+    hold: capitalCostFor(state, 'holdStrait'),
+  };
+}
+
+export interface BlockadeRow {
+  id: string;
+  name: string;
+  on: boolean; // ülke bu düşmanı ablukaya aldı
+  ratio: number;
+  block: string | null; // abluka neden kurulamaz; sürüyorsa null
+  against: boolean; // bu ülke seni ablukada tutuyor
+}
+
+/** Savaştaki düşmanlar ve seni ablukaya alanlar. */
+export function blockadeRows(state: GameState, id: string): BlockadeRow[] {
+  const blockades = state.trade?.blockades ?? {};
+  const ids = new Set(warsOf(state, id).map((w) => (w.attacker === id ? w.defender : w.attacker)));
+  for (const b of Object.values(blockades)) if (b.target === id) ids.add(b.by);
+  return [...ids]
+    .filter((x) => state.countries[x])
+    .map((enemy) => {
+      const on = blockadeKey(id, enemy) in blockades;
+      return {
+        id: enemy,
+        name: nameOf(state, enemy),
+        on,
+        ratio: blockadeRatio(state, id, enemy),
+        block: on ? null : blockadeBlock(state, id, enemy),
+        against: blockadeKey(enemy, id) in blockades,
+      };
+    })
+    .sort(byName);
 }

@@ -67,6 +67,7 @@ import { createTradeModal } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
 import { supplyRows } from './sim/trade/view';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
+import { closeStrait, forceOpen, openStrait, setBlockade } from './sim/trade/straits';
 import { createAdvisorCard } from './ui/advisorCard';
 import { adviseFor } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
@@ -280,6 +281,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       onRestrict: (target, good, on) => {
         sound.click();
         act((s) => (on ? restrictExport(s, playerId, target, good) : liftRestriction(s, playerId, target, good)));
+      },
+      onStrait: (strait, action, target) => {
+        sound.click();
+        act((s) => {
+          if (action === 'force') return forceOpen(s, strait, playerId);
+          return action === 'close' ? closeStrait(s, strait, playerId, target) : openStrait(s, strait, playerId, target ?? undefined);
+        });
+      },
+      onBlockade: (target, on) => {
+        sound.click();
+        act((s) => setBlockade(s, playerId, target, on));
       },
       onSelectCountry: selectAndFocus,
       onClose: closeModal,

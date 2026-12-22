@@ -12,7 +12,8 @@ import { supplyRows } from '../../src/sim/trade/view';
 import { createCountryPanel } from '../../src/ui/countryPanel';
 import { createEconomyPanel } from '../../src/ui/economyPanel';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { setSupply, tradeWorld } from '../sim/trade/world';
+import { realWorld } from '../realWorld';
+import { close, seal, setSupply, tradeWorld, war } from '../sim/trade/world';
 
 const buttonWith = (el: ParentNode, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === text)!;
 
@@ -21,6 +22,8 @@ function open(state: GameState) {
   const modal = createTradeModal(state, {
     onStockTarget: (good, days) => calls.push(`stock:${good}:${days}`),
     onRestrict: (target, good, on) => calls.push(`restrict:${target}:${good}:${on}`),
+    onStrait: (strait, action, target) => calls.push(`strait:${strait}:${action}:${target}`),
+    onBlockade: (target, on) => calls.push(`blockade:${target}:${on}`),
     onSelectCountry: (id) => calls.push(`select:${id}`),
     onClose: () => calls.push('close'),
   });
@@ -233,5 +236,119 @@ describe('ticaretin öteki girişleri', () => {
     const settings = createSettingsModal(DEFAULT_SETTINGS, { desktop: false, onChange: noop, onClose: noop, onQuit: noop });
     const keys = [...settings.querySelectorAll('.shortcut-key')];
     expect(keys.find((k) => k.textContent === 'B')!.nextElementSibling!.textContent).toBe('Ticaret');
+  });
+});
+
+describe('geçitler sekmesi', () => {
+  const g = realWorld();
+  const name = (id: string) => g.countries[id].name;
+  const show = (state: GameState) => {
+    const view = open(state);
+    buttonWith(view.el, 'Geçitler').click();
+    return view;
+  };
+  const row = (el: ParentNode, strait: string) => el.querySelector<HTMLElement>(`[data-strait="${strait}"]`)!;
+  const visible = (el: ParentNode) => [...el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent);
+
+  it('yedi satır: denetleyen, ihtiyaç ve durum yazıyla', () => {
+    const { el } = show(g);
+    const rows = [...el.querySelectorAll<HTMLElement>('[data-strait]')];
+    expect(rows).toHaveLength(7);
+    expect(rows[1].textContent).toMatch(new RegExp(`Hürmüz.*${name('IRN')}, ${name('OMN')}.*ihtiyacının %[\\d,]+ kadarı \\(.+\\).*● açık`));
+    expect(visible(rows[1])).toEqual([name('IRN'), name('OMN')]);
+    expect(visible(rows[0])).toEqual([name('TUR'), 'Bu ülkeye kapat', 'Herkese kapat']);
+    expect(row(open(close(g, 'hormuz', 'IRN')).el, 'hormuz').textContent).toContain(`✕ herkese kapalı (${name('IRN')})`);
+  });
+
+  it('herkese kapatma önce bedelini gösterir, sonra uygular', () => {
+    const { el, calls } = show(g);
+    const bosphorus = row(el, 'bosphorus');
+    const all = buttonWith(bosphorus, 'Herkese kapat');
+    all.click();
+    expect(calls).toEqual([]);
+    expect(all.getAttribute('aria-expanded')).toBe('true');
+    expect(bosphorus.textContent).toMatch(/\d+ ülkeyle ilişki düşer \(en çok .+ −25\) · itibar −30 · tehdit \+15 · enerji fiyatı \+%10 · sermaye 20, sonra 30 günde bir 25/);
+    buttonWith(bosphorus, 'Vazgeç').click();
+    expect(visible(bosphorus)).not.toContain('Kapat');
+    all.click();
+    buttonWith(bosphorus, 'Kapat').click();
+    expect(calls).toEqual(['strait:bosphorus:close:null']);
+    expect(visible(bosphorus)).not.toContain('Kapat');
+  });
+
+  it('seçili ülkeye kapatır; hedef etiketinden yeniden açar', () => {
+    const { el, calls, modal } = show(g);
+    const bosphorus = row(el, 'bosphorus');
+    const select = bosphorus.querySelector('select')!;
+    select.value = 'RUS';
+    buttonWith(bosphorus, 'Bu ülkeye kapat').click();
+    expect(calls).toEqual(['strait:bosphorus:close:RUS']);
+    modal.update(close(g, 'bosphorus', 'TUR', { RUS: 'peace' }));
+    expect([...select.options].map((o) => o.value)).not.toContain('RUS');
+    const free = bosphorus.querySelector<HTMLButtonElement>('[data-key="free:RUS"]')!;
+    expect(free.closest('li')!.textContent).toContain(name('RUS'));
+    free.click();
+    expect(calls.at(-1)).toBe('strait:bosphorus:open:RUS');
+    modal.update(close(g, 'bosphorus', 'TUR'));
+    expect(visible(bosphorus)).toEqual([name('TUR'), 'Herkese aç']);
+    buttonWith(bosphorus, 'Herkese aç').click();
+    expect(calls.at(-1)).toBe('strait:bosphorus:open:null');
+  });
+
+  it('günlük yenileme açık önizlemeyi, seçimi ve odağı bozmaz', () => {
+    const { el, modal } = show(g);
+    const bosphorus = row(el, 'bosphorus');
+    const select = bosphorus.querySelector('select')!;
+    select.value = 'UKR';
+    const all = buttonWith(bosphorus, 'Herkese kapat');
+    all.click();
+    const confirm = buttonWith(bosphorus, 'Kapat');
+    confirm.focus();
+    modal.update(stepTrade({ ...setSupply(g, 'BGR', { industry: { self: 0.5 } }), day: 1 }));
+    expect(document.activeElement).toBe(confirm);
+    expect(confirm.isConnected && !confirm.closest('[hidden]')).toBe(true);
+    expect(select.isConnected).toBe(true);
+    expect(select.value).toBe('UKR');
+  });
+
+  it('engelde düğme kapalıdır ve nedeni yazılıdır', () => {
+    const poor: GameState = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, diplomaticCapital: 3 } } };
+    const { el, calls } = show(poor);
+    const all = buttonWith(row(el, 'bosphorus'), 'Herkese kapat');
+    expect(all.disabled).toBe(true);
+    all.click();
+    expect(row(el, 'bosphorus').textContent).toContain('Diplomatik sermaye yetersiz (3/20)');
+    expect(calls).toEqual([]);
+    const forced: GameState = { ...g, trade: { ...g.trade!, forced: { bosphorus: { by: 'USA', against: 'TUR', until: 40 } } } };
+    const held = row(show(forced).el, 'bosphorus');
+    expect(buttonWith(held, 'Bu ülkeye kapat').disabled).toBe(true);
+    expect(held.textContent).toContain(`⚓ ${name('USA')} açık tutuyor (40 gün)`);
+  });
+
+  it('kapalı yabancı geçitte zorla açma', () => {
+    const shut = close(g, 'hormuz', 'IRN');
+    const fleet = (navy: number): GameState => ({ ...shut, countries: { ...shut.countries, TUR: { ...shut.countries.TUR, forces: { ...shut.countries.TUR.forces, navy } } } });
+    const strong = show(fleet(100000));
+    buttonWith(row(strong.el, 'hormuz'), 'Zorla aç').click();
+    expect(strong.calls).toEqual(['strait:hormuz:force:null']);
+    const weak = row(show(fleet(1)).el, 'hormuz');
+    expect(buttonWith(weak, 'Zorla aç').disabled).toBe(true);
+    expect(weak.textContent).toContain('Donanman yetersiz');
+  });
+
+  it('abluka bölümü düşmanı listeler', () => {
+    const peace = show(g);
+    expect(peace.el.querySelector('.trade-blockades')!.textContent).toContain('Savaşta değilsin.');
+    const fighting = war(g, 'TUR', 'GRC');
+    const weak: GameState = { ...fighting, countries: { ...fighting.countries, GRC: { ...fighting.countries.GRC, forces: { ...fighting.countries.GRC.forces, navy: 1 } } } };
+    const { el, calls, modal } = show(weak);
+    const list = el.querySelector('.trade-blockades')!;
+    buttonWith(list, 'Abluka kur').click();
+    expect(calls).toEqual(['blockade:GRC:true']);
+    modal.update(seal(weak, 'TUR', 'GRC'));
+    buttonWith(list, 'Ablukayı kaldır').click();
+    expect(calls.at(-1)).toBe('blockade:GRC:false');
+    modal.update(seal(fighting, 'GRC', 'TUR'));
+    expect(list.textContent).toContain('seni ablukada tutuyor');
   });
 });
