@@ -6,6 +6,7 @@ import { outcomeOf } from '../../src/game/outcome';
 import { runTile } from '../../src/game/tileCommands';
 import { ambitionTiles, findTile } from '../../src/game/tiles';
 import { capitalCostFor } from '../../src/sim/diplomacy/geopolitics';
+import { declareWar } from '../../src/sim/military/war';
 import type { GameState } from '../../src/sim/types';
 import { classifyEntry } from '../../src/ui/logPanel';
 import { ambitionWorld, at, patch, withAmbition } from '../sim/ambition/world';
@@ -62,6 +63,8 @@ describe('niyet karoları', () => {
     expect(expose.notes[0]).toContain('bir yıl');
     const mine = outcomeOf(withAmbition(base, 'MER', { kind: 'dominate', target: 'OYN', known: true }), { kind: 'expose', target: 'MER' });
     expect(mine.gains).toEqual([{ icon: 'war', text: 'Saldırması zorlaşır', tone: 'good' }]);
+    const ring = outcomeOf(withAmbition(base, 'MER', { kind: 'contain', target: 'OYN', known: true }), { kind: 'expose', target: 'MER' });
+    expect(ring.gains).toEqual([{ icon: 'blockade', text: 'Kimseyi çeviremez', tone: 'good' }]);
     const back = outcomeOf(open, { kind: 'back', target: 'MER' });
     expect(back.angry).toEqual([{ id: 'ZAY', delta: -12 }]);
     expect(back.notes[0]).toContain('+15');
@@ -82,6 +85,8 @@ describe('danışman', () => {
     expect(ids(aimed(true))).toContain('aimed-MER');
     expect(ids(aimed(true))).not.toContain('secret-MER');
     expect(ids(withAmbition(hostile, 'MER', { kind: 'dominate', target: 'OYN', known: true, exposed: 0 }))).not.toContain('aimed-MER');
+    expect(ids({ ...withAmbition(hostile, 'MER', { kind: 'dominate', target: 'OYN', known: true, exposed: 0 }), day: 365 })).toContain('aimed-MER'); // ifşanın etkisi bitti
+    expect(ids(declareWar(aimed(true), 'MER', 'OYN'))).not.toContain('aimed-MER'); // savaş başladı: bu öğüt geç kaldı
     expect(ids(withAmbition(hostile, 'MER', { kind: 'contain', target: 'OYN', known: true }))).toContain('aimed-MER');
   });
 

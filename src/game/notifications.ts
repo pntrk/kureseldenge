@@ -1,5 +1,6 @@
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
+import { imposedTerms } from './warEnd';
 import type { EventKind, ForcedPassage, GameState, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
@@ -144,11 +145,12 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
       const after = next.wars[key];
       if (after && after.since === w.since) continue;
       const enemy = w.attacker === player ? w.defender : w.attacker;
+      const terms = imposedTerms(prev, next, enemy);
       out.push({
         id: `war-end-${key}@${w.since}`,
-        tone: 'good',
-        title: 'Savaş sona erdi',
-        text: next.countries[enemy] ? `${nameOf(prev, next, enemy)} ile savaş sona erdi.` : `${nameOf(prev, next, enemy)} ile savaş, ülkenin haritadan silinmesiyle bitti.`,
+        tone: terms.length > 0 ? 'alert' : 'good',
+        title: terms.length > 0 ? 'Savaşı kaybettin' : 'Savaş sona erdi',
+        text: terms.length > 0 ? `${nameOf(prev, next, enemy)} ile savaş ağır koşullarla bitti: ${terms.join(', ')}.` : next.countries[enemy] ? `${nameOf(prev, next, enemy)} ile savaş sona erdi.` : `${nameOf(prev, next, enemy)} ile savaş, ülkenin haritadan silinmesiyle bitti.`,
         ...(next.countries[enemy] ? { countryId: enemy } : {}),
       });
     }

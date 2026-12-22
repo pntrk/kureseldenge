@@ -69,8 +69,10 @@ describe('kartta niyet satırı', () => {
   it('öğren tek tıkla açar; ifşa özetten geçer ve aynı görünüme döner', () => {
     const { row, tile, visible, now, card } = setup(secret);
     row().click();
+    tile('probe').focus();
     tile('probe').click();
     expect(now().ambitions!.active.MER.known).toBe(true);
+    expect((document.activeElement as HTMLElement).dataset.key).toBe('tile-expose'); // basılan karo gitti, odak kaybolmaz
     expect(visible('.ambition-view')[0].textContent).toContain('Boyun eğdirmek');
     tile('expose').click();
     expect(visible('.outcome')[0].textContent).toContain('ZAY +10');
@@ -96,6 +98,10 @@ describe('kartta niyet satırı', () => {
 
   it('openAmbition: danışman kartı ülkeyi niyet görünümüyle açar; niyeti yoksa ana görünüm kalır', () => {
     const { card, visible, show } = setup(known);
+    card.openAmbition();
+    expect(visible('.ambition-view')).toHaveLength(1);
+    card.back();
+    visible('.card-more')[0].click();
     card.openAmbition();
     expect(visible('.ambition-view')).toHaveLength(1);
     show(base, 'GUC');

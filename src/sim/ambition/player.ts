@@ -8,6 +8,7 @@ import { raiseSelf, withGood } from '../trade/selfReliance';
 import type { Ambition, GameState } from '../types';
 import { AMBITIONS } from './catalog';
 import { ambitionOf } from './engine';
+import { isExposed } from './measure';
 
 /** Oyuncunun başka ülkelerin hedefleri üstündeki üç kolu: öğrenmek, ifşa etmek, desteklemek. */
 
@@ -36,7 +37,9 @@ export function exposeBlock(state: GameState, id: string): string | null {
   if (!a) return 'Belirli bir hedefi yok';
   if (!ambitionKnown(state, id)) return 'Önce öğren';
   if (!AMBITIONS[a.kind].secret) return 'Gizli bir niyeti yok';
-  return a.exposed !== undefined ? 'Zaten ifşa edildi' : null;
+  if (a.backed) return 'Destekliyorsun';
+  if (a.target && isAtWar(state, id, a.target)) return 'Hedefiyle zaten savaşıyor';
+  return isExposed(state, a) ? 'Zaten ifşa edildi' : null;
 }
 
 export function backBlock(state: GameState, id: string): string | null {
@@ -46,6 +49,7 @@ export function backBlock(state: GameState, id: string): string | null {
   if (!ambitionKnown(state, id)) return 'Önce öğren';
   if (a.target === me) return 'Hedefi sensin';
   if (a.backed) return 'Zaten destekliyorsun';
+  if (isExposed(state, a)) return 'Niyetini ifşa ettin';
   if (isAtWar(state, me, id)) return 'Savaştasınız';
   if (a.target && hasTreaty(state, me, a.target, 'alliance')) return 'Hedefi müttefikin';
   return getRelation(state, me, id) < 0 ? 'Aranız soğuk' : null;
@@ -94,7 +98,7 @@ export function backAmbition(state: GameState, id: string): GameState {
   if (!paid) return state;
   const me = state.playerId!;
   const a = state.ambitions!.active[id];
-  let next = helpNow(withAim(paid, id, { backed: true }), id, a);
+  let next = helpNow(withAim(paid, id, { backed: true, known: true }), id, a);
   next = adjustRelation(next, id, me, BACK.player);
   if (a.target) next = adjustRelation(next, a.target, me, BACK.target);
   return logForPlayer(next, [me], `${nameOf(state, id)} ülkesinin hedefine destek verdin`);

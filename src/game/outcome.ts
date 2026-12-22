@@ -89,9 +89,10 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
     case 'ultimatum':
       return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')] }[c.demand] };
     case 'expose': {
-      const aimed = ambitionOf(state, c.target)?.target;
+      const a = ambitionOf(state, c.target);
+      const aimed = a?.target;
       return {
-        gains: [good('war', 'Saldırması zorlaşır'), ...(aimed && aimed !== state.playerId ? [good('relation', `${state.countries[aimed].name} +10`)] : [])],
+        gains: [a?.kind === 'contain' ? good('blockade', 'Kimseyi çeviremez') : good('war', 'Saldırması zorlaşır'), ...(aimed && aimed !== state.playerId ? [good('relation', `${state.countries[aimed].name} +10`)] : [])],
         notes: ['Tehdidi artar, komşularıyla arası bozulur; etkisi bir yıl sürer'],
       };
     }

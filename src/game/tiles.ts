@@ -356,7 +356,7 @@ export function ambitionTiles(state: GameState, target: string): Tile[] {
     label: 'İfşa et',
     cost: costChip(state, 'expose'),
     effects: [{ icon: 'threat', text: '▲', tone: 'good' }, down('relation')],
-    hint: 'Gizli niyetini dünyaya duyurur: yalnızlaşır, bir yıl savaş açması zorlaşır',
+    hint: 'Gizli niyetini dünyaya duyurur: yalnızlaşır, bir yıl hedefine yürümesi zorlaşır',
     command: { kind: 'expose', target },
     confirm: true,
   });

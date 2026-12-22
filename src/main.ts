@@ -69,6 +69,7 @@ import { createActionCards } from './ui/actionCards';
 import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
 import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
+import { warEndBanner } from './game/warEnd';
 import { opensWindow, type StateTileCommand, type TileCommand } from './game/tiles';
 import type { AdviceAction } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
@@ -861,6 +862,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     });
   }
 
+  let warsBefore = state; // savaşın nasıl bittiği önceki durumla karşılaştırılarak anlaşılır
   function syncWarNotifications(): void {
     const me = state.countries[playerId];
     if (!me) return;
@@ -936,16 +938,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     for (const [enemyId, prev] of [...trackedWars.entries()]) {
       if (!activeIds.has(enemyId)) {
         trackedWars.delete(enemyId);
-        const conquered = state.annexed[enemyId] === playerId;
-        sound.victory();
-        warBanner.show({
-          tone: 'victory',
-          kicker: conquered ? 'Cephe Zaferi' : 'Çatışma Sona Erdi',
-          title: conquered ? `${prev.enemyName} Cephesinde Kesin Zafer` : `${prev.enemyName} ile Savaş Sonlandı`,
-          detail: conquered ? 'Bölge kontrol altına alındı; cephedeki ordu grupları merkeze döndü.' : 'Silahlar sustu; ordu grupları yeniden konuşlandırmaya hazır.',
-        });
+        const banner = warEndBanner(warsBefore, state, enemyId, prev.enemyName);
+        if (banner.tone === 'victory') sound.victory();
+        else sound.war();
+        warBanner.show(banner);
       }
     }
+    warsBefore = state;
   }
 
   // Başarımlar: durum her değiştiğinde yeni koşullar denetlenir, Steam'e bildirilir ve kalıcı tutulur.

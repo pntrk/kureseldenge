@@ -234,7 +234,7 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
     row: row.el,
     back,
     openAmbition() {
-      if (view === 'main' && lineOf()) show('ambition');
+      if (view !== 'ambition' && lineOf()) show('ambition');
     },
     update(state, id) {
       const war = Boolean(state.playerId) && isAtWar(state, state.playerId!, id);

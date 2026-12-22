@@ -1,11 +1,11 @@
 import { ambitionOf } from '../sim/ambition/engine';
-import { measure } from '../sim/ambition/measure';
+import { isExposed, measure } from '../sim/ambition/measure';
 import { ambitionKnown } from '../sim/ambition/player';
 import { getRelation, hasTreaty } from '../sim/diplomacy/relations';
 import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { ELECTION_WIN } from '../sim/politics';
-import { warsOf } from '../sim/military/war';
+import { isAtWar, warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { canStartResearch } from '../sim/tech/engine';
 import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
@@ -56,11 +56,11 @@ function tradePartner(state: GameState, player: string, enemies: string[]): stri
   return friends.find((id) => evaluateProposal(able, player, id, 'trade').accepted) ?? null;
 }
 
-/** Oyuncuyu hedef aldığı bilinen ülke; niyeti ifşa edilmişse önlem alınmış sayılır. */
+/** Oyuncuyu hedef aldığı bilinen ülke; ifşanın etkisi sürdükçe önlem alınmış sayılır. */
 function aimedAtPlayer(state: GameState, player: string): Advice | null {
   for (const id in state.ambitions?.active) {
     const a = ambitionOf(state, id);
-    if (a?.target !== player || (a.kind !== 'dominate' && a.kind !== 'contain') || a.exposed !== undefined || !ambitionKnown(state, id)) continue;
+    if (a?.target !== player || (a.kind !== 'dominate' && a.kind !== 'contain') || isExposed(state, a) || isAtWar(state, player, id) || !ambitionKnown(state, id)) continue;
     const { name } = state.countries[id];
     const { detail } = measure(state, id, a);
     return {

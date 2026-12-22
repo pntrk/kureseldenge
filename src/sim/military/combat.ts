@@ -570,5 +570,7 @@ export function settlePeace(
   enemyId: string,
   option: PeaceOptionId,
 ): { state: GameState; ok: boolean; message: string } {
-  return applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups);
+  const settled = applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups);
+  // silahsızlandırılanın ordu grupları yeni mevcuda sığar
+  return settled.ok && option === 'demilitarize' ? { ...settled, state: applyCasualtiesToGroups(settled.state, enemyId, '', zeroForces()) } : settled;
 }

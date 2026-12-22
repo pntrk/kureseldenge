@@ -5,7 +5,7 @@ import { strength } from '../military/forces';
 import { isAtWar, PLAYER_GRACE_DAYS, warsOf } from '../military/war';
 import type { Ambition, GameState } from '../types';
 import { ambitionOf } from './engine';
-import { containers, protection } from './measure';
+import { containers, isExposed, protection } from './measure';
 
 const PRESSURE = -5; // boyun eğdirmek isteyenin her turda tırmandırdığı gerilim; ilişkinin olağan yerine dönüşünü yener
 const PRESSURE_FLOOR = -90;
@@ -36,6 +36,7 @@ const cool = (state: GameState, key: string): GameState => ({ ...state, cooldown
 
 /** Rakibin, ona yakın olmayan komşularından en sıcağına yanaşır; arası yeterince ısınınca garanti verir. */
 function winNeighbor(state: GameState, id: string, rival: string): GameState {
+  if (isExposed(state, state.ambitions!.active[id])) return state; // oyunu açığa çıktı: kimse yanaşmaz
   const key = `ambition:${id}`;
   if (!free(state, key) || wardsOf(state, id) >= MAX_WARDS) return state;
   const won = new Set(containers(state, id, rival));

@@ -33,13 +33,16 @@ const percent = (x: number) => `%${Math.round(x * 100)}`;
 const times = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 const powerOf = (state: GameState, id: string) => strength(state.countries[id], state.customModels);
 
+/** Gizli niyetin ifşa edilmesinin etkisi sürüyor mu? */
+export const isExposed = (state: GameState, a: Ambition): boolean => a.exposed !== undefined && state.day - a.exposed < EXPOSED_DAYS;
+
 /** Komşuya kara savaşı açmanın öfke eşiği ve gereken güç üstünlüğü: tutumdan gelir, boyun eğdirme hedefinde gevşer, hedefi bu olmayanda ve ifşa edilmişte sertleşir. */
 export function warTemper(state: GameState, id: string, target: string): { hate: number; ratio: number } {
   const { warHate, warRatio } = PERSONALITIES[personalityOf(state, id)];
   if (!state.ambitions) return { hate: warHate, ratio: warRatio };
   const a = state.ambitions.active[id];
   if (a?.kind !== 'dominate' || a.target !== target) return { hate: warHate + BYSTANDER.hate, ratio: warRatio * BYSTANDER.ratio };
-  if (a.exposed !== undefined && state.day - a.exposed < EXPOSED_DAYS) return { hate: warHate + EXPOSED.hate, ratio: warRatio * EXPOSED.ratio };
+  if (isExposed(state, a)) return { hate: warHate + EXPOSED.hate, ratio: warRatio * EXPOSED.ratio };
   return { hate: warHate + DRIVEN.hate, ratio: warRatio * (a.backed ? BACKED_RATIO : DRIVEN.ratio) };
 }
 
@@ -113,8 +116,9 @@ export function measure(state: GameState, id: string, a: Ambition): Measure {
   const relation = getRelation(state, id, target);
   switch (a.kind) {
     case 'contain':
-      return relation >= FRIENDLY_ENOUGH ? VOID : counted('Komşu', containers(state, id, target).length - a.base + helped, CONTAIN_GAIN);
+      return relation >= FRIENDLY_ENOUGH || other.overlordId ? VOID : counted('Komşu', containers(state, id, target).length - a.base + helped, CONTAIN_GAIN);
     case 'shelter': {
+      if (other.overlordId) return VOID; // uydu kendi başına tehdit değildir
       const ratio = protection(state, id, target) + (a.backed && state.playerId && state.countries[state.playerId] ? (BACKER_SHARE * powerOf(state, state.playerId)) / Math.max(powerOf(state, target), 1) : 0);
       return { progress: unit(ratio), done: ratio >= 1, void: relation >= 0 && !(warKey(id, target) in state.wars), detail: `Koruma ${percent(unit(ratio))}` };
     }
