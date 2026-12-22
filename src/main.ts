@@ -50,7 +50,7 @@ import { createHud } from './ui/hud';
 import { measureInsets } from './ui/insets';
 import { createLogPanel } from './ui/logPanel';
 import { createNewsStrip } from './ui/newsStrip';
-import { isMobileLayout, watchLayout } from './ui/layout';
+import { isMobileLayout, isNarrowDesktop, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
 import { createMobileMenu } from './ui/mobileMenu';
@@ -77,6 +77,8 @@ import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { closeStrait, forceOpen, openStrait, setBlockade } from './sim/trade/straits';
 import { createActionCards } from './ui/actionCards';
 import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
+import { runTile } from './game/tileCommands';
+import { opensWindow, type TileCommand } from './game/tiles';
 import type { AdviceAction } from './game/advisor';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
 import { createToastHost } from './ui/toasts';
@@ -110,6 +112,9 @@ const settingsModal = (onClose: () => void, extra: Partial<Pick<SettingsModalOpt
   });
 
 const AUTOSAVE_INTERVAL_DAYS = 30;
+/** Karo komutlarından olumlu ses verenler; imzası, bitişi ya da başlangıcı zaten bildirilenler. */
+const PLEASANT: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'envoy', 'guarantee', 'aid', 'techTransfer', 'buyArms', 'sellArms', 'inviteBloc', 'liftSanction']);
+const ANNOUNCED: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'cancelTreaty', 'war']);
 const app = document.getElementById('app')!;
 
 let activeCleanup: (() => void) | null = null;
@@ -468,8 +473,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       if (!state.countries[owner]) return;
       selectedId = owner;
       sound.click();
+      showCountryCard();
       render();
-      mobileShell.onCountrySelected();
     },
     onHover: (info) => {
       lastHover = info;
@@ -497,12 +502,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
   const updateTooltip = () => mapControls.updateTooltip(state, lastHover, mapArea.clientWidth - insets.right, mapArea.clientHeight - insets.bottom);
 
+  /** Eylemler karttadır: telefonda sayfayı açar, dar pencerede kartı örten çekmeceyi kapatır. */
+  const showCountryCard = () => {
+    mobileShell.onCountrySelected();
+    if (isNarrowDesktop()) drawer.close();
+  };
+
   const selectAndFocus = (id: string) => {
     const owner = ownerOf(state, id);
     if (!state.countries[owner]) return;
     selectedId = owner;
     sound.select();
-    mobileShell.onCountrySelected(); // telefonda arama, bildirim ve "bak" da ülke kartını açar
+    showCountryCard(); // arama, bildirim ve "bak" da ülke kartını açar
     syncInsets();
     mapView.focusCountry(owner);
     render();
@@ -792,7 +803,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       refreshPanels();
     },
-    onOpen: (id) => openPlace(id, openPanel),
+    onCommand: (c) => {
+      if (opensWindow(c)) return c.kind === 'warRoom' ? openWarRoom(c.target) : openPeaceTable(c.target);
+      const done = runTile(state, c);
+      if (!done.ok) sound.click();
+      else if (c.kind === 'war' || c.kind === 'ultimatum') sound.war();
+      else if (PLEASANT.has(c.kind)) sound.treaty();
+      else sound.click();
+      act(() => done.state);
+      if (done.ok && ANNOUNCED.has(c.kind)) return;
+      toasts.push({ tone: done.ok ? 'good' : 'alert', title: done.ok ? 'Tamam' : 'Olmadı', text: done.message });
+    },
   });
 
   const economy = createEconomyPanel({
@@ -1162,6 +1183,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     render();
     return true;
   };
+  const closeCardView = (): boolean => {
+    const visible = mobileShell.attached ? mobileShell.current === 'country' : rightSide.offsetParent !== null || rightSide.offsetWidth > 0;
+    return visible && countryCard.back();
+  };
   const closeSheet = (): boolean => {
     if (mobileShell.current === null) return false;
     mobileShell.close();
@@ -1188,7 +1213,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeSheet, drawer.close, clearSelection])) openSettings();
+      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeCardView, closeSheet, drawer.close, clearSelection])) openSettings();
       return;
     }
 

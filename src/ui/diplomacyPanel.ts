@@ -46,6 +46,7 @@ import { NOTABLE_NEED } from '../sim/trade/goods';
 import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
 import type { BlocKind, EnvoyMission, GameState, TreatyType, UltimatumDemand } from '../sim/types';
 import { h } from './dom';
+import { reasonItems } from './reasons';
 import { createBlocEmblem, createCountryFlag } from './emblems';
 import { formatDate, formatInt, formatMoney, formatScore, formatShare, roundParts } from './format';
 
@@ -107,15 +108,6 @@ function listOrNone(items: HTMLElement[], emptyText = 'Yok'): HTMLElement {
 }
 
 /** Nedenleri, toplamları puanla tutarlı olacak şekilde yuvarlayarak listeler. */
-export function reasonItems(reasons: { label: string; amount: number }[]): HTMLElement[] {
-  const shown = roundParts(reasons.map((r) => r.amount));
-  return reasons.map((r, i) =>
-    h('li', { className: 'reason-row' }, [
-      h('span', { text: r.label }),
-      h('span', { className: `mono ${shown[i] > 0 ? 'pos' : shown[i] < 0 ? 'neg' : ''}`, text: `${shown[i] > 0 ? '+' : ''}${formatScore(shown[i])}` }),
-    ]),
-  );
-}
 
 function badgeFromEval(ev: ProposalResult): { text: string; cls: string } {
   if (ev.blocked) return { text: 'Engelli', cls: 'btn-hint neg' };

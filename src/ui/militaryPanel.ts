@@ -31,7 +31,7 @@ import {
   type War,
 } from '../sim/types';
 import type { HqTab } from './armyHqModal';
-import { reasonItems } from './diplomacyPanel';
+import { reasonItems } from './reasons';
 import { h } from './dom';
 import { formatDate, formatDecimal, formatInt, formatMoney, formatScore } from './format';
 import { modelEntries, modelPowerLabel, modelProducer } from './modelList';

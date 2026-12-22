@@ -38,7 +38,7 @@ describe('ana ekranın söz bütçesi', () => {
     );
     const hud = createHud({ onSpeed: none, onJumpCountry: none, onRankings: none, onSettings: none, onOpen: none, onMenu: none });
     const menu = createSideMenu({ onSelect: none });
-    const country = createCountryCard({ details: document.createElement('section'), onClose: none, onDetails: none, onOpen: none });
+    const country = createCountryCard({ details: document.createElement('section'), onClose: none, onDetails: none, onCommand: none });
     const cards = createActionCards({ onCommand: none, onLook: none, onSnooze: none });
     const news = createNewsStrip({ panel: document.createElement('section'), onToggle: none });
     hud.update(state, 1);

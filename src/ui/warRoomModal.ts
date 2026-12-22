@@ -5,7 +5,7 @@ import { fuelSupplyFactor, TERRAIN_DEFS, warScoreFor } from '../sim/military/str
 import { STANCE_DEFS, UNITS } from '../sim/military/units';
 import { evaluatePeace, warKey } from '../sim/military/war';
 import { UNIT_TYPES, type FrontStance, type GameState } from '../sim/types';
-import { reasonItems } from './diplomacyPanel';
+import { reasonItems } from './reasons';
 import { createBattleStage, type BattleStageController, type BattleStageSnapshot } from './battleStage';
 import { h } from './dom';
 import { createCountryFlag } from './emblems';

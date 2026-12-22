@@ -34,6 +34,13 @@ export function formatMoney(usd: number): string {
   return `${sign}${integer.format(abs)} $`;
 }
 
+/** Dar yere sığan tutar: en çok üç anlamlı basamak ("116 Mn $", "1,2 Mr $"). */
+export function formatMoneyShort(usd: number): string {
+  const [size, unit] = MONEY_UNITS.find(([x]) => Math.abs(usd) >= x) ?? [1, ''];
+  const value = usd / size;
+  return `${(Math.abs(value) >= 10 ? integer : scoreFormat).format(value)}${unit ? ` ${unit}` : ''} $`;
+}
+
 export function formatInt(n: number): string {
   return integer.format(n);
 }

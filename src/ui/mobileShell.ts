@@ -121,7 +121,7 @@ export function createMobileShell(opts: {
     open,
     close,
     onCountrySelected() {
-      if (attached && sheet.detent === 'closed') show('country');
+      open('country'); // ülkeyle ilgili bütün işler karttadır
     },
     get current() {
       return current;

@@ -7,7 +7,7 @@ import { canDeclareWar, isAtWar } from '../sim/military/war';
 import { blockadeKey } from '../sim/trade/goods';
 import { blockadeBlock } from '../sim/trade/straits';
 import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } from '../sim/types';
-import { formatMoney, formatScore } from '../ui/format';
+import { formatMoneyShort, formatScore } from '../ui/format';
 import { costChip, down, envoyBlock, lackingCapital, TREATY_CHIPS, up } from './actionCards';
 import type { Chip, IconId } from './indicators';
 import { lockReason, shortReason } from './shortReason';
@@ -20,8 +20,10 @@ export type StateTileCommand =
   | { kind: 'buyArms' | 'sellArms'; target: string; unit: TradableUnit }
   | { kind: 'inviteBloc'; target: string; blocId: string }
   | { kind: 'ultimatum'; target: string; demand: UltimatumDemand };
-/** `peaceTable` ve `warRoom` yalnız pencere açar. */
-export type TileCommand = StateTileCommand | { kind: 'peaceTable' | 'warRoom'; target: string };
+/** Yalnız pencere açan komutlar. */
+export type WindowCommand = { kind: 'peaceTable' | 'warRoom'; target: string };
+export type TileCommand = StateTileCommand | WindowCommand;
+export const opensWindow = (c: TileCommand): c is WindowCommand => c.kind === 'peaceTable' || c.kind === 'warRoom';
 
 /** Hazır, karşı taraf reddeder, engel var, zaten yapılmış, yalnız bilgi. */
 export type TileState = 'ready' | 'refused' | 'locked' | 'active' | 'info';
@@ -160,7 +162,7 @@ const ARMS_LABELS: Record<TradableUnit, string> = { armor: 'zırhlı araç', air
 function armsTile(state: GameState, target: string, unit: TradableUnit, deal: 'buy' | 'sell'): Tile {
   const me = state.playerId!;
   const buying = deal === 'buy';
-  const price = formatMoney(armsPackagePrice(state.countries[buying ? target : me], unit, state.customModels));
+  const price = formatMoneyShort(armsPackagePrice(state.countries[buying ? target : me], unit, state.customModels));
   const label = `${ARMS_PACKAGES[unit].count} ${ARMS_LABELS[unit]}`;
   const capital = costChip(state, buying ? 'armsBuy' : 'armsExport');
   const look: Look = {
@@ -183,7 +185,7 @@ function techTransferTile(state: GameState, target: string): Tile {
       id: 'techTransfer',
       icon: 'tech',
       label: 'Teknoloji transferi',
-      cost: { icon: 'money', text: formatMoney(ev.price), tone: 'cost' },
+      cost: { icon: 'money', text: formatMoneyShort(ev.price), tone: 'cost' },
       effects: [up('tech'), costChip(state, 'techTransfer')],
       hint: ev.techName ? `${ev.techName} araştırmasını hızlandırır` : 'Bir teknolojinin araştırmasını hızlandırır',
       command: { kind: 'techTransfer', target },
@@ -252,7 +254,7 @@ function aidTile(state: GameState, target: string): Tile {
     id: 'aid',
     icon: 'aid',
     label: 'Mali yardım',
-    cost: { icon: 'money', text: formatMoney(amount), tone: 'cost' },
+    cost: { icon: 'money', text: formatMoneyShort(amount), tone: 'cost' },
     effects: [up('relation')],
     hint: 'Para gönderir, ilişkiyi iyileştirir',
     command: { kind: 'aid', target },

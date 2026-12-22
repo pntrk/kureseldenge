@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatInt, formatShortDate, formatMoney, formatPct, normalizeSearch } from '../../src/ui/format';
+import { formatDate, formatInt, formatShortDate, formatMoney, formatMoneyShort, formatPct, normalizeSearch } from '../../src/ui/format';
 
 describe('biçimlendirme', () => {
+  it('dar yer için tutar en çok üç basamaktır', () => {
+    expect([116_310_000, 1_234_000_000, 5_600_000, 0, 999].map(formatMoneyShort)).toEqual(['116 Mn $', '1,2 Mr $', '5,6 Mn $', '0 $', '999 $']);
+  });
+
   it('tarih', () => {
     expect(formatDate(0)).toBe('1 Ocak 2025');
     expect(formatDate(31)).toBe('1 Şubat 2025');

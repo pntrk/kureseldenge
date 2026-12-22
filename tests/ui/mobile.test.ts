@@ -162,15 +162,17 @@ describe('mobil kabuk', () => {
     expect(t.shell.el.querySelector('.sheet')!.className).toContain('sheet-closed');
   });
 
-  it('ülke seçimi: kapalıysa Ülke açılır, açık sekme korunur', () => {
+  it('ülke seçimi: hangi sayfa açık olursa olsun Ülke açılır; Ülke açıkken açık kalır', () => {
     const t = setup();
     t.shell.attach();
     t.shell.onCountrySelected();
     expect(t.shell.current).toBe('country');
     expect(t.shell.el.querySelector('.sheet')!.className).toContain('sheet-half');
+    t.shell.onCountrySelected();
+    expect(t.shell.current).toBe('country');
     t.shell.show('diplomacy');
     t.shell.onCountrySelected();
-    expect(t.shell.current).toBe('diplomacy');
+    expect(t.shell.current).toBe('country');
   });
 
   it('alt çubuk beş düğmedir; rozet gösterir; Ticaret pencereyi açar, sayfayı açmaz', () => {

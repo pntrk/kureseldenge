@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { PanelId } from '../../src/game/indicators';
+import { powerText } from '../../src/game/shortReason';
 import { ownerOf } from '../../src/map/renderer';
 import { adjustRelation } from '../../src/sim/diplomacy/relations';
+import { strength } from '../../src/sim/military/forces';
 import { createGame } from '../../src/sim/game';
 import type { GameState } from '../../src/sim/types';
 import { createCountryCard } from '../../src/ui/countryCard';
@@ -18,7 +19,7 @@ const world = (): GameState =>
 const setup = () => {
   const calls: (string | boolean)[] = [];
   const details = document.createElement('section');
-  const card = createCountryCard({ details, onClose: () => calls.push('kapat'), onDetails: (open) => calls.push(open), onOpen: (id: PanelId) => calls.push(id) });
+  const card = createCountryCard({ details, onClose: () => calls.push('kapat'), onDetails: (open) => calls.push(open), onCommand: (c) => calls.push(c.kind) });
   const visible = (sel: string) => [...card.el.querySelectorAll<HTMLElement>(sel)].filter((x) => !x.closest('[hidden]'));
   const button = (text: string) => visible('button').find((b) => b.textContent === text || b.getAttribute('aria-label') === text);
   return { card, calls, details, visible, button };
@@ -38,14 +39,33 @@ describe('ülke kartı', () => {
     expect((text.match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(14);
   });
 
-  it('başka ülkede ilişki göstergesi, Diplomasi, Ordu ve kapat düğmesi', () => {
+  it('başka ülkede ilişki, güç karşılaştırması ve altı karo; çubuklar yalnız Ayrıntı’da', () => {
     const { card, calls, visible, button } = setup();
     card.update(world(), 'GRC');
     expect(visible('.relation-gauge')[0].textContent).toContain('+43');
-    button('Diplomasi')!.click();
-    button('Ordu')!.click();
+    expect(visible('.card-power')[0].textContent).toBe(powerText(strength(world().countries.TUR), strength(world().countries.GRC)));
+    expect(visible('.tile')).toHaveLength(6);
+    expect(visible('.power-bar')).toHaveLength(0);
+    expect(button('Bütün eylemler')).toBeDefined();
+    const text = visible('h2, small, .card-power, .relation-value, .tile-label, .tile-note, .chip, .card-foot button').map((x) => x.textContent).join(' ');
+    expect((text.match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
+    visible('.tile')[0].click();
     button('Kartı kapat')!.click();
-    expect(calls).toEqual(['diplomacy', 'military', 'kapat']);
+    expect(calls).toEqual(['treaty', 'kapat']);
+  });
+
+  it('alt görünümde göstergeler, alt düğmeler ve ayrıntı gizlenir; back ile döner', () => {
+    const { card, visible, button } = setup();
+    card.update(world(), 'GRC');
+    button('Ayrıntı')!.click();
+    button('Bütün eylemler')!.click();
+    expect(card.el.classList.contains('is-sub')).toBe(true);
+    expect(visible('.card-foot')).toHaveLength(0);
+    expect(card.back()).toBe(true);
+    expect(card.el.classList.contains('is-sub')).toBe(false);
+    expect(visible('.card-foot')).toHaveLength(1);
+    expect(card.detailsOpen).toBe(true);
+    expect(card.back()).toBe(false);
   });
 
   it('gün ilerleyince çubuk düğümleri korunur, ülke değişince bayrak ve ad değişir', () => {
@@ -61,6 +81,8 @@ describe('ülke kartı', () => {
     card.update(s, 'BGR');
     expect(visible('h2')[0].textContent).toBe('Bulgaristan');
     expect(card.el.querySelector('.card-flag')!.firstChild).not.toBe(flag);
+    card.update(s, 'TUR');
+    expect(visible('.power-bar')).toEqual(bars);
   });
 
   it('Ayrıntı bugünkü satırları açar ve ülke değişince açık kalır', () => {
@@ -94,6 +116,6 @@ describe('ülke kartı', () => {
     const annexed: GameState = { ...s, countries, annexed: { GRC: 'BGR' } };
     card.update(annexed, ownerOf(annexed, 'GRC'));
     expect(visible('h2')[0].textContent).toBe('Bulgaristan');
-    expect(visible('.power-bar').length).toBeGreaterThanOrEqual(5);
+    expect(visible('.tile').length).toBeGreaterThanOrEqual(5);
   });
 });

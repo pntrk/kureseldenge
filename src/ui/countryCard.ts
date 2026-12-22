@@ -1,36 +1,36 @@
 import { computeRankings } from '../game/history';
-import { countryBars, type IconId, type PanelId, type PowerBar } from '../game/indicators';
+import { countryBars, type PowerBar } from '../game/indicators';
+import { powerText } from '../game/shortReason';
+import type { TileCommand } from '../game/tiles';
 import { getRelation } from '../sim/diplomacy/relations';
 import { REGIME_LABELS } from '../sim/identity';
+import { strength } from '../sim/military/forces';
 import type { GameState } from '../sim/types';
+import { createCountryActions } from './countryActions';
 import { h, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
 import { createRelationGauge, createSegmentBar } from './gauges';
 import { createIcon } from './icons';
 
-/** Sağdaki ülke kartı: kimlik, altı güç çubuğu; başka ülkede ilişki göstergesi. Bugünkü ayrıntı satırları "Ayrıntı" ile açılır. */
-export function createCountryCard(o: { details: HTMLElement; onClose(): void; onDetails(open: boolean): void; onOpen(id: PanelId): void }): {
+/** Sağdaki ülke kartı. Kendi ülkende altı güç çubuğu; başka ülkede ilişki, güç karşılaştırması ve eylem karoları. Sayılar "Ayrıntı" ile açılır. */
+export function createCountryCard(o: { details: HTMLElement; onClose(): void; onDetails(open: boolean): void; onCommand(c: TileCommand): void }): {
   el: HTMLElement;
   update(state: GameState, id: string): void;
+  /** Açık alt görünümü (bütün eylemler, nedenler, özet) kapatır; yoksa `false`. */
+  back(): boolean;
   readonly detailsOpen: boolean;
 } {
   const flag = h('span', { className: 'card-flag' });
   const name = h('h2');
   const regime = h('small');
   const rank = h('span', { className: 'card-rank', title: 'Dünya güç sırası' });
+  const power = h('span', { className: 'card-power', title: 'Ordusunun seninkine oranı' });
   const closeBtn = h('button', { className: 'icon-btn card-close', type: 'button', title: 'Ülkene dön (Esc)', 'aria-label': 'Kartı kapat' }, [createIcon('close')]);
   closeBtn.addEventListener('click', () => o.onClose());
 
   const relation = createRelationGauge();
   const barBox = h('div', { className: 'card-bars' });
   const bars = new Map<PowerBar['id'], ReturnType<typeof createSegmentBar>>();
-
-  const link = (icon: IconId, text: string, id: PanelId) => {
-    const b = h('button', { className: 'btn-secondary', type: 'button' }, [createIcon(icon), text]);
-    b.addEventListener('click', () => o.onOpen(id));
-    return b;
-  };
-  const links = h('div', { className: 'card-links' }, [link('relation', 'Diplomasi', 'diplomacy'), link('army', 'Ordu', 'military')]);
 
   const detailsBtn = h('button', { className: 'btn-secondary card-details', type: 'button', 'aria-expanded': 'false' }, ['Ayrıntı', createIcon('chevron')]);
   o.details.hidden = true;
@@ -40,18 +40,28 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
     o.onDetails(!o.details.hidden);
   });
 
+  const actions = createCountryActions({
+    onCommand: o.onCommand,
+    onView: (main) => {
+      el.classList.toggle('is-sub', !main);
+      foot.hidden = !main;
+      relation.el.hidden = !main;
+    },
+  });
+  const foot = h('div', { className: 'card-foot' }, [actions.more, detailsBtn]);
   const el = h('section', { className: 'country-card' }, [
-    h('header', { className: 'card-head' }, [flag, h('div', { className: 'card-name' }, [name, regime]), rank, closeBtn]),
+    h('header', { className: 'card-head' }, [flag, h('div', { className: 'card-name' }, [name, h('div', { className: 'card-sub' }, [regime, power])]), rank, closeBtn]),
     relation.el,
     barBox,
-    links,
-    detailsBtn,
+    actions.el,
+    foot,
     o.details,
   ]);
   let shownId = '';
 
   return {
     el,
+    back: actions.back,
     get detailsOpen() {
       return !o.details.hidden;
     },
@@ -64,10 +74,19 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
       }
       name.textContent = c.name;
       regime.textContent = REGIME_LABELS[c.regime];
-      rank.textContent = `#${computeRankings(state).find((r) => r.id === id)!.powerRank}`;
+      const me = state.playerId ? state.countries[state.playerId] : undefined;
       const own = id === state.playerId;
-      for (const x of [closeBtn, relation.el, links]) x.hidden = own;
-      if (!own && state.playerId) relation.update(getRelation(state, state.playerId, id));
+      const versus = !own && me ? powerText(strength(me, state.customModels), strength(c, state.customModels)) : null;
+      rank.hidden = !own;
+      power.hidden = own;
+      if (own) rank.textContent = `#${computeRankings(state).find((r) => r.id === id)!.powerRank}`;
+      else if (versus && power.textContent !== versus) power.replaceChildren(createIcon('army'), versus);
+      actions.update(state, id);
+      closeBtn.hidden = own;
+      relation.el.hidden = own || !me || el.classList.contains('is-sub');
+      if (!own && me) relation.update(getRelation(state, me.id, id));
+      barBox.hidden = !own;
+      if (!own) return;
       syncChildren(barBox, countryBars(state, id).map((b) => {
         let bar = bars.get(b.id);
         if (!bar) bars.set(b.id, (bar = createSegmentBar(b.icon, b.label)));

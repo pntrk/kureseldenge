@@ -15,3 +15,10 @@ export function watchLayout(cb: (mobile: boolean) => void, win: Window = window)
   mql.addEventListener('change', listener);
   return () => mql.removeEventListener('change', listener);
 }
+
+/** Bu genişliğin altında ülke kartı ile çekmece yan yana sığmaz (shell.css ile aynı sınır). */
+const NARROW_QUERY = '(max-width: 1180px)';
+
+export function isNarrowDesktop(win: Window = window): boolean {
+  return !isMobileLayout(win) && typeof win.matchMedia === 'function' && win.matchMedia(NARROW_QUERY).matches;
+}
