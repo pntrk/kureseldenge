@@ -188,7 +188,7 @@ describe('ticaretin öteki girişleri', () => {
   });
 
   it('tedarik kayıtları haber akışında nedeni ne olursa olsun Ekonomi sınıfındadır', () => {
-    const log = createLogPanel(() => {});
+    const log = createLogPanel({ onSelectCountry() {}, onToggleCollapse() {} });
     const texts = ['Enerji kesintisi: Rusya ile savaş yüzünden ihtiyacının %23 kadarı kesildi.', 'Çip stoğu tükendi: ihtiyacının %9 kadarı karşılanamıyor.', 'Rusya sana gıda satışını kısıtladı', 'Rusya ülkesine yaptırım uygulandı'];
     log.update(texts.map((text, i) => ({ day: i, countryId: 'TUR', text })));
     [...log.el.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Ekonomi'))!.click();
