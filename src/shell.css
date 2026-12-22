@@ -200,8 +200,8 @@
   .side { top: 92px; right: 14px; width: 292px; max-height: calc(100% - 92px - 66px); z-index: 20; overflow-y: auto; overscroll-behavior: contain; }
 
   /* Haritanın görünen kısmına ortalananlar: kenar paylarını main.ts yazar */
-  .war-strip, .war-banner-host { left: calc((var(--in-left, 0px) + 100% - var(--in-right, 0px)) / 2); }
-  .war-strip { top: 92px; max-width: calc(100% - var(--in-left, 0px) - var(--in-right, 0px) - 24px); }
+  .war-strip, .war-banner-host { left: calc((var(--in-left, 0px) + 100% - var(--in-right, 0px) - 54px) / 2); } /* 54: harita sütunu */
+  .war-strip { top: 92px; max-width: calc(100% - var(--in-left, 0px) - var(--in-right, 0px) - 82px); }
 }
 @media (min-width: 761px) and (max-height: 760px) {
   .menu-btn { height: 56px; }
@@ -210,10 +210,14 @@
 /* Harita sütunu: ülke kartının solunda, kart gizliyse sağ kenarda */
 @media (min-width: 761px) {
   .map-dock { top: 92px; right: calc(var(--in-right, 0px) + 12px); }
+  /* Açıklama kutusu cephe şeridinin altında, bildirimler açıklamanın solunda durur */
+  .map-area:has(.war-strip:not([hidden])) .map-legend { margin-top: 84px; }
   .toast-host { top: 146px; bottom: auto; right: calc(var(--in-right, 0px) + 68px); z-index: 14; }
+  .map-area:has(.war-strip:not([hidden])) .toast-host { top: 176px; }
+  .map-area:has(.map-legend:not([hidden])) .toast-host { right: calc(var(--in-right, 0px) + 306px); }
   .log { left: 14px; right: 14px; bottom: 12px; height: 42px; overflow: visible; z-index: 23; }
 }
-.map-dock { position: absolute; z-index: 11; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.map-dock { position: absolute; z-index: 11; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
 .map-dock > * { pointer-events: auto; }
 .map-column { display: grid; gap: 8px; }
 .map-group { display: grid; gap: 2px; padding: 3px; background: var(--panel-bg); border: 1px solid var(--panel-line); border-radius: 12px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
@@ -270,6 +274,8 @@
   .hud-gauges .ring-dial { width: 30px; height: 30px; font-size: 14px; }
   .ring-value { font-size: 12px; }
   .ring-trend { display: none; }
+  .ring:not(:nth-child(3), :nth-child(4)) .ring-text { display: none; } /* hazine ve tedarik dışında halkanın doluluğu yeter */
+  .map-dock .map-legend { width: 210px; }
 }
 
 /* ───────────── Telefon: halkalar üstte, tarih ve hız altında ───────────── */
@@ -299,7 +305,8 @@
 
   /* Harita modu: menüden açılan adlı liste; açıklama seçili modda üstte kalır */
   .map-dock { top: 10px; left: 10px; right: 10px; flex-direction: column; align-items: flex-start; }
-  .war-strip:not([hidden]) ~ .map-dock, .war-strip:not([hidden]) ~ .toast-host { top: 66px; }
+  .war-strip:not([hidden]) ~ .map-dock, .war-strip:not([hidden]) ~ .toast-host { top: 90px; }
+  .game.show-modes .action-cards { display: none; }
   .map-column { width: 100%; }
   .map-group { grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
   .game:not(.show-modes) .map-column, .map-view, .map-more { display: none; }

@@ -502,6 +502,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     selectedId = owner;
     sound.select();
     mapView.focusCountry(owner);
+    mobileShell.onCountrySelected(); // telefonda arama, bildirim ve "bak" da ülke kartını açar
     render();
   };
 
@@ -597,10 +598,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       { id: 'settings', label: 'Ayarlar', icon: 'settings' },
     ],
     onSelect: (id) => {
-      if (id === 'home') {
-        focusPlayer();
-        mobileShell.onCountrySelected();
-      } else if (id === 'goals') openGoals();
+      if (id === 'home') focusPlayer();
+      else if (id === 'goals') openGoals();
       else if (id === 'news') mobileShell.show('log');
       else if (id === 'modes') gameEl.classList.toggle('show-modes');
       else if (id === 'search') hud.focusSearch();

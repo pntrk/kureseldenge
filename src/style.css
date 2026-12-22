@@ -252,29 +252,6 @@ button.active {
   gap: 20px;
 }
 
-.start-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.start-brand h1 {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.start-topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 13px;
-}
-
 .start-resume {
   display: flex;
   align-items: center;
@@ -516,22 +493,6 @@ button.active {
   font-size: 14.5px;
 }
 
-/* Ana oyun ızgarası */
-.game {
-  display: grid;
-  grid-template-columns: 1fr 380px;
-  grid-template-rows: 52px 1fr 164px;
-  grid-template-areas:
-    'hud hud'
-    'map side'
-    'log side';
-  height: 100vh;
-  overflow: hidden;
-}
-
-
-/* Olay penceresi açık: seçili hız bekliyor, kapanınca oradan sürecek */
-
 .energy-line {
   margin: 10px 0 0;
   font-size: 12px;
@@ -581,7 +542,6 @@ button.active {
   border-radius: 4px;
   padding: 8px 10px;
   min-width: 220px;
-  backdrop-filter: blur(6px);
 }
 
 .map-legend-title {
@@ -703,14 +663,6 @@ button.active {
 
 .country-panel {
   border-bottom: 1px solid var(--border);
-}
-
-.country-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
 }
 
 .country-meta {
@@ -1152,27 +1104,6 @@ button.active {
   font-size: 12px;
 }
 
-.front-row {
-  padding: 7px 0;
-  border-bottom: 1px solid rgba(30, 49, 72, 0.5);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.front-row-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-}
-
-.front-row-btns {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
 .war-card {
   padding: 10px;
   background: var(--bg);
@@ -1500,7 +1431,6 @@ button.active {
   align-items: center;
 }
 
-
 /* 5 Kol Askeri Envanter, Doktrin ve Muharebe Raporu */
 .branch-grid {
   display: grid;
@@ -1537,45 +1467,6 @@ button.active {
   color: var(--text);
 }
 
-.doctrine-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.doctrine-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 7px 9px;
-  text-align: left;
-  white-space: normal;
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-.doctrine-btn.active {
-  background: rgba(229, 169, 60, 0.14);
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.doctrine-title {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.doctrine-btn.active .doctrine-title {
-  color: var(--accent);
-}
-
-.doctrine-desc {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.3;
-}
-
 .unit-seg,
 .arms-seg {
   display: flex;
@@ -1602,29 +1493,6 @@ button.active {
   gap: 8px;
   margin-top: 8px;
   font-size: 12px;
-}
-
-.combat-report {
-  margin-top: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(30, 49, 72, 0.65);
-  font-size: 12px;
-}
-
-.combat-report summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 11.5px;
-  user-select: none;
-}
-
-.combat-report summary:hover {
-  color: var(--text);
-}
-
-.combat-report-list {
-  margin-top: 6px;
-  gap: 3px;
 }
 
 /* Teknoloji Paneli (Yan Sekme) */
@@ -1861,7 +1729,6 @@ button.active {
   border: 1px solid rgba(223, 91, 79, 0.55);
   border-radius: 4px;
   text-align: left;
-  backdrop-filter: blur(6px);
 }
 
 .war-strip-card:hover:not(:disabled) {
@@ -1991,14 +1858,6 @@ button.active {
 
 .hq-unit-card.is-muted {
   opacity: 0.48;
-}
-
-.hq-unit-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
 }
 
 .hq-unit-role {
@@ -2858,9 +2717,6 @@ button.active {
 }
 
 @media (max-width: 1180px) {
-  .game {
-    grid-template-columns: 1fr 330px;
-  }
   .tech-tree-grid,
   .hq-unit-grid,
   .war-kpi-grid {
@@ -2883,28 +2739,12 @@ button.active {
   .start-roster {
     max-height: 360px;
   }
-  .game {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 46vh 1fr 130px;
-    grid-template-areas:
-      'hud'
-      'map'
-      'side'
-      'log';
-    height: auto;
-    min-height: 100vh;
-    overflow: auto;
-  }
   .tech-tree-grid,
   .hq-unit-grid,
   .hq-queue-list,
   .hq-doc-grid,
   .war-kpi-grid {
     grid-template-columns: 1fr;
-  }
-  .war-strip {
-    max-width: calc(100% - 24px);
-    top: 52px;
   }
   .battle-stage {
     height: 168px;
@@ -3030,6 +2870,7 @@ button.active {
 
 @media (max-width: 760px) {
   .game {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: calc(var(--hud-h) + env(safe-area-inset-top)) 1fr;
     grid-template-areas:
@@ -3048,13 +2889,6 @@ button.active {
     margin-bottom: calc(var(--mnav-h) + env(safe-area-inset-bottom));
   }
 
-  /* Üst şerit: tarih, hız, hazine, istikrar, menü */
-
-  /* Sağ bölge telefonda açılır menü olur */
-
-  /* Harita kontrolleri: sağ üstte dikey sütun */
-
-  /* Katman çubuğu ve gösterge: alt çubuğun hemen üstünde, yatay kaydırılabilir tek satır */
   .map-legend {
     min-width: 0;
     align-self: flex-start;
@@ -3070,7 +2904,7 @@ button.active {
   .war-strip {
     top: 8px;
     left: 10px;
-    right: 60px;
+    right: 10px;
     transform: none;
     max-width: none;
   }
@@ -3107,20 +2941,6 @@ button.active {
     min-height: 100dvh;
     height: 100dvh;
     box-sizing: border-box;
-  }
-  .start-topbar {
-    padding-bottom: 10px;
-    gap: 10px;
-  }
-  .start-brand h1 {
-    font-size: 1.3rem;
-    white-space: nowrap;
-  }
-  .start-topbar-right .hint {
-    display: none;
-  }
-  .start-topbar-right .text-link-btn {
-    min-height: 40px;
   }
   .start-resume {
     flex-wrap: wrap;
@@ -4064,7 +3884,6 @@ button.active {
   border-color: var(--brass-border);
 }
 
-
 /* Harita Kontrolleri ve İpucu Kutusu */
 .map-legend {
   background: rgba(9, 19, 31, 0.9);
@@ -4342,7 +4161,6 @@ button.active {
   background: rgba(11, 22, 36, 0.96);
   border: 1px solid rgba(229, 169, 60, 0.34);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
-  backdrop-filter: blur(8px);
 }
 
 .tooltip-title-col {
@@ -4964,9 +4782,6 @@ button.active {
     grid-template-columns: 1fr;
   }
 }
-
-
-
 
 /* Ayarlar penceresi */
 .settings-dialog { max-width: 460px; width: min(460px, 92vw); }
