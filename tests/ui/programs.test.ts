@@ -11,7 +11,6 @@ const baseHandlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): Mi
   onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
-  onDeclareWar: (t) => calls.push(`war:${t}`),
   onPeace: (t) => {
     calls.push(`peace:${t}`);
     return { accepted: false, score: 0, threshold: 0, reasons: [] };
@@ -40,7 +39,7 @@ describe('askeri panel — savunma sanayii bölümü', () => {
       'TUR',
     );
     const panel = createMilitaryPanel(baseHandlers(calls));
-    panel.update(g, null);
+    panel.update(g);
     expect(panel.el.textContent).toContain('Savunma Sanayii');
     const openBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent === '+ Program Başlat')!;
     expect(openBtn).toBeDefined();
@@ -50,14 +49,14 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     // Aktif program ekle ve birkaç gün ilerlet
     g = startProgram(g, 'TUR', { branch: 'armor', generation: 2, trait: 'armored', name: 'Anadolu Tankı' });
     for (let d = 0; d < 100; d++) g = stepPrograms(g);
-    panel.update(g, null);
+    panel.update(g);
 
     expect(panel.el.textContent).toContain('Anadolu Tankı');
     expect(panel.el.querySelector('.program-card .tech-bar-fill')).not.toBeNull();
 
     // Hazine sıfırlanınca duraklama uyarısı gösterilir
     const paused = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, treasury: 0 } } };
-    panel.update(paused, null);
+    panel.update(paused);
     expect(panel.el.textContent).toContain('Hazine yetersiz');
 
     // İptal düğmesi çalışır
@@ -86,7 +85,7 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     for (let d = 0; d < days; d++) g = stepPrograms(g);
 
     const panel = createMilitaryPanel(baseHandlers(calls));
-    panel.update(g, null);
+    panel.update(g);
     expect(panel.el.textContent).toContain('Osório II');
     const upBtn = [...panel.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Geliştir'))!;
     expect(upBtn).toBeDefined();

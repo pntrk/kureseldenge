@@ -1,24 +1,20 @@
 import type { ProposalResult } from '../sim/diplomacy/treaties';
-import { hasTreaty } from '../sim/diplomacy/relations';
 import { deployedTotal, frontTargets, isNeighbor, quality, reserve, strength } from '../sim/military/forces';
 import { ARMY_ROLES, groupPower, groupsOf } from '../sim/military/groups';
 import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels, type CustomModels } from '../sim/military/models';
 import { canStartUpgradeProgram, MAX_ACTIVE_PROGRAMS, programCostAndDays, upgradeableModels } from '../sim/military/programs';
 import { recruitableCount, unitBuildDays, unitCost as recruitUnitCost } from '../sim/military/recruit';
 import {
-  coalitionAgainst,
-  estimateWarThreat,
   garrisonCoverage,
   OCCUPATION_POLICIES,
   OCCUPATION_POLICY_IDS,
   occupationsOf,
   overextensionOf,
-  TERRAIN_DEFS,
   totalGarrisonNeeded,
   warScoreFor,
 } from '../sim/military/strategy';
 import { DOCTRINES, STANCE_DEFS, UNITS } from '../sim/military/units';
-import { canDeclareWar, isAtWar, PLAYER_GRACE_DAYS, warKey, warKindBetween, warsOf } from '../sim/military/war';
+import { isAtWar, PLAYER_GRACE_DAYS, warKey, warsOf } from '../sim/military/war';
 import {
   UNIT_TYPES,
   type FrontStance,
@@ -44,7 +40,6 @@ export interface MilitaryHandlers {
   onOpenWarRoom(enemyId: string): void;
   onOpenPeaceTable?(enemyId: string): void;
   onSetOccupationPolicy?(regionId: string, policy: OccupationPolicy): void;
-  onDeclareWar(target: string): void;
   onPeace(target: string): ProposalResult;
   onSetStance(enemy: string, stance: FrontStance): void;
   onOpenProgramModal?(branch?: ModelBranch): void;
@@ -63,12 +58,11 @@ function frontText(war: War, me: string): string {
 
 export function createMilitaryPanel(handlers: MilitaryHandlers): {
   el: HTMLElement;
-  update(state: GameState, selectedId: string | null): void;
+  update(state: GameState): void;
 } {
   const el = h('section', { className: 'panel military-panel' });
-  let last: { state: GameState; selectedId: string | null } | null = null;
+  let last: GameState | null = null;
   let structure = '';
-  let confirming = false;
   let selectedUnit: UnitType = 'infantry';
   const selectedModels: Partial<Record<ModelBranch, ModelId>> = {};
   let result: { target: string; value: ProposalResult } | null = null;
@@ -88,7 +82,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   const rerender = () => {
     if (last) {
       structure = '';
-      update(last.state, last.selectedId);
+      update(last);
     }
   };
 
@@ -551,133 +545,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     );
   }
 
-  function renderOther(state: GameState, me: string, target: string): void {
-    const compareFill = h('div', { className: 'compare-bar-me' });
-    const compareText = h('span', { className: 'mono' });
-    refreshers.push((s) => {
-      const them = s.countries[target];
-      const mine = s.countries[me];
-      if (!them || !mine) return;
-      const myStr = strength(mine, s.customModels);
-      const theirStr = strength(them, s.customModels);
-      const ratio = myStr / Math.max(myStr + theirStr, 1);
-      compareFill.style.width = `${(ratio * 100).toFixed(1)}%`;
-      compareText.textContent = `${formatInt(myStr)} vs ${formatInt(theirStr)}`;
-    });
-
-    const compareTable = h(
-      'ul',
-      { className: 'clean-list' },
-      UNIT_TYPES.map((u) =>
-        h('li', { className: 'reason-row unit-compare-row' }, [
-          h('span', { className: 'unit-inline-label' }, [
-            createUnitVisual(u, { variant: 'mini' }),
-            h('span', { text: UNITS[u].short }),
-          ]),
-          live(
-            (s) => {
-              const mine = s.countries[me];
-              const them = s.countries[target];
-              if (!mine || !them) return '';
-              return `${formatInt(Math.floor(mine.forces[u]))} vs ${formatInt(Math.floor(them.forces[u]))}`;
-            },
-            'span',
-            'mono',
-          ),
-        ]),
-      ),
-    );
-
-    const parts: HTMLElement[] = [
-      h('div', { className: 'compare-box' }, [
-        h('div', { className: 'compare-head' }, [h('span', { text: 'Güç Dengesi (Sen vs Hedef)' }), compareText]),
-        h('div', { className: 'compare-track' }, [compareFill]),
-      ]),
-      h('h3', { text: 'Birlik Karşılaştırması (Sen vs Hedef)' }),
-      compareTable,
-    ];
-
-    const settled = !isAtWar(state, me, target) ? resultBox(target) : null;
-    if (settled) parts.push(settled);
-
-    if (isAtWar(state, me, target)) {
-      parts.push(warBlock(me, target), h('div', { className: 'actions' }, peaceBlock(target)));
-    } else {
-      const blockReason = canDeclareWar(state, me, target);
-      if (!blockReason) {
-        const kind = warKindBetween(state, me, target);
-        const them = state.countries[target];
-        const mine = state.countries[me];
-        const est = estimateWarThreat(state, me, target);
-        const terrainDef = TERRAIN_DEFS[them?.terrain ?? 'plains'];
-        const coal = coalitionAgainst(state, me);
-        const projectedThreat = Math.min(100, Math.round((mine?.threat ?? 0) + est.declareThreat));
-        const riskLines: string[] = [
-          `Arazi: ${terrainDef.label} (Savunma +%${Math.round(terrainDef.defenseBonus * 100)})`,
-          `Tehdit etkisi: Savaş +${est.declareThreat} (→ ${projectedThreat}) · Tam ilhak +${est.annexThreat}`,
-        ];
-        if (them?.overlordId && state.countries[them.overlordId]) {
-          riskLines.push(`Uyarı: Hamisi ${state.countries[them.overlordId].name} savaşa katılır.`);
-        }
-        if (coal && coal.members.length > 0) {
-          riskLines.push(`Koalisyon uyarısı: ${coal.members.length} ülke müdahale edebilir.`);
-        } else if (projectedThreat >= 55) {
-          riskLines.push('Koalisyon riski yüksek: büyük güçler yaptırım ve silah yardımı başlatabilir.');
-        }
-        parts.push(
-          h('div', { className: 'war-risk-box' }, [
-            h('strong', { text: 'Stratejik Risk Değerlendirmesi' }),
-            ...riskLines.map((line) => h('p', { className: 'hint mono', text: line })),
-          ]),
-        );
-
-        if (kind === 'naval') {
-          parts.push(h('p', { className: 'hint', text: 'Denizaşırı çıkarma harekâtı: deniz üstünlüğü cephe ikmalini belirler.' }));
-        }
-        if (hasTreaty(state, me, target, 'nonAggression')) {
-          parts.push(h('p', { className: 'status-note neg', text: 'Saldırmazlık paktınız var: bozarsan istikrar −10, tüm ilişkiler −10.' }));
-        }
-        const label = kind === 'naval' ? 'Denizaşırı savaş ilan et' : 'Savaş ilan et';
-        if (confirming) {
-          parts.push(
-            h('div', { className: 'actions' }, [
-              button('Vazgeç', () => {
-                confirming = false;
-                rerender();
-              }),
-              button(
-                `Evet, ${label.toLocaleLowerCase('tr')}`,
-                () => {
-                  confirming = false;
-                  handlers.onDeclareWar(target);
-                  rerender();
-                },
-                'btn-danger',
-              ),
-            ]),
-          );
-        } else {
-          parts.push(
-            h('div', { className: 'actions' }, [
-              button(
-                label,
-                () => {
-                  confirming = true;
-                  rerender();
-                },
-                'btn-danger-subtle',
-              ),
-            ]),
-          );
-        }
-      } else {
-        parts.push(h('p', { className: 'hint', text: blockReason }));
-      }
-    }
-    el.replaceChildren(...parts);
-  }
-
-  function signature(state: GameState, me: string, selectedId: string | null): string {
+  function signature(state: GameState, me: string): string {
     const c = state.countries[me];
     const wars = Object.keys(state.wars).filter((k) => k.split('|').includes(me)).sort();
     const orders = state.recruitment.filter((r) => r.countryId === me).map((r) => `${r.modelId ?? r.unitType}:${r.count}@${r.arrives}`);
@@ -687,17 +555,11 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const stock = c ? UNIT_TYPES.filter((u) => u !== 'infantry').map((u) => topModels(c, u as ModelBranch, 2, state.customModels).map((m) => m.id).join('+')) : [];
     const progs = (c?.programs ?? []).map((p) => `${p.id}:${p.kind}`).join(',');
     const customs = Object.entries(state.customModels ?? {}).map(([id, m]) => `${id}:${m.powerScale ?? 1}`).join(',');
-    const pact = selectedId ? hasTreaty(state, me, selectedId, 'nonAggression') : false;
-    const canWar = selectedId ? (canDeclareWar(state, me, selectedId) ?? 'ok') : '';
-    return [selectedId, me, confirming, selectedUnit, ...Object.values(selectedModels), resultVersion, pact, canWar, demil, c?.doctrine, progs, customs, ...stock, ...groups, ...occs, ...wars, ...orders].join(';');
+    return [me, selectedUnit, ...Object.values(selectedModels), resultVersion, demil, c?.doctrine, progs, customs, ...stock, ...groups, ...occs, ...wars, ...orders].join(';');
   }
 
-  function update(state: GameState, selectedId: string | null): void {
-    if (last?.selectedId !== selectedId) {
-      confirming = false;
-      result = null;
-    }
-    last = { state, selectedId };
+  function update(state: GameState): void {
+    last = state;
     const me = state.playerId;
     if (!me || !state.countries[me]) {
       if (structure !== 'gone') el.replaceChildren();
@@ -706,13 +568,12 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       return;
     }
     if (selectedUnit === 'navy' && !state.countries[me].coastal) selectedUnit = 'infantry';
-    const sig = signature(state, me, selectedId);
+    const sig = signature(state, me);
     if (sig !== structure) {
       refreshers = [];
-      if (selectedId && selectedId !== me && state.countries[selectedId]) renderOther(state, me, selectedId);
-      else renderPlayer(state, me);
+      renderPlayer(state, me);
       // çizim sırasında seçilen model imzaya girsin (aksi halde bir sonraki günde gereksiz yeniden kurulum)
-      structure = signature(state, me, selectedId);
+      structure = signature(state, me);
     }
     for (const refresh of refreshers) refresh(state);
   }

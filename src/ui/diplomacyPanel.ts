@@ -48,7 +48,7 @@ import type { BlocKind, EnvoyMission, GameState, TreatyType, UltimatumDemand } f
 import { h } from './dom';
 import { reasonItems } from './reasons';
 import { createBlocEmblem, createCountryFlag } from './emblems';
-import { formatDate, formatInt, formatMoney, formatScore, formatShare, roundParts } from './format';
+import { formatDate, formatInt, formatMoney, formatScore, formatShare } from './format';
 
 const NOTABLE_LOSS = 0.0005; // yılda %0,05
 

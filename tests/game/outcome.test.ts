@@ -59,6 +59,9 @@ describe('onay özeti', () => {
     const o = outcomeOf(patch(patch(base, 'GRC', { terrain: 'mountain' }), 'TUR', { threat: 50 }), war);
     expect(o.notes).toHaveLength(3);
     expect(o.notes[0]).toContain('%26');
+    expect(o.notes[0]).not.toContain('Denizaşırı');
+    const sea = (id: string) => ({ coastal: true, forces: { ...base.countries[id].forces, navy: 20 } });
+    expect(outcomeOf(patch(patch(base, 'TUR', sea('TUR')), 'ITA', sea('ITA')), { kind: 'war', target: 'ITA' }).notes[0]).toContain('Denizaşırı');
     expect(o.notes[1]).toMatch(/ilhak.*tehdit/i);
     expect(o.notes[2]).toContain('oalisyon');
     expect(chip(o.gains, 'army')).toBe(powerText(strength(base.countries.TUR), strength(base.countries.GRC)));

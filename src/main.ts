@@ -33,7 +33,7 @@ import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } 
 import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military/programs';
 import { orderModel, orderUnits } from './sim/military/recruit';
 import { setOccupationPolicy } from './sim/military/strategy';
-import { declareWar, proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
+import { proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
 import { cancelResearch, startResearch } from './sim/tech/engine';
 import type { DifficultyId, GameState, ModelBranch } from './sim/types';
 import { createArmyHqModal, type HqTab } from './ui/armyHqModal';
@@ -751,10 +751,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       act((s) => setOccupationPolicy(s, playerId, regionId, policy));
     },
-    onDeclareWar: (target) => {
-      sound.war();
-      act((s) => declareWar(s, playerId, target));
-    },
     onPeace: (target) => {
       const { state: next, result } = proposePeace(state, playerId, target);
       state = next;
@@ -1064,7 +1060,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     }
     if (shown('economy') && me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
     if (shown('diplomacy')) diplomacy.update(state, selectedId);
-    if (shown('military')) military.update(state, selectedId);
+    if (shown('military')) military.update(state);
     if (shown('tech')) techPanel.update(state);
     if (shown('log')) log.update(state.log);
     if (!mobileShell.attached) news.update(state.log);

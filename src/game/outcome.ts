@@ -2,6 +2,7 @@ import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplo
 import { getRelation } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
 import { coalitionAgainst, estimateWarThreat, TERRAIN_DEFS } from '../sim/military/strategy';
+import { warKindBetween } from '../sim/military/war';
 import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
 import type { Country, GameState, TreatyType } from '../sim/types';
 import { formatMoney, formatScore, formatShare } from '../ui/format';
@@ -101,6 +102,7 @@ function warEffects(state: GameState, target: string): { gains: Chip[]; losses: 
   const power: Chip = { icon: 'army', text: powerText(mine, theirs), tone: weaker ? 'bad' : 'good' };
   const threat = estimateWarThreat(state, me.id, target);
   const terrain = TERRAIN_DEFS[them.terrain ?? 'plains'];
+  const naval = warKindBetween(state, me.id, target) === 'naval';
   const spoils: Chip[] = [
     { icon: 'goal', text: 'Toprak', tone: 'good' },
     { icon: 'money', text: 'Tazminat', tone: 'good' },
@@ -109,7 +111,7 @@ function warEffects(state: GameState, target: string): { gains: Chip[]; losses: 
   return {
     gains: weaker ? spoils : [power, ...spoils],
     losses: weaker ? [power] : [],
-    notes: [`${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, `Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`, ...(coalition ? ['Bu tehditle sana karşı koalisyon kurulabilir'] : [])],
+    notes: [`${naval ? 'Denizaşırı çıkarma · ' : ''}${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, `Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`, ...(coalition ? ['Bu tehditle sana karşı koalisyon kurulabilir'] : [])],
   };
 }
 
