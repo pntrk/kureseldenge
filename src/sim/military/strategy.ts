@@ -2,6 +2,7 @@ import { fuelShortfall } from '../trade/effects';
 import { energyPactShield } from '../diplomacy/effects';
 import { isEnergyExporter } from '../identity';
 import { appendLog, logForPlayer } from '../log';
+import { disarmed, isArmed, RED_LINES } from '../nuclear/shield';
 import { adjustRelation, getRelation, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
 import { imposeSanction } from '../diplomacy/treaties';
 import { aggregateTechEffects } from '../tech/engine';
@@ -516,6 +517,14 @@ export interface PeaceOptionEval {
   reason: string;
 }
 
+/** Silahlı ülke ilhak edilemez, uydu olmaz; silahından ancak son kırmızı çizgi aşılınca vazgeçer. */
+function nuclearBar(state: GameState, war: War, enemy: string, option: PeaceOptionId): string | null {
+  if (!isArmed(state, enemy)) return null;
+  if (option === 'annex') return 'Nükleer güç ilhak edilemez';
+  if (option === 'vassal') return 'Nükleer güç uydu olmaz';
+  return option === 'demilitarize' && (war.redLine ?? 0) < RED_LINES.length ? 'Önce son kırmızı çizgi aşılmalı' : null;
+}
+
 export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId: string, option: PeaceOptionId): PeaceOptionEval {
   const key = pairKey(winnerId, enemyId);
   const war = state.wars[key];
@@ -547,6 +556,8 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
       reason: canWhite ? 'Kabul edilebilir' : 'Rakip açık üstünlükte, beyaz barışı reddediyor',
     };
   }
+  const barred = nuclearBar(state, war, enemyId, option);
+  if (barred) return { option, available: false, score, required: spec.minScore, threatGain, reason: barred };
   if (adv >= 99.5) {
     return { option, available: true, score: 100, required: spec.minScore, threatGain, reason: 'Cephe tamamen çökertildi' };
   }
@@ -1090,6 +1101,7 @@ export function applyPeaceSettlement(
     next = {
       ...next,
       countries: { ...next.countries, [enemyId]: updatedEnemy },
+      ...(next.nuclear ? { nuclear: disarmed(next.nuclear, enemyId) } : {}),
     };
     next = addThreat(next, winnerId, ev.threatGain, true);
     next = logForPlayer(

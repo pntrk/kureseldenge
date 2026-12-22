@@ -194,8 +194,8 @@ export function expireEvents(state: GameState): GameState {
 
 export function eventGrowth(state: GameState, id: string): Reason[] {
   const evs = state.activeEvents;
-  if (evs.length === 0) return [];
-  let out: Reason[] | null = null;
+  const fallout = state.nuclear?.fallout;
+  let out: Reason[] | null = fallout !== undefined && fallout > state.day ? [{ label: 'Nükleer felaket', amount: -0.03 }] : null;
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
     if (e.countryId === id && e.growth !== 0) {

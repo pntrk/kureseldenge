@@ -1,4 +1,5 @@
 import { createNuclear } from './nuclear/catalog';
+import { standoffOf } from './nuclear/standoff';
 import { assignPersonalities } from './personality';
 import { initVictory, stepVictory } from './victory';
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
@@ -184,6 +185,6 @@ export function tick(previous: GameState): GameState {
 /** n gün ilerletir; oyuncudan karar veya acil savaş çağrısı yanıtı beklenirse o gün durur. */
 export function advanceDays(state: GameState, days: number): GameState {
   let next = state;
-  for (let i = 0; i < days && !next.pendingDecision && !next.pendingWarCall; i++) next = tick(next);
+  for (let i = 0; i < days && !next.pendingDecision && !next.pendingWarCall && !standoffOf(next); i++) next = tick(next);
   return next;
 }

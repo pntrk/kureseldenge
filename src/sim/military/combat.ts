@@ -1,5 +1,6 @@
 import { buildDiplomacyIndex, diplomaticIntelBonus, diplomaticSupplyBonus } from '../diplomacy/effects';
 import { appendLog } from '../log';
+import { checkRedLine, resolveStandoff } from '../nuclear/standoff';
 import { aggregateTechEffects } from '../tech/engine';
 import {
   clamp,
@@ -212,6 +213,9 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   const att = state.countries[war.attacker];
   const def = state.countries[war.defender];
   if (!att || !def || !canDeployTo(state, war.attacker, war.defender)) return state;
+
+  const held = state.nuclear ? checkRedLine(state, war, (s, winner, enemy) => settlePeace(s, winner, enemy, 'whitePeace').state) : null;
+  if (held) return held;
 
   // Oyuncunun %100 zafer kazandığı cephede Barış Masası kararını bekle (otomatik zorunlu ilhak yok)
   if ((war.control >= 100 && war.attacker === state.playerId) || (war.control <= -100 && war.defender === state.playerId)) {
@@ -572,4 +576,9 @@ export function settlePeace(
   option: PeaceOptionId,
 ): { state: GameState; ok: boolean; message: string } {
   return applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups);
+}
+
+/** Oyuncunun kırmızı çizgi kararı: durursa tazminatla barış, direnirse savaş sürer ya da felaket olur. */
+export function respondToStandoff(state: GameState, press: boolean): GameState {
+  return resolveStandoff(state, press, (s, enemy, option) => settlePeace(s, s.playerId!, enemy, option).state);
 }

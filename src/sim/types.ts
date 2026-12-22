@@ -311,6 +311,7 @@ export interface War {
   attackerCasualties: number;
   defenderCasualties: number;
   lastBreakdown?: CombatBreakdown;
+  redLine?: number; // atlatılan nükleer kriz sayısı (kırmızı çizgi sırası)
 }
 
 export type EventKind =
@@ -376,11 +377,19 @@ export interface NuclearProgram {
   known?: true; // ortaya çıktı
 }
 
+/** Oyuncunun yanıtını bekleyen kırmızı çizgi krizi. */
+export interface Standoff {
+  enemy: string;
+  line: number; // aşılan çizginin sırası (0–2)
+  day: number;
+}
+
 export interface NuclearState {
   arms: Record<string, NuclearArsenal>;
   programs: Record<string, NuclearProgram>;
   strikes: Record<string, number>; // tesisi vurulan ülke → vurulduğu gün
   fallout?: number; // dünya büyümesinin baskılandığı son gün
+  standoff?: Standoff;
 }
 
 export interface GameState {

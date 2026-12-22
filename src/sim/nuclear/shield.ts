@@ -1,8 +1,10 @@
 import { hasTreaty, isGuaranteeing } from '../diplomacy/relations';
-import type { GameState } from '../types';
+import type { GameState, NuclearState } from '../types';
 import { MAX_NEW_WARHEADS, YEARLY_WARHEADS } from './catalog';
 
 export const UMBRELLA_RATIO = 1.5; // şemsiye altındakine saldırmak için istenen ek üstünlük
+
+export const RED_LINES: readonly number[] = [50, 75, 100]; // silahlı ülkenin aleyhine cephe yüzdesi: burada nükleer kriz çıkar
 
 export const isArmed = (state: GameState, id: string): boolean => state.nuclear?.arms[id] !== undefined;
 
@@ -12,6 +14,13 @@ export function warheadsOf(state: GameState, id: string): number {
   if (!a) return 0;
   if (a.since <= 0) return a.base;
   return Math.max(a.base, Math.min(MAX_NEW_WARHEADS, a.base + Math.floor((state.day - a.since) / 365) * YEARLY_WARHEADS));
+}
+
+/** Ülkenin silahı ve programı elinden alınmış durum. */
+export function disarmed(n: NuclearState, id: string): NuclearState {
+  const { [id]: _a, ...arms } = n.arms;
+  const { [id]: _p, ...programs } = n.programs;
+  return { ...n, arms, programs };
 }
 
 export interface Shield {
