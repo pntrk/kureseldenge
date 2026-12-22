@@ -5,7 +5,7 @@ import { link, restrictedSellers, sanctionPartners, warPartners, type Partners }
 import { ADAPT_DAYS, GOOD_IDS, GOODS, AI_REFRESH_MONTHS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
 import { dependency, exportTotals, importValue, refreshShares } from './network';
 import { expireRestrictions } from './restrictions';
-import { basinsOf, routeBetween, warSignature } from './routes';
+import { basinsOf, peaceRoute, routeBetween, warSignature } from './routes';
 import { copyTable } from '../table';
 
 export { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
@@ -68,7 +68,11 @@ function closedRoutes(state: GameState): Partners {
   const closed: Partners = new Map();
   const inland = (id: string) => basinsOf(state, id).length === 0;
   const check = (buyer: string, seller: string) => {
-    if (buyer !== seller && state.countries[buyer] && state.countries[seller] && !routeBetween(state, buyer, seller)) link(closed, buyer, seller);
+    if (buyer === seller || !state.countries[buyer] || !state.countries[seller]) return;
+    const route = peaceRoute(state, buyer, seller);
+    // Yol ancak geçtiği ülke taraflardan biriyle savaşıyorsa kapanabilir
+    const hostile = route?.transits.some((t) => fighting.get(t)?.has(buyer) || fighting.get(t)?.has(seller));
+    if (!route || (hostile && !routeBetween(state, buyer, seller))) link(closed, buyer, seller);
   };
   for (const id of fighting.keys()) {
     const landlocked = inland(id);

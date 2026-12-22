@@ -168,14 +168,18 @@ function rowOf(routes: Routes, buyer: string): Map<string, Found | null> {
 
 const ALWAYS: Usable = () => true;
 
-/** Alıcı ile satıcı arasındaki yol; ara ülke taraflardan biriyle savaştaysa kullanılamaz. Yol yoksa null. */
-export function routeBetween(state: GameState, buyer: string, seller: string): Found | null {
-  if (buyer === seller || !state.countries[buyer] || !state.countries[seller]) return null;
+function tableOf(state: GameState): RouteTable {
   let table = routeTables.get(state.annexed);
   if (!table || table.neighbors !== state.neighbors) {
     table = { neighbors: state.neighbors, peace: new Map(), ports: new Map(), wars: '', wartime: new Map() };
     routeTables.set(state.annexed, table);
   }
+  return table;
+}
+
+/** Savaş yokken kullanılan yol; yalnız ilhakla değişir. İki taraf da hayatta ve farklı olmalıdır. */
+export function peaceRoute(state: GameState, buyer: string, seller: string): Found | null {
+  const table = tableOf(state);
   const { ports } = table;
   const peacePorts = (id: string) => {
     let list = ports.get(id);
@@ -185,9 +189,17 @@ export function routeBetween(state: GameState, buyer: string, seller: string): F
   const row = rowOf(table.peace, buyer);
   let route = row.get(seller);
   if (route === undefined) row.set(seller, (route = findRoute(state, buyer, seller, ALWAYS, peacePorts)));
+  return route;
+}
+
+/** Alıcı ile satıcı arasındaki yol; ara ülke taraflardan biriyle savaştaysa kullanılamaz. Yol yoksa null. */
+export function routeBetween(state: GameState, buyer: string, seller: string): Found | null {
+  if (buyer === seller || !state.countries[buyer] || !state.countries[seller]) return null;
+  const route = peaceRoute(state, buyer, seller);
   if (!route || route.transits.length === 0) return route;
   const wars = warSignature(state);
   if (wars === '') return route;
+  const table = tableOf(state);
   if (table.wars !== wars) {
     table.wars = wars;
     table.wartime = new Map();
