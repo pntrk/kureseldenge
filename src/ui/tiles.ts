@@ -1,4 +1,4 @@
-import type { Tile, TileState } from '../game/tiles';
+import type { Tile, TileCommand, TileState } from '../game/tiles';
 import { h, syncChildren } from './dom';
 import { createChip } from './gauges';
 import { createIcon, ICONS } from './icons';
@@ -7,7 +7,7 @@ const MAX_EFFECTS = 3;
 
 const STATE_WORDS: Partial<Record<TileState, string>> = { refused: 'reddedilir', locked: 'kilitli' };
 
-function spokenName(t: Tile): string {
+function spokenName<C>(t: Tile<C>): string {
   if (t.state === 'active') return `${t.label}, var`;
   const word = STATE_WORDS[t.state];
   if (word) return `${t.label}, ${word}: ${t.note}`;
@@ -15,7 +15,7 @@ function spokenName(t: Tile): string {
   return [t.label, ...(t.note ? [t.note] : []), ...chips].join(', ');
 }
 
-function createTile(first: Tile, onPress: (t: Tile) => void): { el: HTMLButtonElement; update(t: Tile): void } {
+function createTile<C>(first: Tile<C>, onPress: (t: Tile<C>) => void): { el: HTMLButtonElement; update(t: Tile<C>): void } {
   let tile = first;
   let shown = '';
   const icon = h('span', { className: 'tile-icon' });
@@ -49,9 +49,9 @@ function createTile(first: Tile, onPress: (t: Tile) => void): { el: HTMLButtonEl
 }
 
 /** İki sütunlu karo ızgarası. Aynı kimlikli karonun düğümü korunur. */
-export function createTileGrid(o: { onPress(tile: Tile): void }): { el: HTMLElement; update(tiles: Tile[]): void } {
+export function createTileGrid<C = TileCommand>(o: { onPress(tile: Tile<C>): void }): { el: HTMLElement; update(tiles: Tile<C>[]): void } {
   const el = h('div', { className: 'tiles' });
-  let views = new Map<string, ReturnType<typeof createTile>>();
+  let views = new Map<string, ReturnType<typeof createTile<C>>>();
   return {
     el,
     update(tiles) {

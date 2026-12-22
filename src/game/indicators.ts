@@ -30,7 +30,13 @@ export type ConceptIcon =
   | 'war'
   | 'offer'
   | 'trade'
-  | 'goal';
+  | 'goal'
+  | 'growth'
+  | 'jobs'
+  | 'food'
+  | 'industry'
+  | 'chips'
+  | 'cyber';
 
 /** Bir ülkeyle yapılabilecek işler; ticaret, araştırma ve savaş kavram simgelerini kullanır. */
 export type ActionIcon =

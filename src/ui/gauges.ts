@@ -2,6 +2,7 @@ import type { Chip, IconId, Tone } from '../game/indicators';
 import { relationLabel } from '../sim/diplomacy/relations';
 import { h } from './dom';
 import { createIcon, ICONS } from './icons';
+import { createRange } from './range';
 
 export interface RingView {
   fill: number; // 0–1
@@ -89,6 +90,85 @@ export function createRelationGauge(): { el: HTMLElement; update(value: number):
       setTone(el, `tone-${value > 10 ? 'good' : value < -10 ? 'bad' : 'mid'}`);
       setVar(el, '--at', `${Math.min(100, Math.max(0, (shown + 100) / 2))}%`);
       setAttr(el, 'aria-label', `İlişki ${text.textContent}`);
+    },
+  };
+}
+
+/** Az sayıda adımın kaçının tamamlandığı. */
+export function createSteps(label: string): { el: HTMLElement; update(v: { done: number; total: number }): void } {
+  const el = h('span', { className: 'steps', role: 'img', title: label });
+  return {
+    el,
+    update({ done, total }) {
+      while (el.childElementCount > total) el.lastElementChild!.remove();
+      while (el.childElementCount < total) el.append(h('i', { className: 'step' }));
+      [...el.children].forEach((s, i) => s.classList.toggle('on', i < done));
+      setAttr(el, 'aria-label', `${label}: ${done}/${total}`);
+    },
+  };
+}
+
+/** Cephenin yeri: ortası denge, sağı senin lehine. */
+export function createFrontBar(): { el: HTMLElement; update(v: { advantage: number; text: string }): void } {
+  const text = h('strong', { className: 'front-text' });
+  const el = h('div', { className: 'front-bar', role: 'img' }, [h('span', { className: 'front-track' }, [h('i', { className: 'front-fill' }), h('i', { className: 'front-pin' })]), text]);
+  return {
+    el,
+    update(v) {
+      const at = Math.min(100, Math.max(0, 50 + v.advantage / 2));
+      setText(text, v.text);
+      setTone(el, `tone-${v.advantage > 0.5 ? 'good' : v.advantage < -0.5 ? 'bad' : 'mid'}`);
+      setVar(el, '--at', `${at}%`);
+      setVar(el, '--from', `${Math.min(50, at)}%`);
+      setVar(el, '--span', `${Math.abs(at - 50)}%`);
+      setAttr(el, 'aria-label', `Cephe: ${v.text}`);
+    },
+  };
+}
+
+export interface BatteryView {
+  stock: number;
+  target: number;
+  text: string;
+  tone: Tone;
+  editable: boolean; // hedef çizgisi çekilebilir
+}
+
+/** Stok pili: dolu bölüm eldeki gün, çizgi hedef. Çizgi çekilince hedef değişir. */
+export function createBattery(o: { icon: IconId; label: string; max: number; step: number; onTarget(days: number): void }): {
+  el: HTMLElement;
+  input: HTMLInputElement;
+  update(v: BatteryView): void;
+} {
+  const share = (x: number) => String(Math.min(1, Math.max(0, x / o.max)));
+  const text = h('strong', { className: 'battery-text' });
+  const place = (days: number) => {
+    setVar(el, '--target', share(days));
+    setAttr(input, 'aria-valuetext', `${days} gün`);
+  };
+  const { input, set } = createRange({
+    name: `stock-${o.icon}`,
+    min: 0,
+    max: o.max,
+    step: o.step,
+    onInput(days) {
+      place(days);
+      o.onTarget(days);
+    },
+    onSet: (days) => place(days),
+  });
+  input.setAttribute('aria-label', `${o.label} stok hedefi`);
+  const line = h('i', { className: 'battery-line' });
+  const el = h('div', { className: 'battery' }, [h('i', { className: 'battery-fill' }), line, text, input]);
+  return {
+    el,
+    input,
+    update(v) {
+      setText(text, v.text);
+      setTone(el, `tone-${v.tone}`);
+      setVar(el, '--fill', share(v.stock));
+      input.hidden = line.hidden = !v.editable;
+      set(v.target);
     },
   };
 }

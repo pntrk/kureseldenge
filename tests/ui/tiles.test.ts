@@ -69,6 +69,14 @@ describe('karolar', () => {
     expect(got).toEqual(['envoy:locked']); // basış güncel karoyu bildirir
   });
 
+  it('başka komut türü taşıyan karo da basınca kendi komutunu bildirir', () => {
+    const got: { tech: string }[] = [];
+    const grid = createTileGrid<{ tech: string }>({ onPress: (t) => got.push(t.command!) });
+    grid.update([{ ...tile('x'), command: { tech: 'ind_ports' } }]);
+    grid.el.querySelector('button')!.click();
+    expect(got).toEqual([{ tech: 'ind_ports' }]);
+  });
+
   it('karo değişmediyse düğüme dokunulmaz', async () => {
     const { grid } = setup();
     grid.update([tile('trade')]);

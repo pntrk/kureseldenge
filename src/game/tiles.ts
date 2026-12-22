@@ -29,7 +29,7 @@ export const opensWindow = (c: TileCommand): c is WindowCommand => c.kind === 'p
 export type TileState = 'ready' | 'refused' | 'locked' | 'active' | 'info';
 
 /** Bir ülkeyle yapılabilecek tek iş. Reddedilen, kilitli ve bilgi karosuna basmak komut vermez, nedenleri açar. */
-export interface Tile {
+export interface Tile<C = TileCommand> {
   id: string;
   icon: IconId;
   label: string;
@@ -39,7 +39,7 @@ export interface Tile {
   note: string; // karoya sığan kısa neden ya da bilgi
   reasons: Reason[];
   hint: string; // tam cümle: ipucu ve nedenler görünümü
-  command: TileCommand | null;
+  command: C | null;
   confirm: boolean; // önce kazanç–kayıp özeti açılır
 }
 
@@ -57,14 +57,14 @@ export const TREATY_TILES: Record<TreatyType, { icon: IconId; label: string }> =
   researchPact: { icon: 'tech', label: 'Ar-Ge ortaklığı' },
 };
 
-type Look = Pick<Tile, 'id' | 'icon' | 'label' | 'hint' | 'command'> & Partial<Pick<Tile, 'cost' | 'effects' | 'note' | 'confirm'>>;
+export type Look<C = TileCommand> = Pick<Tile<C>, 'id' | 'icon' | 'label' | 'hint' | 'command'> & Partial<Pick<Tile, 'cost' | 'effects' | 'note' | 'confirm'>>;
 
-const ready = (x: Look): Tile => ({ cost: null, effects: [], note: '', confirm: false, ...x, state: 'ready', reasons: [] });
-const locked = (x: Look, reason: string, reasons: Reason[] = []): Tile => ({ ...ready(x), state: 'locked', note: shortReason(reason), hint: reason, reasons });
+export const ready = <C = TileCommand>(x: Look<C>): Tile<C> => ({ cost: null, effects: [], note: '', confirm: false, ...x, state: 'ready', reasons: [] });
+export const locked = <C = TileCommand>(x: Look<C>, reason: string, reasons: Reason[] = []): Tile<C> => ({ ...ready(x), state: 'locked', note: shortReason(reason), hint: reason, reasons });
 /** Yapılmış iş: basınca geri almanın bedeli özetlenir. */
 const active = (x: Look, hint: string, command: StateTileCommand): Tile => ({ ...ready(x), state: 'active', note: '', hint, command, confirm: true });
 /** `block` yoksa hazır, varsa nedeniyle kilitli. */
-const unless = (block: string | null, x: Look): Tile => (block ? locked(x, block) : ready(x));
+export const unless = <C = TileCommand>(block: string | null, x: Look<C>): Tile<C> => (block ? locked(x, block) : ready(x));
 
 /** Karşı tarafın değerlendirdiği iş: kabul, eksik puan ya da engel. */
 function judged(x: Look, ev: ProposalResult): Tile {

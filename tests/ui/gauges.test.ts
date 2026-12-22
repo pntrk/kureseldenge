@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { IconId } from '../../src/game/indicators';
-import { createChip, createRelationGauge, createRing, createSegmentBar } from '../../src/ui/gauges';
+import { createBattery, createChip, createFrontBar, createRelationGauge, createRing, createSegmentBar, createSteps } from '../../src/ui/gauges';
 import { ACTIONS, CONCEPTS, createIcon, ICONS } from '../../src/ui/icons';
 
 describe('simge seti', () => {
@@ -10,6 +10,11 @@ describe('simge seti', () => {
     for (const id of Object.keys(ICONS) as IconId[]) expect(ICONS[id].paths.length).toBeGreaterThan(0);
     expect(new Set(named.map((c) => ICONS[c].paths.join())).size).toBe(named.length);
     expect(new Set(named.map((c) => ICONS[c].label)).size).toBe(named.length);
+  });
+
+  it('mallar, büyüme, istihdam ve siber dalın kendi simgesi vardır; enerjinin adı tekildir', () => {
+    expect(['growth', 'jobs', 'food', 'industry', 'chips', 'cyber'].every((id) => (CONCEPTS as readonly string[]).includes(id))).toBe(true);
+    expect(ICONS.energy.label).toBe('Enerji');
   });
 
   it('simge ekran okuyucudan gizlidir: adını taşıyan öğe söyler', () => {
@@ -72,5 +77,71 @@ describe('göstergeler', () => {
     const chip = createChip({ icon: 'capital', text: '10', tone: 'cost' });
     expect(chip.getAttribute('aria-label')).toBe('Diplomatik sermaye 10');
     expect(chip.className).toBe('chip chip-cost');
+  });
+
+  it('adımlar: dörtte biri dolu, adı okunur', () => {
+    const steps = createSteps('Sanayi');
+    steps.update({ done: 1, total: 4 });
+    expect(steps.el.querySelectorAll('.step')).toHaveLength(4);
+    expect(steps.el.querySelectorAll('.step.on')).toHaveLength(1);
+    expect(steps.el.getAttribute('aria-label')).toBe('Sanayi: 1/4');
+  });
+
+  it('cephe çubuğu üstünlüğü ortadan iki yana gösterir', () => {
+    const bar = createFrontBar();
+    bar.update({ advantage: 12, text: '%12 lehine' });
+    expect(bar.el.getAttribute('aria-label')).toBe('Cephe: %12 lehine');
+    expect(bar.el.classList.contains('tone-good')).toBe(true);
+    expect(bar.el.style.getPropertyValue('--at')).toBe('56%');
+    bar.update({ advantage: -40, text: '%40 aleyhine' });
+    expect(bar.el.style.getPropertyValue('--at')).toBe('30%');
+    expect(bar.el.classList.contains('tone-bad')).toBe(true);
+    expect(bar.el.textContent).toBe('%40 aleyhine');
+  });
+});
+
+describe('stok pili', () => {
+  const setup = () => {
+    const got: number[] = [];
+    const b = createBattery({ icon: 'energy', label: 'Enerji', max: 180, step: 5, onTarget: (d) => got.push(d) });
+    document.body.replaceChildren(b.el);
+    return { b, got };
+  };
+  const view = { stock: 45, target: 60, text: '45 gün', tone: 'good' as const, editable: true };
+
+  it('dolu bölüm stoku, çizgi hedefi gösterir; çizgi çekilince hedef bildirilir', () => {
+    const { b, got } = setup();
+    b.update(view);
+    expect(b.el.style.getPropertyValue('--fill')).toBe('0.25');
+    expect(Number(b.el.style.getPropertyValue('--target'))).toBeCloseTo(1 / 3);
+    expect(b.input.value).toBe('60');
+    expect(b.input.getAttribute('aria-label')).toBe('Enerji stok hedefi');
+    expect(b.input.getAttribute('aria-valuetext')).toBe('60 gün');
+    expect(b.el.textContent).toBe('45 gün');
+    b.input.value = '90';
+    b.input.dispatchEvent(new Event('input'));
+    expect(got).toEqual([90]);
+    expect(b.el.style.getPropertyValue('--target')).toBe('0.5');
+    expect(b.input.getAttribute('aria-valuetext')).toBe('90 gün');
+  });
+
+  it('çekilirken gelen günlük yenileme hedefi ezmez; bırakınca durumdaki değer yazılır', () => {
+    const { b } = setup();
+    b.update(view);
+    b.input.focus();
+    b.input.value = '90';
+    b.input.dispatchEvent(new Event('input'));
+    b.update({ ...view, stock: 44 });
+    expect(b.input.value).toBe('90');
+    expect(b.el.style.getPropertyValue('--target')).toBe('0.5');
+    b.input.blur();
+    expect(b.input.value).toBe('60');
+  });
+
+  it('düzenlenemeyen pilde çizgi yoktur; doluluk 0–1 dışına taşmaz', () => {
+    const { b } = setup();
+    b.update({ ...view, stock: 400, editable: false });
+    expect(b.input.hidden).toBe(true);
+    expect(b.el.style.getPropertyValue('--fill')).toBe('1');
   });
 });
