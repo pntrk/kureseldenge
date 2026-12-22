@@ -10,8 +10,10 @@ import { formatInt } from './format';
 import { createChip, createFrontBar, createSegmentBar } from './gauges';
 import { createMilitaryDetails } from './militaryDetails';
 import { createPressGuard } from './pressGuard';
+import { createProductionView } from './productionView';
 import { createTileGrid } from './tiles';
 import { createUnitVisual } from './unitVisuals';
+import { createViews } from './views';
 
 export interface MilitaryHandlers {
   onOrderUnits(unitType: UnitType, count: number, modelId?: ModelId): void;
@@ -92,8 +94,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     const bar = createSegmentBar('army', name);
     const count = h('span', { className: 'force-count' });
     const el = button('', 'force-row', () => {
-      details.set(true);
-      list.pickUnit(unit);
+      production.open(unit);
+      views.show('production');
     });
     el.replaceChildren(createUnitVisual(unit, { variant: 'mini' }), h('span', { className: 'force-name', text: name }), bar.el, count);
     return {
@@ -122,10 +124,13 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   function press(tile: Tile<ArmyCommand>): void {
     if (!guard.accept(since)) return;
     if (tile.command?.kind === 'program') handlers.onOpenProgramModal();
-    else details.set(true);
+    else if (tile.command?.kind === 'produce') {
+      production.open();
+      views.show('production');
+    } else details.set(true); // yuvalar dolu: süren programlar
   }
 
-  const el = h('section', { className: 'panel military-panel' }, [
+  const main = h('div', { className: 'army-main' }, [
     h('div', { className: 'army-head' }, [army.el, doctrine]),
     alerts,
     fronts,
@@ -134,6 +139,14 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     h('div', { className: 'panel-foot' }, [button('Karargâh', 'btn-secondary', () => handlers.onOpenHq('groups')), details.button]),
     details.body,
   ]);
+  const production = createProductionView({
+    onOrder: (c) => handlers.onOrderUnits(c.unit, c.count, c.model),
+    onHq: () => handlers.onOpenHq('production'),
+    onClose: () => views.back(),
+    now,
+  });
+  const views = createViews({ main, production: production.el }, 'main');
+  const el = h('section', { className: 'panel military-panel' }, [views.el]);
 
   function drawAlerts(state: GameState): void {
     const next = armyAlerts(state);
@@ -158,12 +171,13 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
 
   return {
     el,
-    back: () => details.open && list.back(),
+    back: () => (views.current === 'production' ? production.back() || views.back() : details.open && list.back()),
     update(state) {
       last = state;
       const me = state.countries[state.playerId ?? ''];
       el.hidden = !me;
       if (!me) return;
+      production.update(state);
       army.update(armyBar(state)!);
       doctrine.textContent = DOCTRINES[me.doctrine].short;
       drawAlerts(state);

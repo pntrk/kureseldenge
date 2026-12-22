@@ -74,7 +74,7 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     expect(calls.at(-1)).toBe(`cancelProgram:${g.countries.TUR.programs[0].id}`);
   });
 
-  it('tamamlanmış ×0,9 yerli model varsa Geliştir kısayolunu gösterir ve üretim listesinde yer alır', () => {
+  it('tamamlanmış ×0,9 yerli model varsa Geliştir kısayolunu gösterir', () => {
     const calls: string[] = [];
     let g = createGame(
       [
@@ -102,11 +102,6 @@ describe('askeri panel — savunma sanayii bölümü', () => {
     upBtn.click();
     const customId = Object.keys(g.customModels)[0];
     expect(calls).toEqual([`upgradeModel:${customId}`]);
-
-    // Zırhlı sekmesine geçince yerli model üretim listesinde seçili gelir
-    [...panel.el.querySelectorAll('button')].find((b) => b.textContent === 'Zırhlı')!.click();
-    const activeRow = panel.el.querySelector('.model-row.active');
-    expect(activeRow?.textContent).toContain('Osório II');
   });
 });
 

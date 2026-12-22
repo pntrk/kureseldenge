@@ -11,6 +11,7 @@ import warVictoryImg from '../assets/images/war_victory_banner_1797836059399.jpg
 import { UNITS } from '../sim/military/units';
 import { UNIT_TYPES, type ArmyRole, type Forces, type UnitType } from '../sim/types';
 import { h } from './dom';
+import { createIcon } from './icons';
 
 export const UNIT_IMAGES: Record<UnitType, string> = {
   infantry: infantryImg,
@@ -59,52 +60,10 @@ export function dominantUnitOfForces(forces: Forces, role: ArmyRole): UnitType {
   return best;
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-const UNIT_SVG_PATHS: Record<UnitType, string[]> = {
-  infantry: [
-    'M6 19v-3a6 6 0 0 1 12 0v3',
-    'M12 10a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
-    'M16.5 14.5l4.5-3.5M19 12.5l2 1.5',
-  ],
-  armor: [
-    'M3 16.5a2 2 0 0 1 2-2h14a2 2 0 0 1 0 4H5a2 2 0 0 1-2-2z',
-    'M6.5 14.5l1.5-4h6.5l2 4',
-    'M14.5 11.5h7',
-    'M6.5 16.5h.01M10 16.5h.01M13.5 16.5h.01M17 16.5h.01',
-  ],
-  air: [
-    'M12 3l2.2 6.5L21 13l-1 1.8-6-1.3-.8 4.8 2.8 1.7v1.2L12 19.8 8 21.2V20l2.8-1.7L10 13.5l-6 1.3L3 13l6.8-3.5L12 3z',
-  ],
-  navy: [
-    'M3 15.5l2.2 3.5h13.6L21 15.5l-9-2-9 2z',
-    'M8 14.2V9.5h8v4.7',
-    'M11 9.5V5.5h2v4',
-    'M12 5.5V3.5',
-  ],
-  drones: [
-    'M12 7l9 6-1.4 1.6L14 12.2l-2 5.3-2-5.3-5.6 2.4L3 13l9-6z',
-    'M12 17.5l3 2.5h-6l3-2.5z',
-    'M12 10.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z',
-  ],
-};
-
 /** Birlik koluna ait temiz, keskin SVG siluet simgesi (yedek görsel ve küçük taktik ikonlar için). */
 export function createUnitSvgIcon(unit: UnitType, className = 'unit-svg-icon'): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.7');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
+  const svg = createIcon(unit);
   svg.setAttribute('class', className);
-  for (const d of UNIT_SVG_PATHS[unit]) {
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', d);
-    svg.appendChild(path);
-  }
   return svg;
 }
 

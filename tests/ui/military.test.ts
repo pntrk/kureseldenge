@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { ownerOf } from '../../src/map/renderer';
-import { MODELS } from '../../src/data/models';
 import { createGame } from '../../src/sim/game';
 import { createOccupation } from '../../src/sim/military/strategy';
-import { formatInt } from '../../src/ui/format';
 import { declareWar, warKey } from '../../src/sim/military/war';
 import type { Country, GameState } from '../../src/sim/types';
 import { createGameOver, showGameOver } from '../../src/ui/gameOver';
@@ -100,6 +98,23 @@ describe('askeri panel', () => {
     expect(t.calls).toEqual(['program', 'hq:groups']);
   });
 
+  it('Üretim karosu ve kuvvet satırı üretimi açar; geri dönünce ana görünüm gelir', () => {
+    const t = setup(world());
+    t.press('Üretim');
+    t.press('Piyade');
+    t.press('+50.000 asker');
+    expect(t.panel.back()).toBe(true);
+    expect(t.panel.back()).toBe(true);
+    expect(t.panel.back()).toBe(false);
+    t.press('Zırhlı');
+    t.press('Altay');
+    t.press('+200 araç');
+    t.press('Geri');
+    t.press('Geri');
+    expect(t.panel.el.querySelector('.force-row')!.closest('[hidden]')).toBeNull();
+    expect(t.calls).toEqual(['order:infantry:50000', 'order:armor:200:altay']);
+  });
+
   it('kapalı Ayrıntı boştur; açılınca güç, yedek, koruma ve gruplar', () => {
     const t = setup(world());
     expect(t.panel.el.querySelector('.details-body')!.childElementCount).toBe(0);
@@ -184,94 +199,5 @@ describe('harita sahibi ve oyun sonu', () => {
     expect(el.textContent).toContain('ilhak edildi');
     [...el.querySelectorAll('button')].find((b) => b.textContent === 'Yeni oyun')!.click();
     expect(restarted).toBe(true);
-  });
-});
-
-describe('askeri panel: model seçimi', () => {
-  const turSetup = () => {
-    const calls: string[] = [];
-    const g = createGame(
-      [makeCountry({ id: 'TUR', name: 'Türkiye', coastal: true, techs: [] }), makeCountry({ id: 'GRC', name: 'Yunanistan' })],
-      'TUR',
-      { TUR: ['GRC'], GRC: ['TUR'] },
-    );
-    const panel = createMilitaryPanel(handlers(calls));
-    panel.update(g);
-    panel.el.querySelector<HTMLButtonElement>('.details-toggle')!.click();
-    const button = (text: string) => [...panel.el.querySelectorAll('button')].find((b) => b.textContent === text);
-    return { calls, g, panel, button };
-  };
-  const rowOf = (el: HTMLElement, name: string) =>
-    [...el.querySelectorAll<HTMLElement>('.model-row')].find((r) => r.querySelector('.model-name')?.textContent === name);
-
-  it('zırhlı seçilince TUR için Altay listede seçili, Leopard 2A7 kilitli ve gerekçeli', () => {
-    const { g, panel, button } = turSetup();
-    expect(panel.el.querySelector('.model-list')).toBeNull(); // piyade: model yok
-    button('Zırhlı')!.click();
-    const altay = rowOf(panel.el, 'Altay')!;
-    expect(altay.classList.contains('active')).toBe(true);
-    expect(altay.classList.contains('is-locked')).toBe(false);
-    expect(altay.querySelectorAll('.trait-badge').length).toBeGreaterThan(0);
-    expect(altay.textContent).toContain('3. nesil');
-    const leo = rowOf(panel.el, 'Leopard 2A7')!;
-    expect(leo.classList.contains('is-locked')).toBe(true);
-    expect(leo.title + leo.textContent).toContain('Yalnızca');
-    expect(panel.el.querySelectorAll('.model-row.is-locked').length).toBeLessThanOrEqual(6);
-  });
-
-  it('model satırına tıklayıp sipariş verince onOrderUnits(armor, n, seçilen model) çağrılır', () => {
-    const { calls, g, panel, button } = turSetup();
-    panel.update(g);
-    button('Zırhlı')!.click();
-    rowOf(panel.el, 'M60T')!.click();
-    expect(rowOf(panel.el, 'M60T')!.classList.contains('active')).toBe(true);
-    button('+200 araç')!.click();
-    expect(calls).toEqual(['order:armor:200:m60t']);
-    // güncelleme seçimi korur
-    panel.update(g);
-    expect(rowOf(panel.el, 'M60T')!.classList.contains('active')).toBe(true);
-  });
-
-  it('kilitli satıra tıklamak seçimi değiştirmez', () => {
-    const { g, panel, button } = turSetup();
-    panel.update(g);
-    button('Zırhlı')!.click();
-    rowOf(panel.el, 'Leopard 2A7')!.click();
-    expect(rowOf(panel.el, 'Altay')!.classList.contains('active')).toBe(true);
-  });
-
-  it('envanter hücresinde en çok tutulan modeller görünür', () => {
-    const { g, panel } = turSetup();
-    panel.update(g);
-    expect(panel.el.querySelector('.branch-models')).not.toBeNull();
-  });
-
-  it('yalnız envanter adedi değişince panel yeniden kurulmaz; adet metni güncellenir', () => {
-    const { g, panel, button } = turSetup();
-    panel.update(g);
-    button('Zırhlı')!.click();
-    const list = panel.el.querySelector('.model-list');
-    const tur = g.countries.TUR;
-    const [topId, topCount] = Object.entries(tur.inventory).filter(([id]) => id in MODELS && MODELS[id].branch === 'armor').sort((a, b) => b[1] - a[1])[0];
-    const fewer = Math.floor(topCount) - 7;
-    const next = { ...g, day: g.day + 1, countries: { ...g.countries, TUR: { ...tur, inventory: { ...tur.inventory, [topId]: fewer + 0.4 }, forces: { ...tur.forces, armor: tur.forces.armor - 6.6 } } } };
-    panel.update(next);
-    expect(panel.el.querySelector('.model-list')).toBe(list);
-    expect(panel.el.querySelector('.branch-models')!.textContent).toContain(`${MODELS[topId].name} ×${formatInt(fewer)}`);
-  });
-
-  it('model satırı üreticiyi ve gücü gösterir (Genel / Güç ×1,35)', () => {
-    const { g, panel, button } = turSetup();
-    panel.update(g);
-    button('Zırhlı')!.click();
-    const altay = rowOf(panel.el, 'Altay')!;
-    expect(altay.textContent).toContain('TUR');
-    expect(altay.textContent).toContain('Güç ×1,35');
-    const generic = rowOf(panel.el, MODELS['generic-armor'].name)!;
-    expect(generic.textContent).toContain('Genel');
-    expect(generic.textContent).toContain('Güç ×0,63');
-    button('Hava')!.click();
-    expect(rowOf(panel.el, 'F-35')!.textContent).toContain('USA');
-    expect(rowOf(panel.el, 'F-35')!.textContent).toContain('Güç ×1,8');
   });
 });

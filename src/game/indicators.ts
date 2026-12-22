@@ -5,7 +5,7 @@ import { canStartResearch, maxResearchSlots, techScore } from '../sim/tech/engin
 import { GOOD_IDS } from '../sim/trade/goods';
 import { dependency } from '../sim/trade/network';
 import { cutGoods, SHORT_SUPPLY_DAYS, supplyAlert } from '../sim/trade/view';
-import type { Country, GameState, Reason, StatKey } from '../sim/types';
+import type { Country, GameState, Reason, StatKey, UnitType } from '../sim/types';
 import { formatMoney } from '../ui/format';
 import { adviseFor } from './advisor';
 import { dailyBudget } from './budget';
@@ -65,6 +65,7 @@ export type ActionIcon =
 export type IconId =
   | ConceptIcon
   | ActionIcon
+  | UnitType
   | 'world'
   | 'fit'
   | 'bloc'
