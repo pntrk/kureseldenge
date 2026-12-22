@@ -1,6 +1,6 @@
 # Ticaret, bağımlılık ve boğazlar
 
-Durum: onay bekliyor. Dört aşamalı derinlik yolunun ilki (sonrakiler: nükleer caydırıcılık ve kriz tırmanması, hedefi olan yapay zekâ, istihbarat ve belirsizlik).
+Durum: onaylandı (22 Aralık 2026). Plan yazılırken yapılan düzeltmeler en sondadır ve plan onayıyla birlikte kesinleşir. Dört aşamalı derinlik yolunun ilki (sonrakiler: nükleer caydırıcılık ve kriz tırmanması, hedefi olan yapay zekâ, istihbarat ve belirsizlik).
 
 ## Amaç ve neden
 
@@ -175,3 +175,13 @@ Her bölüm tek başına oynanabilir ve yapay zekâ payını içerir.
 ## Kurucuya kalanlar
 
 Üretim ve öz yeterlilik tablolarının son değerleri, boru hattı düzeltme tablosu, sermaye maliyetleri, simgeler, renkler, kısayol harfi ve kısa metinler.
+
+## Plan aşamasındaki düzeltmeler
+
+Plan yazılırken kurallar sayıyla denendi. Aşağıdakiler yukarıdaki metnin önüne geçer.
+
+1. **Kesik tedarikçinin payı 180 gün yerinde kalır.** İlk metinde telafi ile pay kayması aynı anda işliyordu. Hesapta, ithalatın %90'ı kesilse bile 45 günlük stok hiç bitmiyordu; ceza kâğıt üstünde kalıyordu. Artık telafi tamamlanana dek (180 gün) pay kaymaz, sonra aylık en çok üçte bir hızla yeni tedarikçilere geçer. Sonuç: kesinti ithalatın yarısındaysa stok yaklaşık 200 günde, %80'indeyse 95 günde, tamamındaysa 46 günde biter.
+2. **Yeniden yönlendirmenin de bedeli var (ek kural).** Stok bitmeden de kesinti hissedilsin diye, geçitlerdeki taşıma bedeli kesilen satıcıya da uygulanır: ihtiyacın kesilen her 10 puanı için yıllık −%0,05 büyüme. Baş enerji tedarikçisine yaptırım koymanın bedeli böylece bugünkü sabit %0,1'e yakın, önemsiz bir ülkeye koymanınki sıfır olur.
+3. **Dünya GSYİH ölçütü 16 tohumla ölçülür.** Sınır değişmedi (±%5). Bugünkü sürümde 8 tohumluk ortalamanın kendi hatası %3,2; 16 tohumda %2,3.
+4. **Stok tutma bedeli yalnızca başlangıç stokunun üstüne uygulanır.** Hiç dokunmayan oyuncu bedel ödemez.
+5. **Enerji kısıtlaması, aradaki enerji anlaşmasını sona erdirir.** Aynı ülkeye hem öncelikli enerji satıp hem akışı kesmek çelişirdi.
