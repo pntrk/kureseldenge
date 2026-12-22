@@ -276,7 +276,7 @@
 @media (max-width: 380px) {
   .panel-rings .ring { gap: 5px; }
   .panel-rings .ring-dial { width: 36px; height: 36px; }
-  .force-row { grid-template-columns: 34px 66px minmax(0, 1fr) 56px; gap: 7px; }
+  .force-row { grid-template-columns: 34px 66px minmax(0, 1fr) minmax(56px, max-content); gap: 7px; }
   .force-row .seg { width: 6px; }
   .strait-light small { font-size: 10.5px; }
 }
