@@ -32,8 +32,33 @@ export type ConceptIcon =
   | 'trade'
   | 'goal';
 
+/** Bir ülkeyle yapılabilecek işler; ticaret, araştırma ve savaş kavram simgelerini kullanır. */
+export type ActionIcon =
+  | 'alliance'
+  | 'pact'
+  | 'customs'
+  | 'energy'
+  | 'invest'
+  | 'credit'
+  | 'access'
+  | 'base'
+  | 'intel'
+  | 'envoy'
+  | 'pressure'
+  | 'guarantee'
+  | 'sanction'
+  | 'aid'
+  | 'arms'
+  | 'note'
+  | 'ultimatum'
+  | 'blockade'
+  | 'peace'
+  | 'warRoom'
+  | 'vassal';
+
 export type IconId =
   | ConceptIcon
+  | ActionIcon
   | 'world'
   | 'fit'
   | 'bloc'

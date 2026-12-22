@@ -1,6 +1,9 @@
+import type { IconId } from '../game/indicators';
 import { UI_SCALES, type Settings } from '../game/settings';
 import { h } from './dom';
-import { CONCEPTS, createIcon, ICONS } from './icons';
+import { ACTIONS, CONCEPTS, createIcon, ICONS } from './icons';
+
+const iconKey = (ids: readonly IconId[]) => h('div', { className: 'icon-key' }, ids.map((c) => h('div', {}, [createIcon(c), ICONS[c].label])));
 
 /** Oyun içi klavye kısayolları (Ayarlar penceresinde listelenir). */
 const SHORTCUTS: [string, string][] = [
@@ -118,7 +121,9 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       ...(opts.onSources ? [h('h3', { text: 'Bilgi' }), h('div', { className: 'settings-row' }, [h('span', { text: 'Oyunun kullandığı açık veriler' }), sourcesBtn])] : []),
       h('details', { className: 'settings-section' }, [
         h('summary', { text: 'Göstergeler' }),
-        h('div', { className: 'icon-key' }, CONCEPTS.map((c) => h('div', {}, [createIcon(c), ICONS[c].label]))),
+        iconKey(CONCEPTS),
+        h('h4', { text: 'Eylemler' }),
+        iconKey(ACTIONS),
       ]),
       h('h3', { text: 'Kısayollar' }),
       h(

@@ -1,4 +1,4 @@
-import type { ConceptIcon, IconId } from '../game/indicators';
+import type { ActionIcon, ConceptIcon, IconId } from '../game/indicators';
 
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 
@@ -19,6 +19,27 @@ export const ICONS: Record<IconId, { label: string; paths: string[] }> = {
   offer: { label: 'Teklif', paths: ['M5 6h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 18H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 6z', 'M4 7l8 6 8-6'] },
   trade: { label: 'Ticaret', paths: ['M3 14h18l-2.5 5H6z', 'M6 14V9h9l3 5', 'M9 9V5h3v4'] },
   goal: { label: 'Hedef', paths: [circle(12, 12, 8.5), circle(12, 12, 4.5), 'M12 12h.01'] },
+  alliance: { label: 'İttifak', paths: ['M12 3l7.5 2.7v5.6c0 4.7-3.2 7.9-7.5 9.7-4.3-1.8-7.5-5-7.5-9.7V5.7z', 'M8.5 12l2.5 2.5 4.5-5'] },
+  pact: { label: 'Saldırmazlık', paths: ['M5 19L15 9V6h3v3L8 19', 'M5 16l3 3', 'M4 4l16 16'] },
+  customs: { label: 'Gümrük birliği', paths: [circle(8.5, 12, 5.5), circle(15.5, 12, 5.5)] },
+  energy: { label: 'Enerji anlaşması', paths: ['M12 3c3.5 4.5 6 7.3 6 11a6 6 0 0 1-12 0c0-3.7 2.5-6.5 6-11z', 'M12.5 10l-2 4h3.5l-2 3.5'] },
+  invest: { label: 'Ortak yatırım', paths: ['M4 20h16', 'M6 20v-5h3v5', 'M11 20v-8h3v8', 'M16 20V9h3v11', 'M5 10l6-5 4 2 4-4'] },
+  credit: { label: 'Kredi hattı', paths: ['M3.5 6h17v12h-17z', 'M3.5 10h17', 'M7 14.5h4'] },
+  access: { label: 'Geçiş hakkı', paths: ['M5 21L9.5 4', 'M19 21L14.5 4', 'M12 5v2.5', 'M12 11v3', 'M12 17.5V21'] },
+  base: { label: 'Askeri üs', paths: ['M6 21V3', 'M6 4h12l-3 4 3 4H6', 'M3 21h18'] },
+  intel: { label: 'İstihbarat', paths: ['M4 12a8 8 0 0 1 8-8', 'M4 12a8 8 0 0 0 16 0', 'M8 12a4 4 0 0 0 8 0', 'M12 12l7-7'] },
+  envoy: { label: 'Elçi', paths: [circle(12, 7, 3.5), 'M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5z', 'M12 13.5l-1.5 3 1.5 2 1.5-2z'] },
+  pressure: { label: 'Baskı elçisi', paths: [circle(9.5, 7, 3.5), 'M3 20c0-4 2.5-6.5 6.5-6.5 2.5 0 4.5 1 5.5 3', 'M18.5 5v7', 'M18.5 15.5h.01'] },
+  guarantee: { label: 'Garanti', paths: ['M12 11V20a2 2 0 0 0 4 0', 'M3 12a9 9 0 0 1 18 0c-1.5-1.5-4.5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1.5-1.5-4.5-1.5-6 0z'] },
+  sanction: { label: 'Yaptırım', paths: [circle(12, 12, 8.5), 'M6 6l12 12'] },
+  aid: { label: 'Mali yardım', paths: ['M4 11h16v9H4z', 'M3 7.5h18V11H3z', 'M12 7.5V20', 'M12 7.5c-4 0-5-1.5-4.5-3s3.5-1.5 4.5 3z', 'M12 7.5c4 0 5-1.5 4.5-3s-3.5-1.5-4.5 3z'] },
+  arms: { label: 'Silah paketi', paths: ['M4 8h16v11H4z', 'M4 12h16', 'M9 8V5h6v3', 'M12 11v3'] },
+  note: { label: 'Nota', paths: ['M6 3h8l4 4v14H6z', 'M14 3v4h4', 'M12 10v5', 'M12 18h.01'] },
+  ultimatum: { label: 'Ültimatom', paths: ['M4 10v4h3l8 4V6l-8 4z', 'M18 9.5c1.3 1.5 1.3 3.5 0 5', 'M8 14l1 5h2.5l-1-4'] },
+  blockade: { label: 'Abluka', paths: ['M12 4v16', circle(12, 5, 1.8), 'M8 10h8', 'M4.5 13c.5 4.5 3.5 7 7.5 7s7-2.5 7.5-7', 'M3 15.5l1.5-2.5 2.5 1.5'] },
+  peace: { label: 'Barış masası', paths: ['M3 13h18', 'M6 13v6', 'M18 13v6', circle(7.5, 7.5, 2), circle(16.5, 7.5, 2), 'M10.5 10.5h3'] },
+  warRoom: { label: 'Harekât odası', paths: ['M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z', 'M9 4v14', 'M15 6v14'] },
+  vassal: { label: 'Uydu devlet', paths: [circle(11, 13, 5), circle(19, 5, 2), 'M4 18c-2 3 1.5 3.5 6 1s8.5-7 8.5-10'] },
   world: { label: 'Dünya', paths: [circle(12, 12, 8.5), 'M3.5 12h17', 'M12 3.5c3 3 3 14 0 17', 'M12 3.5c-3 3-3 14 0 17'] },
   fit: { label: 'Dünyayı sığdır', paths: ['M4 9V4h5', 'M15 4h5v5', 'M20 15v5h-5', 'M9 20H4v-5'] },
   bloc: { label: 'Blok', paths: [circle(12, 6, 2.5), circle(6, 17, 2.5), circle(18, 17, 2.5), 'M10.8 8.3l-3.6 6.4', 'M13.2 8.3l3.6 6.4', 'M8.5 17h7'] },
@@ -59,6 +80,31 @@ export const CONCEPTS: readonly ConceptIcon[] = [
   'offer',
   'trade',
   'goal',
+];
+
+/** Aynı bölümün "Eylemler" listesinin sırası. */
+export const ACTIONS: readonly ActionIcon[] = [
+  'alliance',
+  'pact',
+  'customs',
+  'energy',
+  'invest',
+  'credit',
+  'access',
+  'base',
+  'intel',
+  'envoy',
+  'pressure',
+  'guarantee',
+  'sanction',
+  'aid',
+  'arms',
+  'note',
+  'ultimatum',
+  'blockade',
+  'peace',
+  'warRoom',
+  'vassal',
 ];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

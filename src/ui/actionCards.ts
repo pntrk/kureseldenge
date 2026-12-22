@@ -4,9 +4,7 @@ import { h, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
 import { createChip } from './gauges';
 import { createIcon } from './icons';
-
-/** Yeni gelen ya da yeri değişen kart, bir basıştan sonra da bütün kartlar bu süre tıklama almaz: çift tıklama ikinci bir iş yapmasın. */
-export const SETTLE_MS = 400;
+import { createPressGuard } from './pressGuard';
 
 interface Options {
   onCommand(c: CardCommand): void;
@@ -61,16 +59,9 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
 /** Haritanın altındaki eylem kartları. Aynı kimlikli kartın düğümü korunur. */
 export function createActionCards(o: Options): { el: HTMLElement; update(cards: ActionCard[]): void } {
   const now = o.now ?? (() => performance.now());
-  /** Tıklama geçerliyse basışı kaydeder. */
-  const accept = (id: string): boolean => {
-    const t = now();
-    if (t - Math.max(shown.get(id)?.since ?? 0, pressed) < SETTLE_MS) return false;
-    pressed = t;
-    return true;
-  };
+  const guard = createPressGuard(now);
   const el = h('section', { className: 'action-cards', 'aria-label': 'Yapılacaklar' });
   el.hidden = true;
-  let pressed = -Infinity;
   let shown = new Map<string, { view: ReturnType<typeof createCard>; at: number; since: number }>();
 
   return {
@@ -79,7 +70,7 @@ export function createActionCards(o: Options): { el: HTMLElement; update(cards: 
       const next: typeof shown = new Map();
       cards.forEach((card, at) => {
         const old = shown.get(card.id);
-        const view = old?.view ?? createCard(card, () => accept(card.id), o);
+        const view = old?.view ?? createCard(card, () => guard.accept(shown.get(card.id)?.since), o);
         next.set(card.id, { view, at, since: old && old.at === at ? old.since : now() });
         view.update(card, cards.length > 1 ? `${at + 1}/${cards.length}` : '');
       });

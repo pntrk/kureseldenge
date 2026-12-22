@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/game/settings';
-import { CONCEPTS, ICONS } from '../../src/ui/icons';
+import { ACTIONS, CONCEPTS, ICONS } from '../../src/ui/icons';
 import { createSettingsModal, syncSettingsDialog } from '../../src/ui/settingsModal';
 
 const open = (desktop: boolean) => {
@@ -102,12 +102,14 @@ describe('ayarlar penceresi', () => {
     expect(plain.button('Kaydet / yükle')).toBeUndefined();
   });
 
-  it('Göstergeler bölümü bütün kavramları adıyla gösterir', () => {
+  it('Göstergeler bölümü bütün kavramları ve eylemleri adıyla gösterir', () => {
     const { el } = open(false);
     const key = el.querySelector('.icon-key')!;
     expect(key.closest('details')!.open).toBe(false);
     expect(key.children).toHaveLength(CONCEPTS.length);
     for (const c of CONCEPTS) expect(key.textContent).toContain(ICONS[c].label);
+    const actions = el.querySelectorAll('.icon-key')[1];
+    expect([...actions.children].map((x) => x.textContent)).toEqual(ACTIONS.map((a) => ICONS[a].label));
   });
 
   it('kısayollar listelenir', () => {

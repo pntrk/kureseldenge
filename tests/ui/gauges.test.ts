@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import type { IconId } from '../../src/game/indicators';
 import { createChip, createRelationGauge, createRing, createSegmentBar } from '../../src/ui/gauges';
-import { CONCEPTS, createIcon, ICONS } from '../../src/ui/icons';
+import { ACTIONS, CONCEPTS, createIcon, ICONS } from '../../src/ui/icons';
 
 describe('simge seti', () => {
-  it('her kavramın adı ve çizimi vardır, çizimler birbirinden farklıdır', () => {
+  it('her kavramın ve eylemin adı ve çizimi vardır, çizimler birbirinden farklıdır', () => {
+    const named = [...CONCEPTS, ...ACTIONS];
     for (const id of Object.keys(ICONS) as IconId[]) expect(ICONS[id].paths.length).toBeGreaterThan(0);
-    expect(new Set(CONCEPTS.map((c) => ICONS[c].paths.join())).size).toBe(CONCEPTS.length);
-    expect(new Set(CONCEPTS.map((c) => ICONS[c].label)).size).toBe(CONCEPTS.length);
+    expect(new Set(named.map((c) => ICONS[c].paths.join())).size).toBe(named.length);
+    expect(new Set(named.map((c) => ICONS[c].label)).size).toBe(named.length);
   });
 
   it('simge ekran okuyucudan gizlidir: adını taşıyan öğe söyler', () => {
