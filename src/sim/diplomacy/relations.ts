@@ -4,13 +4,19 @@ import { copyTable } from '../table';
 export const RELATION_LIMITS = [-100, 100] as const;
 
 const pairKeys = new Map<string, Map<string, string>>();
+let lastId = '';
+let lastRow = new Map<string, string>(); // çoğu döngü bir ülkeyi sırayla ötekilerle sorar
 
 /** İki ülkenin sırasız anahtarı. Günde binlerce kez sorulur: üretilen metin saklanır, yeniden kurulmaz. */
 export function pairKey(a: string, b: string): string {
-  let row = pairKeys.get(a);
-  if (!row) pairKeys.set(a, (row = new Map()));
-  let key = row.get(b);
-  if (key === undefined) row.set(b, (key = a < b ? `${a}|${b}` : `${b}|${a}`));
+  if (a !== lastId) {
+    let row = pairKeys.get(a);
+    if (!row) pairKeys.set(a, (row = new Map()));
+    lastRow = row;
+    lastId = a;
+  }
+  let key = lastRow.get(b);
+  if (key === undefined) lastRow.set(b, (key = a < b ? `${a}|${b}` : `${b}|${a}`));
   return key;
 }
 
