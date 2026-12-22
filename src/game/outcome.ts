@@ -1,3 +1,4 @@
+import { ambitionOf } from '../sim/ambition/engine';
 import { blocsOf } from '../sim/diplomacy/actions';
 import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
 import { getRelation } from '../sim/diplomacy/relations';
@@ -87,6 +88,15 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
       return { gains: [good('bloc', '+1 üye')] };
     case 'ultimatum':
       return { gains: { liftSanctions: [good('trade', 'Yaptırım kalkar')], openTrade: [good('trade', 'Ticaret'), good('access', 'Geçiş')], reparations: [good('later', '2 yıl pay')], vassalize: [good('vassal', 'Uydun olur')] }[c.demand] };
+    case 'expose': {
+      const aimed = ambitionOf(state, c.target)?.target;
+      return {
+        gains: [good('war', 'Saldırması zorlaşır'), ...(aimed && aimed !== state.playerId ? [good('relation', `${state.countries[aimed].name} +10`)] : [])],
+        notes: ['Tehdidi artar, komşularıyla arası bozulur; etkisi bir yıl sürer'],
+      };
+    }
+    case 'back':
+      return { gains: [good('goal', 'Hedefi kolaylaşır')], notes: ['Hedefine ulaşırsa sana ilişki +15'] };
     case 'war':
       return warEffects(state, c.target);
     default:

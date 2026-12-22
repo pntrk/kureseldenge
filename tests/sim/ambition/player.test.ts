@@ -55,7 +55,7 @@ describe('ifşa et', () => {
   });
 
   it('bilinmeyen ya da gizli olmayan niyet ifşa edilmez; hedef sensen de ifşa edebilirsin', () => {
-    expect(exposeBlock(plotting, 'MER')).toBe('Önce niyetini öğren');
+    expect(exposeBlock(plotting, 'MER')).toBe('Önce öğren');
     expect(exposeBlock(withAmbition(world, 'MER', { kind: 'circle', target: null }), 'MER')).toBe('Gizli bir niyeti yok');
     const mine = known(withAmbition(world, 'MER', { kind: 'dominate', target: 'OYN' }));
     const s = exposeAmbition(mine, 'MER');
@@ -98,7 +98,7 @@ describe('destekle', () => {
 
   it('hedef sensen, müttefikinse, savaştaysanız ya da aranız soğuksa desteklenmez', () => {
     const s = known(plotting);
-    expect(backBlock(plotting, 'MER')).toBe('Önce niyetini öğren');
+    expect(backBlock(plotting, 'MER')).toBe('Önce öğren');
     expect(backBlock(known(withAmbition(world, 'MER', { kind: 'dominate', target: 'OYN' })), 'MER')).toBe('Hedefi sensin');
     expect(backBlock(grantTreatyDirect(s, 'OYN', 'ZAY', 'alliance'), 'MER')).toBe('Hedefi müttefikin');
     expect(backBlock(at(s, 'MER', 'OYN', -1), 'MER')).toBe('Aranız soğuk');

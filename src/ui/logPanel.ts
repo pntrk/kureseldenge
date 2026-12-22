@@ -17,7 +17,9 @@ const FILTERS: { id: LogFilter; label: string }[] = [
 export function classifyEntry(text: string): LogCategoryKind {
   const lower = text.toLocaleLowerCase('tr');
   if (/ kesintisi: | stoğu tükendi: |kısıtla|yerli üretim/.test(lower)) return 'economy'; // tedarik kaydı: metindeki "savaş" ve "yaptırım" yalnız nedendir
-  if (/savaş|ilhak|barış|cephe|asker|sınırda|darbe|ültimatom|abluka|geçidi|geçit/.test(lower)) return 'war';
+  if (/ekonomide .* geçti$|muhtaç değil$/.test(lower)) return 'economy';
+  if (/çevrelendi$|koruyucu buldu$|dost çemberi|gizli niyet/.test(lower)) return 'diplomacy';
+  if (/boyun eğdi$|savaş|ilhak|barış|cephe|asker|sınırda|darbe|ültimatom|abluka|geçidi|geçit/.test(lower)) return 'war';
   if (/anlaşma|pakt|ittifak|yaptırım|yardım|yakınlaşma|teklifi|reddedildi|elçi|garanti|blok|nota|imzalandı/.test(lower)) return 'diplomacy';
   if (/hazine|borç|istikrar|ekonomik|patlama|kaynak|teknoloji|büyüme|enerji|ticaret|gümrük/.test(lower)) return 'economy';
   return 'events';

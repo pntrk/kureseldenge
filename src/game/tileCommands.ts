@@ -1,3 +1,5 @@
+import { AMBITIONS } from '../sim/ambition/catalog';
+import { backAmbition, exposeAmbition, learnAmbition } from '../sim/ambition/player';
 import { evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, guaranteeIndependence, inviteToBloc, recallEnvoy, requestTechTransfer, revokeGuarantee, sendDiplomaticNote, sendEnvoy, sendUltimatum } from '../sim/diplomacy/actions';
 import { ARMS_PACKAGES, buyArms, evaluateArmsBuy, evaluateArmsExport, exportArms } from '../sim/diplomacy/arms';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, sendAid, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
@@ -66,6 +68,15 @@ export function runTile(state: GameState, c: StateTileCommand): CommandResult {
     }
     case 'liftBlockade':
       return done(setBlockade(state, me, target, false), `${name} ablukası kaldırıldı`);
+    case 'probe': {
+      const learned = learnAmbition(state, target);
+      const a = learned.ambitions?.active[target];
+      return done(learned, a ? `${name} ülkesinin niyeti: ${AMBITIONS[a.kind].name}${a.target ? ` (${state.countries[a.target].name})` : ''}` : '');
+    }
+    case 'expose':
+      return done(exposeAmbition(state, target), `${name} ülkesinin gizli niyeti ifşa edildi`);
+    case 'back':
+      return done(backAmbition(state, target), `${name} hedefinde destekleniyor`);
     case 'buyArms':
       return judged(evaluateArmsBuy(state, me, target, c.unit), () => buyArms(state, me, target, c.unit).state, `Alındı: ${ARMS_PACKAGES[c.unit].label}`);
     case 'sellArms':

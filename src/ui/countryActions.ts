@@ -1,7 +1,9 @@
 import { outcomeOf } from '../game/outcome';
-import { allTiles, findTile, mainTiles, opensWindow, type GroupId, type StateTileCommand, type Tile, type TileCommand, type TileGroup } from '../game/tiles';
+import { ambitionLine } from '../game/ambitions';
+import { allTiles, ambitionTiles, findTile, mainTiles, opensWindow, type GroupId, type StateTileCommand, type Tile, type TileCommand, type TileGroup } from '../game/tiles';
 import { isAtWar } from '../sim/military/war';
 import type { GameState } from '../sim/types';
+import { ambitionHead, createAmbitionRow } from './ambitionRow';
 import { h, syncChildren } from './dom';
 import { createIcon } from './icons';
 import { outcomeBody } from './outcomeView';
@@ -9,7 +11,8 @@ import { createPressGuard } from './pressGuard';
 import { reasonItems } from './reasons';
 import { createTileGrid } from './tiles';
 
-type View = 'main' | 'all' | 'reasons' | 'confirm';
+type View = 'main' | 'all' | 'ambition' | 'reasons' | 'confirm';
+type Origin = Exclude<View, 'reasons' | 'confirm'>;
 
 const CONFIRM_LABELS: Record<StateTileCommand['kind'], string> = {
   treaty: 'Teklif et',
@@ -24,6 +27,9 @@ const CONFIRM_LABELS: Record<StateTileCommand['kind'], string> = {
   techTransfer: 'Teknolojiyi al',
   note: 'Nota ver',
   war: 'Savaş ilan et',
+  probe: 'Niyetini öğren',
+  expose: 'İfşa et',
+  back: 'Destekle',
   blockade: 'Abluka kur',
   liftBlockade: 'Ablukayı kaldır',
   buyArms: 'Satın al',
@@ -31,7 +37,7 @@ const CONFIRM_LABELS: Record<StateTileCommand['kind'], string> = {
   inviteBloc: 'Davet et',
   ultimatum: 'Ültimatom ver',
 };
-const HARSH: ReadonlySet<TileCommand['kind']> = new Set(['war', 'sanction', 'ultimatum', 'cancelTreaty', 'revokeGuarantee', 'blockade', 'note']);
+const HARSH: ReadonlySet<TileCommand['kind']> = new Set(['war', 'sanction', 'ultimatum', 'cancelTreaty', 'revokeGuarantee', 'blockade', 'note', 'expose']);
 
 /**
  * Ülke kartının eylem alanı: ana karolar, bütün eylemler, nedenler ve onay özeti.
@@ -40,6 +46,10 @@ const HARSH: ReadonlySet<TileCommand['kind']> = new Set(['war', 'sanction', 'ult
 export function createCountryActions(o: { onCommand(c: TileCommand): void; onView?(main: boolean): void; now?: () => number }): {
   el: HTMLElement;
   more: HTMLButtonElement;
+  /** Niyet satırı; kart ilişki göstergesinin altına koyar. */
+  row: HTMLButtonElement;
+  /** Seçili ülkenin niyet görünümünü açar; niyeti yoksa bir şey yapmaz. */
+  openAmbition(): void;
   update(state: GameState, target: string): void;
   /** Alt görünümü kapatır; ana görünümdeyse `false`. */
   back(): boolean;
@@ -51,7 +61,7 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
   let target = '';
   let atWar = false;
   let view: View = 'main';
-  let origin: 'main' | 'all' = 'main';
+  let origin: Origin = 'main';
   let group: GroupId = 'economy';
   let open: Tile | null = null; // nedenleri ya da özeti açık karo
 
@@ -63,6 +73,12 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
 
   const main = createTileGrid({ onPress: press });
   const more = button('Bütün eylemler', 'btn-secondary card-more', () => show('all'));
+
+  const row = createAmbitionRow(() => guard.accept(since) && show('ambition'));
+  const ambitionBody = h('div', { className: 'ambition-head' });
+  const ambitionGrid = createTileGrid({ onPress: press });
+  const ambition = h('div', { className: 'action-view ambition-view' }, [ambitionBody, ambitionGrid.el, button('Geri', 'btn-secondary', () => back())]);
+  let shownAmbition = '';
 
   const tabs = h('div', { className: 'action-tabs', role: 'group', 'aria-label': 'Eylem türü' });
   const sections = h('div', { className: 'action-sections' });
@@ -85,7 +101,7 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
   const confirmView = h('div', { className: 'action-view' }, [confirmBody, h('div', { className: 'action-choice' }, [cancel, confirm])]);
   let shownBody = '';
 
-  const views: Record<View, HTMLElement> = { main: main.el, all, reasons, confirm: confirmView };
+  const views: Record<View, HTMLElement> = { main: main.el, all, ambition, reasons, confirm: confirmView };
   const el = h('div', { className: 'country-actions' }, Object.values(views));
 
   const heading = (t: Tile) => h('h3', { className: 'action-title' }, [createIcon(t.icon), t.label]);
@@ -100,32 +116,34 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
   }
 
   function openTile(tile: Tile, next: 'reasons' | 'confirm'): void {
-    if (view === 'main' || view === 'all') origin = view;
+    if (view !== 'reasons' && view !== 'confirm') origin = view;
     open = tile;
     show(next);
   }
 
   /** Görünümü değiştirir; odak içerideyse yeni görünümün ilk düğmesine ya da dönülen karoya geçer. */
   function show(next: View): void {
-    const focused = el.contains(document.activeElement) || document.activeElement === more;
+    const focused = el.contains(document.activeElement) || document.activeElement === more || document.activeElement === row.el;
     const from = open;
     const leaving = view;
     view = next;
-    if (next === 'main' || next === 'all') open = null;
+    const home = next !== 'reasons' && next !== 'confirm';
+    if (home) open = null;
     for (const [id, node] of Object.entries(views)) node.hidden = id !== next;
     more.hidden = next !== 'main';
+    drawRow();
     o.onView?.(next === 'main');
     draw();
     if (!focused || leaving === next) return;
-    const tile = from && (next === 'main' || next === 'all') ? views[next].querySelector<HTMLElement>(`[data-key="tile-${from.id}"]`) : null;
-    const fallback = next === 'main' ? more : views[next].querySelector<HTMLElement>('button');
+    const tile = from && home ? views[next].querySelector<HTMLElement>(`[data-key="tile-${from.id}"]`) : null;
+    const fallback = next === 'main' ? (leaving === 'ambition' && !row.el.hidden ? row.el : more) : views[next].querySelector<HTMLElement>('button');
     (tile ?? fallback)?.focus({ preventScroll: true });
     (tile ?? el).scrollIntoView?.({ block: 'nearest' });
   }
 
   function back(): boolean {
     if (view === 'main') return false;
-    show(view === 'all' ? 'main' : origin);
+    show(view === 'all' || view === 'ambition' ? 'main' : origin);
     return true;
   }
 
@@ -156,10 +174,29 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
     current.sections.forEach((s, i) => grids[i].grid.update(s.tiles));
   }
 
+  const lineOf = () => (last ? ambitionLine(last, target) : null);
+
+  function drawRow(): void {
+    if (!last) return;
+    row.update(last, view === 'main' ? lineOf() : null);
+  }
+
+  function drawAmbition(): void {
+    const line = lineOf();
+    if (!line) return;
+    const key = JSON.stringify([target, line]);
+    if (key !== shownAmbition) {
+      shownAmbition = key;
+      ambitionBody.replaceChildren(...ambitionHead(last!, line));
+    }
+    ambitionGrid.update(ambitionTiles(last!, target));
+  }
+
   function draw(): void {
     if (!last) return;
     if (view === 'main') main.update(mainTiles(last, target));
     else if (view === 'all') drawAll(allTiles(last, target));
+    else if (view === 'ambition') drawAmbition();
     else if (open && view === 'reasons') {
       const key = JSON.stringify(['reasons', target, open]);
       if (key === shownBody) return;
@@ -179,20 +216,26 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
 
   /** Oyun ilerlerken açık karonun durumu değişmiş olabilir: eski duruma göre onay alınmaz. */
   function followTile(state: GameState): View {
+    const base = origin === 'ambition' && !ambitionLine(state, target) ? 'main' : origin; // hedef bu arada bitmiş olabilir
+    if (view === 'ambition') return ambitionLine(state, target) ? view : 'main';
     if (view !== 'reasons' && view !== 'confirm') return view;
     const fresh = findTile(state, target, open!.id);
-    if (!fresh) return origin;
+    if (!fresh) return base;
     const same = fresh.state === open!.state;
     open = fresh;
     if (same) return view;
-    return fresh.state === 'locked' || fresh.state === 'refused' ? 'reasons' : origin;
+    return fresh.state === 'locked' || fresh.state === 'refused' ? 'reasons' : base;
   }
 
   for (const [id, node] of Object.entries(views)) node.hidden = id !== view;
   return {
     el,
     more,
+    row: row.el,
     back,
+    openAmbition() {
+      if (view === 'main' && lineOf()) show('ambition');
+    },
     update(state, id) {
       const war = Boolean(state.playerId) && isAtWar(state, state.playerId!, id);
       const moved = id !== target;
@@ -208,6 +251,7 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
       if (next !== view || turned) {
         show(next);
       } else draw();
+      drawRow();
       more.hidden = own || view !== 'main';
     },
   };

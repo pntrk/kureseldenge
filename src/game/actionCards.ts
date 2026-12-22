@@ -12,8 +12,12 @@ import { chipSpeed } from '../sim/trade/effects';
 import { GOOD_IDS } from '../sim/trade/goods';
 import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
 import type { Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
+import { ambitionOf } from '../sim/ambition/engine';
+import { measure } from '../sim/ambition/measure';
+import { learnAmbition, learnBlock } from '../sim/ambition/player';
 import { victoryProgress } from '../sim/victory';
 import { formatMoney } from '../ui/format';
+import { AMBITION_ICONS, ambitionLine } from './ambitions';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
 import type { Chip, IconId } from './indicators';
 import { GOOD_ICONS } from './supply';
@@ -24,7 +28,8 @@ export type StateCommand =
   | { kind: 'acceptOffers'; ids: string[] }
   | { kind: 'research'; tech: TechId }
   | { kind: 'propose'; id: string }
-  | { kind: 'liftSanction'; id: string };
+  | { kind: 'liftSanction'; id: string }
+  | { kind: 'probe'; id: string };
 export type CardCommand = StateCommand | { kind: 'open'; action: AdviceAction } | { kind: 'peaceTable'; id: string };
 
 export interface ActionCard {
@@ -253,6 +258,28 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
         main: { label: 'Elçi gönder', command: { kind: 'envoy', id: target }, blocked: envoyBlock(state, me.id, target) },
         look: action,
       };
+    case 'aimed': {
+      const a = ambitionOf(state, target)!;
+      return {
+        icon: AMBITION_ICONS[a.kind],
+        title: a.kind === 'dominate' ? 'Seni gözüne kestirdi' : 'Seni çevreliyor',
+        flags: [target],
+        chips: [{ icon: 'goal', text: `%${Math.round(measure(state, target, a).progress * 100)}`, tone: 'bad' }],
+        note: state.countries[target].name,
+        main: open('Karşılık ver', action),
+        look: null,
+      };
+    }
+    case 'secret':
+      return {
+        icon: 'look',
+        title: 'Niyetini saklıyor',
+        flags: [target],
+        chips: [costChip(state, 'probe')],
+        note: state.countries[target].name,
+        main: { label: 'Niyetini öğren', command: { kind: 'probe', id: target }, blocked: lackingCapital(state, me.id, 'probe') },
+        look: action,
+      };
     case 'election': {
       const needed = me.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;
       return { ...plain, icon: 'people', title: 'Seçim yaklaşıyor', chips: [{ icon: 'people', text: `${Math.round(me.support)}/${needed}`, tone: 'bad' }], note: `${me.nextElection! - state.day} gün`, main: open('Ekonomiyi aç', action) };
@@ -319,6 +346,11 @@ export function runCardCommand(state: GameState, c: StateCommand): { state: Game
       if (block) return refuse(block);
       if (!evaluateProposal(state, player, c.id, 'trade').accepted) return refuse(`${nameOf(c.id)} şimdi kabul etmez`);
       return { state: proposeTreaty(state, player, c.id, 'trade').state, ok: true, message: `${nameOf(c.id)} ile ticaret anlaşması imzalandı` };
+    }
+    case 'probe': {
+      const learned = learnAmbition(state, c.id);
+      const line = ambitionLine(learned, c.id);
+      return learned === state || !line ? refuse(learnBlock(state, c.id) ?? lackingCapital(state, player, 'probe') ?? 'Şimdi yapılamaz') : { state: learned, ok: true, message: `${nameOf(c.id)}: ${line.label}${line.target ? ` (${nameOf(line.target)})` : ''}` };
     }
     case 'liftSanction':
       if (!isSanctioning(state, player, c.id)) return refuse('Yaptırım zaten yok');

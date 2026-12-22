@@ -1,3 +1,6 @@
+import { AMBITIONS } from '../sim/ambition/catalog';
+import { ambitionOf } from '../sim/ambition/engine';
+import { ambitionKnown, backBlock, exposeBlock, learnBlock } from '../sim/ambition/player';
 import { blocsOf, envoysOf, evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, sendDiplomaticNote, ULTIMATUM_DEMANDS, ULTIMATUM_SPECS } from '../sim/diplomacy/actions';
 import { ARMS_PACKAGES, armsPackagePrice, evaluateArmsBuy, evaluateArmsExport, TRADABLE_UNITS, type TradableUnit } from '../sim/diplomacy/arms';
 import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
@@ -16,7 +19,7 @@ import { lockReason, shortReason } from './shortReason';
 export type StateTileCommand =
   | { kind: 'treaty' | 'cancelTreaty'; target: string; type: TreatyType }
   | { kind: 'envoy'; target: string; mission: EnvoyMission }
-  | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade'; target: string }
+  | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade' | 'probe' | 'expose' | 'back'; target: string }
   | { kind: 'buyArms' | 'sellArms'; target: string; unit: TradableUnit }
   | { kind: 'inviteBloc'; target: string; blocId: string }
   | { kind: 'ultimatum'; target: string; demand: UltimatumDemand };
@@ -332,6 +335,45 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
   ];
 }
 
+/** Ülkenin niyetiyle ilgili işler: öğren, ifşa et, destekle. Niyeti yoksa boştur. */
+export function ambitionTiles(state: GameState, target: string): Tile[] {
+  const a = ambitionOf(state, target);
+  const me = state.playerId;
+  if (!a || !me || target === me) return [];
+  const known = ambitionKnown(state, target);
+  const block = (reason: string | null, action: 'probe' | 'expose' | 'back') => reason ?? lackingCapital(state, me, action);
+  const probe: Tile = unless(block(learnBlock(state, target), 'probe'), {
+    id: 'probe',
+    icon: 'intel',
+    label: 'Niyetini öğren',
+    cost: costChip(state, 'probe'),
+    hint: 'Gizli hedefini, hedefteki ülkeyi ve ne kadar ilerlediğini açar',
+    command: { kind: 'probe', target },
+  });
+  const expose: Tile = unless(block(exposeBlock(state, target), 'expose'), {
+    id: 'expose',
+    icon: 'news',
+    label: 'İfşa et',
+    cost: costChip(state, 'expose'),
+    effects: [{ icon: 'threat', text: '▲', tone: 'good' }, down('relation')],
+    hint: 'Gizli niyetini dünyaya duyurur: yalnızlaşır, bir yıl savaş açması zorlaşır',
+    command: { kind: 'expose', target },
+    confirm: true,
+  });
+  const look: Look = {
+    id: 'back',
+    icon: 'aid',
+    label: 'Destekle',
+    cost: costChip(state, 'back'),
+    effects: [up('relation')],
+    hint: 'Hedefini kolaylaştırır; ulaşınca sana borçlu kalır',
+    command: { kind: 'back', target },
+    confirm: true,
+  };
+  const back: Tile = a.backed ? { ...ready({ ...look, cost: null, effects: [], note: 'Destekliyorsun', command: null }), state: 'info' } : unless(block(backBlock(state, target), 'back'), look);
+  return [...(known ? [] : [probe]), ...(known && !AMBITIONS[a.kind].secret ? [] : [expose]), back];
+}
+
 export function findTile(state: GameState, target: string, id: string): Tile | null {
-  return mainTiles(state, target).find((t) => t.id === id) ?? allTiles(state, target).flatMap((g) => g.sections.flatMap((s) => s.tiles)).find((t) => t.id === id) ?? null;
+  return mainTiles(state, target).find((t) => t.id === id) ?? ambitionTiles(state, target).find((t) => t.id === id) ?? allTiles(state, target).flatMap((g) => g.sections.flatMap((s) => s.tiles)).find((t) => t.id === id) ?? null;
 }

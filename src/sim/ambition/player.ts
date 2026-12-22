@@ -34,7 +34,7 @@ export function learnBlock(state: GameState, id: string): string | null {
 export function exposeBlock(state: GameState, id: string): string | null {
   const a = ambitionOf(state, id);
   if (!a) return 'Belirli bir hedefi yok';
-  if (!ambitionKnown(state, id)) return 'Önce niyetini öğren';
+  if (!ambitionKnown(state, id)) return 'Önce öğren';
   if (!AMBITIONS[a.kind].secret) return 'Gizli bir niyeti yok';
   return a.exposed !== undefined ? 'Zaten ifşa edildi' : null;
 }
@@ -43,7 +43,7 @@ export function backBlock(state: GameState, id: string): string | null {
   const a = ambitionOf(state, id);
   const me = state.playerId;
   if (!a || !me) return 'Belirli bir hedefi yok';
-  if (!ambitionKnown(state, id)) return 'Önce niyetini öğren';
+  if (!ambitionKnown(state, id)) return 'Önce öğren';
   if (a.target === me) return 'Hedefi sensin';
   if (a.backed) return 'Zaten destekliyorsun';
   if (isAtWar(state, me, id)) return 'Savaştasınız';

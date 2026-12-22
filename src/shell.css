@@ -64,6 +64,20 @@
 .card-rank { flex: none; margin-left: auto; min-width: 44px; height: 44px; padding: 0 6px; display: grid; place-items: center; border-radius: 12px; border: 1px solid #7b5d20; background: #33280f; color: var(--accent-bright); font-weight: 700; font-size: 15px; }
 .card-close { flex: none; margin: 0 -6px 0 -4px; }
 .country-card > .relation-gauge { margin-bottom: 12px; }
+.ambition-row { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 5px 10px 5px 6px; border: 1px solid #1b3550; border-radius: 11px; background: var(--surface-elevated); color: var(--text); font-size: 13.5px; font-weight: 700; text-align: left; }
+.ambition-row[hidden] { display: none; }
+.ambition-row:hover:not(:disabled) { background: var(--surface-hover); }
+.ambition-row > .icon { flex: none; color: var(--muted); }
+.ambition-row .country-flag, .ambition-row .ambition-dial { flex: none; }
+.ambition-name { flex: 1; min-width: 0; }
+.ambition-dial { --fill: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(closest-side, var(--surface-elevated) 79%, transparent 81%), conic-gradient(var(--accent) calc(var(--fill) * 360deg), #24405e 0); color: var(--accent); font-size: 16px; }
+.ambition-dial .icon { font-size: 17px; }
+.ambition-dial.is-secret { background: none; border: 2px dashed #4a6a8c; color: var(--muted); }
+.ambition-head { display: grid; gap: 10px; }
+.ambition-state { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; background: var(--surface-elevated); font-size: 12.5px; }
+.ambition-target { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; }
+.ambition-detail { min-width: 0; color: #b7c8d9; }
+.ambition-state strong { margin-left: auto; color: var(--accent-bright); font-size: 14px; }
 .card-sub { display: flex; align-items: center; gap: 8px; min-height: 22px; }
 .card-power { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 20px; background: #33280f; color: var(--accent-bright); font-weight: 700; font-size: 12px; white-space: nowrap; }
 .card-power .icon { font-size: 14px; }

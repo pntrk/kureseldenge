@@ -578,7 +578,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     else {
       sound.click();
       if (action.kind === 'tab') openPanel(action.tab);
-      else selectAndFocus(action.id);
+      else {
+        selectAndFocus(action.id);
+        if (action.aim) countryCard.openAmbition();
+      }
     }
   };
   const snoozed = new Map<string, number>(); // öneri → yeniden görüneceği gün; yalnız bu oturumda

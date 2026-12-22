@@ -1,3 +1,6 @@
+import { ambitionOf } from '../sim/ambition/engine';
+import { measure } from '../sim/ambition/measure';
+import { ambitionKnown } from '../sim/ambition/player';
 import { getRelation, hasTreaty } from '../sim/diplomacy/relations';
 import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
@@ -11,7 +14,8 @@ import { victoryProgress } from '../sim/victory';
 
 export type AdviceSeverity = 'critical' | 'warning' | 'opportunity' | 'info';
 export type AdviceTab = 'economy' | 'diplomacy' | 'military' | 'tech';
-export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string } | { kind: 'goals' } | { kind: 'trade'; tab: 'supply' | 'straits' };
+export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string; aim?: true } | // aim: kart niyet görünümüyle açılır
+  { kind: 'goals' } | { kind: 'trade'; tab: 'supply' | 'straits' };
 
 export interface Advice {
   id: string; // kart kimliği: aynı kimlik kümesinde kart yeniden kurulmaz
@@ -26,6 +30,7 @@ const LOSING_RATIO = 1.5;
 const UNREST = 35;
 const DEBT_LIMIT = 0.9;
 const HOSTILE = -50;
+const WARY = -25;
 const ELECTION_DAYS = 90;
 const LOW_SUPPORT = 45;
 const FRIENDLY = 40;
@@ -49,6 +54,24 @@ function tradePartner(state: GameState, player: string, enemies: string[]): stri
   if (friends.length === 0) return null;
   const able = { ...state, countries: { ...state.countries, [player]: { ...state.countries[player], diplomaticCapital: 100 } } };
   return friends.find((id) => evaluateProposal(able, player, id, 'trade').accepted) ?? null;
+}
+
+/** Oyuncuyu hedef aldığı bilinen ülke; niyeti ifşa edilmişse önlem alınmış sayılır. */
+function aimedAtPlayer(state: GameState, player: string): Advice | null {
+  for (const id in state.ambitions?.active) {
+    const a = ambitionOf(state, id);
+    if (a?.target !== player || (a.kind !== 'dominate' && a.kind !== 'contain') || a.exposed !== undefined || !ambitionKnown(state, id)) continue;
+    const { name } = state.countries[id];
+    const { detail } = measure(state, id, a);
+    return {
+      id: `aimed-${id}`,
+      severity: 'warning',
+      title: a.kind === 'dominate' ? 'Seni gözüne kestirdi' : 'Seni çevreliyor',
+      text: `${name} ${a.kind === 'dominate' ? 'sana boyun eğdirmek' : 'komşularını yanına çekip seni yalnız bırakmak'} istiyor (${detail}). Niyetini dünyaya duyur, müttefik bul ya da sınırını güçlendir.`,
+      action: { kind: 'country', id, aim: true },
+    };
+  }
+  return null;
 }
 
 /** Kesilmeden önce uyarılacak tek zayıflık: önce tek satıcı, sonra riskli yol, sonra azalan stok. */
@@ -152,7 +175,9 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
     const power = strength(c, state.customModels);
     if (rel <= HOSTILE && power > myStrength && (!rival || power > rival.power)) rival = { id: n, power, rel };
   }
-  if (rival) {
+  const aimed = aimedAtPlayer(state, player);
+  if (aimed) out.push(aimed);
+  if (rival && aimed?.id !== `aimed-${rival.id}`) {
     out.push({
       id: `threat-${rival.id}`,
       severity: 'warning',
@@ -174,6 +199,17 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
   // Uyarı: henüz kesilmemiş tedarikin en zayıf yeri. Savaş ve seçim daha acildir; aynı anda en çok biri konuşur.
   const weak = supplyWeakness(state, player);
   if (weak) out.push(weak);
+  // Bilgi: arası bozuk, niyetini saklayan komşu
+  const quiet = (state.neighbors[player] ?? []).find((n) => state.countries[n] && getRelation(state, player, n) <= WARY && ambitionOf(state, n) && !ambitionKnown(state, n));
+  if (quiet) {
+    out.push({
+      id: `secret-${quiet}`,
+      severity: 'info',
+      title: 'Niyetini saklayan komşu',
+      text: `${state.countries[quiet].name} ile aranız bozuk ve gizli bir planı var. Kime karşı olduğunu öğren.`,
+      action: { kind: 'country', id: quiet, aim: true },
+    });
+  }
   // Fırsat: bekleyen teklifler
   const pending = state.incomingProposals?.length ?? 0;
   if (pending > 0) {

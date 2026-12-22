@@ -13,11 +13,13 @@ import { createRelationGauge, createSegmentBar } from './gauges';
 import { createIcon } from './icons';
 
 /** Sağdaki ülke kartı. Kendi ülkende altı güç çubuğu; başka ülkede ilişki, güç karşılaştırması ve eylem karoları. Sayılar "Ayrıntı" ile açılır. */
-export function createCountryCard(o: { details: HTMLElement; onClose(): void; onDetails(open: boolean): void; onCommand(c: TileCommand): void }): {
+export function createCountryCard(o: { details: HTMLElement; onClose(): void; onDetails(open: boolean): void; onCommand(c: TileCommand): void; now?: () => number }): {
   el: HTMLElement;
   update(state: GameState, id: string): void;
   /** Açık alt görünümü (bütün eylemler, nedenler, özet) kapatır; yoksa `false`. */
   back(): boolean;
+  /** Seçili ülkenin niyet görünümünü açar. */
+  openAmbition(): void;
   readonly detailsOpen: boolean;
 } {
   const flag = h('span', { className: 'card-flag' });
@@ -42,6 +44,7 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
 
   const actions = createCountryActions({
     onCommand: o.onCommand,
+    ...(o.now ? { now: o.now } : {}),
     onView: (main) => {
       el.classList.toggle('is-sub', !main);
       foot.hidden = !main;
@@ -52,6 +55,7 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
   const el = h('section', { className: 'country-card' }, [
     h('header', { className: 'card-head' }, [flag, h('div', { className: 'card-name' }, [name, h('div', { className: 'card-sub' }, [regime, power])]), rank, closeBtn]),
     relation.el,
+    actions.row,
     barBox,
     actions.el,
     foot,
@@ -62,6 +66,7 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
   return {
     el,
     back: actions.back,
+    openAmbition: actions.openAmbition,
     get detailsOpen() {
       return !o.details.hidden;
     },
