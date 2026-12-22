@@ -185,3 +185,16 @@ Plan yazılırken kurallar sayıyla denendi. Aşağıdakiler yukarıdaki metnin 
 3. **Dünya GSYİH ölçütü 16 tohumla ölçülür.** Sınır değişmedi (±%5). Bugünkü sürümde 8 tohumluk ortalamanın kendi hatası %3,2; 16 tohumda %2,3.
 4. **Stok tutma bedeli yalnızca başlangıç stokunun üstüne uygulanır.** Hiç dokunmayan oyuncu bedel ödemez.
 5. **Enerji kısıtlaması, aradaki enerji anlaşmasını sona erdirir.** Aynı ülkeye hem öncelikli enerji satıp hem akışı kesmek çelişirdi.
+
+### Geçitler bölümü (plan 13) için düzeltmeler
+
+Geçit kuralları da önce atılacak bir prototipte denendi (16 tohum, 10'ar yıl). Plan 13'ün onayıyla kesinleşir.
+
+6. **Ablukanın sınırı.** İlk kuralla (yalnız 2 kat donanma) dört tohumda on yılda 38–100 abluka çıktı; bir tohumda dünya GSYİH'sı %10 düştü. Artık donanma gücü aynı anda sürdürülen ablukalara bölünür. Yapay zekâ ablukayı en az 15 gemiyle ve yalnız savaşın asıl tarafıyken kurar (sonradan katılan müttefikler kurmaz). Sonuç: tohum başına ortalama 12, en çok 16 abluka; dünya GSYİH'sı 169,5 trilyon $ (geçitsiz 170,3).
+7. **Satamayan ihracatçı fiyattan kazanmaz.** Hürmüz kapanınca Irak ve Kuveyt satamadığı hâlde yüksek fiyattan kazanıyordu. Enerji fiyatının ihracatçıya katkısı yalnız satabildiği bölüme uygulanır.
+8. **Çip uçakla taşınır.** Geçit ve abluka çip akışını kesmez; savaş, yaptırım ve kısıtlama keser.
+9. **Yapay zekânın tam kapatması.** Yapay zekâ diplomatik sermaye harcamadığı için süre sınırı gerekir: yalnız asıl tarafı olduğu ve yarıdan fazlasını kaybettiği savaşta kapatır (hâkimiyet −50 veya altı), en çok 180 gün, sonra 3 yıl yinelemez. Sonuç: 16 tohumda toplam 10 tam kapatma, tohum başına en çok 3.
+10. **Savaş kapatması savaşla biter.** Savaşta bedelsiz konan seçici kapatma barışla kendiliğinden kalkar; yoksa bedeli ödenmeden barışa taşınırdı.
+11. **Panama yalnız fiyatı etkiler.** Oyunun yollarında hiçbir ülkenin barıştaki en kısa yolu Panama'dan geçmiyor; iki okyanusa kıyısı olan ülkeler kanala ihtiyaç duymuyor. Pasifik'i ikiye bölmek de denendi, en muhtaç ülke bile ihtiyacının %2,7'sini oradan aldı. Kapanınca enerji fiyatı artar, kimsenin arzı kesilmez, yolu uzamaz.
+
+**Ölçüt değişikliği (onay ister).** "Türkiye ile pasif oyunda stok bitmesinden doğan ceza 10 yılın en çok birinde görülür" ölçütü takvim yılıyla sayılınca bir tohumda aşılıyor: Suudi Arabistan'ın Türkiye'yi yendiği savaşta tek bir abluka yılbaşını aşıyor, yaklaşık 5 aylık ceza iki yıl sayılıyor. Öneri: ölçüt "10 yılda toplam en çok 365 gün" olur.
