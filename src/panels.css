@@ -65,7 +65,7 @@
 .lever input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 3px solid #0b1726; border-radius: 50%; background: var(--accent); }
 .lever input::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid #0b1726; border-radius: 50%; background: var(--accent); }
 @media (pointer: coarse) {
-  .details-toggle, .lab-main > .btn-primary { min-height: 44px; }
+  .details-toggle { min-height: 44px; }
   /* Yalnız tutamak dokunma alır: sayfayı kaydıran parmak ayarı değiştirmez */
   .lever input { height: 44px; pointer-events: none; touch-action: pan-y; }
   .lever input::-webkit-slider-thumb { pointer-events: auto; width: 32px; height: 32px; margin-top: -13px; }
@@ -75,6 +75,9 @@
 /* Ar-Ge */
 .lab-main { display: grid; gap: 14px; }
 .lab-main > .btn-primary { min-height: 40px; }
+@media (pointer: coarse) {
+  .lab-main > .btn-primary { min-height: 44px; }
+}
 .lab-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .lab-slots > * { min-height: 68px; padding: 8px 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; }
 .lab-empty { display: flex; align-items: center; gap: 10px; border-style: dashed; color: var(--muted); }
@@ -86,21 +89,24 @@
 .lab-cancel p { margin: 6px 0; }
 
 /* Ordu */
-.army-main { display: grid; gap: 12px; }
+.army-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .army-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
 .army-head .power-bar { padding: 0; border: 0; }
 .army-doctrine { color: var(--muted); font-size: 12px; }
 .army-alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .alert-button { padding: 0; border: 0; background: none; }
 .alert-button .chip { text-decoration: underline; text-underline-offset: 2px; }
-.fronts { display: grid; gap: 8px; }
-.front { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #5a2e33; border-radius: 12px; background: #1a1520; }
-.front-name { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-.front-name small { margin-left: auto; color: var(--muted); }
+.fronts { display: grid; gap: 6px; }
+.front { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 7px 12px; border: 1px solid #5a2e33; border-radius: 12px; background: #1a1520; }
+.front > .seg-group, .front > .front-actions { grid-column: 1 / -1; }
+.front-name { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; line-height: 1.2; text-align: left; }
+.front-name > :first-child { grid-row: 1 / span 2; }
+.front-name strong:last-child { grid-row: 1 / span 2; }
+.front-name small { grid-column: 2; color: var(--muted); font-size: 11px; }
 .front-actions, .panel-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .front-actions button, .panel-foot button { min-height: 38px; margin: 0; }
 .forces { display: grid; }
-.force-row { display: grid; grid-template-columns: 38px 74px 1fr 62px; align-items: center; gap: 10px; min-height: 42px; padding: 3px 4px; border: 0; border-top: 1px solid #18304a; border-radius: 0; background: none; color: inherit; text-align: left; }
+.force-row { display: grid; grid-template-columns: 38px 74px 1fr 62px; align-items: center; gap: 10px; min-height: 38px; padding: 2px 4px; border: 0; border-top: 1px solid #18304a; border-radius: 0; background: none; color: inherit; text-align: left; }
 .force-row:first-child { border-top: 0; }
 .force-row:hover:not(:disabled) { background: #12263b; }
 .force-row .power-bar { grid-template-columns: auto 1fr; gap: 9px; padding: 0; border: 0; }
@@ -200,6 +206,12 @@
   .strait-owner, .strait-target, .straits .action-view button { min-width: 44px; min-height: 44px; }
 }
 
+/* Savaşta abluka, geçidin yanında durur */
+@media (min-width: 900px) {
+  .straits:has(> .blockades:not([hidden])):has(> .strait-panel:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 18px; }
+  .straits > .strait-line { grid-column: 1 / -1; }
+}
+
 /* Hedefler */
 .goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; margin: 14px 0; }
 .goal { --tone: var(--accent); display: grid; justify-items: center; gap: 7px; padding: 14px 10px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; text-align: center; }
@@ -223,4 +235,13 @@
 }
 @media (pointer: coarse) {
   .dialog-head button { min-height: 44px; }
+}
+
+/* Çok dar telefon */
+@media (max-width: 380px) {
+  .panel-rings .ring { gap: 5px; }
+  .panel-rings .ring-dial { width: 36px; height: 36px; }
+  .force-row { grid-template-columns: 34px 66px minmax(0, 1fr) 56px; gap: 7px; }
+  .force-row .seg { width: 6px; }
+  .strait-light small { font-size: 10.5px; }
 }

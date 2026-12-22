@@ -781,61 +781,6 @@ button.active {
 }
 
 /* Ekonomi paneli */
-.fiscal-box {
-  padding: 10px 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.fiscal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-
-.fiscal-title {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.fiscal-net {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-}
-
-.fiscal-bars {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 6px;
-}
-
-.fiscal-track {
-  height: 5px;
-  background: var(--surface-elevated);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.fiscal-bar-rev {
-  height: 100%;
-  background: var(--pos);
-}
-
-.fiscal-bar-exp {
-  height: 100%;
-  background: var(--neg);
-}
-
-.fiscal-sub {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-}
 
 .slider-row {
   display: flex;
@@ -850,26 +795,6 @@ button.active {
   align-items: baseline;
   gap: 8px;
   font-size: 13px;
-}
-
-.slider-nums {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.slider-amount {
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.slider-value {
-  min-width: 34px;
-  text-align: right;
-  font-weight: 600;
-  font-size: 12.5px;
 }
 
 .slider-row input[type='range'] {
@@ -963,14 +888,6 @@ button.active {
 
 /* Diplomasi ilişki çubuğu */
 
-.war-meter-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 12px;
-  margin-bottom: 6px;
-}
-
 .war-track {
   position: relative;
   height: 7px;
@@ -1039,53 +956,6 @@ button.active {
 }
 
 /* Askeri panel */
-.mil-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.mil-summary > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-}
-
-.recruit-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.recruit-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.war-card {
-  padding: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.war-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
 
 /* Alt Olay Günlüğü */
 .log {
@@ -1188,12 +1058,11 @@ button.active {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(5, 11, 18, 0.78);
+  background: rgba(5, 11, 18, 0.84);
   display: grid;
   place-items: center;
   padding: 20px;
   z-index: 60;
-  backdrop-filter: blur(3px);
 }
 
 .dialog {
@@ -1398,40 +1267,6 @@ button.active {
 }
 
 /* 5 Kol Askeri Envanter, Doktrin ve Muharebe Raporu */
-.branch-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.branch-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  text-align: center;
-}
-
-.branch-cell.is-muted {
-  opacity: 0.45;
-}
-
-.branch-name {
-  font-size: 10.5px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.branch-val {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-}
 
 .unit-seg {
   display: flex;
@@ -1450,37 +1285,7 @@ button.active {
   font-size: 12px;
 }
 
-.stance-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 12px;
-}
-
 /* Teknoloji Paneli (Yan Sekme) */
-.tech-summary-box {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 10px 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.tech-summary-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 12.5px;
-}
-
-.tech-open-btn {
-  width: 100%;
-  margin-top: 4px;
-}
 
 .tech-active-card {
   display: flex;
@@ -1501,11 +1306,6 @@ button.active {
   font-size: 13px;
 }
 
-.tech-active-sum {
-  margin: 0;
-  font-size: 12px;
-}
-
 .tech-track {
   height: 6px;
   background: var(--surface-elevated);
@@ -1517,36 +1317,6 @@ button.active {
   height: 100%;
   background: var(--info);
   transition: width 160ms linear;
-}
-
-.tech-quick-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.tech-quick-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 3px;
-  padding: 8px 10px;
-  text-align: left;
-  white-space: normal;
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-.tech-quick-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 12.5px;
-}
-
-.tech-quick-desc {
-  font-size: 11.5px;
 }
 
 /* Teknoloji Ağacı Modalı */
@@ -1770,12 +1540,6 @@ button.active {
   background: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: 4px;
-}
-
-.war-card-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
 }
 
 /* Ordu Karargâhı Modalı */
@@ -2346,42 +2110,6 @@ button.active {
 }
 
 /* Yan panel 5 kol görsel envanter hücreleri */
-.branch-cell-visual {
-  position: relative;
-  padding: 0;
-  overflow: hidden;
-  min-height: 54px;
-}
-
-.branch-cell-visual .unit-visual-thumb {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-}
-
-.branch-cell-overlay {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 1px;
-  height: 100%;
-  padding: 6px 4px;
-  background: linear-gradient(to top, rgba(8, 17, 27, 0.92) 0%, rgba(8, 17, 27, 0.64) 60%, rgba(8, 17, 27, 0.32) 100%);
-}
-
-.branch-cell-visual .branch-name {
-  color: #cdd9e6;
-}
-
-.branch-cell-visual .branch-val {
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-}
 
 /* Cephe Harekât Odası Canlı Savaş Sahnesi */
 .war-stage-slot {
@@ -2479,7 +2207,6 @@ button.active {
   background: rgba(8, 17, 27, 0.84);
   border: 1px solid var(--border-strong);
   color: var(--text);
-  backdrop-filter: blur(4px);
 }
 
 .battle-stage-toggle:hover:not(:disabled) {
@@ -3124,17 +2851,6 @@ button.active {
   }
 }
 
-.branch-slot {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.branch-slot .branch-models {
-  text-align: center;
-}
-
 /* Yerli savunma sanayii programı */
 .program-card {
   margin-bottom: 6px;
@@ -3215,10 +2931,6 @@ button.active {
 }
 
 /* Barış Masası, İşgal Garnizon Yönetimi ve Stratejik Risk Kutusu */
-.war-card-actions {
-  gap: 6px;
-  flex-wrap: wrap;
-}
 
 .occ-list {
   display: flex;
@@ -3983,199 +3695,9 @@ button.active {
 }
 
 /* Ekonomi Paneli: Çok Segmentli Bütçe Çubuğu, Makro & Enerji Göstergeleri */
-.slider-label-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.econ-swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.econ-alloc-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 6px;
-  padding-top: 7px;
-  border-top: 1px solid var(--border);
-}
-
-.econ-alloc-track {
-  display: flex;
-  height: 7px;
-  border-radius: 3px;
-  overflow: hidden;
-  background: rgba(8, 17, 27, 0.72);
-  gap: 1px;
-}
-
-.econ-alloc-seg {
-  height: 100%;
-  min-width: 0;
-  transition: width 180ms ease;
-}
-
-.econ-alloc-legend {
-  font-size: 10.5px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.econ-macro-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.econ-macro-card,
-.econ-energy-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 9px 10px;
-  border-radius: 4px;
-  background: rgba(11, 22, 36, 0.72);
-  border: 1px solid var(--border);
-}
-
-.econ-macro-head,
-.econ-energy-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 11px;
-}
-
-.econ-macro-card strong {
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-
-.econ-ratio-tag {
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.econ-ratio-tag.pos {
-  color: #59c78f;
-}
-
-.econ-ratio-tag.warn {
-  color: #e5a93c;
-}
-
-.econ-ratio-tag.neg {
-  color: #f07b6f;
-}
-
-.econ-meter-track {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(148, 179, 210, 0.14);
-  overflow: hidden;
-  margin-top: 2px;
-}
-
-.econ-meter-fill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 180ms ease;
-}
-
-.econ-meter-fill.pos {
-  background: #4caf7d;
-}
-
-.econ-meter-fill.warn {
-  background: #e5a93c;
-}
-
-.econ-meter-fill.neg {
-  background: #df5b4f;
-}
-
-.econ-energy-track {
-  position: relative;
-  height: 5px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #3b8c62 0%, #c89d42 50%, #df5b4f 100%);
-  margin: 3px 0;
-}
-
-.econ-energy-pin {
-  position: absolute;
-  top: -3px;
-  width: 3px;
-  height: 11px;
-  border-radius: 2px;
-  background: #f8f5ec;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.85);
-  transform: translateX(-50%);
-  transition: left 180ms ease;
-}
-
-.econ-energy-card .energy-line {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 11.5px;
-}
 
 /* Teknoloji Paneli ve Tam Ekran Teknoloji Ağacı */
-.tech-panel-banner {
-  min-height: 74px;
-  margin-bottom: 8px;
-}
 
-.tech-panel-banner .scene-banner-content {
-  min-height: 74px;
-  padding: 10px 12px;
-}
-
-.tech-panel-banner .scene-banner-title {
-  font-size: 14px;
-}
-
-.tech-branch-mini-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 6px 0 8px;
-}
-
-.tech-branch-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: 3px;
-  background: rgba(8, 17, 27, 0.56);
-  border: 1px solid var(--border);
-}
-
-.tech-branch-mini-head {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-}
-
-.tech-branch-mini-head > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tech-mini-icon,
 .tech-col-icon {
   display: inline-flex;
   align-items: center;
@@ -4183,17 +3705,11 @@ button.active {
   flex-shrink: 0;
 }
 
-.tech-mini-icon .tech-branch-icon {
-  width: 13px;
-  height: 13px;
-}
-
 .tech-col-icon .tech-branch-icon {
   width: 17px;
   height: 17px;
 }
 
-.tech-mini-track,
 .tech-col-bar-track {
   height: 3px;
   border-radius: 2px;
@@ -4201,18 +3717,10 @@ button.active {
   overflow: hidden;
 }
 
-.tech-mini-bar-fill,
 .tech-col-bar-fill {
   height: 100%;
   border-radius: 2px;
   transition: width 200ms ease;
-}
-
-.tech-active-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
 .tech-hero-banner {
@@ -4530,8 +4038,6 @@ button.active {
 }
 
 @media (max-width: 640px) {
-  .econ-macro-grid,
-  .tech-branch-mini-grid,
   .game-over-stats {
     grid-template-columns: 1fr;
   }

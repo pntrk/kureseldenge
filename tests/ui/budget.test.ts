@@ -4,16 +4,24 @@ import { cardsFor } from '../../src/game/actionCards';
 import { menuBadges } from '../../src/game/indicators';
 import { adjustRelation } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
+import { declareWar, warKey } from '../../src/sim/military/war';
 import type { GameState } from '../../src/sim/types';
 import { createActionCards } from '../../src/ui/actionCards';
 import { createCountryCard } from '../../src/ui/countryCard';
 import { createHud } from '../../src/ui/hud';
 import { createNewsStrip } from '../../src/ui/newsStrip';
 import { createSideMenu } from '../../src/ui/sideMenu';
+import { createEconomyPanel } from '../../src/ui/economyPanel';
+import { createGoalsModal } from '../../src/ui/goalsModal';
+import { createMilitaryPanel } from '../../src/ui/militaryPanel';
+import { createTechPanel } from '../../src/ui/techPanel';
+import { createTradeModal } from '../../src/ui/tradeModal';
 import { makeCountry } from '../helpers';
+import { realWorld } from '../realWorld';
 import { visibleText } from './visible';
 
 const none = () => {};
+const words = (el: Element): number => (visibleText(el).match(/\p{L}{2,}/gu) ?? []).length;
 
 describe('ana ekranın söz bütçesi', () => {
   it('üst çubuk, menü, ülke kartı, üç eylem kartı ve şerit birlikte en çok 80 kelime ve 40 sayı', () => {
@@ -53,6 +61,49 @@ describe('ana ekranın söz bütçesi', () => {
     const card = createCountryCard({ details: document.createElement('section'), onClose: none, onDetails: none, onCommand: none });
     card.update(state, 'GRC');
     expect(card.el.querySelectorAll('.tile').length).toBeGreaterThanOrEqual(6);
-    expect((visibleText(card.el).match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
+    expect(words(card.el)).toBeLessThanOrEqual(45);
+  });
+});
+
+describe('pencerelerin söz bütçesi', () => {
+  const g: GameState = { ...realWorld(), day: 365 };
+  const joined = declareWar(declareWar(g, 'TUR', 'SYR'), 'TUR', 'BGR');
+  const pair = [warKey('TUR', 'SYR'), warKey('TUR', 'BGR')];
+  const fighting: GameState = { ...joined, wars: Object.fromEntries(Object.entries(joined.wars).filter(([key]) => pair.includes(key))) }; // savaşa katılan müttefikler çıkarılır
+  const economy = () => {
+    const p = createEconomyPanel({ onTax: none, onSpending: none, onTrade: none });
+    p.update(g);
+    return p.el;
+  };
+  const tech = () => {
+    const p = createTechPanel({ onStartResearch: none, onCancelResearch: none, onOpenTree: none });
+    p.update(g);
+    return p.el;
+  };
+  const military = () => {
+    const p = createMilitaryPanel({
+      onOrderUnits: none, onAssignGroup: none, onOpenHq: none, onOpenWarRoom: none, onOpenPeaceTable: none, onSetOccupationPolicy: none,
+      onSetStance: none, onOpenProgramModal: none, onCancelProgram: none, onUpgradeModel: none, onJumpCountry: none,
+    });
+    p.update(fighting);
+    return p.el;
+  };
+  const trade = () => createTradeModal(g, { onStockTarget: none, onRestrict: none, onStrait: none, onTile: none, onSelectCountry: none, onClose: none }).el;
+  const goals = () => createGoalsModal(g, [], { onClose: none }).el;
+
+  it.each([
+    ['Ekonomi', economy, 45],
+    ['Ar-Ge', tech, 45],
+    ['Ordu, iki savaşta', military, 45],
+    ['Ticaret', trade, 60],
+    ['Hedefler', goals, 45],
+  ])('%s ilk görünümü gerçek dünyada sınırı aşmaz', (_, build, limit) => {
+    const el = build();
+    expect(words(el)).toBeGreaterThan(5);
+    expect(words(el)).toBeLessThanOrEqual(limit);
+  });
+
+  it('Ordu ölçümü iki cepheyi de görür', () => {
+    expect(military().querySelectorAll('.front')).toHaveLength(2);
   });
 });
