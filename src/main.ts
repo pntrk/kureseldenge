@@ -3,7 +3,7 @@ import { loadGameData } from './data/load';
 import { sound } from './game/audio';
 import { recordHistory, samplePlayer, type HistorySample } from './game/history';
 import { isTextEntry } from './game/keys';
-import { GameLoop, type Speed } from './game/loop';
+import { GameLoop, runClock, type Speed } from './game/loop';
 import { getLatestSave, saveGame, type SaveRecord } from './game/storage';
 import { extractSharedBorders, joinFeatures, type MapCountry } from './map/geo';
 import { createMapView, MAP_MODES, ownerOf, type HoverInfo, type MapMode } from './map/renderer';
@@ -47,7 +47,7 @@ import { createLogPanel } from './ui/logPanel';
 import { isMobileLayout, watchLayout } from './ui/layout';
 import { createMapControls } from './ui/mapControls';
 import { createMilitaryPanel } from './ui/militaryPanel';
-import { createMobileShell } from './ui/mobileShell';
+import { createMobileShell, type MobileTab } from './ui/mobileShell';
 import { createPeaceModal } from './ui/peaceModal';
 import { createProgramModal } from './ui/programModal';
 import { createRankingsModal } from './ui/rankingsModal';
@@ -209,7 +209,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let resumeSpeed: Speed = 1;
   let lastAutoSaveDay = state.day;
   let lastHover: HoverInfo | null = null;
-  let rafId = 0;
   let disposed = false;
 
   const loop = new GameLoop({
@@ -501,7 +500,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
   });
   const toasts = createToastHost();
-  mapArea.append(canvas, warStrip.el, warBanner.el, advisor.el, toasts.el, ...mapControls.elements);
+  mapArea.append(...mapView.layers, warStrip.el, warBanner.el, advisor.el, toasts.el, ...mapControls.elements);
 
   const hud = createHud({
     onSpeed: (s) => {
@@ -748,7 +747,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     { id: 'diplomacy', label: 'Diplomasi', el: diplomacy.el },
     { id: 'military', label: 'Askeri', el: military.el },
     { id: 'tech', label: 'Teknoloji', el: techPanel.el },
-  ]);
+  ], () => refreshPanels());
 
   gameEl.append(
     hud.el,
@@ -762,6 +761,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     panels: { country: countryPanel.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
     onDetach: () => tabs.select(tabs.current),
     onSheetChange: (open) => gameEl.classList.toggle('sheet-open', open),
+    onShow: () => refreshPanels(),
   });
   gameEl.append(mobileShell.el);
   const syncLayout = (mobile: boolean) => (mobile ? mobileShell.attach() : mobileShell.detach());
@@ -931,6 +931,19 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     noticeBase = state;
   };
 
+  /** Yalnızca görünen panelleri yeniler; gizli panel açıldığı anda yenilenir. */
+  function refreshPanels(): void {
+    const shown = (id: MobileTab): boolean =>
+      mobileShell.attached ? mobileShell.current === id : id === 'country' || id === 'log' || tabs.current === id;
+    const me = state.countries[playerId];
+    if (shown('country')) countryPanel.update(state, selectedId, history);
+    if (shown('economy') && me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
+    if (shown('diplomacy')) diplomacy.update(state, selectedId);
+    if (shown('military')) military.update(state, selectedId);
+    if (shown('tech')) techPanel.update(state);
+    if (shown('log')) log.update(state.log);
+  }
+
   function render(): void {
     if (disposed) return;
     checkAchievements();
@@ -945,14 +958,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const pendingOffers = state.incomingProposals?.length ?? 0;
     tabs.setLabel('diplomacy', pendingOffers > 0 ? `Diplomasi (${pendingOffers})` : 'Diplomasi');
     if (lastHover) mapControls.updateTooltip(state, lastHover, mapArea.clientWidth, mapArea.clientHeight);
-    countryPanel.update(state, selectedId, history);
     advisor.update(adviseFor(state));
     const me = state.countries[playerId];
-    if (me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
-    log.update(state.log);
-    diplomacy.update(state, selectedId);
-    military.update(state, selectedId);
-    techPanel.update(state);
+    refreshPanels();
     activeModalRefresh?.();
 
     if (!dialog && me) {
@@ -1118,16 +1126,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   window.addEventListener('keydown', onKeyDown);
 
-  const frame = (now: number) => {
-    if (disposed) return;
-    loop.frame(now);
-    rafId = requestAnimationFrame(frame);
-  };
-  rafId = requestAnimationFrame(frame);
+  const stopClock = runClock(loop);
 
   activeCleanup = () => {
     disposed = true;
-    cancelAnimationFrame(rafId);
+    stopClock();
     window.removeEventListener('keydown', onKeyDown);
     stopLayoutWatch();
     warBanner.destroy();

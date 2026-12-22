@@ -98,11 +98,21 @@ describe('mobil kabuk', () => {
     side.append(panels.country, tabsEl);
     logHost.append(panels.log);
     let detached = 0;
-    const shell = createMobileShell({ panels, onDetach: () => detached++ });
+    const shown: string[] = [];
+    const shell = createMobileShell({ panels, onDetach: () => detached++, onShow: (tab) => shown.push(tab) });
     const sheetBody = () => shell.el.querySelector('.sheet-body')!;
     const ids = (el: Element) => [...el.children].map((c) => c.id);
-    return { panels, side, tabsEl, logHost, shell, sheetBody, ids, detached: () => detached };
+    return { panels, side, tabsEl, logHost, shell, sheetBody, ids, shown, detached: () => detached };
   };
+
+  it('panel açılınca haber verir, kapanınca vermez', () => {
+    const t = setup();
+    t.shell.attach();
+    t.shell.show('economy');
+    t.shell.show('economy'); // aynı sekme kapatır
+    t.shell.show('log');
+    expect(t.shown).toEqual(['economy', 'log']);
+  });
 
   it('detach paneli eski yerine ve sırasına koyar', () => {
     const t = setup();

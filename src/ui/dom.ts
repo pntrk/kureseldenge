@@ -20,3 +20,14 @@ export function keepFocus(root: HTMLElement, render: () => void): void {
   render();
   if (key) [...root.querySelectorAll<HTMLElement>('[data-key]')].find((b) => b.dataset.key === key)?.focus();
 }
+
+/** Çocukları verilen sıraya getirir; yerinde duranlara dokunmaz (odak, kaydırma ve yerleşim korunur). */
+export function syncChildren(parent: Element, nodes: readonly Node[]): void {
+  const keep = new Set(nodes);
+  for (const child of [...parent.childNodes]) if (!keep.has(child)) child.remove();
+  let at = parent.firstChild;
+  for (const node of nodes) {
+    if (node === at) at = at.nextSibling;
+    else parent.insertBefore(node, at);
+  }
+}

@@ -1,6 +1,7 @@
 import { h } from './dom';
 
-export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[]): {
+/** `onSelect`: sekme her açıldığında; gizliyken yenilenmeyen panel güncel durumu o an alır. */
+export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[], onSelect?: (id: string) => void): {
   el: HTMLElement;
   select(id: string): void;
   setLabel(id: string, label: string): void;
@@ -16,6 +17,11 @@ export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[
 
   function select(id: string): void {
     if (!tabs.some((t) => t.id === id)) return;
+    activate(id);
+    onSelect?.(id);
+  }
+
+  function activate(id: string): void {
     current = id;
     for (const t of tabs) t.el.hidden = t.id !== id;
     for (const x of buttons) x.b.classList.toggle('active', x.id === id);
@@ -26,7 +32,7 @@ export function createTabs(tabs: { id: string; label: string; el: HTMLElement }[
     if (found && found.b.textContent !== label) found.b.textContent = label;
   }
 
-  select(current);
+  activate(current);
 
   return {
     el,

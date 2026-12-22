@@ -137,6 +137,18 @@ describe('sekmeler ve renkler', () => {
     expect(b.hidden).toBe(false);
   });
 
+  it('sekme açılınca haber verir: gizli panel o an yenilenir', () => {
+    const opened: string[] = [];
+    const t = createTabs(
+      ['a', 'b'].map((id) => ({ id, label: id, el: document.createElement('div') })),
+      (id) => opened.push(id),
+    );
+    expect(opened).toEqual([]);
+    t.el.querySelectorAll('button')[1].click();
+    t.select('a');
+    expect(opened).toEqual(['b', 'a']);
+  });
+
   it('ilişki renkleri uçlarda ve ortada sabit', () => {
     expect([-100, 0, 100].map(relationColor)).toEqual(['#c4483a', '#25374a', '#3d8e64']);
     expect(relationColor(-500)).toBe(relationColor(-100));

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { GameLoop } from '../../src/game/loop';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GameLoop, runClock } from '../../src/game/loop';
 
 const setup = () => {
   const days: number[] = [];
@@ -93,5 +93,43 @@ describe('GameLoop bekletme (olay pencereleri)', () => {
     l.hold('a');
     l.release('a');
     expect(l.running).toBe(false);
+  });
+});
+
+describe('oyun saati', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const start = (speed: 0 | 1 | 4) => {
+    vi.useFakeTimers();
+    const page = { hidden: false };
+    const requestFrame = vi.fn();
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('requestAnimationFrame', requestFrame);
+    let days = 0;
+    const loop = new GameLoop({ onDays: (n) => (days += n) });
+    loop.setSpeed(speed);
+    return { page, requestFrame, stop: runClock(loop), days: () => days };
+  };
+
+  it('günleri seçilen hızda ilerletir ama ekranın yeniden çizilmesini istemez', () => {
+    const { days, requestFrame } = start(4);
+    vi.advanceTimersByTime(5050);
+    expect(days()).toBe(20);
+    expect(requestFrame).not.toHaveBeenCalled(); // boşta her kare istemek sayfayı sürekli birleştiriyordu
+  });
+
+  it('sekme gizliyken ve durdurulunca gün geçmez', () => {
+    const { page, stop, days } = start(1);
+    vi.advanceTimersByTime(2050);
+    expect(days()).toBe(2);
+    page.hidden = true;
+    vi.advanceTimersByTime(5000);
+    expect(days()).toBe(2);
+    page.hidden = false;
+    stop();
+    vi.advanceTimersByTime(5000);
+    expect(days()).toBe(2);
   });
 });

@@ -63,3 +63,17 @@ export class GameLoop {
     }
   }
 }
+
+/** Saatin yoklama aralığı: en hızlı oyunda bir gün 250 ms sürer. */
+const CLOCK_MS = 50;
+
+/**
+ * Oyun saatini işletir, durduran işlevi döndürür. Zamanlayıcı kullanır: `requestAnimationFrame` döngüsü
+ * hiçbir şey değişmese de sayfayı her karede yeniden birleştirtir. Sekme gizliyken oyun bekler.
+ */
+export function runClock(loop: GameLoop): () => void {
+  const id = setInterval(() => {
+    if (!document.hidden) loop.frame(performance.now());
+  }, CLOCK_MS);
+  return () => clearInterval(id);
+}

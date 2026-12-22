@@ -346,6 +346,20 @@ describe('arayüz bileşenleri', () => {
     expect([...p.el.querySelectorAll('.log-list li')].map((li) => li.textContent)).toEqual([expect.stringContaining('eski anlaşma')]);
   });
 
+  it('günlüğe olay eklenince eski satırlar yerinde kalır, klavye odağı kaybolmaz', () => {
+    const p = createLogPanel({ onSelectCountry: () => {}, onToggleCollapse: () => {} });
+    document.body.replaceChildren(p.el);
+    const [old, mid, fresh] = [0, 5, 9].map((day) => ({ day, countryId: 'A', text: `olay ${day}` }));
+    p.update([old, mid]);
+    const rows = () => [...p.el.querySelectorAll<HTMLLIElement>('.log-list li')];
+    const before = rows();
+    before[0].focus();
+    p.update([mid, fresh]); // en eski kayıt düştü, yenisi geldi
+    expect(rows().map((r) => r.querySelector('.log-text')!.textContent)).toEqual(['olay 9', 'olay 5']);
+    expect(rows()[1]).toBe(before[0]);
+    expect(document.activeElement).toBe(before[0]);
+  });
+
   it('kaynaklar ekranı atıfları içerir', () => {
     const t = createSourcesScreen(() => {}).textContent!;
     expect(t).toContain('Dünya Bankası');

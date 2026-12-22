@@ -23,7 +23,13 @@ interface Home {
  * Telefon kabuğu: masaüstündeki panel elemanlarını (aynı bileşenler) alt sayfaya taşır
  * ve masaüstüne dönüldüğünde eski yerlerine, eski sıralarıyla geri koyar.
  */
-export function createMobileShell(opts: { panels: Record<MobileTab, HTMLElement>; onDetach?(): void; onSheetChange?(open: boolean): void }): {
+export function createMobileShell(opts: {
+  panels: Record<MobileTab, HTMLElement>;
+  onDetach?(): void;
+  onSheetChange?(open: boolean): void;
+  /** Panel açılınca; kapalıyken yenilenmeyen panel güncel durumu o an alır. */
+  onShow?(tab: MobileTab): void;
+}): {
   el: HTMLElement;
   attach(): void;
   detach(): void;
@@ -73,6 +79,7 @@ export function createMobileShell(opts: { panels: Record<MobileTab, HTMLElement>
     current = tab;
     nav.setActive(tab);
     if (sheet.detent === 'closed') sheet.setDetent('half');
+    opts.onShow?.(tab);
   }
 
   function close(): void {

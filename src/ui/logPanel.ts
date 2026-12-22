@@ -1,5 +1,5 @@
 import type { LogEntry } from '../sim/types';
-import { h } from './dom';
+import { h, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
 import { formatDate } from './format';
 import { createLogCategoryIcon, type LogCategoryKind } from './visualAssets';
@@ -73,13 +73,47 @@ export function createLogPanel(handlers: {
 
   const el = h('section', { className: 'log-panel' }, [header, list]);
 
+  /** Kaydın türü ve satırı; günlük her gün uzar ama eski satırlar yeniden kurulmaz. */
+  const views = new WeakMap<LogEntry, { cat: LogCategoryKind; row(): HTMLElement }>();
+  function viewOf(entry: LogEntry): { cat: LogCategoryKind; row(): HTMLElement } {
+    let view = views.get(entry);
+    if (!view) {
+      const cat = classifyEntry(entry.text);
+      let row: HTMLElement | null = null;
+      view = { cat, row: () => (row ??= createRow(entry, cat)) };
+      views.set(entry, view);
+    }
+    return view;
+  }
+
+  function createRow(e: LogEntry, cat: LogCategoryKind): HTMLElement {
+    const isUrgent = cat === 'war' || /kriz|darbe|ültimatom|yaptırım| kesintisi: | stoğu tükendi: /.test(e.text.toLocaleLowerCase('tr'));
+    const flagNode = e.countryId ? createCountryFlag(e.countryId, { size: 'sm' }) : null;
+    const li = h('li', { className: `log-row log-cat-${cat}${isUrgent ? ' is-urgent' : ''}` }, [
+      h('span', { className: 'log-date mono', text: formatDate(e.day) }),
+      h('span', { className: 'log-cat-wrap' }, [
+        createLogCategoryIcon(cat),
+        h('span', { className: 'log-cat', text: CAT_LABELS[cat] }),
+      ]),
+      ...(flagNode ? [h('span', { className: 'log-flag-wrap' }, [flagNode])] : []),
+      h('span', { className: 'log-text', text: e.text }),
+    ]);
+    li.tabIndex = 0;
+    li.title = 'Haritada ilgili ülkeye odaklan';
+    li.addEventListener('click', () => handlers.onSelectCountry(e.countryId));
+    li.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        handlers.onSelectCountry(e.countryId);
+      }
+    });
+    return li;
+  }
+
   function renderList(): void {
     const counts: Record<LogFilter, number> = { all: lastLog.length, war: 0, diplomacy: 0, economy: 0, events: 0 };
-    const classified = [...lastLog].reverse().map((entry) => {
-      const cat = classifyEntry(entry.text);
-      counts[cat] += 1;
-      return { entry, cat };
-    });
+    const classified = [...lastLog].reverse().map(viewOf);
+    for (const { cat } of classified) counts[cat] += 1;
 
     for (const b of filterBtns) {
       b.el.classList.toggle('active', b.id === filter);
@@ -94,31 +128,7 @@ export function createLogPanel(handlers: {
       );
       return;
     }
-    list.replaceChildren(
-      ...items.map(({ entry: e, cat }) => {
-        const isUrgent = cat === 'war' || /kriz|darbe|ültimatom|yaptırım| kesintisi: | stoğu tükendi: /.test(e.text.toLocaleLowerCase('tr'));
-        const flagNode = e.countryId ? createCountryFlag(e.countryId, { size: 'sm' }) : null;
-        const li = h('li', { className: `log-row log-cat-${cat}${isUrgent ? ' is-urgent' : ''}` }, [
-          h('span', { className: 'log-date mono', text: formatDate(e.day) }),
-          h('span', { className: 'log-cat-wrap' }, [
-            createLogCategoryIcon(cat),
-            h('span', { className: 'log-cat', text: CAT_LABELS[cat] }),
-          ]),
-          ...(flagNode ? [h('span', { className: 'log-flag-wrap' }, [flagNode])] : []),
-          h('span', { className: 'log-text', text: e.text }),
-        ]);
-        li.tabIndex = 0;
-        li.title = 'Haritada ilgili ülkeye odaklan';
-        li.addEventListener('click', () => handlers.onSelectCountry(e.countryId));
-        li.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            handlers.onSelectCountry(e.countryId);
-          }
-        });
-        return li;
-      }),
-    );
+    syncChildren(list, items.map((x) => x.row()));
   }
 
   let renderedRef: LogEntry[] | null = null;
