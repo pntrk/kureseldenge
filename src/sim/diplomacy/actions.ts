@@ -25,6 +25,7 @@ import {
   spendCapital,
   stepGeopoliticalBalance,
 } from './geopolitics';
+import { isArmed } from '../nuclear/shield';
 import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, isSanctioning, pairKey } from './relations';
 import { evaluateProposal, grantTreatyDirect, liftSanction, TREATY_NAMES, TREATY_SPECS, type ProposalResult } from './treaties';
 
@@ -689,6 +690,10 @@ export function evaluateUltimatum(state: GameState, from: string, target: string
     const label =
       cTo.overlordId === from ? 'Zaten uydu devletin' : cFrom.overlordId === target ? 'Bağlı olduğun gücü uydu yapamazsın' : `Zaten ${nameOf(state, cTo.overlordId!)} uydusu`;
     return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label, amount: 0 }] };
+  }
+
+  if (demand === 'vassalize' && isArmed(state, target)) {
+    return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label: 'Nükleer güç uydu olmaz', amount: 0 }] };
   }
 
   const myStr = Math.max(1, strength(cFrom, state.customModels));

@@ -1,3 +1,4 @@
+import { createNuclear } from './nuclear/catalog';
 import { assignPersonalities } from './personality';
 import { initVictory, stepVictory } from './victory';
 import { AI_PERIOD_DAYS, aiActsToday, runAi, topCountriesByGdp } from './ai';
@@ -97,7 +98,8 @@ export function createGame(
   const withPersonalities: GameState = options.personalities
     ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }
     : state;
-  const withTrade: GameState = { ...withPersonalities, trade: buildTrade(withPersonalities) };
+  const withNuclear: GameState = options.personalities ? { ...withPersonalities, nuclear: createNuclear(withPersonalities) } : withPersonalities;
+  const withTrade: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
   return playerId && byId[playerId] ? { ...withTrade, victory: initVictory(withTrade) } : withTrade;
 }
 

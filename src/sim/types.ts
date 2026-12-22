@@ -365,6 +365,24 @@ export interface PendingWarCall {
   day: number;
 }
 
+export interface NuclearArsenal {
+  base: number; // silahlandığı günkü envanter
+  since: number; // silahlandığı gün; 0: oyunun başından beri
+}
+
+export interface NuclearProgram {
+  since: number;
+  progress: number; // 0–1
+  known?: true; // ortaya çıktı
+}
+
+export interface NuclearState {
+  arms: Record<string, NuclearArsenal>;
+  programs: Record<string, NuclearProgram>;
+  strikes: Record<string, number>; // tesisi vurulan ülke → vurulduğu gün
+  fallout?: number; // dünya büyümesinin baskılandığı son gün
+}
+
 export interface GameState {
   day: number; // 0 = START_DATE
   countries: Record<string, Country>;
@@ -406,7 +424,8 @@ export interface GameState {
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
   trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)
-  ambitions?: AmbitionState; // yapay zekâ ülkelerinin hedefleri (eski kayıtlarda yok; ilk ay içinde kurulur)
+  ambitions?: AmbitionState;
+  nuclear?: NuclearState; // yapay zekâ ülkelerinin hedefleri (eski kayıtlarda yok; ilk ay içinde kurulur)
 }
 
 /** Bir ülkenin peşinde olduğu hedef: boyun eğdirmek, çevrelemek, korunmak, öne geçmek, kendine yetmek, dost çemberi. */

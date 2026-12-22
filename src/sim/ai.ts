@@ -13,6 +13,7 @@ import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTr
 import { isEnergyExporter } from './identity';
 import { settlePeace, victoryAim } from './military/combat';
 import { attackOdds } from './military/odds';
+import { dares, isArmed } from './nuclear/shield';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
 import { coalitionAgainst, overextensionOf, warScoreFor } from './military/strategy';
@@ -633,7 +634,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     for (const [targetId, col] of Object.entries(next.coalitions ?? {})) {
       if (!col.members.includes(id) || !next.countries[targetId]) continue;
       const target = next.countries[targetId];
-      if ((target.threat ?? 0) < coalitionThreatCut) continue;
+      if ((target.threat ?? 0) < coalitionThreatCut || isArmed(next, targetId)) continue; // silahlıya karşı yalnız yaptırım ve yardım
       if (targetId === next.playerId && next.day < PLAYER_GRACE_DAYS) continue;
       if (next.day - col.lastInterventionDay < 365) continue;
       // Kolektif güvenlik süren saldırıya karşılık verir: barıştaki ya da yalnızca savunan hedefe yaptırım ve silah
@@ -692,7 +693,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       for (const n of seaTargets) {
         const enemy = next.countries[n];
         if (
-          strength(me, next.customModels) >= 2.3 * strength(enemy, next.customModels) &&
+          strength(me, next.customModels) >= 2.3 * dares(next, id, n) * strength(enemy, next.customModels) &&
           navalPower(me, next.customModels) >= 1.8 * Math.max(navalPower(enemy, next.customModels), 1)
         ) {
           return declareWar(next, id, n);

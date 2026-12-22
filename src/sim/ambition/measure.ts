@@ -5,6 +5,7 @@ import { strength } from '../military/forces';
 import { attackOdds } from '../military/odds';
 import { truceUntil } from '../military/strategy';
 import { warKey } from '../military/war';
+import { dares, isArmed, shieldOf } from '../nuclear/shield';
 import { PERSONALITIES, personalityOf } from '../personality';
 import { GOODS } from '../trade/goods';
 import { needFrom } from '../trade/network';
@@ -35,7 +36,8 @@ const powerOf = (state: GameState, id: string) => strength(state.countries[id], 
 
 /** Komşuya kara savaşı açmanın öfke eşiği ve gereken güç üstünlüğü: tutumdan gelir, boyun eğdirme hedefinde gevşer, hedefi bu olmayanda ve ifşa edilmişte sertleşir. */
 export function warTemper(state: GameState, id: string, target: string): { hate: number; ratio: number } {
-  const { warHate, warRatio } = PERSONALITIES[personalityOf(state, id)];
+  const { warHate, warRatio: natural } = PERSONALITIES[personalityOf(state, id)];
+  const warRatio = natural * dares(state, id, target); // nükleer kalkan caydırır
   if (!state.ambitions) return { hate: warHate, ratio: warRatio };
   const a = state.ambitions.active[id];
   if (a?.kind !== 'dominate' || a.target !== target) return { hate: warHate + BYSTANDER.hate, ratio: warRatio * BYSTANDER.ratio };
@@ -93,7 +95,7 @@ function dominance(state: GameState, id: string, target: string): Measure {
     const held = unit((war.attacker === id ? war.control : -war.control) / 100);
     return { progress: 0.5 + 0.5 * held, done: false, void: false, detail: `Cephe ${percent(held)}` };
   }
-  if (truceUntil(state, id, target) > state.day) return VOID; // savaştı, ateşkes yaptı: hedef kapandı
+  if (truceUntil(state, id, target) > state.day || isArmed(state, target)) return VOID; // savaştı, ateşkes yaptı: hedef kapandı
   const { ratio } = warTemper(state, id, target);
   const odds = attackOdds(state, id, target);
   return { progress: 0.5 * unit(odds / ratio), done: false, void: odds < 1 || getRelation(state, id, target) >= FRIENDLY_ENOUGH, detail: `Güç ${times(odds)} / ${times(ratio)} kat` };
@@ -116,6 +118,7 @@ export function measure(state: GameState, id: string, a: Ambition): Measure {
       return relation >= FRIENDLY_ENOUGH ? VOID : counted('Komşu', containers(state, id, target).length - a.base + helped, CONTAIN_GAIN);
     case 'shelter': {
       const ratio = protection(state, id, target) + (a.backed && state.playerId && state.countries[state.playerId] ? (BACKER_SHARE * powerOf(state, state.playerId)) / Math.max(powerOf(state, target), 1) : 0);
+      if (shieldOf(state, id, target)) return { progress: 1, done: true, void: false, detail: 'Nükleer şemsiye' };
       return { progress: unit(ratio), done: ratio >= 1, void: relation >= 0 && !(warKey(id, target) in state.wars), detail: `Koruma ${percent(unit(ratio))}` };
     }
     case 'surpass': {

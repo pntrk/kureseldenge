@@ -1,4 +1,5 @@
 import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
+import { dares } from '../nuclear/shield';
 import { strength } from '../military/forces';
 import { applyCasualtiesToGroups, zeroForces } from '../military/groups';
 import { syncInventory } from '../military/models';
@@ -170,7 +171,7 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       strongPower > 0 &&
       warsOf(next, strong).length === 0 &&
       !isDigesting(next, strong) &&
-      strongPower >= ESCALATION_STRENGTH * strength(next.countries[weak], next.customModels)
+      strongPower >= ESCALATION_STRENGTH * dares(next, strong, weak) * strength(next.countries[weak], next.customModels)
     ) {
       next = declareWar(next, strong, weak);
     }
