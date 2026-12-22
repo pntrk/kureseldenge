@@ -8,14 +8,14 @@ export function createRange(o: { name: string; min: number; max: number; step: n
   const input = h('input', { type: 'range', name: o.name, min: o.min, max: o.max, step: o.step });
   let latest = Number(input.value);
   let pointer = false;
-  const write = () => {
-    if (pointer || document.activeElement === input) return;
+  const write = (held = pointer || document.activeElement === input) => {
+    if (held) return;
     if (input.value !== String(latest)) input.value = String(latest);
     o.onSet?.(Number(input.value));
   };
   const release = () => {
     pointer = false;
-    write();
+    write(false);
   };
   input.addEventListener('pointerdown', () => (pointer = true));
   for (const type of ['pointerup', 'pointercancel', 'blur']) input.addEventListener(type, release);

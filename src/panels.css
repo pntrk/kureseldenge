@@ -132,3 +132,38 @@
 @media (pointer: coarse) {
   .step-tab { min-height: 44px; }
 }
+
+/* Ticaret */
+.supply-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.trade-supply, .trade-dependents { display: grid; gap: 14px; margin-top: 12px; }
+.supply-card { display: grid; align-content: start; gap: 11px; padding: 12px 14px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; }
+.supply-head { display: flex; align-items: center; gap: 9px; }
+.supply-head h3 { flex: 1; margin: 0; font-size: 15px; }
+.supply-head .icon { color: var(--accent); font-size: 21px; }
+.supply-need { color: var(--tone); font-size: 12.5px; font-weight: 700; }
+.supplier-flags { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.supplier-flag { position: relative; display: grid; justify-items: center; gap: 3px; min-height: 42px; margin: 0; padding: 4px 0; border: 0; border-radius: 8px; background: none; color: inherit; }
+.supplier-flag:hover { background: #16293f; }
+.supplier-flag small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.supplier-mark { position: absolute; top: 0; right: 50%; margin-right: -20px; font-style: normal; font-weight: 800; font-size: 13px; text-shadow: 0 0 3px #0b1726, 0 0 3px #0b1726; }
+.supplier-flag.is-cut > svg { filter: grayscale(1); opacity: 0.5; }
+.supplier-flag.is-cut .supplier-mark, .supplier-flag.is-cut small { color: var(--neg); }
+.supplier-flag.is-risk .supplier-mark { color: var(--accent); }
+.supply-cost { margin: 0; color: var(--muted); font-size: 12px; }
+.supply-detail { display: grid; align-content: start; gap: 6px; }
+.supply-detail h3, .supply-detail p { margin: 0; }
+.dependent-price { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.dependent-list { display: grid; }
+.dependent { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 92px; align-items: center; gap: 2px 14px; padding: 7px 0; border-top: 1px solid #18304a; }
+.dependent-name { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 34px; margin: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.dependent-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dependent .power-bar { padding: 0; border: 0; }
+.dependent > button:not(.dependent-name) { min-height: 34px; margin: 0; padding: 0 8px; }
+.dependent-note { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; }
+@media (max-width: 560px) {
+  .dependent { grid-template-columns: minmax(0, 1fr) 92px; }
+  .dependent .power-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (pointer: coarse) {
+  .trade-dialog .tab, .trade-dialog .dialog-head button, .supplier-flag, .dependent-name, .dependent > button:not(.dependent-name) { min-height: 44px; }
+}

@@ -44,6 +44,7 @@ describe('ekonomi paneli', () => {
   it('kaydırıcı tutulurken gelen gün değeri ezmez; bırakınca durumdaki değer yazılır', () => {
     const t = setup(world());
     const tax = t.input('tax');
+    tax.focus(); // fareyle tutulan kaydırıcı bıraktıktan sonra da odaktadır
     tax.dispatchEvent(new Event('pointerdown'));
     tax.value = '40';
     tax.dispatchEvent(new Event('input'));

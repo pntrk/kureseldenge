@@ -8,7 +8,7 @@ import { importValue, needFrom } from './network';
 
 export { restrictionKey } from './goods';
 
-const RELATION_ON_RESTRICT = -15;
+export const RELATION_ON_RESTRICT = -15;
 const RELATION_ON_LIFT = 5;
 const MIN_LEVERAGE = 0.15; // yapay zekâ, ihtiyacının bu kadarından fazlasını kesemeyeceği ülkeyle uğraşmaz
 
