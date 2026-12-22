@@ -142,30 +142,29 @@ export function closuresAgainst(state: GameState, strait: StraitId, id: string):
   return Object.values(state.trade?.closures ?? {}).filter((c) => c.strait === strait && c.by !== id && (c.targets === null || id in c.targets));
 }
 
+/** Geçidi (kendisi dışında) kime olursa olsun kapatanlar; zorla açma hepsinin kapatmasını kaldırır. */
+function rivalClosers(state: GameState, strait: StraitId, by: string): StraitClosure[] {
+  return Object.values(state.trade?.closures ?? {}).filter((c) => c.strait === strait && c.by !== by);
+}
+
 function strongestCloser(state: GameState, closures: readonly StraitClosure[]): string {
   return closures.map((c) => c.by).reduce((best, id) => (seaPower(state, id) > seaPower(state, best) ? id : best));
 }
 
 /** Geçidin neden zorla açılamayacağı; açılabiliyorsa null. */
 export function forceBlock(state: GameState, strait: StraitId, by: string): string | null {
-  const against = closuresAgainst(state, strait, by);
-  if (against.length === 0) return closureKey(strait, by) in (state.trade?.closures ?? {}) ? 'Bu geçidi sen kapattın' : 'Geçit sana açık';
-  const ratio = seaPower(state, by) / Math.max(1, seaPower(state, strongestCloser(state, against)));
+  if (closuresAgainst(state, strait, by).length === 0) return closureKey(strait, by) in (state.trade?.closures ?? {}) ? 'Bu geçidi sen kapattın' : 'Geçit sana açık';
+  const ratio = seaPower(state, by) / Math.max(1, seaPower(state, strongestCloser(state, rivalClosers(state, strait, by))));
   return ratio >= FORCE_RATIO ? null : `Donanman yetersiz (${ratioText(ratio)} · gereken ${ratioText(FORCE_RATIO)})`;
 }
 
-/** Geçidi donanmayla açar: kapatanlarla ilişki bozulur, geçit 90 gün yeniden kapatılamaz. */
+/** Geçidi donanmayla herkese açar: bütün kapatmalar kalkar, kapatanlarla ilişki bozulur, 90 gün yeniden kapatılamaz. */
 export function forceOpen(state: GameState, strait: StraitId, by: string): GameState {
   if (forceBlock(state, strait, by)) return state;
-  const against = closuresAgainst(state, strait, by);
-  const strongest = strongestCloser(state, against);
-  let next = state;
-  for (const { by: closer, targets } of against) {
-    const key = closureKey(strait, closer);
-    const { [by]: _free, ...rest } = targets ?? {};
-    next = Object.keys(rest).length > 0 ? withClosures(next, { ...next.trade!.closures, [key]: { ...next.trade!.closures![key], targets: rest } }) : withoutClosure(next, key);
-    next = adjustRelation(next, by, closer, RELATION_ON_FORCE);
-  }
+  const rivals = rivalClosers(state, strait, by);
+  const strongest = strongestCloser(state, rivals);
+  let next = withClosures(state, Object.fromEntries(Object.entries(state.trade!.closures!).filter(([, c]) => c.strait !== strait)));
+  for (const { by: closer } of rivals) next = adjustRelation(next, by, closer, RELATION_ON_FORCE);
   next = { ...next, trade: { ...next.trade!, forced: { ...next.trade!.forced, [strait]: { by, against: strongest, until: state.day + FORCED_DAYS } } } };
   const text =
     by === state.playerId

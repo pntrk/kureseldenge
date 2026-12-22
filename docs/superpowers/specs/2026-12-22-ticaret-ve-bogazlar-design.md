@@ -103,7 +103,7 @@ Denetim, kıyıdaş ülke ilhak edilirse ilhak edene geçer. Uydu ülkenin geçi
 - **Seçici kapatma:** belirli bir ülkeye giden ve o ülkeden gelen akış durur. Savaştaki düşmana bedelsizdir. Barışta hedefle ilişki −25, itibar −5.
 - **Tam kapatma:** herkes etkilenir. Geçitten geçen ihtiyacı %5'i aşan her ülkeyle, o yüzde kadar ilişki kaybı (en çok −25); tehdit +15; itibar −15. Türk Boğazları'nda barışta itibar kaybı iki kattır, çünkü ticaret gemilerinin geçişi antlaşmayla güvence altındadır. Kapalı kaldıkça her 30 günde bir diplomatik sermaye gider; sermaye bitince geçit açılır.
 - **Abluka:** savaştaki ülke, düşmanından en az 2 kat güçlü donanmaya sahipse düşmanın bütün deniz ticaretini keser. Oran 1,5'in altına inince abluka kalkar.
-- **Zorla açma:** kapatanın donanmasından en az 1,5 kat güçlü donanması olan ülke geçidi 90 gün açar. Kapatanla ilişki −40 olur ve kapatan ona itibar kaybetmeden savaş açabilir.
+- **Zorla açma:** kapatanın donanmasından en az 1,5 kat güçlü donanması olan ülke geçidi 90 gün herkese açar: o geçitteki bütün kapatmalar kalkar. Kapatanlarla ilişki −40 olur ve kapatan ona itibar kaybetmeden savaş açabilir.
 
 ### Oyuncunun kararları
 
@@ -190,7 +190,7 @@ Plan yazılırken kurallar sayıyla denendi. Aşağıdakiler yukarıdaki metnin 
 
 Geçit kuralları da önce atılacak bir prototipte denendi (16 tohum, 10'ar yıl). Plan 13'le birlikte onaylandı.
 
-6. **Ablukanın sınırı.** İlk kuralla (yalnız 2 kat donanma) dört tohumda on yılda 38–100 abluka çıktı; bir tohumda dünya GSYİH'sı %10 düştü. Artık donanma gücü aynı anda sürdürülen ablukalara bölünür. Yapay zekâ ablukayı en az 15 gemiyle ve yalnız savaşın asıl tarafıyken kurar (sonradan katılan müttefikler kurmaz). Sonuç: tohum başına ortalama 12, en çok 16 abluka; dünya GSYİH'sı 169,5 trilyon $ (geçitsiz 170,3).
+6. **Ablukanın sınırı.** İlk kuralla (yalnız 2 kat donanma) dört tohumda on yılda 38–100 abluka çıktı; bir tohumda dünya GSYİH'sı %10 düştü. Artık donanma gücü aynı anda sürdürülen ablukalara bölünür. Yapay zekâ ablukayı en az 15 gemiyle ve yalnız savaşın asıl tarafıyken kurar (sonradan katılan müttefikler kurmaz) ve hedefin donanmasından en az 3 kat güçlüyse (oyuncu için sınır 2 kat). Sonuç: tohum başına ortalama 12, en çok 16 abluka; dünya GSYİH'sı 169,5 trilyon $ (geçitsiz 170,3).
 7. **Satamayan ihracatçı fiyattan kazanmaz.** Hürmüz kapanınca Irak ve Kuveyt satamadığı hâlde yüksek fiyattan kazanıyordu. Enerji fiyatının ihracatçıya katkısı yalnız satabildiği bölüme uygulanır.
 8. **Çip uçakla taşınır.** Geçit ve abluka çip akışını kesmez; savaş, yaptırım ve kısıtlama keser.
 9. **Yapay zekânın tam kapatması.** Yapay zekâ diplomatik sermaye harcamadığı için süre sınırı gerekir: yalnız asıl tarafı olduğu ve yarıdan fazlasını kaybettiği savaşta kapatır (hâkimiyet −50 veya altı), en çok 180 gün, sonra 3 yıl yinelemez. Sonuç: 16 tohumda toplam 10 tam kapatma, tohum başına en çok 3.

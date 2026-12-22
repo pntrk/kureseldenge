@@ -156,8 +156,26 @@ describe('zorla açma', () => {
   it('açık geçit ve kendi kapattığı geçit zorla açılamaz; kendisine kapalı olan açılır', () => {
     expect(forceBlock(g, 'hormuz', 'TUR')).toBe('Geçit sana açık');
     expect(forceBlock(close(g, 'bosphorus', 'TUR'), 'bosphorus', 'TUR')).toBe('Bu geçidi sen kapattın');
-    const named = navyFor(close(g, 'hormuz', 'IRN', { TUR: 'peace', JPN: 'peace' }), 'TUR', 'IRN', 2);
-    expect(forceOpen(named, 'hormuz', 'TUR').trade!.closures!['hormuz:IRN'].targets).toEqual({ JPN: 'peace' });
+  });
+
+  it('zorla açılan geçit herkese açılır: adıyla kapatılan başka ülkelere de', () => {
+    const named = navyFor(close(close(g, 'hormuz', 'IRN', { TUR: 'peace', JPN: 'peace' }), 'hormuz', 'OMN', { KOR: 'peace' }), 'TUR', 'IRN', 2);
+    const s = forceOpen(named, 'hormuz', 'TUR');
+    expect(s.trade!.closures).toEqual({});
+    expect(getRelation(s, 'TUR', 'OMN')).toBe(getRelation(g, 'TUR', 'OMN') - 40); // kapatması zorla kalkan herkesle
+  });
+
+  it('zorla açan kendi kapatmasını da kaldırır, kendisiyle ilişkisi değişmez', () => {
+    const both = navyFor(close(close(g, 'hormuz', 'IRN'), 'hormuz', 'OMN'), 'OMN', 'IRN', 2);
+    const s = forceOpen(both, 'hormuz', 'OMN');
+    expect(s.trade!.closures).toEqual({});
+    expect(s.trade!.forced!.hormuz).toMatchObject({ by: 'OMN', against: 'IRN' });
+  });
+
+  it('geçidi kapatanların en güçlüsünü yenmek gerekir, o ülke açana kapatmamış olsa da', () => {
+    const omanStrong = navyFor(close(close(g, 'hormuz', 'IRN', { TUR: 'peace' }), 'hormuz', 'OMN', { KOR: 'peace' }), 'OMN', 'IRN', 3);
+    expect(forceBlock(navyFor(omanStrong, 'TUR', 'IRN', 2), 'hormuz', 'TUR')).toContain('Donanman yetersiz');
+    expect(forceBlock(navyFor(omanStrong, 'TUR', 'OMN', 1.6), 'hormuz', 'TUR')).toBeNull();
   });
 
   it('kapatan, geçidi zorla açana 90 gün itibar kaybetmeden savaş açabilir', () => {

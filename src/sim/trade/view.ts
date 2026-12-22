@@ -259,6 +259,7 @@ export interface StraitRow {
 const STRAIT_IDS = Object.keys(STRAITS) as StraitId[];
 const MIN_TARGET_NEED = 0.005;
 const WORST_SHOWN = 5;
+const NAMES_IN_NOTE = 3;
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'tr');
 
 export function straitStatus(state: GameState, strait: StraitId): StraitStatus {
@@ -270,7 +271,7 @@ export function straitStatus(state: GameState, strait: StraitId): StraitStatus {
 
 function straitNote(state: GameState, strait: StraitId, id: string, status: StraitStatus): string {
   const closures = Object.values(state.trade?.closures ?? {}).filter((c) => c.strait === strait);
-  const names = (ids: string[]) => ids.map((x) => nameOf(state, x)).join(', ');
+  const names = (ids: string[]) => [...new Set(ids)].map((x) => nameOf(state, x)).join(', ');
   if (status === 'forced') {
     const { by, until } = state.trade!.forced![strait]!;
     return `${nameOf(state, by)} açık tutuyor (${until - state.day} gün)`;
@@ -279,7 +280,9 @@ function straitNote(state: GameState, strait: StraitId, id: string, status: Stra
   if (status === 'open') return 'açık';
   const againstMe = closures.filter((c) => c.targets && id in c.targets);
   if (againstMe.length > 0) return `sana kapalı (${names(againstMe.map((c) => c.by))})`;
-  return `${new Set(closures.flatMap((c) => Object.keys(c.targets ?? {}))).size} ülkeye kapalı`;
+  const barred = [...new Set(closures.flatMap((c) => Object.keys(c.targets ?? {})))].sort();
+  const rest = barred.length - NAMES_IN_NOTE;
+  return `${names(barred.slice(0, NAMES_IN_NOTE))}${rest > 0 ? ` ve ${rest} ülkenin` : ''} gemilerine kapalı`;
 }
 
 /** Yedi geçidin bu ülke için durumu ve verebileceği kararlar. */

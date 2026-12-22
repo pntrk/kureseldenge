@@ -198,7 +198,9 @@ describe('geçit özetleri', () => {
   it('dört durumun notu', () => {
     const iran = world.countries.IRN.name;
     const limited = close(world, 'hormuz', 'IRN', { IRQ: 'war', JPN: 'peace' });
-    expect(strait(limited, 'hormuz')).toMatchObject({ status: 'limited', note: '2 ülkeye kapalı', against: false });
+    expect(strait(limited, 'hormuz')).toMatchObject({ status: 'limited', note: `${world.countries.IRQ.name}, ${world.countries.JPN.name} gemilerine kapalı`, against: false });
+    const many = close(world, 'hormuz', 'IRN', { IRQ: 'war', JPN: 'peace', KOR: 'peace', IND: 'peace', CHN: 'peace' });
+    expect(strait(many, 'hormuz').note).toMatch(/^[^,]+, [^,]+, [^,]+ ve 2 ülkenin gemilerine kapalı$/);
     expect(strait(close(world, 'hormuz', 'IRN', { TUR: 'war', JPN: 'peace' }), 'hormuz')).toMatchObject({ status: 'limited', note: `sana kapalı (${iran})`, against: true });
     const shut = close(limited, 'hormuz', 'OMN');
     expect(strait(shut, 'hormuz')).toMatchObject({ status: 'closed', note: `herkese kapalı (${world.countries.OMN.name})`, against: true });
