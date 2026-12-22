@@ -31,6 +31,11 @@ export function cutLabel(state: GameState, id: string, good: GoodId): string {
 
 const NONE: Reason[] = [];
 
+/** Ülkede kesinti, eksik stok ya da satıcı kaybı var mı; yoksa günlük adım ticaret etkilerini hiç sormaz. */
+export function tradeHit(state: GameState, id: string): boolean {
+  return state.trade !== undefined && (id in state.trade.losses || unsettledCountries(state.trade.supply).has(id));
+}
+
 /** Bir maldaki kesintinin yıllık büyüme etkisi (≤ 0): yön değiştirme bedeli ve karşılanamayan ihtiyaç. */
 export function cutGrowth(state: GameState, id: string, good: GoodId): number {
   const need = needCut(state, id, good);

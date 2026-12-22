@@ -164,16 +164,16 @@ describe('günlük adım', () => {
     expect(cut.trade!.supply.GEO).toBe(world.trade!.supply.GEO);
   });
 
-  it('oyuncunun payları her ay, sakin ülkelerinki üç ayda bir yenilenir', () => {
+  it('oyuncunun payları her ay, yapay zekâ ülkelerinki yılda iki kez yenilenir', () => {
     // hedeften uzak bir başlangıç: her yenileme görünür bir değişiklik yapar
     let s = setSupply(setSupply(world, 'TUR', { industry: { shares: { RUS: 1 } } }), 'GEO', { industry: { shares: { RUS: 1 } } });
     const count = { TUR: 0, GEO: 0 };
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 180; i++) {
       const next = days(s, 1);
       for (const id of ['TUR', 'GEO'] as const) if (next.trade!.supply[id].industry !== s.trade!.supply[id].industry) count[id]++;
       s = next;
     }
-    expect(count).toEqual({ TUR: 3, GEO: 1 });
+    expect(count).toEqual({ TUR: 6, GEO: 1 });
   });
 
   it('oyun günü ticaret adımını da işler ve aynı durumdan hep aynı sonuç çıkar', () => {

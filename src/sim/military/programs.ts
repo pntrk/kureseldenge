@@ -15,6 +15,7 @@ import type {
 } from '../types';
 import { modelDef, modelsOfOrigin, type CustomModels } from './models';
 import { UNITS } from './units';
+import { copyTable } from '../table';
 
 export const MAX_ACTIVE_PROGRAMS = 2;
 export const MAX_PROGRAM_NAME_LEN = 24;
@@ -244,13 +245,13 @@ export function cancelProgram(state: GameState, countryId: string, programId: st
 
 /** Tüm ülkelerin aktif savunma sanayii programlarını 1 gün ilerletir. Hazine yetmezse o gün ilerlemez. */
 export function stepPrograms(state: GameState): GameState {
-  let changed = false;
+  let countries: GameState['countries'] | null = null;
   let customModels = state.customModels ?? {};
   let customChanged = false;
-  const countries = { ...state.countries };
   const playerLogs: string[] = [];
 
-  for (const [id, c] of Object.entries(state.countries)) {
+  for (const id in state.countries) {
+    const c = state.countries[id];
     const list = c.programs;
     if (!list || list.length === 0) continue;
 
@@ -303,12 +304,11 @@ export function stepPrograms(state: GameState): GameState {
     }
 
     if (countryChanged) {
-      changed = true;
-      countries[id] = { ...c, treasury, programs: remaining };
+      (countries ??= copyTable(state.countries))[id] = { ...c, treasury, programs: remaining };
     }
   }
 
-  if (!changed && !customChanged) return state;
+  if (!countries) return state;
   let next: GameState = {
     ...state,
     countries,

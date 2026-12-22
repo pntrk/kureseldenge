@@ -3,6 +3,7 @@ import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } fro
 import { logForPlayer } from '../log';
 import type { Country, GameState, TechId } from '../types';
 import { TECH_IDS, TECHS, type TechEffects } from './catalog';
+import { copyTable } from '../table';
 
 export interface AggregatedTechEffects {
   infantryBonus: number;
@@ -152,14 +153,13 @@ export function cancelResearch(state: GameState, countryId: string, techId: Tech
 
 /** Tüm ülkelerin aktif Ar-Ge projelerini 1 gün ilerletir. */
 export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameState {
-  let changed = false;
-  const countries = { ...state.countries };
+  let countries: GameState['countries'] | null = null;
   const completedPlayer: string[] = [];
   const idx = dipIndex ?? buildDiplomacyIndex(state);
 
-  for (const [id, c] of Object.entries(state.countries)) {
+  for (const id in state.countries) {
+    const c = state.countries[id];
     if (c.research.length === 0) continue;
-    changed = true;
     const dipBonus = diplomaticResearchBonus(state, id, idx);
     const rate = (dailyResearchPoints(c, dipBonus) * chipSpeed(state, id)) / c.research.length;
     const remaining: Country['research'] = [];
@@ -176,10 +176,10 @@ export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameS
         remaining.push({ ...r, progress: nextProgress });
       }
     }
-    countries[id] = { ...c, techs, research: remaining };
+    (countries ??= copyTable(state.countries))[id] = { ...c, techs, research: remaining };
   }
 
-  let next = changed ? { ...state, countries } : state;
+  let next = countries ? { ...state, countries } : state;
   for (const name of completedPlayer) {
     next = logForPlayer(next, [state.playerId!], `Teknoloji tamamlandı: ${name}`);
   }

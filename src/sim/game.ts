@@ -21,12 +21,13 @@ import { ensureCountryFields } from './military/units';
 import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
 import { noteTradeAlerts } from './trade/alerts';
-import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeStability } from './trade/effects';
+import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { stepTrade } from './trade/flow';
 import { buildTrade } from './trade/network';
-import type { Change, Country, DifficultyId, GameState, LogEntry } from './types';
+import type { Change, Country, DifficultyId, GameState, LogEntry, Reason } from './types';
 
 const UNREST_THRESHOLD = 30;
+const NO_REASONS: Reason[] = [];
 
 /** Bugün karar verecek yapay zekâ ülkeleri (her ülke 30 günde bir). */
 export function aiActorsToday(state: GameState, day: number): string[] {
@@ -128,7 +129,8 @@ export function tick(previous: GameState): GameState {
     const g2 = militaryGrowth(state, id, stratIdx);
     const g3 = eventGrowth(state, id);
     const g4 = resourceGrowth(state, id, index);
-    const g5 = tradeGrowth(state, id, g1.find((r) => r.label === SANCTION_LOSS_LABEL)?.amount);
+    const hit = tradeHit(state, id);
+    const g5 = hit ? tradeGrowth(state, id, g1.find((r) => r.label === SANCTION_LOSS_LABEL)?.amount) : NO_REASONS;
     const growth =
       g2.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0
         ? g1
@@ -138,10 +140,10 @@ export function tick(previous: GameState): GameState {
     const s1 = militaryStability(state, id, stratIdx);
     const s2 = eventStability(state, id);
     const s3 = supportStability(country);
-    const s4 = tradeStability(state, id);
+    const s4 = hit ? tradeStability(state, id) : NO_REASONS;
     const stab = s1.length === 0 && s2.length === 0 && s4.length === 0 ? s3 : [...s1, ...s2, ...s3, ...s4];
     const isPlayer = id === state.playerId;
-    const importUnemp = importUnemployment(state, id);
+    const importUnemp = hit ? importUnemployment(state, id) : 0;
     const mods = diplomaticFiscalMods(state, id, index);
     const fiscal = importUnemp > 0 ? { ...mods, importUnemployment: importUnemp } : mods;
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);

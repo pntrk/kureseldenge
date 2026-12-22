@@ -4,6 +4,7 @@ import { aggregateTechEffects } from '../tech/engine';
 import type { Country, GameState, ModelBranch, ModelId, UnitType } from '../types';
 import { addToInventory, bestBuildableModel, canBuildModel, modelBuildDays, modelDef, modelUnitCost, type CustomModels } from './models';
 import { manpowerTotal, UNITS } from './units';
+import { copyTable } from '../table';
 
 export const RECRUIT_DAYS = 60;
 const MAX_ORDER_SHARE = 0.01; // tek siparişte nüfusun en fazla %1'i personel eşdeğeri
@@ -106,7 +107,7 @@ export function orderTroops(state: GameState, id: string, count: number): GameSt
 /** Vakti gelen yerli üretim ve ithalat siparişlerini ordu envanterine ekler. */
 export function processRecruitment(state: GameState): GameState {
   if (!state.recruitment.some((r) => r.arrives <= state.day)) return state;
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   const playerArrived: Record<string, { unitType: UnitType; modelId?: ModelId; n: number }> = {};
 
   const custom = state.customModels;

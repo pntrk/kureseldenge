@@ -1,9 +1,17 @@
 import { clamp, type GameState, type TreatyType } from '../types';
+import { copyTable } from '../table';
 
 export const RELATION_LIMITS = [-100, 100] as const;
 
+const pairKeys = new Map<string, Map<string, string>>();
+
+/** İki ülkenin sırasız anahtarı. Günde binlerce kez sorulur: üretilen metin saklanır, yeniden kurulmaz. */
 export function pairKey(a: string, b: string): string {
-  return a < b ? `${a}|${b}` : `${b}|${a}`;
+  let row = pairKeys.get(a);
+  if (!row) pairKeys.set(a, (row = new Map()));
+  let key = row.get(b);
+  if (key === undefined) row.set(b, (key = a < b ? `${a}|${b}` : `${b}|${a}`));
+  return key;
 }
 
 export function treatyKey(type: TreatyType, a: string, b: string): string {
@@ -15,7 +23,11 @@ export function sanctionKey(by: string, target: string): string {
 }
 
 export function getRelation(state: GameState, a: string, b: string): number {
-  const key = pairKey(a, b);
+  return relationByKey(state, pairKey(a, b));
+}
+
+/** Anahtarı (`pairKey`) elinde tutan sık çağrılar için: metni yeniden kurmaz. */
+export function relationByKey(state: GameState, key: string): number {
   // Çoğu çiftin kaydı yoktur; `in` denetimi, olmayan anahtarı okumaktan birkaç kat hızlıdır
   if (key in state.relations) return state.relations[key];
   return key in state.history ? state.history[key] : 0;
@@ -25,7 +37,10 @@ export function adjustRelation(state: GameState, a: string, b: string, delta: nu
   if (a === b || !Number.isFinite(delta) || !state.countries[a] || !state.countries[b]) return state;
   const key = pairKey(a, b);
   const value = clamp(getRelation(state, a, b) + delta, ...RELATION_LIMITS);
-  return { ...state, relations: { ...state.relations, [key]: value } };
+  if (state.relations[key] === value) return state; // sınırdaki ilişki: büyük tabloyu kopyalamaya gerek yok
+  const relations = copyTable(state.relations);
+  relations[key] = value;
+  return { ...state, relations };
 }
 
 export function relationLabel(value: number): string {

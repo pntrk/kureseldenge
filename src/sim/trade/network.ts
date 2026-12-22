@@ -1,6 +1,6 @@
 import { KNOWN_FLOWS, PRODUCTION, SELF_SUFFICIENCY } from '../../data/trade';
 import { buildDiplomacyIndex } from '../diplomacy/effects';
-import { getRelation } from '../diplomacy/relations';
+import { pairKey, relationByKey } from '../diplomacy/relations';
 import type { Country, GameState, GoodId, GoodSupply, TradeState } from '../types';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
 import { GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX } from './goods';
@@ -78,7 +78,8 @@ function tidy(weights: [string, number][]): Record<string, number> {
 interface Offer {
   seller: string;
   base: number; // üretim × yakınlık × bilinen hat
-  viaThird: boolean; // yol üçüncü bir ülkeden geçiyor: savaşta değişebilir
+  pair: string; // ilişki tablosundaki anahtar
+  transits: readonly string[]; // yolun geçtiği üçüncü ülkeler: biri taraflardan biriyle savaşırsa yol değişir
 }
 
 const offerCache = new WeakMap<Record<string, string>, { neighbors: GameState['neighbors']; byBuyer: Map<string, Offer[]> }>();
@@ -99,23 +100,11 @@ function offersFor(state: GameState, buyer: string, good: GoodId): Offer[] {
     const peace: GameState = { ...state, wars: {} };
     for (const seller in producersOf(state)[good]) {
       const route = seller === buyer ? null : routeBetween(peace, buyer, seller);
-      if (route) offers.push({ seller, base: baseWeight(state, buyer, seller, good, route.cost), viaThird: route.via !== null });
+      if (route) offers.push({ seller, base: baseWeight(state, buyer, seller, good, route.cost), pair: pairKey(buyer, seller), transits: route.transits });
     }
     cache.byBuyer.set(key, offers);
   }
   return offers;
-}
-
-let row: { relations: GameState['relations']; history: GameState['history']; buyer: string; values: Map<string, number> } | null = null;
-
-/** Aynı alıcının dört malı art arda işlenir; ilişki tablosu büyük olduğundan son alıcının satırı elde tutulur. */
-function relationOf(state: GameState, buyer: string, seller: string): number {
-  if (!row || row.relations !== state.relations || row.history !== state.history || row.buyer !== buyer) {
-    row = { relations: state.relations, history: state.history, buyer, values: new Map() };
-  }
-  let value = row.values.get(seller);
-  if (value === undefined) row.values.set(seller, (value = getRelation(state, buyer, seller)));
-  return value;
 }
 
 /** Bugünkü koşullarda payların yöneldiği değerler; akışı kesik olanlar ve `exclude` dışarıda kalır. */
@@ -123,7 +112,7 @@ export function targetShares(state: GameState, buyer: string, good: GoodId, excl
   const wars = warPartners(state);
   const enemies = wars.get(buyer);
   const sanctioned = sanctionPartners(state).get(buyer);
-  const restricted = restrictedSellers(state).get(`${buyer}:${good}`);
+  const restricted = restrictedSellers(state).get(buyer)?.get(good);
   const partners = buildDiplomacyIndex(state).partnersByType;
   const trade = partners.trade?.[buyer];
   const customs = partners.customsUnion?.[buyer];
@@ -134,12 +123,13 @@ export function targetShares(state: GameState, buyer: string, good: GoodId, excl
     const { seller } = offer;
     if (!state.countries[seller] || enemies?.has(seller) || sanctioned?.has(seller) || restricted?.has(seller) || exclude.includes(seller)) continue;
     let w = offer.base;
-    if (offer.viaThird && (enemies || wars.has(seller))) {
+    const foes = offer.transits.length > 0 ? wars.get(seller) : undefined;
+    if (offer.transits.length > 0 && (enemies || foes) && offer.transits.some((t) => enemies?.has(t) || foes?.has(t))) {
       const route = routeBetween(state, buyer, seller);
       if (!route) continue;
       w = baseWeight(state, buyer, seller, good, route.cost);
     }
-    w *= Math.max(MIN_RELATION_MULT, 1 + relationOf(state, buyer, seller) / 100);
+    w *= Math.max(MIN_RELATION_MULT, 1 + relationByKey(state, offer.pair) / 100);
     if (trade?.includes(seller) || customs?.includes(seller)) w *= TRADE_TREATY_MULT;
     if (energy?.includes(seller)) w *= ENERGY_PACT_MULT;
     weights.push([seller, w]);

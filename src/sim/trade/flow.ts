@@ -2,15 +2,16 @@ import { PRODUCTION } from '../../data/trade';
 import { dayOffset } from '../stagger';
 import { clamp, type GameState, type GoodId, type GoodSupply, type SellerLoss, type TradeState } from '../types';
 import { link, restrictedSellers, sanctionPartners, warPartners, type Partners } from './cuts';
-import { ADAPT_DAYS, GOOD_IDS, GOODS, QUIET_REFRESH_MONTHS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
+import { ADAPT_DAYS, GOOD_IDS, GOODS, AI_REFRESH_MONTHS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
 import { dependency, exportTotals, importValue, refreshShares } from './network';
 import { expireRestrictions } from './restrictions';
 import { basinsOf, routeBetween, warSignature } from './routes';
+import { copyTable } from '../table';
 
 export { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
 
 const FULL_CUT = 0.999;
-const QUIET_DAYS = REFRESH_DAYS * QUIET_REFRESH_MONTHS;
+const AI_REFRESH_DAYS = REFRESH_DAYS * AI_REFRESH_MONTHS;
 const NO_ONE: readonly string[] = [];
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
@@ -97,7 +98,10 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
 function stepGood(state: GameState, id: string, good: GoodId, g: GoodSupply, blocked: readonly string[], months: number, treasury: number): { next: GoodSupply; cost: number } {
   let next = g;
   let cut = blocked.length > 0 ? sumShares(g, blocked) : 0;
-  if (cut > 0 || g.cut > 0 || !same(blocked, g.blocked)) next = { ...g, blocked: [...blocked], cut, adapt: advanceAdapt(g.adapt, g.cut, cut) };
+  if (cut > 0 || g.cut > 0 || !same(blocked, g.blocked)) {
+    const adapt = advanceAdapt(g.adapt, g.cut, cut);
+    if (cut !== g.cut || adapt !== g.adapt || !same(blocked, g.blocked)) next = { ...g, blocked: [...blocked], cut, adapt };
+  }
   if (months > 0) {
     const fresh = refreshShares(state, id, good, next, months);
     if (fresh !== next) {
@@ -161,26 +165,29 @@ function unsettled(goods: Record<GoodId, GoodSupply>): boolean {
 }
 
 const unsettledCache = new WeakMap<TradeState['supply'], Set<string>>();
+let latest: { supply: TradeState['supply']; ids: Set<string> } | null = null; // günde binlerce kez aynı kayıt sorulur
 
 /** Günlük adım bu kümeyi yeni kayda taşır; başka yerde değişen kayıt (ilhak, stok hedefi) baştan taranır. */
 export function unsettledCountries(supply: TradeState['supply']): Set<string> {
+  if (latest?.supply === supply) return latest.ids;
   let out = unsettledCache.get(supply);
   if (!out) {
     out = new Set();
     for (const id in supply) if (unsettled(supply[id])) out.add(id);
     unsettledCache.set(supply, out);
   }
+  latest = { supply, ids: out };
   return out;
 }
 
 const slotCache = new WeakMap<Record<string, string>, string[][]>();
 
-/** Ülkelerin yenileme günleri: 90 günlük döngünün her günü için o gün sırası gelenler. */
+/** Ülkelerin yenileme günleri: 180 günlük döngünün her günü için o gün sırası gelenler. */
 function refreshSlots(state: GameState): string[][] {
   let slots = slotCache.get(state.annexed);
   if (!slots) {
-    slots = Array.from({ length: QUIET_DAYS }, () => []);
-    for (const id in state.trade!.supply) slots[dayOffset(id, QUIET_DAYS)].push(id);
+    slots = Array.from({ length: AI_REFRESH_DAYS }, () => []);
+    for (const id in state.trade!.supply) slots[dayOffset(id, AI_REFRESH_DAYS)].push(id);
     slotCache.set(state.annexed, slots);
   }
   return slots;
@@ -196,11 +203,11 @@ export function stepTrade(previous: GameState): GameState {
   const closed = closedRoutes(state);
   const restricted = restrictedSellers(state);
   const restless = unsettledCountries(before.supply);
-  const today = (state.day + REFRESH_DAYS / 2) % QUIET_DAYS;
-  const due = refreshSlots(state)[(QUIET_DAYS - today) % QUIET_DAYS];
+  const today = (state.day + REFRESH_DAYS / 2) % AI_REFRESH_DAYS;
+  const due = refreshSlots(state)[(AI_REFRESH_DAYS - today) % AI_REFRESH_DAYS];
 
   const ids = new Set<string>([...restless, ...due, ...sanctions.keys(), ...wars.keys(), ...closed.keys()]);
-  for (const key of restricted.keys()) ids.add(key.slice(0, key.indexOf(':')));
+  for (const id of restricted.keys()) ids.add(id);
   if (state.playerId) ids.add(state.playerId);
 
   let supply = before.supply;
@@ -212,32 +219,31 @@ export function stepTrade(previous: GameState): GameState {
     const country = countries[id];
     const goods = before.supply[id];
     if (!country || !goods) continue;
-    const slot = (today + dayOffset(id, QUIET_DAYS)) % QUIET_DAYS;
-    const monthly = slot % REFRESH_DAYS === 0;
+    const slot = (today + dayOffset(id, AI_REFRESH_DAYS)) % AI_REFRESH_DAYS;
+    const months = id === state.playerId ? (slot % REFRESH_DAYS === 0 ? 1 : 0) : slot === 0 ? AI_REFRESH_MONTHS : 0;
     const enemies = wars.get(id);
     const sanctioned = sanctions.get(id);
     const lost = closed.get(id);
+    const limits = restricted.get(id);
     let changed: Record<GoodId, GoodSupply> | null = null;
     let treasury = country.treasury;
     for (const good of GOOD_IDS) {
       const g = goods[good];
       if (g.self >= 1) continue;
-      const barred = restricted.size > 0 ? restricted.get(`${id}:${good}`) : undefined;
+      const barred = limits?.get(good);
       const blocked = enemies || sanctioned || lost || barred ? blockedSellers(g, [enemies, sanctioned, lost, barred]) : NO_ONE;
-      const watched = id === state.playerId || blocked.length > 0 || g.cut > 0;
-      const months = !monthly ? 0 : watched ? 1 : slot === 0 ? QUIET_REFRESH_MONTHS : 0;
       const { next, cost } = stepGood(state, id, good, g, blocked, months, treasury);
       treasury -= cost;
       if (next.cut > 0) cutBuyers.push([id, good]);
       if (next !== g) (changed ??= { ...goods })[good] = next;
     }
     if (changed) {
-      if (supply === before.supply) supply = { ...supply };
+      if (supply === before.supply) supply = copyTable(supply);
       supply[id] = changed;
       (unsettled(changed) ? unsettledNow : settledNow).push(id);
     }
     if (treasury !== country.treasury) {
-      if (countries === state.countries) countries = { ...countries };
+      if (countries === state.countries) countries = copyTable(countries);
       countries[id] = { ...country, treasury };
     }
   }

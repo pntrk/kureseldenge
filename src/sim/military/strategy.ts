@@ -22,6 +22,7 @@ import {
 } from '../types';
 import { manpowerTotal, UNITS } from './units';
 import { syncInventory } from './models';
+import { copyTable } from '../table';
 
 export interface TerrainDef {
   id: TerrainKind;
@@ -648,7 +649,7 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     return { ...state, reparations: [] };
   }
 
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   for (let i = 0; i < activeReps.length; i++) {
     const r = activeReps[i];
     const payer = countries[r.payer];
@@ -752,13 +753,13 @@ export function stepStrategicDynamics(state: GameState): GameState {
     }
 
     if (we !== (c.warExhaustion ?? 0) || threat !== (c.threat ?? 0)) {
-      if (!countries) countries = { ...state.countries };
+      if (!countries) countries = copyTable(state.countries);
       countries[id] = { ...c, warExhaustion: we, threat };
     }
   }
 
   if (ownerOccs.size > 0) {
-    if (!countries) countries = { ...state.countries };
+    if (!countries) countries = copyTable(state.countries);
     if (!occupations) occupations = { ...(srcOccs ?? {}) };
     for (const [ownerId, list] of ownerOccs.entries()) {
       let owner = countries[ownerId];

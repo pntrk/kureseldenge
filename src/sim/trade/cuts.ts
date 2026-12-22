@@ -62,16 +62,20 @@ export function warPartners(state: GameState): Partners {
   return out;
 }
 
-const restrictedCache = new WeakMap<Record<string, ExportRestriction>, Partners>();
+const restrictedCache = new WeakMap<Record<string, ExportRestriction>, Map<string, Partners>>();
 
-/** `alıcı:mal` → o malı alıcıya satmayı kısıtlayan ülkeler. */
-export function restrictedSellers(state: GameState): Partners {
+/** Alıcı → mal → o malı alıcıya satmayı kısıtlayan ülkeler. */
+export function restrictedSellers(state: GameState): Map<string, Partners> {
   const restrictions = state.trade?.restrictions;
   if (!restrictions) return new Map();
   let out = restrictedCache.get(restrictions);
   if (!out) {
     out = new Map();
-    for (const r of Object.values(restrictions)) link(out, `${r.target}:${r.good}`, r.by);
+    for (const r of Object.values(restrictions)) {
+      let goods = out.get(r.target);
+      if (!goods) out.set(r.target, (goods = new Map()));
+      link(goods, r.good, r.by);
+    }
     restrictedCache.set(restrictions, out);
   }
   return out;

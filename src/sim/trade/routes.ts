@@ -95,7 +95,7 @@ export function basinsOf(state: GameState, id: string): readonly BasinId[] {
 }
 
 /** Yol ve kullandığı bütün ara ülkeler (iki taraf da kıyısızsa iki liman). */
-interface Found extends Route {
+export interface Found extends Route {
   transits: readonly string[];
 }
 
@@ -169,7 +169,7 @@ function rowOf(routes: Routes, buyer: string): Map<string, Found | null> {
 const ALWAYS: Usable = () => true;
 
 /** Alıcı ile satıcı arasındaki yol; ara ülke taraflardan biriyle savaştaysa kullanılamaz. Yol yoksa null. */
-export function routeBetween(state: GameState, buyer: string, seller: string): Route | null {
+export function routeBetween(state: GameState, buyer: string, seller: string): Found | null {
   if (buyer === seller || !state.countries[buyer] || !state.countries[seller]) return null;
   let table = routeTables.get(state.annexed);
   if (!table || table.neighbors !== state.neighbors) {

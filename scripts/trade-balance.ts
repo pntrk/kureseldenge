@@ -1,0 +1,70 @@
+/**
+ * Ticaret dengesini ölçer: gerçek veri, pasif Türkiye, Gerçekçi zorluk, tutumlar açık, 10 yıl.
+ * Çalıştır: npx tsx scripts/trade-balance.ts 1 2 3   (tohum başına bir JSON satırı, tohum başına yaklaşık 20 sn)
+ */
+import { readFileSync } from 'node:fs';
+import { historicalRelations } from '../src/data/history';
+import { computeNeighbors, mergeDependencies } from '../src/data/neighbors';
+import { hydrateCountry } from '../src/data/normalize';
+import { resolveDecision } from '../src/sim/events/engine';
+import { createGame, tick } from '../src/sim/game';
+import { respondToWarCall } from '../src/sim/military/war';
+import { tradeGrowth } from '../src/sim/trade/effects';
+import { shortage } from '../src/sim/trade/flow';
+import { GOOD_IDS } from '../src/sim/trade/goods';
+import type { Country, GameState } from '../src/sim/types';
+
+const PLAYER = 'TUR';
+const YEARS = 10;
+const SAMPLE_DAYS = 10;
+
+const read = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+const file = read('public/data/countries.json');
+const neighbors = mergeDependencies(computeNeighbors(read('node_modules/world-atlas/countries-50m.json'), file.numericToId), file.dependencies);
+const relations = historicalRelations(neighbors);
+const countries: Country[] = file.countries.map((c: Country) => (c.forces ? c : hydrateCountry(c, (neighbors[c.id] ?? []).length)));
+
+const worldGdp = (g: GameState) => Object.values(g.countries).reduce((sum, c) => sum + c.gdp, 0);
+const round = (value: number, digits: number) => Number(value.toFixed(digits));
+
+function run(seed: number) {
+  let g = createGame(countries, PLAYER, neighbors, relations, file.dependencies, seed, 'realistic', { personalities: true });
+  const wars = new Set<string>();
+  const sanctions = new Set<string>();
+  const restrictions = new Set<string>();
+  const shortYears = new Set<number>();
+  let lossSum = 0;
+  let samples = 0;
+  let ms = 0;
+  for (let day = 0; day < YEARS * 365; day++) {
+    const start = performance.now();
+    g = tick(g);
+    ms += performance.now() - start;
+    while (g.pendingWarCall) g = respondToWarCall(g, false);
+    if (g.pendingDecision) g = resolveDecision(g, 0);
+    for (const [key, w] of Object.entries(g.wars)) wars.add(`${key}@${w.since}`);
+    for (const key in g.sanctions) sanctions.add(key);
+    for (const [key, r] of Object.entries(g.trade!.restrictions)) restrictions.add(`${key}@${r.since}`);
+    if (g.countries[PLAYER] && GOOD_IDS.some((good) => shortage(g, PLAYER, good) > 0)) shortYears.add(Math.floor(day / 365));
+    if (day % SAMPLE_DAYS === 0) {
+      let lost = 0;
+      for (const id in g.countries) for (const r of tradeGrowth(g, id)) lost += r.amount * g.countries[id].gdp;
+      lossSum += (-lost / worldGdp(g)) * 100;
+      samples++;
+    }
+  }
+  return {
+    seed,
+    dunyaT: round(worldGdp(g) / 1e12, 1),
+    turkiyeT: g.countries[PLAYER] ? round(g.countries[PLAYER].gdp / 1e12, 3) : null,
+    kayitKB: Math.round(JSON.stringify(g).length / 1024),
+    savas: wars.size,
+    yaptirim: sanctions.size,
+    kisitlama: restrictions.size,
+    stokCezasiYil: shortYears.size,
+    ticaretKaybiPuan: round(lossSum / samples, 3),
+    msYil: Math.round(ms / YEARS),
+  };
+}
+
+for (const seed of process.argv.slice(2).map(Number)) console.log(JSON.stringify(run(seed)));

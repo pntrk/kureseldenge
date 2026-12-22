@@ -31,6 +31,7 @@ import {
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warsOf } from './war';
 import { mergeTrade } from '../trade/network';
+import { copyTable } from '../table';
 
 const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
@@ -448,7 +449,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   if (!winner || !loser || conqueror === victim) return state;
 
   const est = estimateWarThreat(state, conqueror, victim);
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   delete countries[victim];
   // Kurbanın uydu devletleri özgürleşir
   for (const [cid, c] of Object.entries(countries)) {

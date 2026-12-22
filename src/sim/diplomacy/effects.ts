@@ -217,6 +217,16 @@ interface BlocLookup {
 
 const blocLookupCache = new WeakMap<object, BlocLookup>();
 
+let gdpRows: { countries: GameState['countries']; byMembers: Map<string[], number[]> } | null = null;
+
+/** Blok üyelerinin GSYİH'leri: aynı gün her üye için yeniden okunmasın diye son günün satırları elde tutulur. */
+function memberGdps(countries: GameState['countries'], members: string[]): number[] {
+  if (gdpRows?.countries !== countries) gdpRows = { countries, byMembers: new Map() };
+  let row = gdpRows.byMembers.get(members);
+  if (!row) gdpRows.byMembers.set(members, (row = members.map((m) => countries[m]?.gdp ?? 0)));
+  return row;
+}
+
 function getBlocLookup(blocs: GameState['blocs']): BlocLookup | null {
   if (!blocs) return null;
   let lookup = blocLookupCache.get(blocs);
@@ -301,11 +311,9 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
   if (memberBlocs) {
     for (let j = 0; j < memberBlocs.length; j++) {
       const b = memberBlocs[j];
+      const gdps = memberGdps(state.countries, b.members);
       let blocGdp = 0;
-      for (let i = 0; i < b.members.length; i++) {
-        const m = b.members[i];
-        if (m !== countryId) blocGdp += state.countries[m]?.gdp ?? 0;
-      }
+      for (let i = 0; i < gdps.length; i++) if (b.members[i] !== countryId) blocGdp += gdps[i];
       const share = blocGdp / worldGdp;
       const mult = b.kind === 'economic' ? 0.03 : 0.015;
       blocEconomicBonus += Math.min(b.kind === 'economic' ? 0.008 : 0.004, share * mult);
