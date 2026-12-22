@@ -569,6 +569,12 @@ function maybeBuyArms(state: GameState, id: string, topByGdp: string[]): GameSta
   return state;
 }
 
+/** Boyun eğdirmek istediği komşuya gücü henüz yetmeyen ülke silahlanır. */
+function isArming(state: GameState, id: string): boolean {
+  const a = ambitionOf(state, id);
+  return a?.kind === 'dominate' && state.countries[a.target!] !== undefined && attackOdds(state, id, a.target!) < warTemper(state, id, a.target!).ratio;
+}
+
 export function militaryAction(state: GameState, id: string, topByGdp: string[]): GameState {
   if (!state.countries[id] || id === state.playerId) return state;
   const neighbors = (state.neighbors[id] ?? []).filter((n) => state.countries[n]);
@@ -612,7 +618,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
   const maxThreat = Math.max(0, ...threats.map((n) => strength(next.countries[n], next.customModels)));
   const underThreat = wars.length > 0 || (threats.length > 0 && strength(me, next.customModels) < RECRUIT_TRIGGER * maxThreat);
 
-  if (underThreat) {
+  if (underThreat || isArming(next, id)) {
     // Önce uygun silah ithalatı, yoksa yerli üretim
     const afterArms = maybeBuyArms(next, id, topByGdp);
     if (afterArms !== next) return afterArms;

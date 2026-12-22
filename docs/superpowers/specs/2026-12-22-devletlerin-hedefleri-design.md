@@ -81,18 +81,25 @@ Oyuncuya hedef dayatmak (kendi zafer yolları var); ülkeler arası gizli anlaş
 8. **Destek** her türde hemen görülür: savaş üstünlüğü eşiği düşer, sayılan ortak bir artar, gücünün yarısı korumaya eklenir, GSYİH'ye %1 ya da öz yeterliliğe 3 puan katılır.
 9. Uygun hedef bulamayan 60 gün sonra yeniden bakar.
 10. Koruma isteğini kabul etmek, öteki gelen teklifler gibi bedelsizdir.
+11. **Baskı ilişkinin olağan yerine dönüşünü yenmeli.** −1,5'lik tur baskısı dengede yalnız ~6 puan bozuyordu; hedeflerin çoğu öfke eşiğine hiç varamadan bekliyordu. Baskı −5 oldu.
+12. **Ateşkes hedefi kapatır.** Ateşkes altındaki komşu hedef seçilmez; savaşı ateşkesle biten ülke hedefinden vazgeçer (önceden 4 yıla dek boşuna bekliyordu).
+13. **Gücü yetmeyen silahlanır.** Boyun eğdirmek istediği komşuya üstünlüğü eşiğin altındaysa birlik sipariş eder.
+14. **Nedenini söyleyen niyetini açar.** Ortak rakibi gerekçe gösteren ittifak teklifi o ülkenin niyetini bilinir kılar.
+15. Haritada ekonomik hedeflerin (öne geçmek, kendine yetmek) oku yalnız seçili ülkeyi ya da oyuncuyu ilgilendirince çizilir; yoksa dünya okla dolar.
 
 ## Ölçüm (16 tohum, 10 yıl, tabana göre)
 
 | | Taban | Yeni |
 |---|---|---|
-| Savaş kaydı | 63,7 (en çok 88) | 56,5 (en çok 92) |
-| Yaptırım | 174,7 | 142,4 |
-| İlhak | ~15 | 6,7 (en çok 9) |
+| Savaş kaydı | 63,7 (en çok 88) | 59,0 (en çok 80) |
+| Yaptırım | 174,7 | 154,6 |
+| İlhak | ~15 | 8,5 (en çok 11) |
 | Silinen büyük güç | her dünyada en az 1 | hiç |
-| Dünya GSYİH (T$) | 171 | 216 |
-| ms/yıl (dört süreç birlikte) | 2756 | 2922 (+%6) |
+| Dünya GSYİH (T$) | 171 | 218 |
+| ms/yıl (dört süreç birlikte) | 2756 | 2524 (−%8) |
 
 Dünya ekonomisi ±%5 ölçütünü aşıyor, ama büyüme hızı değişmedi: savaşmayan ülkelerin on yıllık büyümesi 1,68 kata karşı 1,69 kat. Fark, büyük ekonomilerin artık silinmemesinden gelir; ölçüt bu yüzden "barışta büyüme aynı kalır" olarak okunur.
 
-Hedefler: biten hedeflerin %43'ü ulaşılarak bitiyor; altı türün hepsi her dünyada seçiliyor.
+Yeni savaş görülen yıl: on yılda ortalama 7,9, hiçbir dünyada 7'nin altında değil (12 tohum, Gerçekçi). Kendi hedefi için açılan savaş on yılda ~4'ten ~5'e çıktı.
+
+Hedefler: biten hedeflerin %44'ü ulaşılarak bitiyor; altı türün hepsi her dünyada seçiliyor.

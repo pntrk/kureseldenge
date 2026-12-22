@@ -3,6 +3,7 @@ import { alliesIndex, partnersIndex } from '../diplomacy/effects';
 import { getRelation, hasTreaty, isGuaranteeing } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { attackOdds } from '../military/odds';
+import { truceUntil } from '../military/strategy';
 import { warKey } from '../military/war';
 import { PERSONALITIES, personalityOf } from '../personality';
 import { GOODS } from '../trade/goods';
@@ -92,6 +93,7 @@ function dominance(state: GameState, id: string, target: string): Measure {
     const held = unit((war.attacker === id ? war.control : -war.control) / 100);
     return { progress: 0.5 + 0.5 * held, done: false, void: false, detail: `Cephe ${percent(held)}` };
   }
+  if (truceUntil(state, id, target) > state.day) return VOID; // savaştı, ateşkes yaptı: hedef kapandı
   const { ratio } = warTemper(state, id, target);
   const odds = attackOdds(state, id, target);
   return { progress: 0.5 * unit(odds / ratio), done: false, void: odds < 1 || getRelation(state, id, target) >= FRIENDLY_ENOUGH, detail: `Güç ${times(odds)} / ${times(ratio)} kat` };

@@ -4,6 +4,7 @@ import { areAxesOpposing, axisOf } from '../diplomacy/geopolitics';
 import { appendLog } from '../log';
 import { strength } from '../military/forces';
 import { attackOdds } from '../military/odds';
+import { truceUntil } from '../military/strategy';
 import { overextensionOf } from '../military/strategy';
 import { isDigesting } from '../military/war';
 import { hash01, personalityOf } from '../personality';
@@ -62,7 +63,7 @@ function* candidates(state: GameState, id: string): Generator<Candidate> {
     const relation = getRelation(state, id, n);
     if (relation > DISLIKED || state.countries[n].overlordId || hasTreaty(state, id, n, 'alliance')) continue;
     const hate = unit((DISLIKED - relation) / 50);
-    if (calm && !areBlocPartners(state, id, n)) {
+    if (calm && !areBlocPartners(state, id, n) && truceUntil(state, id, n) <= state.day) {
       const odds = attackOdds(state, id, n);
       if (odds >= MIN_ODDS) yield { kind: 'dominate', target: n, base: 0, score: 0.45 + 0.35 * hate + 0.3 * unit((odds - MIN_ODDS) / 2) };
     }

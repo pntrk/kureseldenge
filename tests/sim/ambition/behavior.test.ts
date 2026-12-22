@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { militaryAction, runAi, topCountriesByGdp } from '../../../src/sim/ai';
 import { chooseAmbition } from '../../../src/sim/ambition/engine';
 import { pursueAmbition } from '../../../src/sim/ambition/conduct';
-import { warTemper } from '../../../src/sim/ambition/measure';
+import { measure, warTemper } from '../../../src/sim/ambition/measure';
 import { ambitionKnown } from '../../../src/sim/ambition/player';
 import { enqueueIncomingProposal, pickIncomingOfferForPlayer } from '../../../src/sim/diplomacy/actions';
 import { getRelation, hasTreaty, isGuaranteeing } from '../../../src/sim/diplomacy/relations';
@@ -10,7 +10,7 @@ import { grantTreatyDirect } from '../../../src/sim/diplomacy/treaties';
 import { strength } from '../../../src/sim/military/forces';
 import { attackOdds } from '../../../src/sim/military/odds';
 import { isAtWar } from '../../../src/sim/military/war';
-import type { Ambition, GameState } from '../../../src/sim/types';
+import type { Ambition, Country, GameState } from '../../../src/sim/types';
 import { setSupply, tradeWorld } from '../trade/world';
 import { ambitionWorld, at, patch, withAmbition } from './world';
 
@@ -44,9 +44,30 @@ describe('boyun eğdirmek', () => {
     expect(attacks(at(exposedOn(0, 100), 'MER', 'ZAY', -75))).toBe(false); // hedefsizken savaşacağı öfkede bile
   });
 
+  it('ateşkes altındaki komşuyu hedef almaz; savaşı ateşkesle biten hedefinden vazgeçer', () => {
+    const truce = (s: GameState, until: number): GameState => ({ ...s, truces: { ...s.truces, 'MER|ZAY': until } });
+    expect(chooseAmbition(idle, 'MER')?.kind).toBe('dominate');
+    expect(chooseAmbition(truce(idle, idle.day + 1), 'MER')?.kind).not.toBe('dominate');
+    expect(chooseAmbition(truce(idle, idle.day), 'MER')?.kind).toBe('dominate');
+    expect(measure(driven, 'MER', driven.ambitions!.active.MER).void).toBe(false);
+    expect(measure(truce(driven, driven.day + 1), 'MER', driven.ambitions!.active.MER).void).toBe(true);
+  });
+
+  it('gücü yetmiyorsa hedefi için silahlanır; yetiyorsa ya da hedefi yoksa silahlanmaz', () => {
+    const rich = (s: GameState) => patch(s, 'MER', { treasury: 5e10 });
+    const orders = (s: GameState) => militaryAction(s, 'MER', topCountriesByGdp(s)).recruitment.length;
+    const half = (f: Country['forces']) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Math.round(v * 0.6)])) as unknown as Country['forces'];
+    const strong = (s: GameState) => patch(rich(s), 'ZAY', { forces: half(s.countries.MER.forces) });
+    const calm = (s: GameState) => at(s, 'MER', 'ZAY', -40); // komşu tehdidi sayılmayacak kadar
+    expect(attackOdds(strong(driven), 'MER', 'ZAY')).toBeLessThan(warTemper(driven, 'MER', 'ZAY').ratio);
+    expect(orders(calm(strong(idle)))).toBe(0);
+    expect(orders(calm(strong(driven)))).toBeGreaterThan(0);
+    expect(orders(calm(rich(driven)))).toBe(0);
+  });
+
   it('gerilimi her turda tırmandırır', () => {
     const cool = (s: GameState) => at(s, 'MER', 'ZAY', -30);
-    expect(getRelation(run(cool(driven)), 'MER', 'ZAY')).toBeCloseTo(-31.5, 6);
+    expect(getRelation(run(cool(driven)), 'MER', 'ZAY')).toBeCloseTo(-35, 6);
     expect(getRelation(run(cool(idle)), 'MER', 'ZAY')).toBeCloseTo(-30, 6);
   });
 });

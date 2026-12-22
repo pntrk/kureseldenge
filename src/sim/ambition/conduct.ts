@@ -7,7 +7,7 @@ import type { Ambition, GameState } from '../types';
 import { ambitionOf } from './engine';
 import { containers, protection } from './measure';
 
-const PRESSURE = -1.5; // boyun eğdirmek isteyenin her turda tırmandırdığı gerilim
+const PRESSURE = -5; // boyun eğdirmek isteyenin her turda tırmandırdığı gerilim; ilişkinin olağan yerine dönüşünü yener
 const PRESSURE_FLOOR = -90;
 const WARM_ENOUGH = 5; // çevreleyen gücün garanti vereceği ülkeyle ilişkisi
 const HOPELESS = -25; // bundan soğuk komşuya yanaşmaz
