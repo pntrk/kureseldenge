@@ -3,7 +3,7 @@ import { buildDiplomacyIndex } from '../diplomacy/effects';
 import { getRelation } from '../diplomacy/relations';
 import type { Country, GameState, GoodId, GoodSupply, TradeState } from '../types';
 import { restrictedSellers, sanctionPartners, warPartners } from './cuts';
-import { GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, STOCK_MAX } from './goods';
+import { GOOD_IDS, GOODS, MAX_SUPPLIERS, MIN_SHARE, REFRESH_SHIFT, restrictionKey, STOCK_MAX } from './goods';
 import { routeBetween } from './routes';
 
 const NO_ONE: readonly string[] = [];
@@ -268,4 +268,49 @@ export function mergeTrade(before: GameState, trade: TradeState, conqueror: stri
     restrictions: Object.fromEntries(Object.entries(trade.restrictions).filter(([, r]) => r.by !== victim && r.target !== victim)),
     alerts: Object.fromEntries(Object.entries(trade.alerts).filter(([k]) => !k.split(':').includes(victim))),
   };
+}
+
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isAmount = (x: unknown, max = Number.MAX_VALUE): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max;
+
+function isTradeState(raw: unknown, state: GameState): raw is TradeState {
+  if (!isRecord(raw) || ![raw.supply, raw.exports, raw.losses, raw.restrictions, raw.alerts].every(isRecord)) return false;
+  const known = (id: unknown) => typeof id === 'string' && id in state.countries;
+  const amounts = (x: unknown, max?: number) => isRecord(x) && Object.entries(x).every(([id, v]) => known(id) && isAmount(v, max));
+  const { supply, exports, losses, restrictions, alerts } = raw as Record<'supply' | 'exports' | 'losses' | 'restrictions' | 'alerts', Record<string, unknown>>;
+  const ids = Object.keys(state.countries);
+  if (Object.keys(supply).length !== ids.length || !GOOD_IDS.every((good) => amounts(exports[good]))) return false;
+  for (const id of ids) {
+    const goods = supply[id];
+    if (!isRecord(goods)) return false;
+    for (const good of GOOD_IDS) {
+      const g = goods[good];
+      if (!isRecord(g) || !isAmount(g.self, 1) || !isAmount(g.cut, 1) || !isAmount(g.adapt, 1) || !isAmount(g.stock) || !isAmount(g.target, STOCK_MAX)) return false;
+      if (!amounts(g.shares, 1) || !Array.isArray(g.blocked) || !g.blocked.every(known)) return false;
+    }
+  }
+  return (
+    Object.entries(losses).every(([id, l]) => known(id) && isRecord(l) && Object.values(l).every((x) => isRecord(x) && isAmount(x.lost, 1) && isAmount(x.adapt, 1))) &&
+    Object.values(restrictions).every(
+      (r) => isRecord(r) && known(r.by) && known(r.target) && GOOD_IDS.includes(r.good as GoodId) && isAmount(r.since) && (r.until === null || isAmount(r.until)),
+    ) &&
+    Object.values(alerts).every((a) => isRecord(a) && isAmount(a.day) && isAmount(a.shown))
+  );
+}
+
+/**
+ * Kayıttaki ağ; yoksa ya da bozuksa baştan kurulur. Eski kayıtlarda süren enerji şantajı (`legacyLeverage`)
+ * aynı süreyle enerji kısıtlamasına çevrilir.
+ */
+export function restoreTrade(raw: unknown, legacyLeverage: unknown, state: GameState): TradeState {
+  if (isTradeState(raw, state)) return raw;
+  const trade = buildTrade(state);
+  if (!isRecord(legacyLeverage)) return trade;
+  const restrictions: TradeState['restrictions'] = {};
+  for (const l of Object.values(legacyLeverage)) {
+    if (!isRecord(l) || typeof l.supplier !== 'string' || typeof l.target !== 'string' || !isAmount(l.untilDay) || l.untilDay <= state.day) continue;
+    if (!state.countries[l.supplier] || !state.countries[l.target]) continue;
+    restrictions[restrictionKey(l.supplier, l.target, 'energy')] = { by: l.supplier, target: l.target, good: 'energy', since: state.day, until: l.untilDay };
+  }
+  return { ...trade, restrictions };
 }

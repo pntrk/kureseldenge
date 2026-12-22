@@ -90,7 +90,6 @@ export function createGame(
     blocs: buildInitialBlocs(byId),
     incomingProposals: [],
     secondarySanctions: {},
-    energyLeverage: {},
   };
   const withPersonalities: GameState = options.personalities
     ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }

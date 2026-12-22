@@ -57,7 +57,7 @@ export const TREATY_SPECS: Record<TreatyType, TreatySpec> = {
     category: 'economy',
     threshold: 15,
     maxPartners: 3,
-    summary: 'Enerji şokundan %45 koruma ve +%12 cephe yakıtı · bedel: tedarikçiyle gerilimde enerji şantajı riski',
+    summary: 'Enerji şokundan %45 koruma ve +%12 cephe yakıtı · bedel: tedarikçiyle gerilimde enerji satışının kısıtlanması riski',
   },
   investment: {
     id: 'investment',

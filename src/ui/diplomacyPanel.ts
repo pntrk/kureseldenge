@@ -24,7 +24,6 @@ import {
   analyzeDiplomaticAction,
   capitalCostFor,
   difficultyOf,
-  energyDependencySummary,
   nationalInterestProfile,
   type DiplomaticActionKind,
 } from '../sim/diplomacy/geopolitics';
@@ -239,7 +238,6 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       ? `${Math.floor(me.diplomaticCapital ?? 100)}:${Math.round(me.credibility ?? 75)}:${Math.round(me.blocLoyalty ?? 85)}:${state.difficulty ?? 'standard'}`
       : '';
     const secKeys = Object.keys(state.secondarySanctions ?? {}).filter(own).sort();
-    const levKeys = Object.keys(state.energyLeverage ?? {}).filter(own).sort();
     return [
       selectedId,
       player,
@@ -263,7 +261,6 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
       ...blocs,
       ...inbox,
       ...secKeys,
-      ...levKeys,
     ].join(';');
   }
 
@@ -589,32 +586,9 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
         ]),
       );
 
-    const energyDep = energyDependencySummary(state, player);
-    const energyDepNodes: HTMLElement[] = [];
-    if (energyDep.activeShock) {
-      energyDepNodes.push(
-        h('p', {
-          className: 'status-note neg',
-          text: 'Enerji tedarik şantajı aktif: tedarikçiyle ilişkiler gerildiği için enerji akışı kısıldı.',
-        }),
-      );
-    } else if (energyDep.suppliers.length > 0) {
-      const risky = energyDep.suppliers.filter((s) => s.risky);
-      energyDepNodes.push(
-        h('p', {
-          className: `status-note ${risky.length > 0 ? 'neg' : ''}`,
-          text:
-            risky.length > 0
-              ? `Enerji bağımlılığı riski: ${risky.map((s) => s.name).join(', ')} ile ilişkiler zayıf (<15); şantaj tehlikesi var.`
-              : `Enerji tedarikçilerin: ${energyDep.suppliers.map((s) => s.name).join(', ')} (ilişkiler dengeli).`,
-        }),
-      );
-    }
-
     el.replaceChildren(
       subNav,
       balanceStrip,
-      ...energyDepNodes,
       ...(inboxCards.length > 0 ? [h('h3', { text: `Gelen Teklifler (${inboxCards.length})` }), h('ul', { className: 'clean-list dip-inbox-list' }, inboxCards)] : []),
       ...(activeSecondary.length > 0 ? [h('h3', { className: 'neg', text: `İkincil Yaptırımlar (${activeSecondary.length})` }), listOrNone(activeSecondary)] : []),
       ...(coalRows.length > 0 ? [h('h3', { className: 'neg', text: `Sana Karşı Koalisyon (${coalRows.length})` }), listOrNone(coalRows)] : []),

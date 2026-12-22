@@ -223,7 +223,7 @@ describe('jeopolitik denge ve zorluk profilleri', () => {
     expect(getRelation(after, 'TUR', 'RUS')).toBeLessThan(rusRelBefore);
   });
 
-  it('ekonomik ödünler: gümrük birliği işsizlik baskısı, enerji bağımlılığı ise ilişkiler gerilince şantaj şoku üretir', () => {
+  it('ekonomik ödünler: gümrük birliği işsizlik baskısı üretir; enerji paktı gerilince artık ayrı bir şok yoktur', () => {
     let state = makeGeopoliticsState('realistic');
     const trRes = proposeTreaty(state, 'TUR', 'DEU', 'trade');
     expect(trRes.result.accepted).toBe(true);
@@ -237,13 +237,13 @@ describe('jeopolitik denge ve zorluk profilleri', () => {
     const epRes = proposeTreaty(state, 'TUR', 'RUS', 'energyPact');
     expect(epRes.result.accepted).toBe(true);
 
-    // İlişkiler 5'in altına düşünce 30. günde enerji şantajı tetiklenir
+    // Tedarikçinin akışı kısması ihracat kısıtlamasıdır ve ticaret ağından işler; burada ek ceza doğmaz
     let tense = adjustRelation(epRes.state, 'TUR', 'RUS', -60);
     tense = { ...tense, day: 30 };
     const afterShock = stepGeopoliticalBalance(tense);
-    expect(afterShock.energyLeverage['RUS>TUR']).toBeDefined();
-    expect(afterShock.countries.TUR.stability).toBeLessThan(tense.countries.TUR.stability);
-    expect(diplomaticGrowth(afterShock, 'TUR', 4e13).some((r) => r.label.includes('Enerji tedarik'))).toBe(true);
+    expect(afterShock).not.toHaveProperty('energyLeverage');
+    expect(afterShock.countries.TUR.stability).toBe(tense.countries.TUR.stability);
+    expect(diplomaticGrowth(afterShock, 'TUR', 4e13).some((r) => r.label.includes('Enerji tedarik'))).toBe(false);
   });
 
   it('müttefik saldırıya uğradığında oyuncuya savaş çağrısı ikilemi sunar; kabul ve red doğru sonuç verir', () => {

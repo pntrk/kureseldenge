@@ -4,6 +4,7 @@ import { clamp, type GameState, type GoodId, type GoodSupply, type SellerLoss, t
 import { link, restrictedSellers, sanctionPartners, warPartners, type Partners } from './cuts';
 import { ADAPT_DAYS, GOOD_IDS, GOODS, QUIET_REFRESH_MONTHS, REFRESH_DAYS, STOCK_HOLDING, STOCK_MAX, STOCK_REFILL, SUBSTITUTE_MAX, SUBSTITUTE_MIN } from './goods';
 import { dependency, exportTotals, importValue, refreshShares } from './network';
+import { expireRestrictions } from './restrictions';
 import { basinsOf, routeBetween, warSignature } from './routes';
 
 export { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
@@ -181,7 +182,8 @@ function refreshSlots(state: GameState): string[][] {
 }
 
 /** Ticaretin günlük adımı: `state.day` yeni gündür. Yalnız etkilenen ülkeler işlenir; ötekilerin kaydı aynı nesne kalır. */
-export function stepTrade(state: GameState): GameState {
+export function stepTrade(previous: GameState): GameState {
+  const state = expireRestrictions(previous);
   const before = state.trade;
   if (!before) return state;
   const sanctions = sanctionPartners(state);

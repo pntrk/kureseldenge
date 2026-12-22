@@ -355,13 +355,6 @@ export interface SecondarySanction {
   strikes: number; // uyarı/ihlal sayısı (2+ tekrarda tam yaptırım riski)
 }
 
-export interface EnergyLeverageShock {
-  supplier: string;
-  target: string;
-  untilDay: number;
-  severity: number; // yıllık büyüme cezası (ör. 0.014)
-}
-
 export interface PendingWarCall {
   id: string;
   allyId: string;
@@ -409,7 +402,6 @@ export interface GameState {
   blocs: Record<string, DiplomaticBloc>; // çok taraflı bölgesel pakt ve birlikler
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
-  energyLeverage: Record<string, EnergyLeverageShock>; // anahtar: `${supplier}>${target}`
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
   trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)

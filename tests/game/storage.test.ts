@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { HISTORY_INTERVAL_DAYS, MAX_HISTORY_SAMPLES, RECENT_HISTORY_SAMPLES, computeRankings, recordHistory } from '../../src/game/history';
 import { deleteSave, getLatestSave, listSaves, loadSave, saveGame } from '../../src/game/storage';
 import { modelDef } from '../../src/sim/military/models';
-import { createGame } from '../../src/sim/game';
+import { imposeSanction } from '../../src/sim/diplomacy/treaties';
+import { advanceDays, createGame, tick } from '../../src/sim/game';
 import { makeCountry } from '../helpers';
 
 const game = () => createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan', gdp: 3e11 })], 'TUR', { TUR: ['GRC'], GRC: ['TUR'] });
@@ -19,6 +20,56 @@ describe('kayıt sistemi', () => {
     expect(back.state.day).toBe(42);
     expect(back.state.countries.TUR).toEqual(g.countries.TUR);
     expect(back.state.armyGroups).toEqual(g.armyGroups);
+  });
+
+  describe('ticaret ağı', () => {
+    const small = () => {
+      const ids = ['TUR', 'RUS', 'IRQ', 'DEU'];
+      return createGame(ids.map((id) => makeCountry({ id, name: id })), 'TUR', { TUR: ['IRQ'], IRQ: ['TUR'], RUS: [], DEU: [] });
+    };
+    const put = (state: unknown) =>
+      localStorage.setItem('kuresel-denge:save:slot-1', JSON.stringify({ version: 5, slotId: 'slot-1', savedAt: 1, summary: {}, state, history: [] }));
+
+    it('kaydet–yükle turu ağı birebir korur', () => {
+      const g = advanceDays(imposeSanction(small(), 'TUR', 'IRQ'), 40);
+      expect(g.trade!.supply.TUR.energy.cut).toBeGreaterThan(0);
+      saveGame('slot-1', g, []);
+      expect(loadSave('slot-1')!.state.trade).toEqual(g.trade);
+    });
+
+    it('ağsız eski kayıtta ağ kurulur, süren enerji şantajı enerji kısıtlamasına döner', () => {
+      const { trade: _t, ...old } = small();
+      put({ ...old, day: 300, energyLeverage: { 'RUS>TUR': { supplier: 'RUS', target: 'TUR', untilDay: 400, severity: 0.014 }, 'IRQ>TUR': { supplier: 'IRQ', target: 'TUR', untilDay: 200, severity: 0.014 } } });
+      const s = loadSave('slot-1')!.state;
+      expect(s.trade!.restrictions).toEqual({ 'RUS>TUR:energy': { by: 'RUS', target: 'TUR', good: 'energy', since: 300, until: 400 } });
+      expect(s).not.toHaveProperty('energyLeverage');
+      const next = tick(s);
+      expect(next.trade!.supply.TUR.energy.blocked).toEqual(['RUS']);
+      expect(tick({ ...next, day: 399 }).trade!.restrictions).toEqual({});
+    });
+
+    it('ilhak, komşuluk ve tarih alanları olmayan çok eski kayıt da açılır', () => {
+      const { trade: _t, annexed: _a, neighbors: _n, history: _h, ...old } = small();
+      put(old);
+      expect(Object.keys(loadSave('slot-1')!.state.trade!.supply)).toHaveLength(4);
+    });
+
+    const fresh = small();
+    const energy = (patch: object) => ({ ...fresh.trade!, supply: { ...fresh.trade!.supply, TUR: { ...fresh.trade!.supply.TUR, energy: { ...fresh.trade!.supply.TUR.energy, ...patch } } } });
+    const { DEU: _deu, ...missing } = fresh.trade!.supply;
+    it.each([
+      ['metin', 'bozuk'],
+      ['eksik ülke', { ...fresh.trade!, supply: missing }],
+      ['sayı olmayan stok', energy({ stock: null })],
+      ['olmayan tedarikçi', energy({ shares: { XXX: 1 } })],
+      ['eksik bölüm', { supply: fresh.trade!.supply }],
+      ['bozuk kısıtlama', { ...fresh.trade!, restrictions: { x: { by: 'YOK' } } }],
+    ])('bozuk ağ (%s) yeniden kurulur', (_label, trade) => {
+      put({ ...fresh, trade });
+      const s = loadSave('slot-1')!.state;
+      expect(s.trade).toEqual(fresh.trade);
+      expect(() => advanceDays(s, 40)).not.toThrow();
+    });
   });
 
   it('tutumsuz eski kayıt yüklenince yapay zekâ ülkelerine tutum atanır; var olan tutum korunur', () => {

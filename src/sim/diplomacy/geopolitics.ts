@@ -290,7 +290,8 @@ export type DiplomaticActionKind =
   | 'createBloc'
   | 'inviteBloc'
   | 'armsBuy'
-  | 'armsExport';
+  | 'armsExport'
+  | 'exportRestriction';
 
 const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   trade: 8,
@@ -314,6 +315,7 @@ const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   inviteBloc: 16,
   armsBuy: 8,
   armsExport: 8,
+  exportRestriction: 10,
 };
 
 export function capitalCostFor(state: GameState, action: DiplomaticActionKind): number {
@@ -596,7 +598,7 @@ export function analyzeDiplomaticAction(
     }
   } else if (action === 'energyPact') {
     if (!isEnergyExporter(actor) && isEnergyExporter(target)) {
-      economicTradeOff = `${target.name} enerji bağımlılığı: ilişkiler gerilirse tedarik kesintisi şoku riski doğar`;
+      economicTradeOff = `${target.name} enerji bağımlılığı: ilişkiler gerilirse satışı kısıtlayabilir`;
     }
   } else if (action === 'creditLine') {
     if (target.gdp > actor.gdp * 1.1) {
@@ -792,7 +794,6 @@ export function diplomaticSupportDrag(
 
 const EMPTY_REASONS: Reason[] = [];
 const secByTargetCache = new WeakMap<object, Record<string, SecondarySanction[]>>();
-const levByTargetCache = new WeakMap<object, Record<string, { untilDay: number; severity: number }[]>>();
 
 function secondarySanctionsFor(state: GameState, countryId: string): SecondarySanction[] | undefined {
   const secMap = state.secondarySanctions;
@@ -809,79 +810,26 @@ function secondarySanctionsFor(state: GameState, countryId: string): SecondarySa
   return byTarget[countryId];
 }
 
-function energyLeverageFor(state: GameState, countryId: string): { untilDay: number; severity: number }[] | undefined {
-  const levMap = state.energyLeverage;
-  if (!levMap) return undefined;
-  let byTarget = levByTargetCache.get(levMap);
-  if (!byTarget) {
-    byTarget = {};
-    for (const k in levMap) {
-      const l = levMap[k];
-      (byTarget[l.target] ??= []).push(l);
-    }
-    levByTargetCache.set(levMap, byTarget);
-  }
-  return byTarget[countryId];
-}
-
-/** İkincil yaptırım ve enerji şantajından gelen yıllık büyüme cezaları (diplomaticGrowth içine eklenir). */
+/** İkincil yaptırımdan gelen yıllık büyüme cezaları (diplomaticGrowth içine eklenir). */
 export function geopoliticalGrowthPenalties(state: GameState, countryId: string): Reason[] {
   const secList = secondarySanctionsFor(state, countryId);
-  const levList = energyLeverageFor(state, countryId);
-  if (!secList && !levList) return EMPTY_REASONS;
+  if (!secList) return EMPTY_REASONS;
 
   const out: Reason[] = [];
   const diff = difficultyOf(state);
 
-  if (secList) {
-    let secCount = 0;
-    for (let i = 0; i < secList.length; i++) {
-      const s = secList[i];
-      if (s.untilDay > state.day && state.countries[s.by]) secCount++;
-    }
-    if (secCount > 0) {
-      out.push({
-        label: `İkincil yaptırım cezası (${secCount} büyük güç)`,
-        amount: -Math.min(0.028, secCount * 0.0085 * diff.rippleMult),
-      });
-    }
+  let secCount = 0;
+  for (let i = 0; i < secList.length; i++) {
+    const s = secList[i];
+    if (s.untilDay > state.day && state.countries[s.by]) secCount++;
   }
-
-  if (levList) {
-    let levPenalty = 0;
-    for (let i = 0; i < levList.length; i++) {
-      const l = levList[i];
-      if (l.untilDay > state.day) levPenalty += l.severity;
-    }
-    if (levPenalty > 0) {
-      out.push({
-        label: 'Enerji tedarik şantajı / akış kısıtlaması',
-        amount: -Math.min(0.025, levPenalty),
-      });
-    }
+  if (secCount > 0) {
+    out.push({
+      label: `İkincil yaptırım cezası (${secCount} büyük güç)`,
+      amount: -Math.min(0.028, secCount * 0.0085 * diff.rippleMult),
+    });
   }
-
   return out;
-}
-
-/** Enerji ithalatçısının tedarikçilerine olan bağımlılık özeti (UI için). */
-export function energyDependencySummary(
-  state: GameState,
-  countryId: string,
-  index = buildDiplomacyIndex(state),
-): { suppliers: { id: string; name: string; relation: number; risky: boolean }[]; activeShock: boolean } {
-  const me = state.countries[countryId];
-  if (!me || isEnergyExporter(me)) return { suppliers: [], activeShock: false };
-  const partners = index.partnersByType.energyPact?.[countryId] ?? [];
-  const suppliers: { id: string; name: string; relation: number; risky: boolean }[] = [];
-  for (const pid of partners) {
-    const p = state.countries[pid];
-    if (!p || !isEnergyExporter(p)) continue;
-    const rel = getRelation(state, countryId, pid);
-    suppliers.push({ id: pid, name: p.name, relation: rel, risky: rel < 15 });
-  }
-  const activeShock = Object.values(state.energyLeverage ?? {}).some((l) => l.target === countryId && l.untilDay > state.day);
-  return { suppliers, activeShock };
 }
 
 // ---------------------------------------------------------------------------
@@ -909,7 +857,7 @@ function hasConflictingBlocPartner(state: GameState, countryId: string, index: D
 
 /**
  * Günlük sermaye yenilenmesi, itibar/sadakat dengelemesi ve 30 günlük periyodik kriz denetimleri
- * (blok ihracı, ikincil yaptırım tırmanışı, enerji şantajı).
+ * (blok ihracı, ikincil yaptırım tırmanışı).
  */
 export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacyIndex(state)): GameState {
   const diff = difficultyOf(state);
@@ -947,7 +895,7 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
     }
   }
 
-  // Süresi dolan ikincil yaptırımları ve enerji şoklarını temizle (her 15 günde bir)
+  // Süresi dolan ikincil yaptırımları temizle (her 15 günde bir)
   if (next.day > 0 && next.day % 15 === 0) {
     if (next.secondarySanctions) {
       let changed = false;
@@ -958,16 +906,6 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
         else changed = true;
       }
       if (changed) next = { ...next, secondarySanctions: kept };
-    }
-    if (next.energyLeverage) {
-      let changed = false;
-      const kept: typeof next.energyLeverage = {};
-      for (const k in next.energyLeverage) {
-        const l = next.energyLeverage[k];
-        if (l.untilDay > next.day && next.countries[l.supplier] && next.countries[l.target]) kept[k] = l;
-        else changed = true;
-      }
-      if (changed) next = { ...next, energyLeverage: kept };
     }
   }
 
@@ -1031,40 +969,6 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
             [`${s.by}>${playerId}`]: { ...s, untilDay: next.day + 365, strikes: s.strikes + 1 },
           },
         };
-      }
-    }
-
-    // C) Enerji Bağımlılığı Şantajı (enerji tedarikçisiyle ilişki < 5'e düştüyse)
-    const energyPartners = index.partnersByType.energyPact?.[playerId];
-    if (energyPartners && energyPartners.length > 0 && !isEnergyExporter(p)) {
-      for (const supId of energyPartners) {
-        const sup = next.countries[supId];
-        if (!sup || !isEnergyExporter(sup)) continue;
-        const rel = getRelation(next, playerId, supId);
-        const key = `${supId}>${playerId}`;
-        if (rel < 5 && !next.energyLeverage?.[key]) {
-          const severity = Number((0.014 * diff.tradeOffMult).toFixed(4));
-          const updatedPlayer = next.countries[playerId];
-          next = {
-            ...next,
-            countries: {
-              ...next.countries,
-              [playerId]: {
-                ...updatedPlayer,
-                stability: clamp(updatedPlayer.stability - 2.5 * diff.tradeOffMult, 0, 100),
-              },
-            },
-            energyLeverage: {
-              ...(next.energyLeverage ?? {}),
-              [key]: { supplier: supId, target: playerId, untilDay: next.day + 180, severity },
-            },
-          };
-          next = logForPlayer(
-            next,
-            [playerId],
-            `ENERJİ ŞANTAJI: ${sup.name} gerilen ilişkiler nedeniyle enerji akışını kıstı! (6 ay büyüme ve istikrar darbesi)`,
-          );
-        }
       }
     }
   }

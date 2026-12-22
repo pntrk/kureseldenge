@@ -515,7 +515,6 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     truces: without(state.truces ?? {}),
     guarantees: without(state.guarantees ?? {}),
     secondarySanctions: without(state.secondarySanctions ?? {}),
-    energyLeverage: without(state.energyLeverage ?? {}),
     blocs: withoutBlocMember(state.blocs, victim),
     occupations,
     coalitions,

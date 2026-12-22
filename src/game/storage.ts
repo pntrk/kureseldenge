@@ -6,6 +6,7 @@ import { modelDef } from '../sim/military/models';
 import { ensureCountryFields } from '../sim/military/units';
 import { GENERIC_MODEL } from '../data/models';
 import type { ArmyGroup, Country, GameState, ModelDef, ModelId, Recruitment, War } from '../sim/types';
+import { restoreTrade } from '../sim/trade/network';
 import type { HistorySample } from './history';
 
 export type SaveSlotId = 'autosave' | 'slot-1' | 'slot-2' | 'slot-3';
@@ -42,7 +43,8 @@ function storageKey(slotId: SaveSlotId): string {
 }
 
 /** v1–v5 kayıtlarını güncel GameState yapısına güvenle dönüştürür. */
-function migrateState(raw: GameState): GameState {
+function migrateState(saved: GameState & { energyLeverage?: unknown }): GameState {
+  const { energyLeverage, ...raw } = saved; // enerji şantajı artık ihracat kısıtlamasıdır
   const customModels: Record<ModelId, ModelDef> =
     raw.customModels && typeof raw.customModels === 'object' ? { ...raw.customModels } : {};
   const countries: Record<string, Country> = {};
@@ -72,6 +74,9 @@ function migrateState(raw: GameState): GameState {
   }
   let migrated: GameState = {
     ...raw,
+    neighbors: raw.neighbors ?? {},
+    history: raw.history ?? {},
+    annexed: raw.annexed ?? {},
     difficulty: raw.difficulty === 'standard' || raw.difficulty === 'realistic' || raw.difficulty === 'brutal' ? raw.difficulty : 'standard',
     pendingWarCall: raw.pendingWarCall ?? null,
     countries,
@@ -91,7 +96,6 @@ function migrateState(raw: GameState): GameState {
     blocs: raw.blocs && typeof raw.blocs === 'object' ? { ...raw.blocs } : {},
     incomingProposals: Array.isArray(raw.incomingProposals) ? raw.incomingProposals : [],
     secondarySanctions: raw.secondarySanctions && typeof raw.secondarySanctions === 'object' ? { ...raw.secondarySanctions } : {},
-    energyLeverage: raw.energyLeverage && typeof raw.energyLeverage === 'object' ? { ...raw.energyLeverage } : {},
     // Tutumsuz eski kayıtlara, kaydın rastgelelik durumundan kararlı tutumlar atanır (aynı kayıt hep aynı dünyayı verir).
     personalities:
       raw.personalities && typeof raw.personalities === 'object'
@@ -101,7 +105,7 @@ function migrateState(raw: GameState): GameState {
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
   }
-  return migrated;
+  return { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated) };
 }
 
 const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
