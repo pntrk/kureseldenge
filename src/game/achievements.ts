@@ -1,5 +1,6 @@
 import { getStore, type DesktopBridge, type KeyValueStore } from '../platform/desktop';
 import type { GameState, VictoryPath } from '../sim/types';
+import { imposedTerms } from './warEnd';
 
 /** Steam başarımları; kimlikler Steamworks'teki API adlarıyla aynıdır (docs/steam.md). */
 export const ACHIEVEMENTS: readonly { id: string; name: string; description: string }[] = [
@@ -36,7 +37,7 @@ export function newAchievements(prev: GameState, next: GameState, unlocked: Read
     PEACEMAKER: Object.entries(prev.wars).some(([key, w]) => {
       if (w.attacker !== player && w.defender !== player) return false;
       const enemy = w.attacker === player ? w.defender : w.attacker;
-      return !(key in next.wars) && next.countries[enemy] !== undefined;
+      return !(key in next.wars) && next.countries[enemy] !== undefined && imposedTerms(prev, next, enemy).length === 0; // yenilgi barış sayılmaz
     }),
     ECONOMIC_VICTORY: wonNow('economic'),
     HEGEMONY_VICTORY: wonNow('hegemony'),

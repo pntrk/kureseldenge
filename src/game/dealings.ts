@@ -66,7 +66,7 @@ export function offerRisk(state: GameState, p: IncomingProposal): string {
     const bloc = state.blocs?.[p.blocId ?? ''];
     return bloc ? BLOC_KIND_SUMMARIES[bloc.kind] : 'Bu blok dağıldı';
   }
-  if (p.kind === 'protect') return 'Saldırıya uğrarsa yanında savaşa girersin; tehdit ettiği ülkeyle aran bozulur';
+  if (p.kind === 'protect') return 'Saldırıya uğrarsa yanında savaşa girersin; onu tehdit eden ülkeyle aran bozulur';
   if (p.kind !== 'treaty' || isSafeOffer(state, p)) return '';
   const fx = analyzeDiplomaticAction(state, state.playerId!, p.from, p.treatyType!);
   const support = Math.round(fx.domesticSupportDelta);

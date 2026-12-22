@@ -77,7 +77,7 @@ function* candidates(state: GameState, id: string): Generator<Candidate> {
   if (rank < GREAT_POWERS) {
     const rivals = Object.values(state.countries).sort((a, b) => b.gdp - a.gdp || (a.id < b.id ? -1 : 1)).slice(0, RIVAL_POWERS);
     for (const { id: rival } of rivals) {
-      if (rival === id || hasTreaty(state, id, rival, 'alliance') || areBlocPartners(state, id, rival)) continue;
+      if (rival === id || state.countries[rival].overlordId || hasTreaty(state, id, rival, 'alliance') || areBlocPartners(state, id, rival)) continue;
       const relation = getRelation(state, id, rival);
       if (relation > (areAxesOpposing(axisOf(state, id), axisOf(state, rival)) ? RIVAL_RELATION : DISLIKED)) continue;
       const won = containers(state, id, rival).length;
@@ -181,13 +181,14 @@ const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.is
 export function restoreAmbitions(raw: unknown, state: GameState): AmbitionState | undefined {
   if (!isRecord(raw)) return undefined;
   const active: Record<string, Ambition> = {};
+  const exists = (id: unknown): boolean => typeof id === 'string' && Object.hasOwn(state.countries, id);
   for (const [id, a] of Object.entries(isRecord(raw.active) ? raw.active : {})) {
-    if (!isRecord(a) || !state.countries[id] || id === state.playerId || !AMBITION_KINDS.includes(a.kind as AmbitionKind)) continue;
+    if (!isRecord(a) || !exists(id) || id === state.playerId || !AMBITION_KINDS.includes(a.kind as AmbitionKind)) continue;
     const { kind, target, since, base, good, known, exposed, backed } = a as unknown as Ambition;
-    if (!isNumber(since) || !isNumber(base) || (kind === 'circle' ? target !== null : !state.countries[target ?? ''])) continue;
+    if (!isNumber(since) || since > state.day || !isNumber(base) || (kind === 'circle' ? target !== null : !exists(target))) continue;
     if (kind === 'selfRely' && !GOOD_IDS.includes(good!)) continue;
     active[id] = { kind, target, since, base, ...(kind === 'selfRely' ? { good } : {}), ...(known ? { known: true } : {}), ...(isNumber(exposed) ? { exposed } : {}), ...(backed ? { backed: true } : {}) };
   }
-  const rest = Object.fromEntries(Object.entries(isRecord(raw.rest) ? raw.rest : {}).filter((e): e is [string, number] => isNumber(e[1]) && Boolean(state.countries[e[0]])));
+  const rest = Object.fromEntries(Object.entries(isRecord(raw.rest) ? raw.rest : {}).filter((e): e is [string, number] => isNumber(e[1]) && exists(e[0])));
   return { active, rest };
 }

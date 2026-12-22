@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pursueAmbition } from '../../../src/sim/ambition/conduct';
 import { stepAmbition } from '../../../src/sim/ambition/engine';
 import { measure, warTemper } from '../../../src/sim/ambition/measure';
 import { ambitionKnown, backAmbition, backBlock, exposeAmbition, exposeBlock, learnAmbition, learnBlock } from '../../../src/sim/ambition/player';
@@ -14,7 +15,7 @@ import { ambitionWorld, at, patch, withAmbition } from './world';
 const world = patch(ambitionWorld(), 'OYN', { diplomaticCapital: 60 });
 const plotting = withAmbition(at(at(world, 'MER', 'ZAY', -60), 'MER', 'OYN', 10), 'MER', { kind: 'dominate', target: 'ZAY' });
 const capital = (s: GameState) => s.countries.OYN.diplomaticCapital!;
-const known = (s: GameState) => withAmbition(s, 'MER', { ...s.ambitions!.active.MER, known: true });
+const known = (s: GameState, id = 'MER') => withAmbition(s, id, { ...s.ambitions!.active[id], known: true });
 
 describe('niyetini öğren', () => {
   it('gizli hedefi bir kez, bedeliyle açar; açık hedefte ve hedefsizde iş yoktur', () => {
@@ -54,6 +55,30 @@ describe('ifşa et', () => {
     expect(exposeAmbition(s, 'MER')).toBe(s);
   });
 
+  it('etkisi bir yıl sürer; sonra yeniden ifşa edilebilir', () => {
+    const s = { ...known(plotting), day: 10 };
+    const told = exposeAmbition(s, 'MER');
+    expect(exposeBlock({ ...told, day: 374 }, 'MER')).toBe('Zaten ifşa edildi');
+    expect(exposeBlock({ ...told, day: 375 }, 'MER')).toBeNull();
+    expect(warTemper({ ...told, day: 375 }, 'MER', 'ZAY')).toEqual(warTemper(s, 'MER', 'ZAY'));
+  });
+
+  it('çevreleyen ifşa edilince bir yıl kimseye yanaşamaz, garanti veremez', () => {
+    const rival = at(at(known(withAmbition(world, 'GUC', { kind: 'contain', target: 'MER' }), 'GUC'), 'GUC', 'ZAY', 60), 'GUC', 'MER', -60);
+    const told = exposeAmbition(rival, 'GUC');
+    const helps = (s: GameState) => isGuaranteeing(pursueAmbition(s, 'GUC'), 'GUC', 'ZAY');
+    expect(helps(rival)).toBe(true);
+    expect(helps(told)).toBe(false);
+    expect(helps({ ...told, day: told.day + 366 })).toBe(true);
+  });
+
+  it('hedefiyle savaşanı ifşa etmek boşunadır; desteklediğini ifşa edemezsin, ifşa ettiğini destekleyemezsin', () => {
+    expect(exposeBlock(declareWar(known(plotting), 'MER', 'ZAY'), 'MER')).toBe('Hedefiyle zaten savaşıyor');
+    expect(exposeBlock(backAmbition(known(plotting), 'MER'), 'MER')).toBe('Destekliyorsun');
+    const told = exposeAmbition(known(plotting), 'MER');
+    expect(backBlock(at(told, 'MER', 'OYN', 10), 'MER')).toBe('Niyetini ifşa ettin');
+  });
+
   it('bilinmeyen ya da gizli olmayan niyet ifşa edilmez; hedef sensen de ifşa edebilirsin', () => {
     expect(exposeBlock(plotting, 'MER')).toBe('Önce öğren');
     expect(exposeBlock(withAmbition(world, 'MER', { kind: 'circle', target: null }), 'MER')).toBe('Gizli bir niyeti yok');
@@ -73,6 +98,7 @@ describe('destekle', () => {
     expect(capital(s)).toBe(60 - capitalCostFor(world, 'back'));
     expect(warTemper(s, 'MER', 'ZAY').ratio).toBeLessThan(warTemper(before, 'MER', 'ZAY').ratio);
     expect(backBlock(s, 'MER')).toBe('Zaten destekliyorsun');
+    expect(s.ambitions!.active.MER.known).toBe(true); // ittifak bitse de desteklediğin niyet açık kalır
     expect(backAmbition(s, 'MER')).toBe(s);
   });
 

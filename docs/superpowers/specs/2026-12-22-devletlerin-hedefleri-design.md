@@ -86,6 +86,11 @@ Oyuncuya hedef dayatmak (kendi zafer yolları var); ülkeler arası gizli anlaş
 13. **Gücü yetmeyen silahlanır.** Boyun eğdirmek istediği komşuya üstünlüğü eşiğin altındaysa birlik sipariş eder.
 14. **Nedenini söyleyen niyetini açar.** Ortak rakibi gerekçe gösteren ittifak teklifi o ülkenin niyetini bilinir kılar.
 15. Haritada ekonomik hedeflerin (öne geçmek, kendine yetmek) oku yalnız seçili ülkeyi ya da oyuncuyu ilgilendirince çizilir; yoksa dünya okla dolar.
+16. **Bağımsız inceleme sonrası:** oyuncunun ağır yenilgisi artık zafer gibi gösterilmez: şerit koşulları yazar, "Barışçı" başarımı açılmaz; silahsızlandırılan oyuncunun ordu grupları yeni mevcuda iner.
+17. **İfşa** çevrelemeyi de durdurur: bir yıl yeni ülkelere yanaşamaz, garanti veremez. Etkisi bir yılda biter, sonra yeniden ifşa edilebilir ve danışman yeniden uyarır. Hedefiyle savaşan ya da desteklediğin ülke ifşa edilemez.
+18. **Hedefteki ülke uydu olursa** çevreleme ve korunma hedefi düşer; "öne geçmek" ile "kendine yetmek" sürer, çünkü uydunun ekonomisi ve malları kendisinindir.
+19. **"Dünya ne istiyor"** komşularını büyük ekonomilerin önüne alır.
+20. **Tasarımdan sapmalar:** gizli niyet haritada taralı değil düz gridir (taralı desen zaten Denge haritasında işgali gösterir); "Öne geçmek" kum rengidir (altın oyuncunun rengi), "Kendine yetmek" yeşildir. Öne geçmek isteyen ayrıca ticaret aramaz, çevreleyen anlaşma önermez: garanti ve yatırım ölçümde yeterli çıktı.
 
 ## Ölçüm (16 tohum, 10 yıl, tabana göre)
 

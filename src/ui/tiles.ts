@@ -61,8 +61,11 @@ export function createTileGrid<C = TileCommand>(o: { onPress(tile: Tile<C>): voi
         view.update(t);
         next.set(t.id, view);
       }
+      const focused = document.activeElement;
+      const lost = focused !== null && el.contains(focused);
       views = next;
       syncChildren(el, [...views.values()].map((v) => v.el));
+      if (lost && !el.contains(focused)) el.querySelector('button')?.focus(); // basılan karo gittiyse odak ızgarada kalır
     },
   };
 }

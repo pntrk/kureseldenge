@@ -161,6 +161,15 @@ describe('hedefin bitişi', () => {
     expect(stepAmbition(gone, 'MER').ambitions!.active.MER).toBeUndefined();
   });
 
+  it('hedefteki ülke uydu olursa ona karşı hedef düşer; ekonomisiyle yarış sürer', () => {
+    const s = patch(at(at(ambitionWorld(), 'ZAY', 'MER', -60), 'GUC', 'MER', -60), 'MER', { overlordId: 'OYN' });
+    const left = (id: string, a: Parameters<typeof withAmbition>[2]) => stepAmbition(withAmbition(s, id, a), id).ambitions!.active[id];
+    expect(left('GUC', { kind: 'contain', target: 'MER' })).toBeUndefined();
+    expect(left('ZAY', { kind: 'shelter', target: 'MER' })).toBeUndefined();
+    expect(left('ZAY', { kind: 'dominate', target: 'MER' })).toBeUndefined();
+    expect(left('ZAY', { kind: 'surpass', target: 'MER', base: 0.1 })).toBeDefined();
+  });
+
   it('uydu olan ülkenin hedefi düşer', () => {
     expect(stepAmbition(patch(racing, 'MER', { overlordId: 'GUC' }), 'MER').ambitions!.active.MER).toBeUndefined();
   });
@@ -183,6 +192,7 @@ describe('kayıt ve günlük adım', () => {
     expect(read({ active: 5, rest: null })).toEqual({ active: {}, rest: {} });
     expect(read({ active: { MER: { kind: 'uydurma', target: 'OYN', since: 0, base: 0 }, GUC: { kind: 'surpass', target: 'YOK', since: 0, base: 0 }, UZK: { kind: 'surpass', target: 'OYN', since: 'a', base: 0 }, OYN: { kind: 'circle', target: null, since: 0, base: 0 } }, rest: { MER: 'x', GUC: 5 } })).toEqual({ active: {}, rest: { GUC: 5 } });
     expect(read(s.ambitions)).toEqual(s.ambitions);
+    expect(read({ active: { MER: { kind: 'surpass', target: 'toString', since: 0, base: 0 }, GUC: { kind: 'surpass', target: 'OYN', since: 9999, base: 0 } }, rest: { toString: 5 } })).toEqual({ active: {}, rest: {} });
   });
 
   it('anlaşma anahtarı değişse de ölçü çökmez', () => {

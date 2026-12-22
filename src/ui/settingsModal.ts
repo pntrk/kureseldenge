@@ -8,7 +8,7 @@ const iconKey = (ids: readonly IconId[]) => h('div', { className: 'icon-key' }, 
 /** Oyun içi klavye kısayolları (Ayarlar penceresinde listelenir). */
 const SHORTCUTS: [string, string][] = [
   ['Boşluk', 'Duraklat / devam et'],
-  ['1–9', 'Harita modları'],
+  ['1–9, 0', 'Harita modları'],
   ['E', 'Ekonomi'],
   ['D', 'Diplomasi'],
   ['B', 'Ticaret'],
