@@ -16,6 +16,7 @@ const FILTERS: { id: LogFilter; label: string }[] = [
 
 function classifyEntry(text: string): LogCategoryKind {
   const lower = text.toLocaleLowerCase('tr');
+  if (/ kesintisi: | stoğu tükendi: |kısıtla/.test(lower)) return 'economy'; // tedarik kaydı: metindeki "savaş" ve "yaptırım" yalnız nedendir
   if (/savaş|ilhak|barış|cephe|asker|sınırda|darbe|ültimatom/.test(lower)) return 'war';
   if (/anlaşma|pakt|ittifak|yaptırım|yardım|yakınlaşma|teklifi|reddedildi|elçi|garanti|blok|nota/.test(lower)) return 'diplomacy';
   if (/hazine|borç|istikrar|ekonomik|patlama|kaynak|teknoloji|büyüme|enerji|ticaret|gümrük/.test(lower)) return 'economy';
@@ -95,7 +96,7 @@ export function createLogPanel(handlers: {
     }
     list.replaceChildren(
       ...items.map(({ entry: e, cat }) => {
-        const isUrgent = cat === 'war' || /kriz|darbe|ültimatom|yaptırım/.test(e.text.toLocaleLowerCase('tr'));
+        const isUrgent = cat === 'war' || /kriz|darbe|ültimatom|yaptırım| kesintisi: | stoğu tükendi: /.test(e.text.toLocaleLowerCase('tr'));
         const flagNode = e.countryId ? createCountryFlag(e.countryId, { size: 'sm' }) : null;
         const li = h('li', { className: `log-row log-cat-${cat}${isUrgent ? ' is-urgent' : ''}` }, [
           h('span', { className: 'log-date mono', text: formatDate(e.day) }),

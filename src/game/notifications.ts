@@ -1,6 +1,7 @@
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
 import type { EventKind, GameState } from '../sim/types';
+import { alertPrefix } from '../sim/trade/alerts';
 import { VICTORY_NAMES } from '../sim/victory';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -13,20 +14,56 @@ export interface GameNotice {
   countryId?: string; // tıklanınca gidilecek ülke
 }
 
+/** Tedarik kesintisi ve biten stok da olay penceresiyle bildirilir. */
+export type TradeNoticeKind = 'tradeCut' | 'stockOut';
+
 export interface EventNotice {
-  kind: EventKind;
+  kind: EventKind | TradeNoticeKind;
   countryId: string;
   countryName: string;
   day: number;
   label: string;
   description: string;
-  effects: string; // günlükteki etki özeti (boş olabilir)
+  effects: string; // günlükteki etki özeti (boş olabilir; birden çok satırsa liste olarak yazılır)
 }
 
-/** Oyuncu ülkesinde olan ve seçenek sunmayan yeni olaylar: okunması için bilgi penceresinde gösterilir (saf). */
+/** Uyarının günlüğe yazılan metni. */
+function alertText(state: GameState, key: string, day: number): string {
+  const prefix = alertPrefix(key);
+  return state.log.find((l) => l.day === day && l.countryId === state.playerId && l.text.startsWith(prefix))?.text ?? '';
+}
+
+/** Pencere gösterme günü yenilenen uyarıların hepsi tek pencerede toplanır. */
+function tradeNotice(prev: GameState, next: GameState, player: string): EventNotice[] {
+  const alerts = next.trade?.alerts;
+  if (!alerts || alerts === prev.trade?.alerts) return [];
+  const fresh = Object.entries(alerts).filter(([key, a]) => a.shown !== prev.trade?.alerts[key]?.shown);
+  if (fresh.length === 0) return [];
+  const cut = fresh.some(([key]) => key.startsWith('cut:'));
+  return [
+    {
+      kind: cut ? 'tradeCut' : 'stockOut',
+      countryId: player,
+      countryName: next.countries[player]?.name ?? player,
+      day: Math.max(...fresh.map(([, a]) => a.day)),
+      label: cut ? 'Tedarik kesintisi' : 'Stok tükendi',
+      description: cut
+        ? 'Açığı önce stok karşılar; kesilen payın bir bölümü zamanla başka satıcılardan bulunur. Stok biterse eksik doğrudan ekonomiye yansır. Tedarikçilerini ve stok hedeflerini Ticaret penceresinde görebilirsin.'
+        : 'Depo boşaldı; başka satıcılardan bulunamayan pay artık doğrudan zarar veriyor. Kesintinin nedenini ve öteki satıcıları Ticaret penceresinde görebilirsin.',
+      effects: fresh.map(([key, a]) => alertText(next, key, a.day)).join('\n'),
+    },
+  ];
+}
+
+/** Oyuncu ülkesinde olan ve seçenek sunmayan yeni olaylar ile tedarik uyarıları: okunması için bilgi penceresinde gösterilir (saf). */
 export function playerEventNotices(prev: GameState, next: GameState): EventNotice[] {
   const player = next.playerId;
-  if (!player || prev.recentEvents === next.recentEvents) return [];
+  if (!player) return [];
+  return [...newEvents(prev, next, player), ...tradeNotice(prev, next, player)];
+}
+
+function newEvents(prev: GameState, next: GameState, player: string): EventNotice[] {
+  if (prev.recentEvents === next.recentEvents) return [];
   const known = new Set(prev.recentEvents);
   const countryName = next.countries[player]?.name ?? player;
   return next.recentEvents
@@ -96,6 +133,23 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
         title: 'Anlaşma sona erdi',
         text: `${nameOf(prev, next, partner)} ile ${TREATY_SPECS[t.type]?.label ?? t.type} artık yürürlükte değil.`,
         ...(next.countries[partner] ? { countryId: partner } : {}),
+      });
+    }
+  }
+
+  const alerts = next.trade?.alerts;
+  const known = prev.trade?.alerts;
+  if (alerts && known && alerts !== known) {
+    for (const [key, a] of Object.entries(alerts)) {
+      const old = known[key];
+      if (!old || old.day === a.day || old.shown !== a.shown) continue; // yeni uyarı pencerede gösterilir
+      const [kind, , seller] = key.split(':');
+      out.push({
+        id: `trade-${key}@${a.day}`,
+        tone: 'alert',
+        title: kind === 'cut' ? 'Tedarik kesintisi' : 'Stok tükendi',
+        text: alertText(next, key, a.day),
+        ...(seller && next.countries[seller] ? { countryId: seller } : {}),
       });
     }
   }

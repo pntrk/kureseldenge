@@ -31,6 +31,14 @@ export function cutLabel(state: GameState, id: string, good: GoodId): string {
 
 const NONE: Reason[] = [];
 
+/** Bir maldaki kesintinin yıllık büyüme etkisi (≤ 0): yön değiştirme bedeli ve karşılanamayan ihtiyaç. */
+export function cutGrowth(state: GameState, id: string, good: GoodId): number {
+  const need = needCut(state, id, good);
+  if (need <= 0) return 0;
+  const missing = shortage(state, id, good);
+  return -(REROUTE_COST * need + (good === 'energy' ? ENERGY_GROWTH * missing : good === 'industry' ? INDUSTRY_GROWTH * missing : 0));
+}
+
 /**
  * Kesintinin ve satıcı kaybının yıllık büyüme etkisi. `sanctionLoss` (≤ 0) maruz kalınan yaptırımların kaybıdır:
  * hepsinin toplamı SHOCK_CAP'i aşarsa ticaret nedenleri aynı oranda küçülür.
@@ -49,12 +57,8 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
     total += amount;
   };
   for (const good of GOOD_IDS) {
-    const need = cut ? needCut(state, id, good) : 0;
-    if (need > 0) {
-      const missing = shortage(state, id, good);
-      const hit = good === 'energy' ? ENERGY_GROWTH * missing : good === 'industry' ? INDUSTRY_GROWTH * missing : 0;
-      add(full ? cutLabel(state, id, good) : GOODS[good].label, -(REROUTE_COST * need + hit));
-    }
+    const growth = cut ? cutGrowth(state, id, good) : 0;
+    if (growth < 0) add(full ? cutLabel(state, id, good) : GOODS[good].label, growth);
     const loss = losses?.[good];
     if (loss) {
       add(full ? `${GOODS[good].label} ihracat kaybı` : GOODS[good].label, -sellerWeight(state.countries[id], good) * loss.lost * (1 - substitution({ cut: loss.lost, adapt: loss.adapt })));

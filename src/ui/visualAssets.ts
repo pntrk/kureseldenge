@@ -1,3 +1,4 @@
+import type { TradeNoticeKind } from '../game/notifications';
 import briefingGlobeImg from '../assets/images/briefing_geopolitical_globe_1797879456202.jpg';
 import defenseHangarImg from '../assets/images/defense_design_hangar_1797881228547.jpg';
 import eventDiplomacyImg from '../assets/images/event_diplomacy_summit_1797879458495.jpg';
@@ -98,10 +99,12 @@ const ECONOMY_EVENTS = new Set<string>([
   'debtShock',
   'currencyCrisis',
   'commodityBoom',
+  'tradeCut',
+  'stockOut',
 ]);
 
 /** Olay türüne en uygun sinematik başlık görselini seçer. */
-export function sceneForEvent(kind: EventKind): SceneKey {
+export function sceneForEvent(kind: EventKind | TradeNoticeKind): SceneKey {
   if (DIPLOMACY_EVENTS.has(kind)) return 'diplomacy';
   if (ECONOMY_EVENTS.has(kind)) return 'economy';
   return 'crisis';

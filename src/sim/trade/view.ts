@@ -1,7 +1,7 @@
 import { getRelation } from '../diplomacy/relations';
 import type { GameState, GoodId } from '../types';
 import { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
-import { needCut, shortage, substitution } from './flow';
+import { needCut, shortage, stockDays } from './flow';
 import { GOOD_IDS, GOODS, restrictionKey, STOCK_HOLDING, STRAIT_NAMES } from './goods';
 import { dependency, importValue, needFrom } from './network';
 import { restrictionBlock } from './restrictions';
@@ -94,7 +94,7 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
       need,
       stock: g.stock,
       target: g.target,
-      daysLeft: g.cut > 0 ? g.stock / (g.cut * (1 - substitution(g))) : null,
+      daysLeft: stockDays(g),
       cutNeed: needCut(state, id, good),
       shortage: shortage(state, id, good),
       suppliers,

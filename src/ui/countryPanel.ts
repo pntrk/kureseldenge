@@ -10,12 +10,24 @@ import { DOCTRINES } from '../sim/military/units';
 import { isAtWar } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
-import { UNIT_TYPES, type GameState, type ModelBranch } from '../sim/types';
+import { UNIT_TYPES, type GameState, type GoodId, type ModelBranch } from '../sim/types';
+import { mutualDependency, type GoodNeed } from '../sim/trade/view';
 import { h } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
-import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
+import { formatDate, formatDecimal, formatInt, formatMoney, formatShare } from './format';
 import { createSparkline } from './sparkline';
 import { createSceneBanner } from './visualAssets';
+
+const GOOD_IN: Record<GoodId, string> = { energy: 'enerjide', food: 'gıdada', industry: 'sanayi ürününde', chips: 'çipte' };
+const MIN_TIE = 0.01;
+
+/** Oyuncuyla karşılıklı ihtiyaç: her yönde en yüksek mal; iki yön de %1'in altındaysa satır yok. */
+function tradeTie(state: GameState, player: string, other: string): [string, string][] {
+  const { aOnB, bOnA } = mutualDependency(state, player, other);
+  const side = (who: string, need: GoodNeed | null) => (need && need.need >= MIN_TIE ? [`${who} ${GOOD_IN[need.good]} ${formatShare(need.need)}`] : []);
+  const parts = [...side('sen ona', aOnB), ...side('o sana', bOnA)].join(', ');
+  return parts ? [['Karşılıklı ihtiyaç', `${parts[0].toLocaleUpperCase('tr')}${parts.slice(1)} bağımlı`]] : [];
+}
 
 export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
   el: HTMLElement;
@@ -92,6 +104,7 @@ export function createCountryPanel(handlers: { onFocusPlayer(): void }): {
         ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
         ['Doktrin / Arazi', `${DOCTRINES[country.doctrine].short} · ${TERRAIN_DEFS[country.terrain ?? 'plains'].label}`],
         ...(!isPlayer && state.personalities ? [['Tutum', PERSONALITIES[personalityOf(state, country.id)].name] as [string, string]] : []),
+        ...(!isPlayer && player ? tradeTie(state, player, country.id) : []),
         ['Ana ihracat', country.exports.map((r) => RESOURCE_LABELS[r]).join(' · ')],
         ...(countryBlocs.length > 0 ? [['Bölgesel blok', countryBlocs.map((b) => b.short).join(' · '), 'pos'] as [string, string, string]] : []),
         ['Halk desteği', `${formatDecimal(country.support)} / 100`, country.support < 35 ? 'neg' : country.support >= 60 ? 'pos' : ''],

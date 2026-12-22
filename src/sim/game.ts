@@ -20,6 +20,7 @@ import { dropStaleWarCalls } from './military/war';
 import { ensureCountryFields } from './military/units';
 import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
+import { noteTradeAlerts } from './trade/alerts';
 import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeStability } from './trade/effects';
 import { stepTrade } from './trade/flow';
 import { buildTrade } from './trade/network';
@@ -112,7 +113,8 @@ function playerEvents(day: number, before: Country, after: Country): LogEntry[] 
 
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
-  const state = delayAdvancedOrders(stepTrade({ ...previous, day }));
+  const today = { ...previous, day };
+  const state = delayAdvancedOrders(noteTradeAlerts(today, stepTrade(today)));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];

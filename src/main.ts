@@ -65,6 +65,7 @@ import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal } from './ui/tradeModal';
 import { setStockTarget } from './sim/trade/flow';
+import { supplyRows } from './sim/trade/view';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { createAdvisorCard } from './ui/advisorCard';
 import { adviseFor } from './game/advisor';
@@ -711,6 +712,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
 
   const economy = createEconomyPanel({
+    onTrade: openTrade,
     onTax: (rate) => {
       state = setTaxRate(state, playerId, rate);
       render();
@@ -934,7 +936,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     countryPanel.update(state, selectedId, history);
     advisor.update(adviseFor(state));
     const me = state.countries[playerId];
-    if (me) economy.update(me, state.lastChanges, state.energyPrice);
+    if (me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
     log.update(state.log);
     diplomacy.update(state, selectedId);
     military.update(state, selectedId);

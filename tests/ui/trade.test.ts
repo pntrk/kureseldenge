@@ -4,9 +4,13 @@ import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { stepTrade } from '../../src/sim/trade/flow';
 import type { GameState } from '../../src/sim/types';
 import { createDiplomacyPanel, type DiplomacyHandlers } from '../../src/ui/diplomacyPanel';
+import { createLogPanel } from '../../src/ui/logPanel';
 import { createHud, type HudHandlers } from '../../src/ui/hud';
 import { createSettingsModal } from '../../src/ui/settingsModal';
 import { createTradeModal } from '../../src/ui/tradeModal';
+import { supplyRows } from '../../src/sim/trade/view';
+import { createCountryPanel } from '../../src/ui/countryPanel';
+import { createEconomyPanel } from '../../src/ui/economyPanel';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { setSupply, tradeWorld } from '../sim/trade/world';
 
@@ -150,6 +154,46 @@ describe('ticaretin öteki girişleri', () => {
     const s = setSupply(setSupply(tradeWorld(), 'GEO', { energy: { shares: {} }, food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } }), 'TUR', { food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } });
     expect(panel(s, 'GEO').querySelector('.sanction-preview')!.textContent).toBe('Aranızda kayda değer ticaret yok.');
     expect(panel(imposeSanction(s, 'TUR', 'GEO'), 'GEO').querySelector('.sanction-preview')).toBeNull();
+  });
+
+  it('ekonomi sekmesi dört malı tek satırla özetler ve pencereyi açar', () => {
+    let opened = 0;
+    const eco = createEconomyPanel({ onTax() {}, onSpending() {}, onTrade: () => opened++ });
+    const s = stepTrade({ ...imposeSanction(tradeWorld(), 'TUR', 'IRQ'), day: 1 });
+    eco.update(s.countries.TUR, [], 1, supplyRows(s, 'TUR'));
+    const box = eco.el.querySelector<HTMLButtonElement>('.trade-mini')!;
+    const rows = [...box.querySelectorAll('.trade-mini-row')].map((r) => r.textContent!);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatch(/^Enerji.*%72 dışa bağımlı.*✕ %36 kesik/);
+    expect(rows[1]).toContain('● açık');
+    box.click();
+    expect(opened).toBe(1);
+    eco.update(s.countries.TUR, []);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('ülke paneli iki yöndeki en yüksek bağımlılığı yazar; %1 altında yazmaz', () => {
+    const text = (s: GameState, id: string) => {
+      const p = createCountryPanel({ onFocusPlayer() {} });
+      p.update(s, id, []);
+      return p.el.textContent!;
+    };
+    const none = { energy: { shares: {} }, food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } };
+    const s = setSupply(tradeWorld(), 'IRQ', { ...none, industry: { self: 0.6, shares: { TUR: 0.1, DEU: 0.9 } } });
+    expect(text(s, 'IRQ')).toContain('Sen ona enerjide %36, o sana sanayi ürününde %4 bağımlı');
+    expect(text(setSupply(s, 'IRQ', { industry: { shares: { TUR: 0.01, DEU: 0.99 } } }), 'IRQ')).toContain('Sen ona enerjide %36 bağımlı');
+    const apart = setSupply(setSupply(s, 'GEO', none), 'TUR', { food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } });
+    expect(text(apart, 'GEO')).not.toContain('bağımlı');
+    expect(text(s, 'TUR')).not.toContain('Sen ona');
+  });
+
+  it('tedarik kayıtları haber akışında nedeni ne olursa olsun Ekonomi sınıfındadır', () => {
+    const log = createLogPanel(() => {});
+    const texts = ['Enerji kesintisi: Rusya ile savaş yüzünden ihtiyacının %23 kadarı kesildi.', 'Çip stoğu tükendi: ihtiyacının %9 kadarı karşılanamıyor.', 'Rusya sana gıda satışını kısıtladı', 'Rusya ülkesine yaptırım uygulandı'];
+    log.update(texts.map((text, i) => ({ day: i, countryId: 'TUR', text })));
+    [...log.el.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Ekonomi'))!.click();
+    for (const t of texts.slice(0, 3)) expect(log.el.textContent).toContain(t);
+    expect(log.el.textContent).not.toContain(texts[3]);
   });
 
   it('üst çubukta Ticaret düğmesi, kısayol listesinde B vardır', () => {

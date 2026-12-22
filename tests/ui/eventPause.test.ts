@@ -4,6 +4,7 @@ import { playerEventNotices } from '../../src/game/notifications';
 import { applyEvent } from '../../src/sim/events/apply';
 import { createGame } from '../../src/sim/game';
 import { createEventNotice } from '../../src/ui/eventNotice';
+import { sceneForEvent } from '../../src/ui/visualAssets';
 import { createWarBanner } from '../../src/ui/warBanner';
 import { makeCountry } from '../helpers';
 
@@ -28,6 +29,13 @@ describe('olay bilgi penceresi', () => {
     expect(el.textContent).toContain('destek +6');
     el.querySelector('button')!.click();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('kesinti penceresi malları satır satır yazar, ekonomi görselini kullanır', () => {
+    const el = createEventNotice({ kind: 'tradeCut', countryId: 'P', countryName: 'Oyuncu', day: 3, label: 'Tedarik kesintisi', description: 'Açıklama', effects: 'Enerji satırı\nGıda satırı' }, () => {});
+    expect([...el.querySelectorAll('.event-notice-effects li')].map((li) => li.textContent)).toEqual(['Enerji satırı', 'Gıda satırı']);
+    expect(sceneForEvent('tradeCut')).toBe('economy');
+    expect(sceneForEvent('stockOut')).toBe('economy');
   });
 });
 

@@ -31,6 +31,11 @@ export function shortage(state: GameState, id: string, good: GoodId): number {
   return g && g.cut > 0 && g.stock <= 0 ? dependency(state, id, good) * g.cut * (1 - substitution(g)) : 0;
 }
 
+/** Stokun bugünkü kesintiye kaç gün yeteceği; kesinti yoksa null. */
+export function stockDays(g: GoodSupply): number | null {
+  return g.cut > 0 ? g.stock / (g.cut * (1 - substitution(g))) : null;
+}
+
 export function setStockTarget(state: GameState, id: string, good: GoodId, days: number): GameState {
   const goods = state.trade?.supply[id];
   if (!state.trade || !goods || !Number.isFinite(days)) return state;

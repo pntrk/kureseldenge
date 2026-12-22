@@ -627,6 +627,10 @@ button.active {
   line-height: 1.15;
 }
 
+.hud-metric[hidden] {
+  display: none;
+}
+
 .hud-metric-label {
   font-size: 11px;
   color: var(--muted);
@@ -5547,7 +5551,17 @@ button.active {
 .trade-dependent button:not(.link-inline) { flex: none; }
 .trade-dependent .hint { margin: 0; font-size: 0.76rem; }
 .trade-note { margin: 14px 0 0; }
-.sanction-preview { margin: 6px 0 0; font-size: 0.8rem; }
+.sanction-preview { margin: 6px 0 10px; font-size: 0.8rem; }
+
+.trade-mini { display: block; width: 100%; margin: 10px 0; padding: 10px 12px; text-align: left; border: 1px solid var(--border, #2a3a4c); border-radius: 8px; background: var(--surface-elevated, #13202e); color: inherit; font: inherit; cursor: pointer; }
+.trade-mini[hidden] { display: none; }
+.trade-mini:hover, .trade-mini:focus-visible { background: var(--surface-hover, #16263a); }
+.trade-mini-title { display: block; margin-bottom: 4px; font-size: 0.76rem; color: var(--muted, #8fa1b3); }
+.trade-mini-rows { display: flex; flex-direction: column; gap: 3px; }
+.trade-mini-row { display: grid; grid-template-columns: 6.2em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 0.8rem; }
+.trade-mini-row .hint { font-size: 0.76rem; }
+.trade-mini-row .trade-status.neg { color: var(--neg, #e05d5d); font-weight: 700; }
+ul.event-notice-effects { padding-left: 1.2em; line-height: 1.5; }
 
 /* Danışman kartı: haritanın sol üstü */
 .advisor-card { position: absolute; top: 14px; left: 14px; z-index: 6; width: min(300px, 38%); background: rgba(10, 18, 28, 0.92); border: 1px solid var(--border, #2a3a4c); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px); }

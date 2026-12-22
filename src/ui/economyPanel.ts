@@ -1,7 +1,8 @@
 import { isEnergyExporter } from '../sim/identity';
 import { SPENDING_KEYS, type Change, type Country, type SpendingKey, type StatKey } from '../sim/types';
 import { h } from './dom';
-import { formatDecimal, formatMoney } from './format';
+import type { SupplyRow } from '../sim/trade/view';
+import { formatDecimal, formatInt, formatMoney, formatShare } from './format';
 
 const SPENDING_LABELS: Record<SpendingKey, string> = {
   health: 'Sağlık',
@@ -83,9 +84,19 @@ function createSlider(
   return { el, slider: { input, value, amount } };
 }
 
-export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpending(key: SpendingKey, value: number): void }): {
+function supplyLine(row: SupplyRow): HTMLElement {
+  const cut = row.cutNeed > 0;
+  const status = row.need <= 0 ? '' : row.shortage > 0 ? `✕ ${formatShare(row.shortage)} karşılanamıyor` : cut ? `✕ ${formatShare(row.cutNeed)} kesik` : '● açık';
+  return h('span', { className: 'trade-mini-row' }, [
+    h('strong', { text: `${row.label} ` }),
+    h('span', { className: 'hint', text: row.need > 0 ? `${formatShare(row.need)} dışa bağımlı · stok ${formatInt(row.stock)} gün ` : 'kendine yetiyor ' }),
+    h('span', { className: `trade-status${cut ? ' neg' : ''}`, text: status }),
+  ]);
+}
+
+export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpending(key: SpendingKey, value: number): void; onTrade?(): void }): {
   el: HTMLElement;
-  update(country: Country, changes: Change[], energyPrice?: number): void;
+  update(country: Country, changes: Change[], energyPrice?: number, supply?: SupplyRow[]): void;
 } {
   const tax = createSlider('tax', 'Vergi Oranı', 60, handlers.onTax);
   const spending = SPENDING_KEYS.map((key) => ({
@@ -159,11 +170,17 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
     energyLine,
   ]);
 
+  // Dış tedarik özeti: tıklanınca Ticaret penceresi açılır
+  const tradeRows = h('span', { className: 'trade-mini-rows' });
+  const tradeMini = h('button', { className: 'trade-mini', title: 'Ticaret penceresini aç (B)' }, [h('span', { className: 'trade-mini-title', text: 'Dış Tedarik' }), tradeRows]);
+  tradeMini.addEventListener('click', () => handlers.onTrade?.());
+
   const reasons = h('div', { className: 'reasons' });
   const el = h('section', { className: 'panel economy-panel' }, [
     fiscalBox,
     macroGrid,
     energyBox,
+    tradeMini,
     h('h3', { text: 'Gelir Politikası (GSYİH payı)' }),
     tax.el,
     h('h3', { text: 'Kamu Harcamaları (GSYİH payı)' }),
@@ -183,7 +200,9 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
 
   return {
     el,
-    update(country, changes, energyPrice = 1) {
+    update(country, changes, energyPrice = 1, supply = []) {
+      tradeMini.hidden = supply.length === 0;
+      tradeRows.replaceChildren(...supply.map(supplyLine));
       const exporter = isEnergyExporter(country);
       const effect = (exporter ? 0.04 : -0.015) * (energyPrice - 1);
       const effectText =
