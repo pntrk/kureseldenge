@@ -13,7 +13,7 @@ import { declareWar } from '../../src/sim/military/war';
 import { sanctionImpact } from '../../src/sim/trade/view';
 import type { Country, GameState } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
-import { tradeWorld } from '../sim/trade/world';
+import { setSupply, tradeWorld } from '../sim/trade/world';
 
 const IDS = ['TUR', 'GRC', 'BGR', 'ITA', 'ESP', 'FRA', 'USA'];
 const patch = (g: GameState, id: string, c: Partial<Country>): GameState => ({ ...g, countries: { ...g.countries, [id]: { ...g.countries[id], ...c } } });
@@ -104,6 +104,19 @@ describe('onay özeti', () => {
     expect(chip(o.losses, 'relation')).toBe('−30');
     expect(o.dropped).toEqual(['trade']);
     expect(outcomeOf({ ...g, sanctions: { 'IRQ>TUR': { by: 'IRQ', target: 'TUR', since: 0 } } }, { kind: 'sanction', target: 'IRQ' }).notes[0]).toContain('zaten kesik');
+  });
+
+  it('yaptırımın rozetleri açığı ve satış kaybını yazar; ticaret yoksa bunu söyler', () => {
+    const none = { energy: { shares: {} }, food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } };
+    const s = setSupply(tradeWorld(), 'IRQ', { energy: { self: 1, shares: {} }, food: { self: 0.5, shares: { TUR: 0.6, DEU: 0.4 } }, industry: { self: 0.6, shares: { DEU: 1 } }, chips: { self: 0, shares: { TUR: 0.004, DEU: 0.996 } } });
+    const only = setSupply(s, 'TUR', { food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } });
+    // Irak enerji satışının %61'ini (× %1 × 0,75), Türkiye çip satışının tümünü (%1) ve gıda satışının %91'ini (× %4 × 0,75) yitirir
+    const o = outcomeOf(only, { kind: 'sanction', target: 'IRQ' });
+    expect(o.gains.map((c) => c.text)).toEqual(['Gıda %30', 'Yılda −%0,5']);
+    expect(o.losses.map((c) => c.text).slice(0, 2)).toEqual(['Enerji %36', 'Yılda −%3,7']);
+    let empty = tradeWorld(none);
+    for (const id of ['DEU', 'IRQ', 'RUS', 'GEO', 'TUR']) empty = setSupply(empty, id, none);
+    expect(outcomeOf(empty, { kind: 'sanction', target: 'GEO' }).notes).toEqual(['Aranızda kayda değer ticaret yok']);
   });
 
   it('iptal: ilişki ve itibar kaybı, giden yararlar; öteki geri almalar da kaybını söyler', () => {

@@ -11,16 +11,9 @@ import { createHud } from '../../src/ui/hud';
 import { createNewsStrip } from '../../src/ui/newsStrip';
 import { createSideMenu } from '../../src/ui/sideMenu';
 import { makeCountry } from '../helpers';
+import { visibleText } from './visible';
 
 const none = () => {};
-
-/** `[hidden]` altında kalmayan metin. */
-function visibleText(root: Element): string {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const out: string[] = [];
-  while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest('[hidden]')) out.push(walker.currentNode.textContent!);
-  return out.join(' ');
-}
 
 describe('ana ekranın söz bütçesi', () => {
   it('üst çubuk, menü, ülke kartı, üç eylem kartı ve şerit birlikte en çok 80 kelime ve 40 sayı', () => {

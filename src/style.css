@@ -956,42 +956,13 @@ button.active {
   margin: 8px 0;
 }
 
-.action-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.action-row-btn {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-}
-
-.btn-hint {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-
 .status-note {
   margin: 8px 0;
   font-size: 12.5px;
 }
 
 /* Diplomasi ilişki çubuğu */
-.rel-box,
-.compare-box {
-  padding: 10px 12px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
 
-.rel-head,
-.compare-head,
 .war-meter-head {
   display: flex;
   justify-content: space-between;
@@ -1000,7 +971,6 @@ button.active {
   margin-bottom: 6px;
 }
 
-.rel-track,
 .war-track {
   position: relative;
   height: 7px;
@@ -1009,7 +979,6 @@ button.active {
   overflow: hidden;
 }
 
-.rel-zero,
 .war-zero {
   position: absolute;
   left: 50%;
@@ -1021,19 +990,16 @@ button.active {
   z-index: 2;
 }
 
-.rel-bar-fill,
 .war-bar-fill {
   position: absolute;
   top: 0;
   bottom: 0;
 }
 
-.rel-bar-fill.pos,
 .war-bar-fill.pos {
   background: var(--pos);
 }
 
-.rel-bar-fill.neg,
 .war-bar-fill.neg {
   background: var(--neg);
 }
@@ -1467,15 +1433,13 @@ button.active {
   color: var(--text);
 }
 
-.unit-seg,
-.arms-seg {
+.unit-seg {
   display: flex;
   width: 100%;
   margin-bottom: 8px;
 }
 
-.unit-seg .seg-btn,
-.arms-seg .seg-btn {
+.unit-seg .seg-btn {
   flex: 1;
   padding: 4px 5px;
   text-align: center;
@@ -3256,24 +3220,6 @@ button.active {
   flex-wrap: wrap;
 }
 
-.war-risk-box {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 9px 11px;
-  margin-bottom: 8px;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-  font-size: 12px;
-}
-
-.war-risk-box p {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.38;
-}
-
 .occ-list {
   display: flex;
   flex-direction: column;
@@ -3414,122 +3360,6 @@ button.active {
 }
 
 /* Gelişmiş Diplomasi Yan Panel Bileşenleri */
-.dip-subtabs {
-  display: flex;
-  width: 100%;
-  margin: 2px 0 6px;
-}
-
-.dip-subtabs .seg-btn {
-  flex: 1 1 0;
-  text-align: center;
-  padding: 4px 5px;
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dip-target-meta {
-  margin: 4px 0 0;
-  font-size: 11.5px;
-  line-height: 1.35;
-}
-
-.dip-envoy-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  margin-bottom: 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.dip-envoy-bar .hint {
-  font-size: 12px;
-}
-
-.dip-inbox-list,
-.dip-bloc-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.dip-inbox-card,
-.dip-bloc-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.dip-bloc-card.is-member {
-  border-color: var(--border-strong);
-}
-
-.dip-inbox-head,
-.dip-bloc-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.dip-inbox-text,
-.dip-bloc-meta,
-.dip-bloc-desc,
-.dip-bloc-members {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.dip-inbox-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 2px;
-}
-
-.dip-create-bloc {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.dip-create-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.dip-input {
-  width: 100%;
-  padding: 7px 9px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.dip-input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
-}
 
 /* Küresel Zorluk, Siyasi Denge ve Yan Etki Önizlemesi */
 .briefing-difficulty {
@@ -3554,67 +3384,6 @@ button.active {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
-}
-
-.dip-balance-box {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  margin-bottom: 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.dip-balance-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.dip-risk-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
-  margin: 6px 0;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: 4px;
-}
-
-.dip-risk-preview.is-high {
-  border-color: rgba(223, 91, 79, 0.72);
-}
-
-.dip-risk-preview.is-medium {
-  border-color: rgba(229, 169, 60, 0.65);
-}
-
-.dip-risk-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 12px;
-}
-
-.dip-risk-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11.5px;
-  line-height: 1.38;
-}
-
-.dip-warn {
-  color: var(--accent);
 }
 
 .warcall-dialog {
@@ -3951,21 +3720,6 @@ button.active {
 }
 
 /* Diplomasi Blok Kartı Başlığı */
-.dip-bloc-title-wrap {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-}
-
-.dip-bloc-card {
-  background: linear-gradient(180deg, rgba(13, 25, 40, 0.92) 0%, rgba(8, 17, 27, 0.92) 100%);
-  border-color: var(--border-strong);
-}
-
-.dip-bloc-card.is-member {
-  border-color: var(--brass-border);
-}
 
 /* Modallar: Ordu Karargâhı, Savaş Odası, Olay Kararı, Savaş Çağrısı, Barış Masası */
 .dialog {
@@ -4855,7 +4609,6 @@ button.active {
 .strait-block { margin: 5px 0 0; font-size: 0.76rem; }
 .strait-preview { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--neg, #e05d5d); background: var(--surface, #0f1924); line-height: 1.45; }
 .strait-preview p { margin: 0; }
-.sanction-preview { margin: 6px 0 10px; font-size: 0.8rem; }
 
 .trade-mini { display: block; width: 100%; margin: 10px 0; padding: 10px 12px; text-align: left; border: 1px solid var(--border, #2a3a4c); border-radius: 8px; background: var(--surface-elevated, #13202e); color: inherit; font: inherit; cursor: pointer; }
 .trade-mini[hidden] { display: none; }

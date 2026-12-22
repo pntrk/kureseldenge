@@ -13,19 +13,10 @@ import { setSpending, setTaxRate } from './sim/actions';
 import {
   applyToJoinBloc,
   createBloc,
-  guaranteeIndependence,
-  inviteToBloc,
   leaveBloc,
   recallEnvoy,
-  requestTechTransfer,
   respondToProposal,
-  revokeGuarantee,
-  sendDiplomaticNote,
-  sendEnvoy,
-  sendUltimatum,
 } from './sim/diplomacy/actions';
-import { buyArms, exportArms } from './sim/diplomacy/arms';
-import { cancelTreaty, imposeSanction, liftSanction, proposeTreaty, sendAid } from './sim/diplomacy/treaties';
 import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
 import { settlePeace } from './sim/military/combat';
@@ -624,80 +615,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
 
   const diplomacy = createDiplomacyPanel({
-    onPropose: (target, type) => {
-      const { state: next, result } = proposeTreaty(state, playerId, target, type);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.click();
-      render();
-      return result;
-    },
-    onCancel: (target, type) => {
-      sound.click();
-      act((s) => cancelTreaty(s, playerId, target, type));
-    },
-    onSanction: (target, on) => {
-      sound.click();
-      act((s) => (on ? imposeSanction(s, playerId, target) : liftSanction(s, playerId, target)));
-    },
-    onAid: (target) => {
-      sound.treaty();
-      act((s) => (s.countries[playerId] ? sendAid(s, playerId, target, s.countries[playerId].gdp / 1000) : s));
-    },
-    onBuyArms: (seller, unitType) => {
-      const { state: next, result } = buyArms(state, playerId, seller, unitType);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.click();
-      render();
-      return result;
-    },
-    onExportArms: (buyer, unitType) => {
-      const { state: next, result } = exportArms(state, playerId, buyer, unitType);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.click();
-      render();
-      return result;
-    },
-    onSendEnvoy: (target, mission) => {
-      const res = sendEnvoy(state, playerId, target, mission);
-      state = res.state;
-      sound.click();
-      render();
-      return { ok: res.ok, message: res.message };
-    },
     onRecallEnvoy: (target) => {
       sound.click();
       act((s) => recallEnvoy(s, playerId, target));
-    },
-    onGuarantee: (target, on) => {
-      if (on) sound.treaty();
-      else sound.click();
-      act((s) => (on ? guaranteeIndependence(s, playerId, target) : revokeGuarantee(s, playerId, target)));
-    },
-    onTechTransfer: (partner) => {
-      const { state: next, result } = requestTechTransfer(state, playerId, partner);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.click();
-      render();
-      return result;
-    },
-    onDiplomaticNote: (target) => {
-      const res = sendDiplomaticNote(state, playerId, target);
-      state = res.state;
-      sound.click();
-      render();
-      return { ok: res.ok, message: res.message };
-    },
-    onUltimatum: (target, demand) => {
-      const { state: next, result } = sendUltimatum(state, playerId, target, demand);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.war();
-      render();
-      return result;
     },
     onRespondProposal: (proposalId, accept) => {
       if (accept) sound.treaty();
@@ -715,14 +635,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onLeaveBloc: (blocId) => {
       sound.click();
       act((s) => leaveBloc(s, playerId, blocId));
-    },
-    onInviteBloc: (target, blocId) => {
-      const { state: next, result } = inviteToBloc(state, playerId, target, blocId);
-      state = next;
-      if (result.accepted) sound.treaty();
-      else sound.click();
-      render();
-      return result;
     },
     onCreateBloc: (name, kind) => {
       const res = createBloc(state, playerId, name, kind);
@@ -1059,7 +971,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       if (countryCard.detailsOpen) countryPanel.update(state, id, history);
     }
     if (shown('economy') && me) economy.update(me, state.lastChanges, state.energyPrice, supplyRows(state, playerId));
-    if (shown('diplomacy')) diplomacy.update(state, selectedId);
+    if (shown('diplomacy')) diplomacy.update(state);
     if (shown('military')) military.update(state);
     if (shown('tech')) techPanel.update(state);
     if (shown('log')) log.update(state.log);

@@ -129,7 +129,7 @@ describe('askeri panel', () => {
   it('oyuncu ilhak edilmişse panel çökmez', () => {
     const { g, panel } = setup();
     const { TUR: _gone, ...rest } = g.countries;
-    expect(() => panel.update({ ...g, countries: rest }, null)).not.toThrow();
+    expect(() => panel.update({ ...g, countries: rest })).not.toThrow();
   });
 });
 

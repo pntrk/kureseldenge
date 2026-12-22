@@ -126,6 +126,65 @@
 .tile.is-refused, .tile.is-locked { background: transparent; border-style: dashed; }
 .tile.is-refused .tile-icon, .tile.is-locked .tile-icon, .tile.is-refused .tile-label, .tile.is-locked .tile-label { color: var(--muted); }
 
+/* Diplomasi: dört kutu */
+.dip-content { display: grid; gap: 10px; }
+.clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dip-box { display: grid; gap: 8px; min-width: 0; padding: 10px 11px; border: 1px solid #1b3550; border-radius: 12px; background: var(--surface-elevated); }
+.dip-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.dip-head h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13.5px; }
+.dip-count { color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dip-more { display: flex; align-items: center; gap: 3px; padding: 4px 2px 4px 8px; border: 0; background: transparent; color: #b7c8d9; font-size: 12px; font-weight: 700; }
+.dip-more:hover:not(:disabled) { background: transparent; color: var(--text); }
+.dip-more .icon { transform: rotate(90deg); transition: transform 150ms; }
+.dip-more[aria-expanded='true'] .icon { transform: rotate(-90deg); }
+.dip-body { display: grid; gap: 8px; min-width: 0; }
+.dip-body .hint, .dip-detail .hint { margin: 0; font-size: 12px; }
+.dip-detail { display: grid; gap: 10px; min-width: 0; padding-top: 9px; border-top: 1px solid #1b3550; }
+.dip-alarms { display: grid; gap: 6px; }
+.dip-alarm { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #6d2f2c; border-radius: 12px; background: #2a1618; color: #f08d83; font-size: 13px; }
+.dip-alarm .icon { font-size: 18px; }
+.dip-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; color: var(--muted); font-size: 12px; }
+.dip-flag { display: grid; place-items: center; min-width: 30px; min-height: 26px; padding: 3px; border: 0; border-radius: 6px; background: transparent; }
+.dip-flag:hover:not(:disabled), .dip-country:hover:not(:disabled) { background: var(--surface-hover); }
+.dip-offers { display: grid; gap: 8px; }
+.dip-offer { display: flex; align-items: center; gap: 8px; }
+.dip-offer-text { flex: 1; display: grid; gap: 3px; min-width: 0; font-size: 13.5px; }
+.dip-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dip-chips .chip { padding: 1px 6px; }
+.dip-days { color: var(--muted); font-size: 11.5px; }
+.dip-answer { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9px; font-size: 16px; font-weight: 700; }
+.dip-answer.is-yes { background: #1c4a37; color: #8ee0b5; }
+.dip-answer.is-yes:hover:not(:disabled) { background: #256048; }
+.dip-answer.is-no { background: var(--surface-hover); color: #cfe0f0; }
+.dip-answer.is-no:hover:not(:disabled) { background: #4a2426; }
+.dip-question { display: grid; gap: 8px; margin-top: 6px; }
+.dip-question p { margin: 0; color: #cfe0f0; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.dip-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dip-slot { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface-hover); font-size: 11px; }
+.dip-slot.is-empty { border-style: dashed; background: transparent; color: var(--muted); font-size: 18px; }
+.dip-emblems { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.dip-emblem { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; padding: 3px 9px 3px 4px; border: 0; border-radius: 9px; background: var(--surface-hover); font-weight: 700; font-size: 13px; }
+.dip-body .power-bar { padding: 0; border: 0; }
+.dip-deal { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; min-height: 32px; }
+.dip-deal > .icon { font-size: 18px; color: var(--accent); }
+.dip-deal.is-good > .icon { color: var(--pos); }
+.dip-deal.is-bad > .icon { color: var(--neg); }
+.dip-deal-name { font-size: 13px; }
+.dip-deal .dip-flags { justify-content: flex-end; max-width: 148px; }
+.dip-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 12px; }
+.dip-row > :last-child { flex: none; max-width: 58%; text-align: right; }
+.dip-country { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 4px 6px; border: 0; border-radius: 7px; background: transparent; font-size: 13px; }
+.dip-bloc-list { display: grid; gap: 10px; }
+.dip-bloc { display: grid; gap: 6px; min-width: 0; padding-bottom: 10px; border-bottom: 1px solid #18304a; }
+.dip-bloc-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.dip-bloc-name { display: grid; min-width: 0; font-size: 13.5px; }
+.dip-bloc-act { display: grid; justify-items: end; gap: 2px; }
+.dip-bloc-act .btn-secondary { width: auto; margin: 0; padding: 5px 10px; }
+.dip-bloc.is-member strong { color: var(--accent-bright); }
+.dip-form { display: grid; gap: 8px; }
+.dip-input { width: 100%; padding: 8px 10px; border: 1px solid var(--panel-line); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.dip-create { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
 /* Eylem kartları */
 .action-cards {
   transition: visibility 0s 400ms; /* afiş kapanınca hemen tıklanmasın */
@@ -167,6 +226,8 @@
   .action-main, .action-card .action-look { min-height: 44px; }
   .action-later { width: 44px; height: 44px; margin: -10px -12px -10px 0; }
   .game.sheet-open .action-cards { display: none; }
+  .dip-flag, .dip-answer, .dip-slot, .dip-more, .dip-country, .dip-emblem, .dip-content button { min-width: 44px; min-height: 44px; }
+  .dip-input { font-size: 16px; }
   .card-foot .btn-secondary, .action-view .btn-secondary, .action-choice button, .action-tab { min-height: 44px; }
 }
 

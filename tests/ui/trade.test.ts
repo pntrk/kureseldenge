@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { stepTrade } from '../../src/sim/trade/flow';
 import type { GameState, GoodSupply } from '../../src/sim/types';
-import { createDiplomacyPanel, type DiplomacyHandlers } from '../../src/ui/diplomacyPanel';
 import { createLogPanel } from '../../src/ui/logPanel';
 import { createSettingsModal } from '../../src/ui/settingsModal';
 import { createTradeModal } from '../../src/ui/tradeModal';
@@ -163,36 +162,6 @@ describe('ticaret penceresi', () => {
 });
 
 describe('ticaretin öteki girişleri', () => {
-  const panel = (state: GameState, target: string) => {
-    const none = () => ({ accepted: false, score: 0, threshold: 0, reasons: [] });
-    const handlers = { onPropose: none, onCancel() {}, onSanction() {}, onAid() {}, onBuyArms: none, onExportArms: none } satisfies DiplomacyHandlers;
-    const p = createDiplomacyPanel(handlers);
-    p.update(state, target);
-    return p.el;
-  };
-
-  it('yaptırım düğmesinin altında iki tarafın açığı yazar', () => {
-    const s = setSupply(tradeWorld(), 'IRQ', { energy: { self: 1, shares: {} }, food: { self: 0.5, shares: { TUR: 0.6, DEU: 0.4 } }, industry: { self: 0.6, shares: { DEU: 1 } }, chips: { self: 0, shares: { TUR: 0.004, DEU: 0.996 } } });
-    const only = setSupply(s, 'TUR', { food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } });
-    // Irak enerji satışının %61'ini (× %1 × 0,75), Türkiye çip satışının tümünü (%1) ve gıda satışının %91'ini (× %4 × 0,75) yitirir
-    expect(panel(only, 'IRQ').querySelector('.sanction-preview')!.textContent).toBe('Onlara: gıda %30 açık, satış kaybı yılda −%0,5 · Sana: enerji %36 açık, satış kaybı yılda −%3,7');
-  });
-
-  it('yalnız satış kaybı olan yaptırım da bedelini söyler; ticaret zaten kesikse bunu yazar', () => {
-    const none = { energy: { shares: {} }, food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } };
-    let s = tradeWorld(none);
-    for (const id of ['DEU', 'IRQ', 'RUS']) s = setSupply(s, id, none);
-    s = setSupply(s, 'GEO', { ...none, chips: { self: 0.996, shares: { TUR: 1 } } });
-    expect(panel(s, 'GEO').querySelector('.sanction-preview')!.textContent).toBe('Sana: satış kaybı yılda −%1');
-    expect(panel(imposeSanction(s, 'GEO', 'TUR'), 'GEO').querySelector('.sanction-preview')!.textContent).toBe('Aranızdaki ticaret zaten kesik; yaptırım yeni açık doğurmaz.');
-  });
-
-  it('kayda değer ticaret yoksa bunu söyler; yaptırım sürerken önizleme çıkmaz', () => {
-    const s = setSupply(setSupply(tradeWorld(), 'GEO', { energy: { shares: {} }, food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } }), 'TUR', { food: { shares: {} }, industry: { shares: {} }, chips: { shares: {} } });
-    expect(panel(s, 'GEO').querySelector('.sanction-preview')!.textContent).toBe('Aranızda kayda değer ticaret yok.');
-    expect(panel(imposeSanction(s, 'TUR', 'GEO'), 'GEO').querySelector('.sanction-preview')).toBeNull();
-  });
-
   it('ekonomi sekmesi dört malı tek satırla özetler ve pencereyi açar', () => {
     let opened = 0;
     const eco = createEconomyPanel({ onTax() {}, onSpending() {}, onTrade: () => opened++ });

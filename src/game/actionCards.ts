@@ -67,7 +67,8 @@ const SAFE_TREATIES: ReadonlySet<TreatyType> = new Set(['trade', 'nonAggression'
 const decimal = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 const signed = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(Math.round(x))}`;
 
-function isSafe(state: GameState, p: IncomingProposal): boolean {
+/** Yükümlülük ve yan etki getirmeyen, hâlâ geçerli teklif. */
+export function isSafeOffer(state: GameState, p: IncomingProposal): boolean {
   if (!proposalStillValid(state, p)) return false;
   if (p.kind === 'guarantee') return true;
   return p.kind === 'treaty' && SAFE_TREATIES.has(p.treatyType!) && analyzeDiplomaticAction(state, state.playerId!, p.from, p.treatyType!).riskLevel === 'low';
@@ -75,7 +76,7 @@ function isSafe(state: GameState, p: IncomingProposal): boolean {
 
 /** Düşünmeden kabul edilebilecek tekliflerin kimlikleri. */
 export function safeOffers(state: GameState): string[] {
-  return (state.incomingProposals ?? []).filter((p) => isSafe(state, p)).map((p) => p.id);
+  return (state.incomingProposals ?? []).filter((p) => isSafeOffer(state, p)).map((p) => p.id);
 }
 
 /** Teklifleri sırayla kabul eder; önceki kabulün riskli ya da geçersiz yaptığı teklif listede kalır. */
@@ -90,7 +91,8 @@ function acceptSafe(state: GameState, ids: string[]): { state: GameState; accept
   return { state: next, accepted };
 }
 
-const offerChips = (p: IncomingProposal): Chip[] => (p.kind === 'guarantee' ? [up('army')] : p.kind === 'blocInvite' ? [up('bloc')] : TREATY_CHIPS[p.treatyType!]);
+/** Teklifin bir bakışta etkisi. */
+export const offerChips = (p: IncomingProposal): Chip[] => (p.kind === 'guarantee' ? [up('army')] : p.kind === 'blocInvite' ? [up('bloc')] : TREATY_CHIPS[p.treatyType!]);
 
 function uniqueByIcon(chips: Chip[]): Chip[] {
   return chips.filter((c, i) => chips.findIndex((x) => x.icon === c.icon) === i);

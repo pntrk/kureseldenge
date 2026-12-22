@@ -1,1014 +1,358 @@
-import {
-  BLOC_KIND_LABELS,
-  BLOC_KIND_SUMMARIES,
-  blocsOf,
-  canCreateBloc,
-  envoysOf,
-  evaluateInviteToBloc,
-  evaluateJoinBloc,
-  evaluateTechTransfer,
-  evaluateUltimatum,
-  MAX_ENVOYS,
-  ULTIMATUM_DEMANDS,
-  ULTIMATUM_SPECS,
-} from '../sim/diplomacy/actions';
-import {
-  ARMS_PACKAGES,
-  armsPackagePrice,
-  evaluateArmsBuy,
-  evaluateArmsExport,
-  TRADABLE_UNITS,
-  type TradableUnit,
-} from '../sim/diplomacy/arms';
-import {
-  analyzeDiplomaticAction,
-  capitalCostFor,
-  difficultyOf,
-  nationalInterestProfile,
-  type DiplomaticActionKind,
-} from '../sim/diplomacy/geopolitics';
-import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, relationLabel, treatyKey } from '../sim/diplomacy/relations';
-import {
-  ALL_TREATY_TYPES,
-  DEFENSE_TREATIES,
-  ECONOMY_TREATIES,
-  evaluateProposal,
-  SCIENCE_TREATIES,
-  TREATY_NAMES,
-  TREATY_SPECS,
-  type ProposalResult,
-} from '../sim/diplomacy/treaties';
-import { RESOURCE_LABELS } from '../sim/identity';
+import { costChip, offerChips } from '../game/actionCards';
+import { dealingsOf, offerRisk, type Deal, type Dealings } from '../game/dealings';
+import { lockReason, shortReason } from '../game/shortReason';
+import { TREATY_TILES } from '../game/tiles';
+import { BLOC_KIND_LABELS, BLOC_KIND_SUMMARIES, canCreateBloc, evaluateJoinBloc } from '../sim/diplomacy/actions';
+import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
-import { coalitionAgainst, truceUntil, vassalsOf } from '../sim/military/strategy';
-import { UNITS } from '../sim/military/units';
-import { NOTABLE_NEED } from '../sim/trade/goods';
-import { sanctionImpact, type GoodNeed } from '../sim/trade/view';
-import type { BlocKind, EnvoyMission, GameState, TreatyType, UltimatumDemand } from '../sim/types';
-import { h } from './dom';
-import { reasonItems } from './reasons';
+import type { BlocKind, DiplomaticBloc, GameState, IncomingProposal } from '../sim/types';
+import { h, keepFocus } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
-import { formatDate, formatInt, formatMoney, formatScore, formatShare } from './format';
-
-const NOTABLE_LOSS = 0.0005; // yılda %0,05
-
-/** Yaptırımın iki tarafta açacağı ticaret açığı ve satış kaybı (uygulanınca kesilecek gerçek paylar). */
-function sanctionText(state: GameState, player: string, target: string): string {
-  const { theirs, ours, theirLoss, ourLoss, cutAlready } = sanctionImpact(state, player, target);
-  if (cutAlready) return 'Aranızdaki ticaret zaten kesik; yaptırım yeni açık doğurmaz.';
-  const side = (who: string, needs: GoodNeed[], loss: number) => {
-    const parts = needs.filter((n) => n.need >= NOTABLE_NEED).map((n) => `${n.label.toLocaleLowerCase('tr')} ${formatShare(n.need)} açık`);
-    if (loss >= NOTABLE_LOSS) parts.push(`satış kaybı yılda −${formatShare(loss)}`);
-    return parts.length > 0 ? [`${who}: ${parts.join(', ')}`] : [];
-  };
-  const text = [...side('Onlara', theirs, theirLoss), ...side('Sana', ours, ourLoss)].join(' · ');
-  return text || 'Aranızda kayda değer ticaret yok.';
-}
+import { formatInt, formatMoneyShort, formatShortDate } from './format';
+import { createChip, createSegmentBar } from './gauges';
+import { createIcon } from './icons';
+import { createPressGuard } from './pressGuard';
+import { reasonItems } from './reasons';
 
 export interface DiplomacyHandlers {
-  onPropose(target: string, type: TreatyType): ProposalResult;
-  onCancel(target: string, type: TreatyType): void;
-  onSanction(target: string, on: boolean): void;
-  onAid(target: string): void;
-  onBuyArms(seller: string, unitType: TradableUnit): ProposalResult;
-  onExportArms(buyer: string, unitType: TradableUnit): ProposalResult;
-  onJumpCountry?(id: string): void;
-  onSendEnvoy?(target: string, mission: EnvoyMission): { ok: boolean; message: string };
-  onRecallEnvoy?(target: string): void;
-  onGuarantee?(target: string, on: boolean): void;
-  onTechTransfer?(partner: string): ProposalResult;
-  onDiplomaticNote?(target: string): { ok: boolean; message: string };
-  onUltimatum?(target: string, demand: UltimatumDemand): ProposalResult;
-  onRespondProposal?(proposalId: string, accept: boolean): void;
-  onJoinBloc?(blocId: string): ProposalResult;
-  onLeaveBloc?(blocId: string): void;
-  onInviteBloc?(target: string, blocId: string): ProposalResult;
-  onCreateBloc?(name: string, kind: BlocKind): { ok: boolean; message: string };
+  onRespondProposal(proposalId: string, accept: boolean): void;
+  onRecallEnvoy(target: string): void;
+  onJoinBloc(blocId: string): ProposalResult;
+  onLeaveBloc(blocId: string): void;
+  onCreateBloc(name: string, kind: BlocKind): { ok: boolean; message: string };
+  onJumpCountry(id: string): void;
+  now?(): number;
 }
 
-type PlayerSubTab = 'overview' | 'inbox' | 'blocs' | 'envoys';
-type OtherSubTab = 'all' | 'economy' | 'defense' | 'science' | 'pressure';
+const MAX_FLAGS = 6;
+const MAX_MEMBERS = 8;
+const MAX_CHIPS = 3;
+const KINDS: [BlocKind, string][] = [
+  ['defense', 'Savunma'],
+  ['economic', 'Ekonomik'],
+  ['strategic', 'Stratejik'],
+];
 
-const CATEGORY_LABEL = {
-  economy: 'Ekonomi',
-  defense: 'Savunma',
-  science: 'Bilim',
-} as const;
-
-const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
-
-function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement {
-  const b = h('button', { text, className: cls });
-  b.addEventListener('click', onClick);
-  return b;
+/** Başlığı, sayısı ve istenirse açılır ayrıntısı olan kutu. */
+function createBox(title: string, detail?: { key: string; el: HTMLElement; toggle(): void }) {
+  const count = h('span', { className: 'dip-count' });
+  const body = h('div', { className: 'dip-body' });
+  const more = detail && h('button', { type: 'button', className: 'dip-more', 'data-key': detail.key, 'aria-expanded': 'false' }, ['Ayrıntı', createIcon('chevron')]);
+  more?.addEventListener('click', () => detail!.toggle());
+  const el = h('section', { className: 'dip-box' }, [h('div', { className: 'dip-head' }, [h('h3', {}, [title, count]), ...(more ? [more] : [])]), body, ...(detail ? [detail.el] : [])]);
+  let shown: string | null = null;
+  return {
+    el,
+    body,
+    setCount: (text: string) => void (count.textContent !== text && (count.textContent = text)),
+    setOpen: (open: boolean) => more?.setAttribute('aria-expanded', String(open)),
+    /** Kutunun yapısı değiştiyse `true`. */
+    changed(key: string): boolean {
+      if (key === shown) return false;
+      shown = key;
+      return true;
+    },
+  };
 }
 
-function listOrNone(items: HTMLElement[], emptyText = 'Yok'): HTMLElement {
-  return items.length > 0 ? h('ul', { className: 'clean-list' }, items) : h('p', { className: 'hint', text: emptyText });
-}
+/** Oyuncunun kendi diplomasisi dört kutuda: gelen teklifler, elçiler, bloklar, anlaşmalar. Ülkeye özel işler ülke kartındadır. */
+export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLElement; update(state: GameState): void } {
+  const now = handlers.now ?? (() => performance.now());
+  const guard = createPressGuard(now);
+  let since = -Infinity; // kutulardan birinin kendiliğinden değiştiği an
+  let last: GameState | null = null;
+  let asking: string | null = null; // ikinci onayı bekleyen iş
+  let slotHint = false;
+  let blocsOpen = false;
+  let dealsOpen = false;
+  let kind: BlocKind = 'defense';
+  let notice: HTMLElement | null = null;
+  let version = 0; // yeni bir sonuç yazıldı
+  let ticks: { offers: ((s: GameState) => void)[]; blocs: ((s: GameState) => void)[] } = { offers: [], blocs: [] };
 
-/** Nedenleri, toplamları puanla tutarlı olacak şekilde yuvarlayarak listeler. */
+  const nameOf = (id: string) => last?.countries[id]?.name ?? id;
+  const refresh = () => last && update(last);
 
-function badgeFromEval(ev: ProposalResult): { text: string; cls: string } {
-  if (ev.blocked) return { text: 'Engelli', cls: 'btn-hint neg' };
-  if (ev.accepted) return { text: 'Kabul edilir', cls: 'btn-hint pos' };
-  const gap = Math.ceil(ev.threshold - ev.score);
-  return { text: `Ret (−${gap})`, cls: 'btn-hint neg' };
-}
-
-export function createDiplomacyPanel(handlers: DiplomacyHandlers): {
-  el: HTMLElement;
-  update(state: GameState, selectedId: string | null): void;
-} {
-  const el = h('section', { className: 'panel diplomacy-panel' });
-  let last: { state: GameState; selectedId: string | null } | null = null;
-  let result: { target: string | null; title: string; value: ProposalResult } | null = null;
-  let notice: { target: string | null; ok: boolean; text: string } | null = null;
-  let armsMode: 'buy' | 'export' = 'buy';
-  let playerTab: PlayerSubTab = 'overview';
-  let otherTab: OtherSubTab = 'all';
-  let newBlocName = '';
-  let newBlocKind: BlocKind = 'strategic';
-  let resultVersion = 0;
-  let structure = '';
-  let relationText: HTMLElement | null = null;
-  let relationFill: HTMLElement | null = null;
-  let previewNodes: { type: TreatyType; badge: HTMLElement }[] = [];
-  let riskPreviewHost: HTMLElement | null = null;
-  let sanctionPreview: HTMLElement | null = null;
-  let inspectedAction: { kind: DiplomaticActionKind; label: string } | null = null;
-
-  function forceRerender(): void {
-    structure = '';
-    if (last) update(last.state, last.selectedId);
+  function button(key: string, className: string, content: (Node | string)[], run: () => void, props: Record<string, unknown> = {}): HTMLButtonElement {
+    const b = h('button', { type: 'button', className, 'data-key': key, ...props }, content);
+    b.addEventListener('click', () => guard.accept(since) && run());
+    return b;
   }
+  const clip = (text: string, className = '') => h('span', { className: `clip ${className}`.trim(), title: text, text });
+  const flag = (key: string, id: string) => button(key, 'dip-flag', [createCountryFlag(id, { size: 'sm' })], () => handlers.onJumpCountry(id), { title: nameOf(id), 'aria-label': nameOf(id) });
+  const flags = (key: string, ids: string[], max = MAX_FLAGS) => [...ids.slice(0, max).map((id) => flag(`${key}-${id}`, id)), ...(ids.length > max ? [h('small', { text: `+${ids.length - max}` })] : [])];
+  const country = (key: string, id: string) => button(key, 'dip-country', [createCountryFlag(id, { size: 'xs' }), clip(nameOf(id))], () => handlers.onJumpCountry(id));
 
-  function updateRelationGauge(state: GameState, player: string, target: string): void {
-    const rel = getRelation(state, player, target);
-    if (relationText) {
-      relationText.textContent = `${Math.round(rel)} · ${relationLabel(rel)}`;
-      relationText.className = `mono ${rel >= 20 ? 'pos' : rel <= -20 ? 'neg' : ''}`;
-    }
-    if (relationFill) {
-      const pct = ((rel + 100) / 200) * 100;
-      const start = Math.min(50, pct);
-      const width = Math.abs(pct - 50);
-      relationFill.style.left = `${start}%`;
-      relationFill.style.width = `${width}%`;
-      relationFill.className = `rel-bar-fill ${rel >= 0 ? 'pos' : 'neg'}`;
-    }
-    for (const p of previewNodes) {
-      const ev = evaluateProposal(state, player, target, p.type);
-      const b = badgeFromEval(ev);
-      const cost = capitalCostFor(state, p.type);
-      p.badge.textContent = `${cost}S · ${b.text}`;
-      p.badge.className = b.cls;
-    }
-    if (riskPreviewHost && inspectedAction) {
-      fillRiskPreview(state, player, target, inspectedAction.kind, inspectedAction.label);
-    }
+  /** İkinci onayı açar ya da kapatır; odak içerideyse yeni düğmeye geçer. */
+  function ask(key: string | null, back = ''): void {
+    const focused = el.contains(document.activeElement);
+    asking = key;
+    refresh();
+    if (focused) (key ? el.querySelector<HTMLElement>('.dip-choice button') : [...el.querySelectorAll<HTMLElement>('[data-key]')].find((b) => b.dataset.key === back))?.focus();
   }
-
-  function fillRiskPreview(state: GameState, player: string, target: string, kind: DiplomaticActionKind, label: string): void {
-    if (!riskPreviewHost) return;
-    const fx = analyzeDiplomaticAction(state, player, target, kind);
-    const have = Math.floor(state.countries[player]?.diplomaticCapital ?? 100);
-    const riskLabel = fx.riskLevel === 'high' ? 'Yüksek Risk' : fx.riskLevel === 'medium' ? 'Denge Ödünü' : 'Düşük Risk';
-    const riskCls = fx.riskLevel === 'high' ? 'neg' : fx.riskLevel === 'medium' ? 'dip-warn' : 'pos';
-
-    const items: HTMLElement[] = [];
-    if (!fx.canAfford) {
-      items.push(h('li', { className: 'neg', text: `▲ Diplomatik sermaye yetersiz (Gerekli ${fx.capitalCost}, Mevcut ${have})` }));
-    }
-    for (const r of fx.reactions) {
-      items.push(h('li', { className: r.kind === 'secondarySanction' ? 'neg' : 'dip-warn', text: `▲ ${r.label}` }));
-    }
-    if (fx.domesticSupportDelta !== 0 || fx.domesticStabilityDelta !== 0) {
-      const parts = [
-        ...(fx.domesticSupportDelta !== 0 ? [`Destek ${fx.domesticSupportDelta > 0 ? '+' : ''}${fx.domesticSupportDelta}`] : []),
-        ...(fx.domesticStabilityDelta !== 0 ? [`İstikrar ${fx.domesticStabilityDelta > 0 ? '+' : ''}${fx.domesticStabilityDelta}`] : []),
-      ];
-      items.push(
-        h('li', {
-          className: 'neg',
-          text: `▲ İç kamuoyu: ${parts.join(', ')}${fx.domesticReason ? ` (${fx.domesticReason})` : ''}`,
+  function question(key: string, back: string, text: string, yes: string, harsh: boolean, run: () => void): HTMLElement {
+    return h('div', { className: 'dip-question' }, [
+      h('p', { text }),
+      h('div', { className: 'action-choice dip-choice' }, [
+        button(`no-${key}`, 'btn-secondary', ['Vazgeç'], () => ask(null, back)),
+        button(`yes-${key}`, harsh ? 'btn-danger' : 'btn-primary', [yes], () => {
+          asking = null;
+          run();
+          refresh();
         }),
-      );
-    }
-    if (fx.economicTradeOff) {
-      items.push(h('li', { className: 'dip-warn', text: `◆ Ödün: ${fx.economicTradeOff}` }));
-    }
-    if (items.length === 0) {
-      items.push(h('li', { className: 'hint', text: 'Belirgin üçüncü taraf krizi veya iç kamuoyu tepkisi beklenmiyor.' }));
-    }
-
-    riskPreviewHost.className = `dip-risk-preview is-${fx.riskLevel}`;
-    riskPreviewHost.replaceChildren(
-      h('div', { className: 'dip-risk-head' }, [
-        h('strong', { text: `Yan Etki Önizlemesi · ${label}` }),
-        h('span', { className: `mono ${riskCls}`, text: `Sermaye −${fx.capitalCost} · ${riskLabel}` }),
       ]),
-      h('ul', { className: 'clean-list dip-risk-list' }, items),
-    );
-  }
-
-  function signature(state: GameState, player: string, selectedId: string | null): string {
-    const own = (k: string) => k.includes(player);
-    const treaties = Object.entries(state.treaties)
-      .filter(([k]) => own(k))
-      .map(([k, t]) => `${k}@${t.since}`);
-    const sanctions = Object.keys(state.sanctions).filter(own);
-    const wars = Object.keys(state.wars).filter(own);
-    const guarantees = Object.keys(state.guarantees ?? {}).filter(own);
-    const envoys = (state.envoys ?? [])
-      .filter((e) => e.from === player || e.to === player)
-      .map((e) => `${e.from}>${e.to}:${e.mission}`);
-    const blocs = Object.values(state.blocs ?? {})
-      .map((b) => `${b.id}:${b.members.length}:${b.members.includes(player) ? 1 : 0}:${selectedId && b.members.includes(selectedId) ? 1 : 0}`)
-      .sort();
-    const inbox = (state.incomingProposals ?? []).map((p) => `${p.id}:${p.expiresDay}`);
-    const vassals = vassalsOf(state, player)
-      .map((v) => v.id)
-      .join(',');
-    const coal = coalitionAgainst(state, player)?.members.join(',') ?? '';
-    const reps = (state.reparations ?? []).filter((r) => r.payer === player || r.receiver === player).length;
-    const truce = selectedId ? truceUntil(state, player, selectedId) : 0;
-    const canAid = (state.countries[player]?.treasury ?? 0) > 0;
-    const cds = selectedId
-      ? [
-          state.cooldowns[`arms:${player}>${selectedId}`] ?? 0,
-          state.cooldowns[`arms:${selectedId}>${player}`] ?? 0,
-          state.cooldowns[`note:${player}>${selectedId}`] ?? 0,
-          state.cooldowns[`ult:${player}>${selectedId}`] ?? 0,
-          state.cooldowns[`techtx:${player}>${selectedId}`] ?? 0,
-        ].join(':')
-      : '';
-    const me = state.countries[player];
-    const geoStamp = me
-      ? `${Math.floor(me.diplomaticCapital ?? 100)}:${Math.round(me.credibility ?? 75)}:${Math.round(me.blocLoyalty ?? 85)}:${state.difficulty ?? 'standard'}`
-      : '';
-    const secKeys = Object.keys(state.secondarySanctions ?? {}).filter(own).sort();
-    return [
-      selectedId,
-      player,
-      playerTab,
-      otherTab,
-      armsMode,
-      newBlocKind,
-      resultVersion,
-      canAid,
-      geoStamp,
-      cds,
-      vassals,
-      coal,
-      reps,
-      truce,
-      ...treaties.sort(),
-      ...sanctions.sort(),
-      ...wars.sort(),
-      ...guarantees.sort(),
-      ...envoys.sort(),
-      ...blocs,
-      ...inbox,
-      ...secKeys,
-    ].join(';');
-  }
-
-  function jumpButton(label: string, id: string): HTMLElement {
-    const flag = createCountryFlag(id, { size: 'xs', name: label });
-    if (!handlers.onJumpCountry) return h('span', { className: 'flag-inline-row' }, [flag, h('span', { text: label })]);
-    const b = h('button', { className: 'link-inline flag-inline-row' }, [flag, h('span', { text: label })]);
-    b.addEventListener('click', () => handlers.onJumpCountry?.(id));
-    return b;
-  }
-
-  function renderFeedback(target: string | null): HTMLElement[] {
-    const out: HTMLElement[] = [];
-    if (notice && notice.target === target) {
-      out.push(h('p', { className: `status-note ${notice.ok ? 'pos' : 'neg'}`, text: notice.text }));
-    }
-    if (result && result.target === target) {
-      const r = result.value;
-      out.push(
-        h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
-          h('strong', { text: `${result.title}: ${r.accepted ? 'Kabul edildi' : `Reddedildi (${formatScore(r.score)} / ${r.threshold})`}` }),
-          h('ul', { className: 'clean-list' }, reasonItems(r.reasons)),
-        ]),
-      );
-    }
-    return out;
-  }
-
-  function renderProposalCards(state: GameState): HTMLElement[] {
-    const list = state.incomingProposals ?? [];
-    if (list.length === 0) return [];
-    const name = (id: string) => state.countries[id]?.name ?? id;
-    return list.map((p) => {
-      const left = Math.max(1, p.expiresDay - state.day);
-      const acceptBtn = button(
-        'Kabul',
-        () => {
-          handlers.onRespondProposal?.(p.id, true);
-          notice = { target: null, ok: true, text: `${name(p.from)} teklifi kabul edildi.` };
-          resultVersion++;
-          forceRerender();
-        },
-        'btn-xs btn-primary',
-      );
-      const rejectBtn = button(
-        'Reddet',
-        () => {
-          handlers.onRespondProposal?.(p.id, false);
-          notice = { target: null, ok: false, text: `${name(p.from)} teklifi reddedildi.` };
-          resultVersion++;
-          forceRerender();
-        },
-        'btn-xs btn-subtle',
-      );
-      return h('li', { className: 'dip-inbox-card' }, [
-        h('div', { className: 'dip-inbox-head' }, [
-          jumpButton(name(p.from), p.from),
-          h('span', { className: 'hint mono', text: `${left} gün` }),
-        ]),
-        h('p', { className: 'dip-inbox-text', text: p.summary }),
-        h('div', { className: 'dip-inbox-actions' }, [acceptBtn, rejectBtn]),
-      ]);
-    });
-  }
-
-  function renderPlayer(state: GameState, player: string): void {
-    const name = (id: string) => state.countries[id]?.name ?? id;
-    const inboxList = state.incomingProposals ?? [];
-    const myEnvoys = envoysOf(state, player);
-    const myBlocs = blocsOf(state, player);
-
-    const navTabs: { id: PlayerSubTab; label: string }[] = [
-      { id: 'overview', label: 'Genel' },
-      { id: 'inbox', label: inboxList.length > 0 ? `Gelenler (${inboxList.length})` : 'Gelenler' },
-      { id: 'blocs', label: `Bloklar (${Object.keys(state.blocs ?? {}).length})` },
-      { id: 'envoys', label: `Elçiler (${myEnvoys.length}/${MAX_ENVOYS})` },
-    ];
-    const subNav = h(
-      'div',
-      { className: 'seg-group dip-subtabs' },
-      navTabs.map((t) =>
-        button(
-          t.label,
-          () => {
-            playerTab = t.id;
-            forceRerender();
-          },
-          `seg-btn ${playerTab === t.id ? 'active' : ''}`,
-        ),
-      ),
-    );
-
-    if (playerTab === 'inbox') {
-      const cards = renderProposalCards(state);
-      el.replaceChildren(
-        subNav,
-        h('h3', { text: `Gelen Diplomatik Teklifler (${inboxList.length})` }),
-        cards.length > 0
-          ? h('ul', { className: 'clean-list dip-inbox-list' }, cards)
-          : h('p', { className: 'hint', text: 'Bekleyen teklif yok. Dost ülkeler ticaret, enerji, Ar-Ge veya blok daveti gönderdiğinde burada listelenir.' }),
-        ...renderFeedback(null),
-      );
-      return;
-    }
-
-    if (playerTab === 'envoys') {
-      const rows = myEnvoys.map((ev) =>
-        h('li', { className: 'list-row' }, [
-          h('span', {}, [
-            jumpButton(name(ev.to), ev.to),
-            h('span', {
-              className: `hint ${ev.mission === 'improve' ? 'pos' : 'neg'}`,
-              text: ev.mission === 'improve' ? ' · İlişki +0,35/gün' : ' · Baskı −0,30/gün',
-            }),
-          ]),
-          button('Geri çağır', () => handlers.onRecallEnvoy?.(ev.to), 'btn-xs btn-subtle'),
-        ]),
-      );
-      el.replaceChildren(
-        subNav,
-        h('h3', { text: `Aktif Elçilik Görevleri (${myEnvoys.length}/${MAX_ENVOYS})` }),
-        h('p', { className: 'hint', text: 'Haritada bir ülke seçip elçi göndererek ikili ilişkileri kademeli olarak güçlendirebilir veya baskı uygulayabilirsin.' }),
-        listOrNone(rows, 'Görevli elçi yok.'),
-        ...renderFeedback(null),
-      );
-      return;
-    }
-
-    if (playerTab === 'blocs') {
-      const allBlocs = Object.values(state.blocs ?? {}).sort((a, b) => {
-        const aIn = a.members.includes(player) ? 1 : 0;
-        const bIn = b.members.includes(player) ? 1 : 0;
-        if (aIn !== bIn) return bIn - aIn;
-        return b.members.length - a.members.length;
-      });
-      const blocCards = allBlocs.map((b) => {
-        const liveMembers = b.members.filter((m) => Boolean(state.countries[m]));
-        const totalGdp = liveMembers.reduce((s, m) => s + (state.countries[m]?.gdp ?? 0), 0);
-        const totalStr = liveMembers.reduce((s, m) => s + (state.countries[m] ? strength(state.countries[m], state.customModels) : 0), 0);
-        const isMember = b.members.includes(player);
-        const ev = isMember ? null : evaluateJoinBloc(state, player, b.id);
-
-        const actionBtn = isMember
-          ? button('Ayrıl', () => handlers.onLeaveBloc?.(b.id), 'btn-xs btn-danger-subtle')
-          : button(
-              ev?.accepted ? 'Katıl' : ev?.blocked ? 'Engelli' : `Başvur (${formatScore(ev?.score ?? 0)}/${ev?.threshold ?? 25})`,
-              () => {
-                if (!handlers.onJoinBloc) return;
-                result = { target: null, title: `${b.short} Üyeliği`, value: handlers.onJoinBloc(b.id) };
-                notice = null;
-                resultVersion++;
-                forceRerender();
-              },
-              `btn-xs ${ev?.accepted ? 'btn-primary' : 'btn-subtle'}`,
-            );
-        if (!isMember && ev?.blocked) actionBtn.disabled = true;
-
-        const memberLinks = liveMembers.slice(0, 8).map((m) => jumpButton(name(m), m));
-        const memberLine = h('p', { className: 'hint dip-bloc-members' });
-        memberLinks.forEach((lnk, idx) => {
-          if (idx > 0) memberLine.append(document.createTextNode(' · '));
-          memberLine.append(lnk);
-        });
-        if (liveMembers.length > 8) memberLine.append(document.createTextNode(` · +${liveMembers.length - 8} ülke`));
-
-        return h('li', { className: `dip-bloc-card ${isMember ? 'is-member' : ''}` }, [
-          h('div', { className: 'dip-bloc-head' }, [
-            h('div', { className: 'dip-bloc-title-wrap' }, [
-              createBlocEmblem(b.kind, 'md'),
-              h('div', {}, [
-                h('strong', { text: `${b.name}${isMember ? ' (Üyesin)' : ''}` }),
-                h('p', {
-                  className: 'hint mono dip-bloc-meta',
-                  text: `${BLOC_KIND_LABELS[b.kind]} · ${liveMembers.length} üye · ${formatMoney(totalGdp)} · Güç ${formatInt(totalStr)}`,
-                }),
-              ]),
-            ]),
-            actionBtn,
-          ]),
-          h('p', { className: 'hint dip-bloc-desc', text: BLOC_KIND_SUMMARIES[b.kind] }),
-          memberLine,
-        ]);
-      });
-
-      // Yeni blok kurma bölümü
-      const createErr = canCreateBloc(state, player);
-      const nameInput = h('input', {
-        className: 'dip-input',
-        type: 'text',
-        placeholder: 'Blok adı (ör. Akdeniz Birliği)',
-        maxLength: 36,
-      }) as HTMLInputElement;
-      nameInput.value = newBlocName;
-      nameInput.addEventListener('input', () => {
-        newBlocName = nameInput.value;
-      });
-      const kindSeg = h(
-        'div',
-        { className: 'seg-group' },
-        (['defense', 'economic', 'strategic'] as const).map((k) =>
-          button(
-            k === 'defense' ? 'Savunma' : k === 'economic' ? 'Ekonomik' : 'Stratejik',
-            () => {
-              newBlocKind = k;
-              forceRerender();
-            },
-            `seg-btn ${newBlocKind === k ? 'active' : ''}`,
-          ),
-        ),
-      );
-      const createBtn = button(
-        'Blok Kur',
-        () => {
-          if (!handlers.onCreateBloc) return;
-          const res = handlers.onCreateBloc(newBlocName, newBlocKind);
-          notice = { target: null, ok: res.ok, text: res.message };
-          result = null;
-          if (res.ok) newBlocName = '';
-          resultVersion++;
-          forceRerender();
-        },
-        'btn-primary btn-xs',
-      );
-      if (createErr) createBtn.disabled = true;
-
-      el.replaceChildren(
-        subNav,
-        h('h3', { text: `Çok Taraflı Bloklar (${allBlocs.length})` }),
-        blocCards.length > 0 ? h('ul', { className: 'clean-list dip-bloc-list' }, blocCards) : h('p', { className: 'hint', text: 'Aktif blok yok.' }),
-        h('h3', { text: 'Yeni Bölgesel Blok Kur' }),
-        h('div', { className: 'dip-create-bloc' }, [
-          nameInput,
-          h('div', { className: 'dip-create-row' }, [kindSeg, createBtn]),
-          h('p', { className: 'hint', text: createErr ?? BLOC_KIND_SUMMARIES[newBlocKind] }),
-        ]),
-        ...renderFeedback(null),
-      );
-      return;
-    }
-
-    // playerTab === 'overview'
-    const treaties = Object.values(state.treaties)
-      .filter((t) => t.a === player || t.b === player)
-      .map((t) => {
-        const other = t.a === player ? t.b : t.a;
-        const spec = TREATY_SPECS[t.type];
-        return h('li', { className: 'list-row' }, [
-          jumpButton(name(other), other),
-          h('span', { className: 'hint', text: `${capitalize(spec.name)} · ${CATEGORY_LABEL[spec.category]}` }),
-        ]);
-      });
-    const guarantees = Object.values(state.guarantees ?? {})
-      .filter((g) => g.guarantor === player || g.target === player)
-      .map((g) => {
-        const other = g.guarantor === player ? g.target : g.guarantor;
-        return h('li', { className: 'list-row' }, [
-          jumpButton(name(other), other),
-          h('span', { className: 'pos', text: g.guarantor === player ? 'Koruyorsun' : 'Seni koruyor' }),
-        ]);
-      });
-    const sanctions = Object.values(state.sanctions)
-      .filter((s) => s.by === player || s.target === player)
-      .map((s) => {
-        const other = s.by === player ? s.target : s.by;
-        return h('li', { className: 'list-row' }, [
-          jumpButton(name(other), other),
-          h('span', { className: 'neg', text: s.by === player ? 'Uyguluyorsun' : 'Sana uygulanıyor' }),
-        ]);
-      });
-    const vassals = vassalsOf(state, player).map((v) =>
-      h('li', { className: 'list-row' }, [
-        jumpButton(v.name, v.id),
-        h('span', { className: 'pos', text: 'Uydu (%5 GSYİH haraç)' }),
-      ]),
-    );
-    const coal = coalitionAgainst(state, player);
-    const coalRows = coal
-      ? coal.members.map((mid) =>
-          h('li', { className: 'list-row' }, [
-            jumpButton(name(mid), mid),
-            h('span', { className: 'neg', text: 'Koalisyon üyesi' }),
-          ]),
-        )
-      : [];
-    const repRows = (state.reparations ?? [])
-      .filter((r) => r.payer === player || r.receiver === player)
-      .map((r) => {
-        const other = r.payer === player ? r.receiver : r.payer;
-        return h('li', { className: 'list-row' }, [
-          jumpButton(name(other), other),
-          h('span', { className: r.receiver === player ? 'pos' : 'neg', text: `${r.receiver === player ? 'Gelir' : 'Ödeme'} · ${formatDate(r.untilDay)}` }),
-        ]);
-      });
-    const inboxCards = renderProposalCards(state);
-
-    const me = state.countries[player];
-    const diff = difficultyOf(state);
-    const cap = Math.floor(me?.diplomaticCapital ?? 100);
-    const cred = Math.round(me?.credibility ?? 75);
-    const loyalty = Math.round(me?.blocLoyalty ?? 85);
-    const myProfile = nationalInterestProfile(state, player);
-    const balanceStrip = h('div', { className: 'dip-balance-box' }, [
-      h('div', { className: 'dip-balance-row mono' }, [
-        h('span', { className: cap < 18 ? 'neg' : '', text: `Sermaye ${cap}/100` }),
-        h('span', { className: cred < 55 ? 'neg' : cred >= 85 ? 'pos' : '', text: `İtibar ${cred}/100` }),
-        h('span', { className: loyalty < 40 ? 'neg' : '', text: `Blok Sadakati ${loyalty}/100` }),
-      ]),
-      h('p', {
-        className: 'hint dip-target-meta',
-        text: `${myProfile.axisLabel} · ${myProfile.energyLabel} · Zorluk: ${diff.label} · Bloklar: ${myBlocs.length > 0 ? myBlocs.map((b) => b.short).join(', ') : 'Yok'}`,
-      }),
     ]);
-
-    const activeSecondary = Object.values(state.secondarySanctions ?? {})
-      .filter((s) => s.target === player && s.untilDay > state.day && state.countries[s.by])
-      .map((s) =>
-        h('li', { className: 'list-row' }, [
-          h('span', {}, [
-            jumpButton(name(s.by), s.by),
-            h('span', { className: 'hint', text: ` (${name(s.partnerId)} anlaşması nedeniyle)` }),
-          ]),
-          h('span', { className: 'neg mono', text: formatDate(s.untilDay) }),
-        ]),
-      );
-
-    el.replaceChildren(
-      subNav,
-      balanceStrip,
-      ...(inboxCards.length > 0 ? [h('h3', { text: `Gelen Teklifler (${inboxCards.length})` }), h('ul', { className: 'clean-list dip-inbox-list' }, inboxCards)] : []),
-      ...(activeSecondary.length > 0 ? [h('h3', { className: 'neg', text: `İkincil Yaptırımlar (${activeSecondary.length})` }), listOrNone(activeSecondary)] : []),
-      ...(coalRows.length > 0 ? [h('h3', { className: 'neg', text: `Sana Karşı Koalisyon (${coalRows.length})` }), listOrNone(coalRows)] : []),
-      ...(vassals.length > 0 ? [h('h3', { text: `Bağlı Devletler / Uydular (${vassals.length})` }), listOrNone(vassals)] : []),
-      ...(repRows.length > 0 ? [h('h3', { text: `Savaş Tazminatları (${repRows.length})` }), listOrNone(repRows)] : []),
-      h('h3', { text: `Aktif Anlaşmalar (${treaties.length})` }),
-      listOrNone(treaties),
-      ...(guarantees.length > 0 ? [h('h3', { text: `Bağımsızlık Garantileri (${guarantees.length})` }), listOrNone(guarantees)] : []),
-      h('h3', { text: `Yaptırımlar (${sanctions.length})` }),
-      listOrNone(sanctions),
-      ...renderFeedback(null),
-    );
   }
 
-  function aidButton(state: GameState, player: string, target: string): HTMLButtonElement {
-    const b = button('Mali yardım gönder', () => handlers.onAid(target));
-    if ((state.countries[player]?.treasury ?? 0) <= 0) {
-      b.disabled = true;
-      b.title = 'Hazinen boş: yardım gönderilemez.';
-    }
-    return b;
+  // Uyarılar ve kutular
+  const alarms = h('div', { className: 'dip-alarms' });
+  let shownAlarms = '';
+  const offers = createBox('Gelen');
+  const envoys = createBox('Elçiler');
+  const blocList = h('ul', { className: 'clean-list dip-bloc-list' });
+  const loyalty = createSegmentBar('alliance', 'Blok sadakati');
+  const blocNotice = h('div', { className: 'dip-notice', role: 'status' });
+  const nameInput = h('input', { className: 'dip-input', type: 'text', placeholder: 'Yeni bloğun adı', 'aria-label': 'Yeni bloğun adı', maxlength: 36 });
+  const kinds = KINDS.map(([id, label]) => ({
+    id,
+    el: button(`kind-${id}`, 'seg-btn', [label], () => {
+      kind = id;
+      refresh();
+    }),
+  }));
+  const create = button('create', 'btn-primary dip-create', [], () => {
+    const { ok, message } = handlers.onCreateBloc(nameInput.value, kind);
+    if (ok) nameInput.value = '';
+    say(h('p', { className: `status-note ${ok ? 'pos' : 'neg'}`, text: message }));
+  });
+  const createHint = h('p', { className: 'hint' });
+  const blocDetail = h('div', { className: 'dip-detail', hidden: '' }, [blocList, blocNotice, h('div', { className: 'dip-form' }, [nameInput, h('div', { className: 'seg-group' }, kinds.map((k) => k.el)), create, createHint])]);
+  const dealDetail = h('div', { className: 'dip-detail', hidden: '' });
+  const blocs = createBox('Bloklar', { key: 'more-blocs', el: blocDetail, toggle: () => toggleBlocs(!blocsOpen) });
+  const deals = createBox('Anlaşmalar', {
+    key: 'more-deals',
+    el: dealDetail,
+    toggle: () => {
+      dealsOpen = !dealsOpen;
+      refresh();
+    },
+  });
+  const content = h('div', { className: 'dip-content', hidden: '' }, [alarms, offers.el, envoys.el, blocs.el, deals.el]);
+  const el = h('section', { className: 'panel diplomacy-panel' }, [content]);
+
+  function toggleBlocs(open: boolean): void {
+    blocsOpen = open;
+    notice = null;
+    version++;
+    refresh();
+  }
+  function say(node: HTMLElement): void {
+    notice = node;
+    version++;
+    refresh();
   }
 
-  function bindRiskInspect(elBtn: HTMLElement, state: GameState, player: string, target: string, kind: DiplomaticActionKind, label: string): void {
-    const show = () => {
-      inspectedAction = { kind, label };
-      fillRiskPreview(state, player, target, kind, label);
+  function offerRow(state: GameState, p: IncomingProposal): HTMLElement {
+    const label = p.kind === 'treaty' ? TREATY_TILES[p.treatyType!].label : p.kind === 'guarantee' ? 'Garanti' : `${state.blocs?.[p.blocId ?? '']?.short ?? 'Blok'} daveti`;
+    const from = nameOf(p.from);
+    const days = h('small', { className: 'dip-days' });
+    ticks.offers.push((s) => {
+      const text = `${Math.max(1, p.expiresDay - s.day)} gün`;
+      if (days.textContent !== text) days.textContent = text;
+    });
+    const respond = (accept: boolean) => {
+      handlers.onRespondProposal(p.id, accept);
+      refresh();
     };
-    elBtn.addEventListener('mouseenter', show);
-    elBtn.addEventListener('focus', show);
+    const head = h('div', { className: 'dip-offer' }, [
+      flag(`from-${p.id}`, p.from),
+      h('div', { className: 'dip-offer-text', title: `${from}: ${p.summary}` }, [
+        h('strong', { className: 'clip', text: label }),
+        h('span', { className: 'dip-chips' }, [...offerChips(p).slice(0, MAX_CHIPS).map(createChip), days]),
+      ]),
+      ...(asking === p.id
+        ? []
+        : [
+            button(`reject-${p.id}`, 'dip-answer is-no', ['✕'], () => respond(false), { title: 'Reddet', 'aria-label': `Reddet: ${from}, ${label}` }),
+            button(`accept-${p.id}`, 'dip-answer is-yes', ['✓'], () => (offerRisk(last ?? state, p) ? ask(p.id) : respond(true)), { title: 'Kabul et', 'aria-label': `Kabul et: ${from}, ${label}` }),
+          ]),
+    ]);
+    if (asking !== p.id) return h('li', {}, [head]);
+    return h('li', {}, [head, question(p.id, `accept-${p.id}`, `Kabul et? ${offerRisk(state, p)}`, 'Kabul et', false, () => handlers.onRespondProposal(p.id, true))]);
   }
 
-  function buildTreatyButtons(state: GameState, player: string, target: string, types: readonly TreatyType[], existing: TreatyType[]): HTMLElement[] {
-    return types
-      .filter((t) => !existing.includes(t))
-      .map((t) => {
-        const spec = TREATY_SPECS[t];
-        const badge = h('span', { className: 'btn-hint' });
-        previewNodes.push({ type: t, badge });
-        const b = h('button', { className: 'action-row-btn', title: spec.summary }, [
-          h('span', { text: `${spec.label} öner` }),
-          badge,
-        ]);
-        bindRiskInspect(b, state, player, target, t, spec.label);
-        b.addEventListener('click', () => {
-          result = { target, title: capitalize(TREATY_NAMES[t]), value: handlers.onPropose(target, t) };
-          notice = null;
-          resultVersion++;
-          if (last) update(last.state, last.selectedId);
-        });
-        return b;
+  function envoyBody(d: Dealings): HTMLElement[] {
+    const slots = Array.from({ length: Math.max(d.slots, d.envoys.length) }, (_, i) => {
+      const e = d.envoys[i];
+      if (!e) {
+        return button(`slot-${i}`, 'dip-slot is-empty', [createIcon('plus')], () => {
+          slotHint = !slotHint;
+          refresh();
+        }, { title: 'Boş elçi yuvası', 'aria-label': 'Boş elçi yuvası' });
+      }
+      const improves = e.mission === 'improve';
+      const work = improves ? 'ilişki geliştiriyor' : 'baskı yapıyor';
+      return button(`envoy-${e.to}`, 'dip-slot', [createCountryFlag(e.to, { size: 'sm' }), h('b', { className: improves ? 'pos' : 'neg', text: improves ? '▲' : '▼' })], () => ask(`envoy-${e.to}`), {
+        title: `${nameOf(e.to)}: ${work}`,
+        'aria-label': `${nameOf(e.to)}, elçi ${work}. Geri çağır`,
       });
+    });
+    const recalled = d.envoys.find((e) => asking === `envoy-${e.to}`);
+    return [
+      h('div', { className: 'dip-slots' }, slots),
+      ...(recalled ? [question(asking!, asking!, `${nameOf(recalled.to)} elçin dönsün mü?`, 'Geri çağır', false, () => handlers.onRecallEnvoy(recalled.to))] : []),
+      ...(slotHint && !recalled && d.envoys.length < d.slots ? [h('p', { className: 'hint', text: 'Bir ülke seç, kartından elçi gönder.' })] : []),
+    ];
   }
 
-  function renderOther(state: GameState, player: string, target: string): void {
-    const me = state.countries[player];
-    const them = state.countries[target];
-    const existing = ALL_TREATY_TYPES.filter((t) => hasTreaty(state, player, target, t));
-    const treatyItems = existing.map((t) => {
-      const since = state.treaties[treatyKey(t, player, target)].since;
-      return h('li', { className: 'list-row' }, [
-        h('span', {}, [h('strong', { text: capitalize(TREATY_NAMES[t]) }), h('span', { className: 'hint', text: ` · ${formatDate(since)}` })]),
-        button('İptal', () => handlers.onCancel(target, t), 'btn-xs btn-danger-subtle'),
-      ]);
+  function blocRow(state: GameState, b: DiplomaticBloc): HTMLElement {
+    const member = b.members.includes(state.playerId!);
+    const members = b.members.filter((id) => id in state.countries);
+    const meta = h('small', { className: 'hint' });
+    const note = h('small', { className: 'hint' });
+    const label = h('span');
+    const cost = h('span', { className: 'dip-cost' });
+    const act = member
+      ? button(`leave-${b.id}`, 'btn-xs btn-danger-subtle', ['Ayrıl'], () => ask(`leave-${b.id}`))
+      : button(`join-${b.id}`, 'btn-xs btn-secondary', [label, cost], () => {
+          const r = handlers.onJoinBloc(b.id);
+          say(
+            h('div', { className: `proposal ${r.accepted ? 'pos' : 'neg'}` }, [
+              h('strong', { text: r.accepted ? `${b.short} üyesi oldun` : `${b.short} şimdi kabul etmez` }),
+              ...(r.accepted ? [] : [h('ul', { className: 'clean-list' }, reasonItems(r.reasons))]),
+            ]),
+          );
+        });
+    let shownCost = '';
+    ticks.blocs.push((s) => {
+      const all = members.map((id) => s.countries[id]).filter(Boolean);
+      meta.textContent = `${all.length} üye · ${formatMoneyShort(all.reduce((sum, c) => sum + c.gdp, 0))} · güç ${formatInt(all.reduce((sum, c) => sum + strength(c, s.customModels), 0))}`;
+      if (member) return;
+      const ev = evaluateJoinBloc(s, s.playerId!, b.id);
+      const price = costChip(s, 'joinBloc');
+      act.disabled = Boolean(ev.blocked);
+      label.textContent = ev.accepted ? 'Katıl' : 'Başvur';
+      note.textContent = ev.accepted ? '' : ev.blocked ? shortReason(lockReason(ev)) : `${Math.ceil(ev.threshold - ev.score)} puan eksik`;
+      const next = ev.accepted ? price.text : '';
+      if (next !== shownCost) cost.replaceChildren(...(next ? [createChip(price)] : []));
+      shownCost = next;
     });
+    return h('li', { className: `dip-bloc ${member ? 'is-member' : ''}`.trim() }, [
+      h('div', { className: 'dip-bloc-head' }, [createBlocEmblem(b.kind, 'md'), h('div', { className: 'dip-bloc-name' }, [h('strong', { className: 'clip', title: b.name, text: b.name }), meta]), h('div', { className: 'dip-bloc-act' }, asking === `leave-${b.id}` ? [] : [act, note])]),
+      h('p', { className: 'hint', text: `${BLOC_KIND_LABELS[b.kind]}: ${BLOC_KIND_SUMMARIES[b.kind]}` }),
+      h('div', { className: 'dip-flags' }, flags(`member-${b.id}`, members, MAX_MEMBERS)),
+      ...(asking === `leave-${b.id}` ? [question(asking, asking, `${b.short} üyeliğin bitsin mi? Üyelerle ilişkin bozulur.`, 'Ayrıl', true, () => handlers.onLeaveBloc(b.id))] : []),
+    ]);
+  }
 
-    const status: HTMLElement[] = [];
-    if (them?.overlordId === player) status.push(h('p', { className: 'status-note pos', text: 'Bağlı uydu devletin: yıllık %5 GSYİH haraç öder ve savaşlarında yanında yer alır.' }));
-    else if (them?.overlordId && state.countries[them.overlordId]) {
-      status.push(h('p', { className: 'status-note', text: `${state.countries[them.overlordId].name} ülkesine bağlı uydu devlet.` }));
-    }
-    const coalAgainstPlayer = coalitionAgainst(state, player);
-    if (coalAgainstPlayer?.members.includes(target)) {
-      status.push(h('p', { className: 'status-note neg', text: 'Sana karşı kurulan uluslararası koalisyonun üyesi.' }));
-    }
-    const truceDay = truceUntil(state, player, target);
-    if (truceDay > state.day) {
-      status.push(h('p', { className: 'status-note', text: `Aktif barış ateşkesi: ${formatDate(truceDay)} tarihine kadar savaş açılamaz.` }));
-    }
-    if (isGuaranteeing(state, player, target)) status.push(h('p', { className: 'status-note pos', text: 'Bu ülkenin bağımsızlığını garanti ediyorsun.' }));
-    if (isGuaranteeing(state, target, player)) status.push(h('p', { className: 'status-note pos', text: 'Bu ülke senin bağımsızlığını garanti ediyor.' }));
-    if (isSanctioning(state, player, target)) status.push(h('p', { className: 'status-note neg', text: 'Bu ülkeye yaptırım uyguluyorsun.' }));
-    if (isSanctioning(state, target, player)) status.push(h('p', { className: 'status-note neg', text: 'Bu ülke sana yaptırım uyguluyor.' }));
-
-    // Hedef ülkeye büyük güç yaptırımı varsa ikincil yaptırım uyarısı göster
-    const tradeCheck = analyzeDiplomaticAction(state, player, target, 'trade');
-    if (tradeCheck.secondarySanctioners.length > 0) {
-      status.push(
-        h('p', {
-          className: 'status-note neg',
-          text: `İkincil yaptırım uyarısı: ${tradeCheck.secondarySanctioners.map((s) => s.name).join(', ')} yaptırımı altında — ticaret/enerji/silah anlaşması yaptırım cezası tetikler.`,
-        }),
+  function updateBlocs(state: GameState, d: Dealings): void {
+    const member = (b: DiplomaticBloc) => b.members.includes(state.playerId!);
+    const all = blocsOpen ? Object.values(state.blocs ?? {}).sort((a, b) => Number(member(b)) - Number(member(a)) || b.members.length - a.members.length || a.id.localeCompare(b.id)) : [];
+    blocs.setCount('');
+    blocs.setOpen(blocsOpen);
+    blocDetail.hidden = !blocsOpen;
+    const key = JSON.stringify([d.blocs.map((b) => [b.id, b.short]), blocsOpen, version, asking?.startsWith('leave-') && asking, all.map((b) => [b.id, b.members])]);
+    if (blocs.changed(key)) {
+      rebuilt();
+      blocs.body.replaceChildren(
+        d.blocs.length > 0
+          ? h('div', { className: 'dip-emblems' }, d.blocs.map((b) => button(`bloc-${b.id}`, 'dip-emblem', [createBlocEmblem(b.kind, 'md'), clip(b.short)], () => toggleBlocs(true), { title: b.name, 'aria-label': b.name })))
+          : h('p', { className: 'hint', text: 'Üyeliğin yok' }),
+        loyalty.el,
       );
+      ticks.blocs = [];
+      blocList.replaceChildren(...all.map((b) => blocRow(state, b)));
+      blocNotice.replaceChildren(...(notice ? [notice] : []));
     }
+    loyalty.update({ segments: Math.round(d.loyalty / 10), word: d.loyalty >= 70 ? 'Sadık' : d.loyalty >= 40 ? 'Kararsız' : 'Kopuyor', tone: d.loyalty >= 70 ? 'good' : d.loyalty >= 40 ? 'mid' : 'bad' });
+    if (!blocsOpen) return;
+    for (const tick of ticks.blocs) tick(state);
+    for (const k of kinds) {
+      k.el.classList.toggle('active', k.id === kind);
+      k.el.setAttribute('aria-pressed', String(k.id === kind));
+    }
+    const block = canCreateBloc(state, state.playerId!);
+    const price = costChip(state, 'createBloc');
+    create.disabled = Boolean(block);
+    if (create.dataset.cost !== price.text) create.replaceChildren('Blok kur', createChip(price));
+    create.dataset.cost = price.text;
+    createHint.textContent = block ?? BLOC_KIND_SUMMARIES[kind];
+  }
 
-    // İlişki göstergesi ve ulusal çıkar profili
-    relationText = h('span', { className: 'mono' });
-    relationFill = h('div', { className: 'rel-bar-fill' });
-    const themBlocs = blocsOf(state, target);
-    const themProfile = nationalInterestProfile(state, target);
-    const metaInfoParts = [
-      themProfile.axisLabel,
-      themProfile.regimeLabel,
-      themProfile.energyLabel,
-      ...(themBlocs.length > 0 ? [`Blok: ${themBlocs.map((b) => b.short).join(', ')}`] : []),
+  /** Anlaşmaların tek tek, tarihiyle yazıldığı satırlar. */
+  function dealRows(state: GameState): HTMLElement[] {
+    const me = state.playerId!;
+    const other = (a: string, b: string) => (a === me ? b : a);
+    const rows: { id: string; text: string; tone?: 'pos' | 'neg' }[] = [
+      ...Object.values(state.treaties).filter((t) => t.a === me || t.b === me).map((t) => ({ id: other(t.a, t.b), text: `${TREATY_TILES[t.type].label} · ${formatShortDate(t.since)}` })),
+      ...Object.values(state.guarantees ?? {}).filter((g) => g.guarantor === me || g.target === me).map((g) => ({ id: other(g.guarantor, g.target), text: g.guarantor === me ? 'Koruyorsun' : 'Seni koruyor', tone: 'pos' as const })),
+      ...Object.values(state.countries).filter((c) => c.overlordId === me).map((c) => ({ id: c.id, text: 'Uydu · yıllık %5 pay', tone: 'pos' as const })),
+      ...(state.reparations ?? []).filter((r) => r.payer === me || r.receiver === me).map((r) => ({ id: other(r.payer, r.receiver), text: `${r.receiver === me ? 'Sana öder' : 'Sen ödersin'} · ${formatShortDate(r.untilDay)}`, tone: r.receiver === me ? ('pos' as const) : ('neg' as const) })),
+      ...Object.values(state.sanctions).filter((s) => s.by === me || s.target === me).map((s) => ({ id: other(s.by, s.target), text: s.by === me ? 'Yaptırım uyguluyorsun' : 'Sana yaptırım uyguluyor', tone: 'neg' as const })),
+      ...Object.values(state.secondarySanctions ?? {}).filter((s) => s.target === me && s.untilDay > state.day).map((s) => ({ id: s.by, text: `İkincil yaptırım (${nameOf(s.partnerId)}) · ${formatShortDate(s.untilDay)}`, tone: 'neg' as const })),
     ];
-    const exportLine = `İhracat: ${them.exports.map((r) => RESOURCE_LABELS[r]).join(', ')}`;
-    const relationGauge = h('div', { className: 'rel-box' }, [
-      h('div', { className: 'rel-head' }, [h('span', { text: 'İkili İlişki' }), relationText]),
-      h('div', { className: 'rel-track' }, [h('div', { className: 'rel-zero' }), relationFill]),
-      h('p', { className: 'hint dip-target-meta', text: metaInfoParts.join(' · ') }),
-      h('p', { className: 'hint dip-target-meta', text: exportLine }),
+    return rows.filter((r) => r.id in state.countries).map((r, i) => h('li', { className: 'dip-row' }, [country(`row-${i}-${r.id}`, r.id), h('span', { className: r.tone ?? 'hint', text: r.text })]));
+  }
+
+  const dealRow = (d: Deal) =>
+    h('li', { className: `dip-deal is-${d.tone}` }, [
+      createIcon(d.icon),
+      h('span', { className: 'dip-deal-name', text: d.label }),
+      h('span', { className: 'dip-flags' }, flags(`deal-${d.id}`, d.countries)),
     ]);
 
-    // Elçi görevlendirme şeridi
-    const activeEnvoy = (state.envoys ?? []).find((e) => e.from === player && e.to === target);
-    const envoyCount = envoysOf(state, player).length;
-    const envoyBar: HTMLElement[] = [];
-    if (handlers.onSendEnvoy && handlers.onRecallEnvoy) {
-      if (activeEnvoy) {
-        envoyBar.push(
-          h('div', { className: 'dip-envoy-bar' }, [
-            h('span', {
-              className: `hint ${activeEnvoy.mission === 'improve' ? 'pos' : 'neg'}`,
-              text: activeEnvoy.mission === 'improve' ? 'Elçi görevde · İlişki +0,35/gün' : 'Elçi görevde · Baskı −0,30/gün',
-            }),
-            button('Elçiyi geri çağır', () => handlers.onRecallEnvoy?.(target), 'btn-xs btn-subtle'),
-          ]),
-        );
-      } else {
-        const improveBtn = button(
-          `Elçi gönder (${envoyCount}/${MAX_ENVOYS})`,
-          () => {
-            const res = handlers.onSendEnvoy!(target, 'improve');
-            notice = { target, ok: res.ok, text: res.message };
-            result = null;
-            resultVersion++;
-            forceRerender();
-          },
-          'btn-xs',
-        );
-        const undermineBtn = button(
-          'Baskı elçisi',
-          () => {
-            const res = handlers.onSendEnvoy!(target, 'undermine');
-            notice = { target, ok: res.ok, text: res.message };
-            result = null;
-            resultVersion++;
-            forceRerender();
-          },
-          'btn-xs btn-subtle',
-        );
-        if (envoyCount >= MAX_ENVOYS) {
-          improveBtn.disabled = true;
-          undermineBtn.disabled = true;
-        }
-        envoyBar.push(h('div', { className: 'dip-envoy-bar' }, [improveBtn, undermineBtn]));
-      }
-    }
-
-    // Kategori alt sekmeleri
-    const subNav = h(
-      'div',
-      { className: 'seg-group dip-subtabs' },
-      (
-        [
-          ['all', 'Tümü'],
-          ['economy', 'Ekonomi'],
-          ['defense', 'Savunma'],
-          ['science', 'Bilim'],
-          ['pressure', 'Baskı'],
-        ] as [OtherSubTab, string][]
-      ).map(([id, label]) =>
-        button(
-          label,
-          () => {
-            otherTab = id;
-            forceRerender();
-          },
-          `seg-btn ${otherTab === id ? 'active' : ''}`,
-        ),
-      ),
-    );
-
-    previewNodes = [];
-    const sections: HTMLElement[] = [];
-
-    // 1) Ekonomi & Ticaret
-    if (otherTab === 'all' || otherTab === 'economy') {
-      const econBtns = buildTreatyButtons(state, player, target, ECONOMY_TREATIES, existing);
-      sections.push(
-        h('h3', { text: 'Ekonomi ve Ticaret Anlaşmaları' }),
-        ...(econBtns.length > 0 ? [h('div', { className: 'action-stack' }, econBtns)] : [h('p', { className: 'hint', text: 'Tüm ekonomi anlaşmaları imzalandı.' })]),
-        h('div', { className: 'actions' }, [aidButton(state, player, target)]),
-        ...((state.countries[player]?.treasury ?? 0) <= 0 ? [h('p', { className: 'hint', text: 'Hazinen boş: yardım gönderilemez.' })] : []),
-      );
-    }
-
-    // 2) Savunma & Güvenlik + Silah Ticareti
-    if (otherTab === 'all' || otherTab === 'defense') {
-      const defBtns = buildTreatyButtons(state, player, target, DEFENSE_TREATIES, existing);
-      const guaranteeing = isGuaranteeing(state, player, target);
-      const guarBtn = handlers.onGuarantee
-        ? button(
-            guaranteeing ? 'Bağımsızlık garantisini kaldır' : 'Bağımsızlık garantisi ver',
-            () => handlers.onGuarantee?.(target, !guaranteeing),
-            guaranteeing ? 'btn-danger-subtle' : '',
-          )
-        : null;
-
-      const buyTab = button(
-        'Silah Satın Al',
-        () => {
-          armsMode = 'buy';
-          forceRerender();
-        },
-        `seg-btn ${armsMode === 'buy' ? 'active' : ''}`,
-      );
-      const exportTab = button(
-        'Silah İhraç Et',
-        () => {
-          armsMode = 'export';
-          forceRerender();
-        },
-        `seg-btn ${armsMode === 'export' ? 'active' : ''}`,
-      );
-      const armsButtons = TRADABLE_UNITS.map((unitType) => {
-        const pkg = ARMS_PACKAGES[unitType];
-        const seller = armsMode === 'buy' ? them : me;
-        const price = seller ? armsPackagePrice(seller, unitType, state.customModels) : 0;
-        const ev = armsMode === 'buy' ? evaluateArmsBuy(state, player, target, unitType) : evaluateArmsExport(state, player, target, unitType);
-        const statusText = ev.blocked ? 'Uygun değil' : ev.accepted ? `${formatMoney(price)} · Kabul` : `${formatMoney(price)} · Ret`;
-        const b = h('button', { className: 'action-row-btn' }, [
-          h('span', { text: pkg.label }),
-          h('span', { className: `btn-hint ${ev.accepted ? 'pos' : 'neg'}`, text: statusText }),
-        ]);
-        b.title = ev.reasons.map((r) => r.label).join(' · ');
-        b.addEventListener('click', () => {
-          const res = armsMode === 'buy' ? handlers.onBuyArms(target, unitType) : handlers.onExportArms(target, unitType);
-          result = {
-            target,
-            title: `${armsMode === 'buy' ? 'Silah Alımı' : 'Silah İhracatı'} (${UNITS[unitType].short})`,
-            value: res,
-          };
-          notice = null;
-          resultVersion++;
-          if (last) update(last.state, last.selectedId);
-        });
-        return b;
-      });
-
-      sections.push(
-        h('h3', { text: 'Savunma ve Güvenlik' }),
-        ...(defBtns.length > 0 ? [h('div', { className: 'action-stack' }, defBtns)] : [h('p', { className: 'hint', text: 'Tüm savunma anlaşmaları aktif.' })]),
-        ...(guarBtn ? [h('div', { className: 'actions' }, [guarBtn])] : []),
-        h('h3', { text: 'Savunma Sanayii ve Silah Ticareti' }),
-        h('div', { className: 'seg-group arms-seg' }, [buyTab, exportTab]),
-        h('div', { className: 'action-stack' }, armsButtons),
-      );
-    }
-
-    // 3) Bilim, Teknoloji & Bölgesel Bloklar
-    if (otherTab === 'all' || otherTab === 'science') {
-      const sciBtns = buildTreatyButtons(state, player, target, SCIENCE_TREATIES, existing);
-      const sciExtras: HTMLElement[] = [];
-      if (handlers.onTechTransfer) {
-        const txEv = evaluateTechTransfer(state, player, target);
-        const txHint = txEv.blocked
-          ? txEv.reasons[0]?.label ?? 'Uygun değil'
-          : txEv.accepted
-            ? `${formatMoney(txEv.price)} · Kabul`
-            : `${formatMoney(txEv.price)} · Ret`;
-        const txBtn = h('button', { className: 'action-row-btn', title: 'Ortağın sahip olduğu teknolojiden %45 Ar-Ge ilerlemesi aktarır' }, [
-          h('span', { text: txEv.techName ? `Teknoloji transferi (${txEv.techName})` : 'Teknoloji transferi iste' }),
-          h('span', { className: `btn-hint ${txEv.accepted ? 'pos' : 'neg'}`, text: txHint }),
-        ]);
-        txBtn.addEventListener('click', () => {
-          result = { target, title: 'Teknoloji Transferi', value: handlers.onTechTransfer!(target) };
-          notice = null;
-          resultVersion++;
-          forceRerender();
-        });
-        sciExtras.push(txBtn);
-      }
-
-      const inviteBtns: HTMLElement[] = [];
-      if (handlers.onInviteBloc) {
-        const ledBlocs = Object.values(state.blocs ?? {}).filter((b) => b.leaderId === player && !b.members.includes(target));
-        for (const b of ledBlocs) {
-          const ev = evaluateInviteToBloc(state, player, target, b.id);
-          const badge = badgeFromEval(ev);
-          const invBtn = h('button', { className: 'action-row-btn' }, [
-            h('span', { text: `${b.short} bloğuna davet et` }),
-            h('span', { className: badge.cls, text: badge.text }),
-          ]);
-          invBtn.addEventListener('click', () => {
-            result = { target, title: `${b.short} Daveti`, value: handlers.onInviteBloc!(target, b.id) };
-            notice = null;
-            resultVersion++;
-            forceRerender();
-          });
-          inviteBtns.push(invBtn);
-        }
-      }
-
-      sections.push(
-        h('h3', { text: 'Bilim, Teknoloji ve Bloklar' }),
-        h('div', { className: 'action-stack' }, [...sciBtns, ...sciExtras, ...inviteBtns]),
-      );
-    }
-
-    // 4) Diplomatik Baskı, Nota ve Ültimatom
-    if (otherTab === 'all' || otherTab === 'pressure') {
-      const sanctioning = isSanctioning(state, player, target);
-      const pressureBtns: HTMLElement[] = [
-        button(sanctioning ? 'Yaptırımı kaldır' : 'Yaptırım uygula', () => handlers.onSanction(target, !sanctioning), sanctioning ? '' : 'btn-danger-subtle'),
-      ];
-      if (handlers.onDiplomaticNote) {
-        const noteCd = (state.cooldowns[`note:${player}>${target}`] ?? 0) - state.day;
-        const noteBtn = button(
-          noteCd > 0 ? `Nota (${noteCd}g)` : 'Diplomatik nota ver',
-          () => {
-            const res = handlers.onDiplomaticNote!(target);
-            notice = { target, ok: res.ok, text: res.message };
-            result = null;
-            resultVersion++;
-            forceRerender();
-          },
-          'btn-subtle',
-        );
-        if (noteCd > 0) noteBtn.disabled = true;
-        pressureBtns.push(noteBtn);
-      }
-
-      const ultButtons: HTMLElement[] = [];
-      if (handlers.onUltimatum) {
-        for (const demand of ULTIMATUM_DEMANDS) {
-          const spec = ULTIMATUM_SPECS[demand];
-          const ev = evaluateUltimatum(state, player, target, demand);
-          const badge = badgeFromEval(ev);
-          const b = h('button', { className: 'action-row-btn', title: `${spec.summary} · Tehdit +${spec.threatCost}` }, [
-            h('span', { text: `Ültimatom: ${spec.label}` }),
-            h('span', { className: badge.cls, text: badge.text }),
-          ]);
-          if (ev.blocked) b.disabled = true;
-          b.addEventListener('click', () => {
-            result = { target, title: `Ültimatom (${spec.label})`, value: handlers.onUltimatum!(target, demand) };
-            notice = null;
-            resultVersion++;
-            forceRerender();
-          });
-          ultButtons.push(b);
-        }
-      }
-
-      sections.push(
-        h('h3', { text: 'Diplomatik Baskı ve Ültimatom' }),
-        h('div', { className: 'actions' }, pressureBtns),
-        ...(sanctioning ? [] : [(sanctionPreview = h('p', { className: 'hint sanction-preview', text: sanctionText(state, player, target) }))]),
-        ...(ultButtons.length > 0 ? [h('div', { className: 'action-stack' }, ultButtons)] : []),
-      );
-    }
-
-    riskPreviewHost = h('div', { className: 'dip-risk-preview' });
-    const defaultKind: TreatyType =
-      (!existing.includes('alliance') ? 'alliance' : !existing.includes('trade') ? 'trade' : ALL_TREATY_TYPES.find((t) => !existing.includes(t)) ?? 'trade');
-    inspectedAction = { kind: defaultKind, label: TREATY_SPECS[defaultKind].label };
-
-    el.replaceChildren(
-      relationGauge,
-      ...envoyBar,
-      ...status,
-      subNav,
-      riskPreviewHost,
-      h('h3', { text: 'Mevcut Anlaşmalar' }),
-      listOrNone(treatyItems),
-      ...sections,
-      ...renderFeedback(target),
-    );
-    updateRelationGauge(state, player, target);
+  function updateDeals(state: GameState, d: Dealings): void {
+    deals.setCount(d.deals.length > 0 ? String(new Set(d.deals.flatMap((x) => x.countries)).size) : '');
+    deals.setOpen(dealsOpen);
+    dealDetail.hidden = !dealsOpen;
+    const secondary = Object.values(state.secondarySanctions ?? {}).filter((s) => s.target === state.playerId && s.untilDay > state.day);
+    const key = JSON.stringify([d.deals, dealsOpen, dealsOpen && [Object.keys(state.treaties).filter((k) => k.includes(state.playerId!)), Object.keys(state.sanctions).filter((k) => k.includes(state.playerId!)), state.reparations, secondary]]);
+    if (!deals.changed(key)) return;
+    rebuilt();
+    deals.body.replaceChildren(d.deals.length > 0 ? h('ul', { className: 'clean-list' }, d.deals.map(dealRow)) : h('p', { className: 'hint', text: 'Anlaşman yok' }));
+    const rows = dealsOpen ? dealRows(state) : [];
+    dealDetail.replaceChildren(...(rows.length > 0 ? [h('ul', { className: 'clean-list' }, rows)] : dealsOpen ? [h('p', { className: 'hint', text: 'Bir ülke seç, kartından anlaşma öner.' })] : []));
   }
 
-  function update(state: GameState, selectedId: string | null): void {
-    if (last?.selectedId !== selectedId) {
-      result = null;
-      notice = null;
-      inspectedAction = null;
+  const rebuilt = () => {
+    since = now();
+  };
+
+  function render(state: GameState): void {
+    const d = dealingsOf(state);
+    const asked = [...d.offers.map((p) => p.id), ...d.envoys.map((e) => `envoy-${e.to}`), ...d.blocs.map((b) => `leave-${b.id}`)];
+    if (asking && !asked.includes(asking)) asking = null; // sorulan iş bu arada düştü
+
+    const alarmKey = JSON.stringify(d.alarms);
+    if (alarmKey !== shownAlarms) {
+      shownAlarms = alarmKey;
+      rebuilt();
+      alarms.replaceChildren(...d.alarms.map((a) => h('div', { className: 'dip-alarm' }, [createIcon('threat'), h('strong', { text: a.label }), h('span', { className: 'dip-flags' }, flags(`alarm-${a.id}`, a.countries))])));
+      alarms.hidden = d.alarms.length === 0;
     }
-    last = { state, selectedId };
-    const player = state.playerId;
-    if (!player) {
-      el.replaceChildren();
-      structure = '';
-      return;
+
+    offers.setCount(d.offers.length > 0 ? String(d.offers.length) : '');
+    if (offers.changed(JSON.stringify([d.offers, d.offers.some((p) => p.id === asking) && asking]))) {
+      rebuilt();
+      ticks.offers = [];
+      offers.body.replaceChildren(d.offers.length > 0 ? h('ul', { className: 'clean-list dip-offers' }, d.offers.map((p) => offerRow(state, p))) : h('p', { className: 'hint', text: 'Teklif yok' }));
     }
-    const isOther = Boolean(selectedId && selectedId !== player && state.countries[selectedId]);
-    const sig = signature(state, player, selectedId);
-    if (sig !== structure) {
-      structure = sig;
-      relationText = null;
-      relationFill = null;
-      riskPreviewHost = null;
-      sanctionPreview = null;
-      previewNodes = [];
-      if (isOther) renderOther(state, player, selectedId!);
-      else renderPlayer(state, player);
-    } else if (isOther) {
-      updateRelationGauge(state, player, selectedId!);
-      if (sanctionPreview) sanctionPreview.textContent = sanctionText(state, player, selectedId!);
+    for (const tick of ticks.offers) tick(state);
+
+    envoys.setCount(`${d.envoys.length}/${d.slots}`);
+    if (envoys.changed(JSON.stringify([d.envoys, slotHint, asking?.startsWith('envoy-') && asking]))) {
+      rebuilt();
+      envoys.body.replaceChildren(...envoyBody(d));
     }
+    updateBlocs(state, d);
+    updateDeals(state, d);
+  }
+
+  function update(state: GameState): void {
+    last = state;
+    const alive = Boolean(state.playerId && state.countries[state.playerId]);
+    content.hidden = !alive;
+    if (alive) keepFocus(el, () => render(state));
   }
 
   return { el, update };

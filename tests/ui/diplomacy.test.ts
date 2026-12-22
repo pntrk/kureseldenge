@@ -1,116 +1,195 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { relationColor } from '../../src/map/renderer';
-import { imposeSanction, proposeTreaty } from '../../src/sim/diplomacy/treaties';
 import { createGame } from '../../src/sim/game';
+import type { GameState, IncomingProposal } from '../../src/sim/types';
 import { createDiplomacyPanel } from '../../src/ui/diplomacyPanel';
 import { createTabs } from '../../src/ui/tabs';
 import { roundParts } from '../../src/ui/format';
 import { makeCountry } from '../helpers';
+import { visibleText } from './visible';
 
-const setup = () => {
+const NAMES: Record<string, string> = { TUR: 'Türkiye', GRC: 'Yunanistan', BGR: 'Bulgaristan', CAF: 'Orta Afrika Cumhuriyeti', IRQ: 'Irak' };
+const offer = (id: string, from: string, over: Partial<IncomingProposal> = {}): IncomingProposal => ({ id, from, kind: 'treaty', treatyType: 'trade', createdDay: 20, expiresDay: 60, summary: 'Teklif', ...over });
+const bloc = (over: Partial<GameState['blocs'][string]> = {}) => ({ id: 'b', name: 'Balkan Birliği', short: 'BB', kind: 'economic' as const, leaderId: 'GRC', members: ['TUR', 'GRC'], formedDay: 0, ...over });
+
+const setup = (over: Partial<GameState> = {}) => {
   const calls: string[] = [];
-  const g = createGame([makeCountry({ id: 'TUR', name: 'Türkiye' }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
-  const rejected = { accepted: false, score: 5, threshold: 40, reasons: [{ label: 'İlişki', amount: 5 }] };
+  const clock = { t: 0 };
+  const g: GameState = { ...createGame(Object.entries(NAMES).map(([id, name]) => makeCountry({ id, name })), 'TUR'), blocs: {}, day: 30, ...over };
   const panel = createDiplomacyPanel({
-    onPropose: (t, type) => {
-      calls.push(`propose:${t}:${type}`);
-      return rejected;
+    now: () => clock.t,
+    onRespondProposal: (id, accept) => calls.push(`respond:${id}:${accept}`),
+    onRecallEnvoy: (id) => calls.push(`recall:${id}`),
+    onJoinBloc: (id) => {
+      calls.push(`join:${id}`);
+      return { accepted: false, score: 5, threshold: 25, reasons: [{ label: 'Lider ile ilişki', amount: 5 }] };
     },
-    onCancel: (t, type) => calls.push(`cancel:${t}:${type}`),
-    onSanction: (t, on) => calls.push(`sanction:${t}:${on}`),
-    onAid: (t) => calls.push(`aid:${t}`),
-    onBuyArms: (t, u) => {
-      calls.push(`buy:${t}:${u}`);
-      return { accepted: true, score: 50, threshold: 40, reasons: [] };
+    onLeaveBloc: (id) => calls.push(`leave:${id}`),
+    onCreateBloc: (name, kind) => {
+      calls.push(`create:${name}:${kind}`);
+      return { ok: true, message: `${name} kuruldu` };
     },
-    onExportArms: (t, u) => {
-      calls.push(`export:${t}:${u}`);
-      return rejected;
-    },
+    onJumpCountry: (id) => calls.push(`go:${id}`),
   });
-  // Teklif düğmeleri metnin yanında bir kabul/ret rozeti taşır; başlangıca göre bul.
-  const button = (text: string) => [...panel.el.querySelectorAll('button')].find((b) => b.textContent === text || b.firstElementChild?.textContent === text);
-  return { calls, g, panel, button };
+  document.body.replaceChildren(panel.el);
+  const find = (key: string) => panel.el.querySelector<HTMLButtonElement>(`[data-key="${key}"]`);
+  /** Çift tıklama koruması dolduktan sonra basar. */
+  const press = (key: string) => {
+    clock.t += 1000;
+    find(key)!.click();
+  };
+  panel.update(g);
+  return { calls, clock, g, panel, find, press };
 };
 
 describe('diplomasi paneli', () => {
-  it('başka ülke seçiliyken ilişki, kabul önizlemesi ve düğmeler', () => {
-    const { calls, g, panel, button } = setup();
-    panel.update(g, 'GRC');
-    expect(panel.el.textContent).toContain('İkili İlişki0 · Nötr');
-    expect(button('Ticaret anlaşması öner')!.textContent).toContain('Kabul edilir');
-    expect(button('İttifak öner')!.textContent).toMatch(/Ret \(−\d+\)/);
-    button('Mali yardım gönder')!.click();
-    expect(calls).toEqual(['aid:GRC']);
+  it('dört kutu; iki teklif ve üç anlaşmayla ilk görünüm en çok 45 kelime', () => {
+    const { panel } = setup({
+      incomingProposals: [offer('a', 'GRC'), offer('b', 'BGR', { treatyType: 'researchPact' })],
+      treaties: Object.fromEntries((['trade', 'energyPact', 'alliance'] as const).map((type) => [type, { a: 'TUR', b: 'GRC', type, since: 1 }])),
+      blocs: { b: bloc() },
+      envoys: [{ from: 'TUR', to: 'GRC', mission: 'improve', since: 1 }],
+    });
+    expect([...panel.el.querySelectorAll('.dip-box:not([hidden]) h3')].map((x) => x.firstChild!.textContent)).toEqual(['Gelen', 'Elçiler', 'Bloklar', 'Anlaşmalar']);
+    expect((visibleText(panel.el).match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
   });
 
-  it('yapısal değişiklik yoksa düğmeler yeniden kurulmaz (oyun akarken tıklamalar kaybolmaz), ilişki metni güncellenir', () => {
-    const { g, panel, button } = setup();
-    panel.update(g, 'GRC');
-    const before = button('İttifak öner');
-    const later = { ...g, day: 5, relations: { 'GRC|TUR': 7 } };
-    panel.update(later, 'GRC');
-    expect(button('İttifak öner')).toBe(before);
-    expect(panel.el.textContent).toContain('7 · Nötr');
+  it('güvenli teklif tek tıkla kabul edilir; ittifak teklifi ikinci onay ister', () => {
+    const { calls, clock, panel, find, press } = setup({ incomingProposals: [offer('a', 'GRC'), offer('b', 'BGR', { treatyType: 'alliance' })] });
+    press('accept-a');
+    expect(calls).toEqual(['respond:a:true']);
+    press('accept-b');
+    expect(calls).toHaveLength(1);
+    expect(visibleText(panel.el)).toContain('Kabul et?');
+    expect(visibleText(panel.el)).toContain('Savaş çağrısı yükümlülüğü');
+    const [first, second] = panel.el.querySelectorAll<HTMLButtonElement>('.dip-choice button');
+    expect(first.textContent).toBe('Vazgeç');
+    clock.t += 100; // çift tıklamanın ikincisi
+    second.click();
+    expect(calls).toHaveLength(1);
+    press('no-b');
+    expect(find('accept-b')).not.toBeNull();
+    press('accept-b');
+    press('yes-b');
+    expect(calls).toEqual(['respond:a:true', 'respond:b:true']);
   });
 
-  it('hazine boşken yardım düğmesi kapalı ve nedeni yazılı', () => {
-    const { g, panel, button } = setup();
-    const empty = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, treasury: 0 } } };
-    panel.update(empty, 'GRC');
-    expect(button('Mali yardım gönder')!.disabled).toBe(true);
-    expect(panel.el.textContent).toContain('Hazinen boş');
+  it('listenin kaydığı an basılan düğme yeni gelen teklife yanıt vermez; düşen teklifin onayı kapanır', () => {
+    const { calls, clock, g, panel, find, press } = setup({ incomingProposals: [offer('b', 'BGR', { treatyType: 'alliance' })] });
+    press('accept-b');
+    clock.t += 5000;
+    panel.update({ ...g, incomingProposals: [offer('c', 'GRC')] });
+    expect(panel.el.querySelector('.dip-choice')).toBeNull();
+    find('accept-c')!.click();
+    expect(calls).toEqual([]);
+    press('accept-c');
+    expect(calls).toEqual(['respond:c:true']);
   });
 
-  it('ret sonucu puan, eşik ve nedenlerle gösterilir; seçim değişince temizlenir', () => {
-    const { calls, g, panel, button } = setup();
-    panel.update(g, 'GRC');
-    button('İttifak öner')!.click();
-    expect(calls).toEqual(['propose:GRC:alliance']);
-    expect(panel.el.textContent).toContain('İttifak: Reddedildi (5 / 40)');
-    panel.update(g, 'GRC');
-    expect(panel.el.textContent).toContain('Reddedildi');
-    panel.update(g, 'TUR');
-    expect(panel.el.textContent).not.toContain('Reddedildi');
+  it('ret, geri çağırma, ayrılma ve blok kurma işleyicileri çağrılır', () => {
+    const { calls, panel, find, press } = setup({
+      incomingProposals: [offer('a', 'GRC')],
+      envoys: [{ from: 'TUR', to: 'IRQ', mission: 'undermine', since: 1 }],
+      blocs: { b: bloc() },
+    });
+    press('reject-a');
+    expect(find('envoy-IRQ')!.getAttribute('aria-label')).toContain('Irak');
+    press('envoy-IRQ');
+    expect(calls).toEqual(['respond:a:false']);
+    press('yes-envoy-IRQ');
+    press('more-blocs');
+    press('leave-b');
+    expect(calls).toHaveLength(2);
+    press('yes-leave-b');
+    const input = panel.el.querySelector('input')!;
+    input.value = 'Akdeniz Birliği';
+    press('kind-strategic');
+    press('create');
+    expect(calls).toEqual(['respond:a:false', 'recall:IRQ', 'leave:b', 'create:Akdeniz Birliği:strategic']);
+    expect(visibleText(panel.el)).toContain('Akdeniz Birliği kuruldu');
+    expect(input.value).toBe('');
   });
 
-  it('var olan anlaşmanın teklif düğmesi yok, iptal düğmesi var', () => {
-    const { calls, g, panel, button } = setup();
-    panel.update(proposeTreaty(g, 'TUR', 'GRC', 'trade').state, 'GRC');
-    expect(button('Ticaret anlaşması öner')).toBeUndefined();
-    button('İptal')!.click();
-    expect(calls).toEqual(['cancel:GRC:trade']);
+  it('blok başvurusunun reddi nedenleriyle yazılır', () => {
+    const { calls, panel, press } = setup({ blocs: { b: bloc({ members: ['GRC', 'BGR'] }) } });
+    press('more-blocs');
+    press('join-b');
+    expect(calls).toEqual(['join:b']);
+    expect(visibleText(panel.el)).toContain('Lider ile ilişki');
   });
 
-  it('yaptırım düğmesi duruma göre metin değiştirir', () => {
-    const { calls, g, panel, button } = setup();
-    panel.update(imposeSanction(g, 'TUR', 'GRC'), 'GRC');
-    expect(panel.el.textContent).toContain('Bu ülkeye yaptırım uyguluyorsun');
-    button('Yaptırımı kaldır')!.click();
-    expect(calls).toEqual(['sanction:GRC:false']);
+  it('boş elçi yuvası nereden elçi gönderileceğini söyler', () => {
+    const { panel, press } = setup();
+    expect(panel.el.querySelectorAll('.dip-slot')).toHaveLength(3);
+    expect(visibleText(panel.el)).not.toContain('Bir ülke seç');
+    press('slot-0');
+    expect(visibleText(panel.el)).toContain('Bir ülke seç');
   });
 
-  it('silah ticareti: alım ve ihraç sekmeleri, sonuç gösterilir', () => {
-    const { calls, g, panel, button } = setup();
-    panel.update(g, 'GRC');
-    button('80 Zırhlı Araç')!.click();
-    expect(calls).toEqual(['buy:GRC:armor']);
-    expect(panel.el.textContent).toContain('Silah Alımı (Zırhlı): Kabul edildi');
-    button('Silah İhraç Et')!.click();
-    button('80 Zırhlı Araç')!.click();
-    expect(calls).toEqual(['buy:GRC:armor', 'export:GRC:armor']);
-    expect(panel.el.textContent).toContain('Silah İhracatı (Zırhlı): Reddedildi');
-    expect(button('3 Savaş Gemisi')!.textContent).toContain('Uygun değil'); // kıyısız ülkeler
+  it('bütün bayraklar ülkeye götürür; altıdan fazlası sayıyla yazılır', () => {
+    const ids = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH'];
+    const base = createGame([makeCountry({ id: 'TUR' }), ...ids.map((id) => makeCountry({ id, name: id }))], 'TUR');
+    const { calls, panel, press } = setup({ countries: base.countries, treaties: Object.fromEntries(ids.map((id) => [id, { a: 'TUR', b: id, type: 'trade' as const, since: 1 }])) });
+    const row = panel.el.querySelector('.dip-deal')!;
+    expect(row.querySelectorAll('.dip-flag')).toHaveLength(6);
+    expect(row.textContent).toContain('+2');
+    press('deal-trade-BBB');
+    expect(calls).toEqual(['go:BBB']);
   });
 
-  it('oyuncu seçiliyken kendi anlaşmalarını listeler', () => {
+  it('ayrıntıda anlaşmalar tarihiyle, ikincil yaptırım nedeniyle yazar', () => {
+    const { panel, press } = setup({
+      treaties: { t: { a: 'TUR', b: 'GRC', type: 'trade', since: 0 } },
+      secondarySanctions: { z: { by: 'BGR', target: 'TUR', partnerId: 'IRQ', untilDay: 400 } } as unknown as GameState['secondarySanctions'],
+    });
+    expect(panel.el.querySelector('.dip-alarm')!.textContent).toContain('İkincil yaptırım');
+    expect(visibleText(panel.el)).not.toMatch(/20\d\d/);
+    press('more-deals');
+    const rows = [...panel.el.querySelectorAll('.dip-detail .dip-row')].map((r) => r.textContent!);
+    expect(rows.find((r) => r.includes('Yunanistan'))).toMatch(/Ticaret.*20\d\d/);
+    expect(rows.find((r) => r.includes('Bulgaristan'))).toContain('Irak');
+  });
+
+  it('36 harflik blok adı ve uzun ülke adı kesilerek yazılır, tam ad title’dadır', () => {
+    const name = 'Doğu Akdeniz ve Karadeniz İşbirliği Ö';
+    const { panel, press } = setup({ blocs: { b: bloc({ name, short: 'DAVKİ' }) }, treaties: { t: { a: 'TUR', b: 'CAF', type: 'trade', since: 0 } } });
+    expect(visibleText(panel.el)).not.toContain(name);
+    press('more-blocs');
+    press('more-deals');
+    for (const full of [name, NAMES.CAF]) {
+      const el = [...panel.el.querySelectorAll<HTMLElement>('.clip')].find((x) => x.textContent === full)!;
+      expect(el.title).toBe(full);
+    }
+  });
+
+  it('yazılmakta olan blok adı günlük güncellemede silinmez, odak kaybolmaz', () => {
+    const { g, panel, press } = setup({ blocs: { b: bloc() } });
+    press('more-blocs');
+    const input = panel.el.querySelector('input')!;
+    input.focus();
+    input.value = 'Karadeniz';
+    panel.update({ ...g, day: 31, blocs: { b: bloc({ members: ['TUR', 'GRC', 'BGR'] }) } });
+    expect(panel.el.querySelector('input')).toBe(input);
+    expect(input.value).toBe('Karadeniz');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('yapısal değişiklik yoksa düğmeler yeniden kurulmaz', () => {
+    const { g, panel, find } = setup({ incomingProposals: [offer('a', 'GRC')], treaties: { t: { a: 'TUR', b: 'GRC', type: 'trade', since: 1 } } });
+    const before = ['accept-a', 'deal-trade-GRC', 'more-deals'].map(find);
+    expect(panel.el.textContent).toContain('30 gün');
+    panel.update({ ...g, day: 35, relations: { 'GRC|TUR': 7 } });
+    expect(['accept-a', 'deal-trade-GRC', 'more-deals'].map(find)).toEqual(before);
+    expect(find('accept-a')).toBe(before[0]);
+    expect(panel.el.textContent).toContain('25 gün');
+  });
+
+  it('oyuncu ülkesi yoksa panel boş kalır', () => {
     const { g, panel } = setup();
-    panel.update(g, 'TUR');
-    expect(panel.el.textContent).toContain('Aktif Anlaşmalar (0)');
-    panel.update(proposeTreaty(g, 'TUR', 'GRC', 'trade').state, 'TUR');
-    expect(panel.el.textContent).toContain('Aktif Anlaşmalar (1)');
-    expect(panel.el.textContent).toContain('Yunanistan');
+    const { TUR: _gone, ...countries } = g.countries;
+    panel.update({ ...g, countries });
+    expect(visibleText(panel.el).trim()).toBe('');
   });
 });
 
