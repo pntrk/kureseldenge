@@ -32,12 +32,24 @@ const daysToElection = (s: GameState, id: string) => {
 };
 /** Doğalgaz boru hattı için alıcı: enerji ithal eden komşular. */
 export function pipelineBuyers(state: GameState, id: string): string[] {
-  return (state.neighbors[id] ?? []).filter((n) => state.countries[n] && !isEnergyExporter(state.countries[n]));
+  return neighborsOf(state, id).filter((n) => !isEnergyExporter(state.countries[n]) && !isAtWar(state, id, n));
 }
-
 
 const always = () => true;
 const neighborsOf = (state: GameState, id: string) => (state.neighbors[id] ?? []).filter((n) => state.countries[n]);
+
+/** Sınır olayının karşı tarafı: zaten savaşılan ya da uydu/efendi ilişkisindeki komşuyla ayrıca sınır olayı çıkmaz. */
+export function borderRivals(state: GameState, id: string): string[] {
+  return neighborsOf(state, id).filter((n) => !isAtWar(state, id, n) && state.countries[n].overlordId !== id && state.countries[id].overlordId !== n);
+}
+
+/** Yakınlaşma adayları: komşular ve komşuların komşuları, yoksa herhangi bir ülke; savaşılanlar hariç. */
+export function rapprochementPartners(state: GameState, id: string): string[] {
+  const near = state.neighbors[id] ?? [];
+  const ok = (n: string) => n !== id && Boolean(state.countries[n]) && !isAtWar(state, id, n);
+  const region = [...new Set([...near, ...near.flatMap((n) => state.neighbors[n] ?? [])])].filter(ok);
+  return region.length > 0 ? region : Object.keys(state.countries).filter(ok);
+}
 
 /** Mülteci kaynağı olabilecek komşular: savaşta ya da istikrarı 30'un altında. */
 export function refugeeSources(state: GameState, id: string): string[] {
@@ -46,17 +58,18 @@ export function refugeeSources(state: GameState, id: string): string[] {
 
 export const EVENTS: Record<EventKind, EventDef> = {
   earthquake: {
-    kind: 'earthquake', label: 'Deprem', description: 'Büyük bir deprem şehirleri yıktı.', weight: 1, eligible: always,
-    options: [{ label: 'Uluslararası yardım iste (borç +GSYİH %0,5, istikrar +3)' }, { label: 'Kendi kaynaklarınla onar (hazine −GSYİH %1, etki yarıya iner)' }, { label: 'Bir şey yapma' }],
+    kind: 'earthquake', label: 'Deprem', description: 'Büyük bir deprem şehirleri yıktı. GSYİH %2 düştü; onarım bitene dek büyüme yavaşlayacak.', weight: 1, eligible: always,
+    options: [{ label: 'Uluslararası yardım iste (borç +GSYİH %0,5, istikrar −2, büyüme −%3/yıl, 180 gün)' }, { label: 'Kendi kaynaklarınla onar (hazine −GSYİH %1, istikrar −5, büyüme −%1,5/yıl, 180 gün)' }, { label: 'Bir şey yapma (istikrar −5, büyüme −%3/yıl, 180 gün)' }],
   },
   crisis: {
     kind: 'crisis', label: 'Ekonomik kriz', description: 'Bankacılık sistemi sarsıldı, piyasalar çöküyor.', weight: 1, eligible: always,
-    options: [{ label: 'Teşvik paketi (borç +GSYİH %3, büyüme −%1/yıl)' }, { label: 'Kemer sıkma (istikrar −8, büyüme −%2/yıl)' }],
+    options: [{ label: 'Teşvik paketi (borç +GSYİH %3, büyüme −%1/yıl, 365 gün)' }, { label: 'Kemer sıkma (istikrar −8, büyüme −%2/yıl, 365 gün)' }],
   },
   boom: { kind: 'boom', label: 'Ekonomik patlama', description: 'Yatırımlar ve ihracat rekor kırıyor.', weight: 1, eligible: always, options: [] },
   govCrisis: {
-    kind: 'govCrisis', label: 'Hükümet krizi', description: 'Koalisyon dağıldı, sokaklar karışık.', weight: 1, eligible: always,
-    options: [{ label: 'Erken seçim (istikrar +5, büyüme −%1/yıl, 90 gün)' }, { label: 'Sıkıyönetim (istikrar +10, komşularla ilişki −10)' }],
+    kind: 'govCrisis', label: 'Hükümet krizi', description: 'Koalisyon dağıldı, sokaklar karışık.', weight: 1,
+    eligible: (s, id) => country(s, id).regime !== 'authoritarian',
+    options: [{ label: 'Erken seçim (istikrar −10, büyüme −%1/yıl, 90 gün)' }, { label: 'Sıkıyönetim (istikrar −5, komşularla ilişki −10)' }],
   },
   coup: {
     kind: 'coup', label: 'Darbe', description: 'Ordunun bir kısmı yönetime el koydu.', weight: 1, options: [],
@@ -66,21 +79,21 @@ export const EVENTS: Record<EventKind, EventDef> = {
   // Yeni olay türleri eklenince sınır olaylarının (savaşa tırmanma kaynağı) dünyadaki payı korunsun diye ağırlık 4'ten 8'e çıktı;
   // oyuncuda 4 kalır ki oyuncunun karar pencereleri çeşitli olsun.
   border: {
-    kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 8, playerWeight: 4, eligible: (s, id) => neighborsOf(s, id).length > 0,
+    kind: 'border', label: 'Sınır olayı', description: 'Sınırda silahlı bir çatışma çıktı.', weight: 8, playerWeight: 4, eligible: (s, id) => borderRivals(s, id).length > 0,
     options: [{ label: 'Sert karşılık ver (ilişki −60, istikrar +5; savaşa dönüşebilir)' }, { label: 'Özür dile (ilişki −15, istikrar −3)' }],
   },
   discovery: { kind: 'discovery', label: 'Kaynak keşfi', description: 'Büyük bir enerji yatağı bulundu; komşular kıskanıyor.', weight: 1, eligible: always, options: [] },
   refugees: {
     kind: 'refugees', label: 'Mülteci dalgası', description: 'Komşudaki kaos yüz binleri sınıra yığdı.', weight: 1, eligible: (s, id) => refugeeSources(s, id).length > 0,
-    options: [{ label: 'Sınırı kapat (kaynakla ilişki −15)' }, { label: 'Kabul et (kaynakla ilişki +15, istikrar −5)' }],
+    options: [{ label: 'Sınırı kapat (istikrar −5, işsizlik +2, kaynakla ilişki −15)' }, { label: 'Kabul et (istikrar −10, işsizlik +2, kaynakla ilişki +15)' }],
   },
   pandemic: {
     kind: 'pandemic', label: 'Salgın', description: 'Hızla yayılan bir hastalık hastaneleri doldurdu.', weight: 1, eligible: always,
-    options: [{ label: 'Hayat devam etsin (istikrar etkisi iki katı)' }, { label: 'Karantina (büyüme −%3/yıl daha, istikrar etkisi yok)' }],
+    options: [{ label: 'Hayat devam etsin (istikrar günde −0,1, büyüme −%2/yıl, 120 gün)' }, { label: 'Karantina (büyüme −%5/yıl, 120 gün, istikrar korunur)' }],
   },
   rapprochement: {
     kind: 'rapprochement', label: 'Diplomatik yakınlaşma', description: 'Liderler bir zirvede yakınlaştı.', weight: 2,
-    eligible: (s, id) => Object.keys(s.countries).some((c) => c !== id), options: [],
+    eligible: (s, id) => rapprochementPartners(s, id).length > 0, options: [],
   },
   tech: { kind: 'tech', label: 'Teknoloji atılımı', description: 'Yerli bir buluş verimliliği artırdı.', weight: 1, eligible: always, options: [] },
 

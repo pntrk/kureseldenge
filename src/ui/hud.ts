@@ -43,7 +43,7 @@ function deltaArrow(state: GameState, stat: StatKey): { text: string; cls: strin
 
 export function createHud(handlers: HudHandlers): {
   el: HTMLElement;
-  update(state: GameState, speed: Speed): void;
+  update(state: GameState, speed: Speed, held?: boolean): void; // held: olay penceresi açık, seçili hız bekliyor
   focusSearch(): void;
   setMuted(muted: boolean): void;
 } {
@@ -55,6 +55,8 @@ export function createHud(handlers: HudHandlers): {
     b.addEventListener('click', () => handlers.onSpeed(speed));
     return { b, speed };
   });
+
+  const speedGroup = h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, buttons.map((x) => x.b));
 
   const playerFlagSlot = h('span', { className: 'hud-player-flag' });
   const playerNameSpan = h('span', { className: 'hud-player-name' });
@@ -235,7 +237,7 @@ export function createHud(handlers: HudHandlers): {
 
   const leftZone = h('div', { className: 'hud-zone-left' }, [
     date,
-    h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, buttons.map((x) => x.b)),
+    speedGroup,
   ]);
   const rightZone = h('div', { className: 'hud-zone-right' }, [searchBox, goalsBtn, hqBtn, techBtn, rankingsBtn, savesBtn, soundBtn, settingsBtn, sourcesBtn]);
 
@@ -266,11 +268,13 @@ export function createHud(handlers: HudHandlers): {
       searchInput.focus();
       searchInput.select();
     },
-    update(state, speed) {
+    update(state, speed, held = false) {
       currentState = state;
       dateLong.textContent = formatDate(state.day);
       dateShort.textContent = formatShortDate(state.day);
       for (const { b, speed: s } of buttons) b.classList.toggle('active', s === speed);
+      speedGroup.classList.toggle('is-held', held);
+      speedGroup.title = held ? 'Olay penceresi açık: kapanınca oyun bu hızdan sürer' : '';
       const p = state.playerId ? state.countries[state.playerId] : undefined;
       if (!p) {
         metrics.hidden = true;

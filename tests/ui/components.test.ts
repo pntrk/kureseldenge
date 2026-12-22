@@ -107,6 +107,16 @@ describe('arayüz bileşenleri', () => {
     expect(speeds).toEqual([2]);
   });
 
+  it('HUD bekletmede seçili hızı göstermeye devam eder ve bekleme işareti koyar', () => {
+    const hud = createHud(hudHandlers());
+    const g = createGame([makeCountry({ id: 'TUR' })], 'TUR');
+    hud.update(g, 4, true);
+    expect(hud.el.querySelector('.hud-speed-btn.active')!.textContent).toBe('4x');
+    expect(hud.el.querySelector('.hud-speed')!.classList.contains('is-held')).toBe(true);
+    hud.update(g, 4, false);
+    expect(hud.el.querySelector('.hud-speed')!.classList.contains('is-held')).toBe(false);
+  });
+
   it('HUD arama kutusu ülkeyi bulur ve Enter ile oraya atlar; Ar-Ge ve savaş durumunu gösterir', () => {
     const jumps: string[] = [];
     const hud = createHud(hudHandlers({ onJumpCountry: (id) => jumps.push(id) }));

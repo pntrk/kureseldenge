@@ -67,6 +67,7 @@ function commonArmsCheck(state: GameState, buyerId: string, sellerId: string, un
   if (!buyer || !seller) return 'Bilinmeyen ülke';
   if (isAtWar(state, buyerId, sellerId)) return 'Savaştasınız';
   if (isSanctioning(state, buyerId, sellerId) || isSanctioning(state, sellerId, buyerId)) return 'Yaptırım varken silah ticareti yapılamaz';
+  if ((buyer.demilitarizedUntil ?? 0) > state.day) return `Silahsızlandırma antlaşması yürürlükte (${buyer.demilitarizedUntil - state.day} gün kaldı)`;
   if (unitType === 'navy' && (!buyer.coastal || !seller.coastal)) return 'Deniz paketi için iki ülkenin de kıyısı olmalı';
   const cd = state.cooldowns[armsCooldownKey(buyerId, sellerId)] ?? -1;
   if (cd > state.day) return `Silah ticareti bekleme süresi (${cd - state.day} gün kaldı)`;

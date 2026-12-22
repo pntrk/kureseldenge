@@ -14,6 +14,7 @@ export interface WarBannerPayload {
 
 export interface WarBannerController {
   el: HTMLElement;
+  readonly visible: boolean;
   show(payload: WarBannerPayload): void;
   hide(): void;
   destroy(): void;
@@ -23,10 +24,16 @@ export interface WarBannerController {
  * Savaş ilanı, kritik cephe kırılması (±%50) ve barış/zafer anlarında
  * haritanın alt ortasında belirip otomatik kapanan sinematik savaş bildirim şeridi.
  */
-export function createWarBanner(): WarBannerController {
+export function createWarBanner(onVisibleChange: (visible: boolean) => void = () => {}): WarBannerController {
   const el = h('div', { className: 'war-banner-host', role: 'status', 'aria-live': 'polite' });
   el.hidden = true;
   let hideTimer = 0;
+  let visible = false;
+  const setVisible = (v: boolean) => {
+    if (visible === v) return;
+    visible = v;
+    onVisibleChange(v);
+  };
 
   function clearTimer(): void {
     if (hideTimer) {
@@ -40,6 +47,7 @@ export function createWarBanner(): WarBannerController {
     el.classList.remove('is-visible');
     el.hidden = true;
     el.replaceChildren();
+    setVisible(false);
   }
 
   function show(payload: WarBannerPayload): void {
@@ -89,6 +97,7 @@ export function createWarBanner(): WarBannerController {
 
     el.replaceChildren(card);
     el.hidden = false;
+    setVisible(true);
     // Bir kare sonra görünür sınıfını ekleyerek yumuşak giriş geçişini tetikle
     requestAnimationFrame(() => {
       el.classList.add('is-visible');
@@ -101,6 +110,9 @@ export function createWarBanner(): WarBannerController {
 
   return {
     el,
+    get visible() {
+      return visible;
+    },
     show,
     hide,
     destroy: clearTimer,

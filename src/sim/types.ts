@@ -393,6 +393,7 @@ export interface GameState {
   activeEvents: ActiveEvent[];
   pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay
   pendingWarCall: PendingWarCall | null; // oyuncunun yanıtlaması gereken acil müttefik savaş çağrısı
+  warCallQueue?: PendingWarCall[]; // aynı gün gelen, sırasını bekleyen öteki çağrılar
   lastDecisionDay: number;
   recentEvents: { kind: EventKind; countryId: string; day: number }[]; // son 30 günün olayları (harita işareti)
   energyPrice: number; // dünya enerji fiyatı endeksi, 1 = normal

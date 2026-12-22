@@ -1,5 +1,6 @@
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
-import type { GameState } from '../sim/types';
+import { EVENTS } from '../sim/events/catalog';
+import type { EventKind, GameState } from '../sim/types';
 import { VICTORY_NAMES } from '../sim/victory';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -10,6 +11,31 @@ export interface GameNotice {
   title: string;
   text: string;
   countryId?: string; // tıklanınca gidilecek ülke
+}
+
+export interface EventNotice {
+  kind: EventKind;
+  countryId: string;
+  countryName: string;
+  day: number;
+  label: string;
+  description: string;
+  effects: string; // günlükteki etki özeti (boş olabilir)
+}
+
+/** Oyuncu ülkesinde olan ve seçenek sunmayan yeni olaylar: okunması için bilgi penceresinde gösterilir (saf). */
+export function playerEventNotices(prev: GameState, next: GameState): EventNotice[] {
+  const player = next.playerId;
+  if (!player || prev.recentEvents === next.recentEvents) return [];
+  const known = new Set(prev.recentEvents);
+  const countryName = next.countries[player]?.name ?? player;
+  return next.recentEvents
+    .filter((e) => e.countryId === player && EVENTS[e.kind].options.length === 0 && !known.has(e))
+    .map((e) => {
+      const { label, description } = EVENTS[e.kind];
+      const entry = next.log.find((l) => l.day === e.day && l.countryId === player && l.text.startsWith(`${label} (`));
+      return { kind: e.kind, countryId: player, countryName, day: e.day, label, description, effects: entry?.text.split('): ')[1] ?? '' };
+    });
 }
 
 const nameOf = (prev: GameState, next: GameState, id: string) => next.countries[id]?.name ?? prev.countries[id]?.name ?? id;

@@ -935,7 +935,8 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
       const neighbors = new Set(next.neighbors[target.id] ?? []);
       const eligible = allCountries
         .filter((c) => {
-          if (c.id === target.id || c.overlordId === target.id) return false;
+          // Oyuncu sorulmadan koalisyona yazılmaz (üyelik savaş ve yaptırım doğurur)
+          if (c.id === target.id || c.id === next.playerId || c.overlordId === target.id) return false;
           if ((c.demilitarizedUntil ?? 0) > next.day) return false;
           const isNear = neighbors.has(c.id);
           const isBig = topSet.has(c.id);
@@ -949,7 +950,7 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
 
       if (eligible.length >= 2) {
         const wasFormed = Boolean(existing);
-        const members = [...new Set([...(existing?.members.filter((m) => next.countries[m]) ?? []), ...eligible])].slice(0, 6);
+        const members = [...new Set([...(existing?.members.filter((m) => m !== next.playerId && next.countries[m]) ?? []), ...eligible])].slice(0, 6);
         coalitions[target.id] = {
           targetId: target.id,
           members,
@@ -983,7 +984,7 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
 export function coalitionAgainst(state: GameState, targetId: string): Coalition | null {
   const col = state.coalitions?.[targetId];
   if (!col) return null;
-  const live = col.members.filter((m) => Boolean(state.countries[m]));
+  const live = col.members.filter((m) => m !== state.playerId && Boolean(state.countries[m])); // eski kayıtlarda oyuncu üye olabilir
   return live.length >= 2 ? { ...col, members: live } : null;
 }
 

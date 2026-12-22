@@ -12,6 +12,7 @@ import {
   type GameState,
   type IncomingProposal,
   type Reason,
+  type TechId,
   type TreatyType,
   type UltimatumDemand,
 } from '../types';
@@ -173,6 +174,23 @@ export function blocsOf(state: GameState, countryId: string): DiplomaticBloc[] {
   const out: DiplomaticBloc[] = [];
   for (const b of Object.values(state.blocs ?? {})) {
     if (b.members.includes(countryId)) out.push(b);
+  }
+  return out;
+}
+
+/** Ülkeyi (koşula uyan) bloklardan çıkarır: lider ayrılırsa ilk üye devralır, iki üyenin altına düşen blok dağılır. */
+export function withoutBlocMember(
+  blocs: GameState['blocs'],
+  countryId: string,
+  where: (b: DiplomaticBloc) => boolean = () => true,
+): GameState['blocs'] {
+  const affected = Object.values(blocs ?? {}).filter((b) => b.members.includes(countryId) && where(b));
+  if (affected.length === 0) return blocs;
+  const out = { ...blocs };
+  for (const b of affected) {
+    const members = b.members.filter((m) => m !== countryId);
+    if (members.length < 2) delete out[b.id];
+    else out[b.id] = { ...b, leaderId: b.leaderId === countryId ? members[0] : b.leaderId, members };
   }
   return out;
 }
@@ -458,6 +476,21 @@ export function revokeGuarantee(state: GameState, guarantor: string, target: str
 // 4. Tek Seferlik Teknoloji Transferi (Bilim & Teknoloji Paylaşımı)
 // ---------------------------------------------------------------------------
 
+/**
+ * Transferin hızlandıracağı araştırma: ortağın bildiği aktif Ar-Ge (%45); yoksa önkoşulu tamam yeni bir teknoloji
+ * başlatılır (%45) ya da masa doluysa ortağın birikimi süren ilk araştırmaya yarar (%35).
+ */
+function techTransferTarget(buyer: Country, partner: Country): { techId: TechId; share: number } | null {
+  const shared = buyer.research.find((r) => partner.techs.includes(r.techId));
+  if (shared) return { techId: shared.techId, share: 0.45 };
+  const fresh = TECH_IDS.find((id) => {
+    const prereq = TECHS[id].prereq;
+    return partner.techs.includes(id) && !buyer.techs.includes(id) && (!prereq || buyer.techs.includes(prereq));
+  });
+  if (!fresh) return null;
+  return buyer.research.length > 0 ? { techId: buyer.research[0].techId, share: 0.35 } : { techId: fresh, share: 0.45 };
+}
+
 export function evaluateTechTransfer(state: GameState, buyerId: string, partnerId: string): ProposalResult & { price: number; techName?: string } {
   const threshold = 35;
   const buyer = state.countries[buyerId];
@@ -476,9 +509,7 @@ export function evaluateTechTransfer(state: GameState, buyerId: string, partnerI
       reasons: [{ label: `Soğuma süresi (${state.cooldowns[cdKey] - state.day} gün)`, amount: 0 }],
     };
   }
-  // Ortağın sahip olup alıcının henüz bitirmediği ilk teknoloji (aktif Ar-Ge öncelikli)
-  const activeMatch = buyer.research.find((r) => partner.techs.includes(r.techId));
-  const missingTech = activeMatch?.techId ?? TECH_IDS.find((tid) => partner.techs.includes(tid) && !buyer.techs.includes(tid));
+  const missingTech = techTransferTarget(buyer, partner)?.techId;
   if (!missingTech) {
     return {
       accepted: false,
@@ -534,41 +565,19 @@ export function requestTechTransfer(state: GameState, buyerId: string, partnerId
   }
   const buyer = state.countries[buyerId];
   const partner = state.countries[partnerId];
-  const activeIdx = buyer.research.findIndex((r) => partner.techs.includes(r.techId));
-  let nextResearch = buyer.research;
-  let nextTechs = buyer.techs;
-  let gainedName = ev.techName ?? 'Teknoloji';
-
-  if (activeIdx >= 0) {
-    const r = buyer.research[activeIdx];
-    const boosted = r.progress + r.cost * 0.45;
-    gainedName = TECHS[r.techId].name;
-    if (boosted >= r.cost) {
-      nextTechs = [...buyer.techs, r.techId];
-      nextResearch = buyer.research.filter((_, i) => i !== activeIdx);
-    } else {
-      nextResearch = buyer.research.map((x, i) => (i === activeIdx ? { ...x, progress: boosted } : x));
-    }
-  } else {
-    const tid = TECH_IDS.find((id) => partner.techs.includes(id) && !buyer.techs.includes(id));
-    if (tid) {
-      gainedName = TECHS[tid].name;
-      // Aktif Ar-Ge'ye anında %45 ilerleme ya da yuva doluysa doğrudan ilk sıraya %35 ilerleme ver
-      if (buyer.research.length > 0) {
-        const first = buyer.research[0];
-        const boosted = first.progress + first.cost * 0.35;
-        if (boosted >= first.cost) {
-          nextTechs = [...buyer.techs, first.techId];
-          nextResearch = buyer.research.slice(1);
-        } else {
-          nextResearch = [{ ...first, progress: boosted }, ...buyer.research.slice(1)];
-        }
-      } else {
-        const def = TECHS[tid];
-        nextResearch = [{ techId: tid, progress: def.cost * 0.45, cost: def.cost }];
-      }
-    }
-  }
+  const gain = techTransferTarget(buyer, partner)!; // değerlendirme hedefsiz isteği zaten engeller
+  const cost = TECHS[gain.techId].cost;
+  const project = buyer.research.find((r) => r.techId === gain.techId) ?? { techId: gain.techId, progress: 0, cost };
+  const boosted = { ...project, progress: project.progress + project.cost * gain.share };
+  const done = boosted.progress >= boosted.cost;
+  const active = buyer.research.some((r) => r.techId === gain.techId);
+  const nextTechs = done ? [...buyer.techs, gain.techId] : buyer.techs;
+  const nextResearch = done
+    ? buyer.research.filter((r) => r.techId !== gain.techId)
+    : active
+      ? buyer.research.map((r) => (r.techId === gain.techId ? boosted : r))
+      : [...buyer.research, boosted];
+  const gainedName = TECHS[gain.techId].name;
 
   let next: GameState = {
     ...state,
@@ -661,8 +670,10 @@ export function evaluateUltimatum(state: GameState, from: string, target: string
   if (demand === 'liftSanctions' && !isSanctioning(state, target, from)) {
     return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label: 'Bu ülke sana yaptırım uygulamıyor', amount: 0 }] };
   }
-  if (demand === 'vassalize' && cTo.overlordId === from) {
-    return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label: 'Zaten uydu devletin', amount: 0 }] };
+  if (demand === 'vassalize' && (cTo.overlordId || cFrom.overlordId === target)) {
+    const label =
+      cTo.overlordId === from ? 'Zaten uydu devletin' : cFrom.overlordId === target ? 'Bağlı olduğun gücü uydu yapamazsın' : `Zaten ${nameOf(state, cTo.overlordId!)} uydusu`;
+    return { accepted: false, score: 0, threshold, blocked: true, reasons: [{ label, amount: 0 }] };
   }
 
   const myStr = Math.max(1, strength(cFrom, state.customModels));
@@ -755,10 +766,24 @@ export function sendUltimatum(
 // 6. YZ Ülkelerinden Gelen Canlı Teklifler
 // ---------------------------------------------------------------------------
 
+/** Gelen teklif hâlâ imzalanabilir mi? İlişkinin soğuması değil, yalnızca yapısal engeller (savaş, yaptırım, kota, önkoşul) düşürür. */
+function proposalStillValid(state: GameState, p: IncomingProposal): boolean {
+  const player = state.playerId;
+  if (!player || !state.countries[player] || !state.countries[p.from] || pairKey(p.from, player) in state.wars) return false;
+  if (p.kind === 'treaty') {
+    return Boolean(p.treatyType) && !hasTreaty(state, p.from, player, p.treatyType!) && !evaluateProposal(state, p.from, player, p.treatyType!).blocked;
+  }
+  if (p.kind === 'blocInvite') {
+    const bloc = p.blocId ? state.blocs?.[p.blocId] : undefined;
+    return Boolean(bloc) && !bloc!.members.includes(player) && blocsOf(state, player).length < MAX_BLOCS_PER_COUNTRY;
+  }
+  return !isGuaranteeing(state, p.from, player);
+}
+
 export function expireIncomingProposals(state: GameState): GameState {
   const list = state.incomingProposals;
   if (!list || list.length === 0) return state;
-  const kept = list.filter((p) => p.expiresDay > state.day && Boolean(state.countries[p.from]) && !(state.playerId && pairKey(p.from, state.playerId) in state.wars));
+  const kept = list.filter((p) => p.expiresDay > state.day && proposalStillValid(state, p));
   return kept.length === list.length ? state : { ...state, incomingProposals: kept };
 }
 
@@ -790,6 +815,10 @@ export function respondToProposal(state: GameState, proposalId: string, accept: 
   if (!accept) {
     next = adjustRelation(next, player, prop.from, -3);
     return logForPlayer(next, [player], `${nameOf(state, prop.from)} teklifini reddettin (${prop.summary})`);
+  }
+
+  if (!proposalStillValid(state, prop)) {
+    return logForPlayer(next, [player], `${nameOf(state, prop.from)} teklifi artık geçerli değil (${prop.summary})`);
   }
 
   if (prop.kind === 'treaty' && prop.treatyType) {

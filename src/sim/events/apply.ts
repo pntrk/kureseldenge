@@ -1,11 +1,13 @@
-import { adjustRelation, getRelation } from '../diplomacy/relations';
+import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
 import { strength } from '../military/forces';
+import { applyCasualtiesToGroups, zeroForces } from '../military/groups';
+import { syncInventory } from '../military/models';
+import { manpowerTotal } from '../military/units';
 import { declareWar, isDigesting, PLAYER_GRACE_DAYS, warsOf } from '../military/war';
-import { hasTreaty } from '../diplomacy/relations';
 import { appendLog } from '../log';
 import { pick } from '../rng';
-import { clamp, LIMITS, type Country, type EventKind, type GameState, type Reason } from '../types';
-import { EVENTS, pipelineBuyers, refugeeSources } from './catalog';
+import { clamp, LIMITS, UNIT_TYPES, type Country, type EventKind, type GameState, type Reason } from '../types';
+import { borderRivals, EVENTS, pipelineBuyers, rapprochementPartners, refugeeSources } from './catalog';
 import { applyEffects } from './effects';
 
 const ESCALATION_RELATION = -70; // sınır olayından sonra ilişki bunun altındaysa
@@ -16,16 +18,10 @@ const pct = (n: number) => `%${Math.round(n * 1000) / 10}`.replace('.', ',');
 /** Olayın karşı tarafını seçer (sınır olayı: komşu; mülteci: kaynak komşu). */
 export function eventOther(state: GameState, kind: EventKind, countryId: string, rng: number): { otherId: string | null; rng: number } {
   let pool: string[] = [];
-  if (kind === 'border') pool = (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]);
+  if (kind === 'border') pool = borderRivals(state, countryId);
   else if (kind === 'refugees') pool = refugeeSources(state, countryId);
-  else if (kind === 'rapprochement') {
-    // Bölgesel: komşular ve komşuların komşuları; yoksa herhangi bir ülke.
-    const near = state.neighbors[countryId] ?? [];
-    const region = new Set([...near, ...near.flatMap((n) => state.neighbors[n] ?? [])]);
-    region.delete(countryId);
-    pool = [...region].filter((n) => state.countries[n]);
-    if (pool.length === 0) pool = Object.keys(state.countries).filter((n) => n !== countryId);
-  } else if (kind === 'pipelineDeal') pool = pipelineBuyers(state, countryId);
+  else if (kind === 'rapprochement') pool = rapprochementPartners(state, countryId);
+  else if (kind === 'pipelineDeal') pool = pipelineBuyers(state, countryId);
   else if (kind === 'cyberAttack') {
     // Saldırının izi en kötü ilişkideki ülkeye çıkar (eşitlikte alfabetik).
     const others = Object.keys(state.countries).filter((n) => n !== countryId).sort();
@@ -110,7 +106,9 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       break;
     case 'coup':
       c.stability = 25;
-      c.troops *= 0.8;
+      // Asker sayısı birlik kollarından türetilir: kesinti kollara ve envantere işlenmezse ertesi gün geri gelir
+      for (const u of UNIT_TYPES) c.forces = { ...c.forces, [u]: c.forces[u] * 0.8 };
+      c = syncInventory({ ...c, troops: manpowerTotal(c.forces) }, state.customModels);
       notes.push('istikrar 25', 'ordu −%20');
       break;
     case 'border':
@@ -145,8 +143,8 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       break;
   }
   c.gdp = Math.max(c.gdp, 1);
-  c.troops = Math.max(0, c.troops);
   next = { ...next, countries: { ...next.countries, [countryId]: c }, recentEvents: [...next.recentEvents, { kind, countryId, day: state.day }] };
+  if (kind === 'coup') next = applyCasualtiesToGroups(next, countryId, '', zeroForces()); // ordu grupları yeni mevcuda sığar
   if (days > 0 && (growth !== 0 || stabilityPerDay !== 0)) {
     next = { ...next, activeEvents: [...next.activeEvents, { kind, countryId, start: state.day, end: state.day + days, growth, stability: stabilityPerDay }] };
     if (growth !== 0) notes.push(`büyüme ${growth > 0 ? '+' : '−'}${pct(Math.abs(growth))}/yıl, ${days} gün`);

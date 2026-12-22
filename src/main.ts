@@ -40,6 +40,7 @@ import { createDecisionDialog } from './ui/decisionDialog';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
 import { createEconomyPanel } from './ui/economyPanel';
+import { createEventNotice } from './ui/eventNotice';
 import { showGameOver } from './ui/gameOver';
 import { createHud } from './ui/hud';
 import { createLogPanel } from './ui/logPanel';
@@ -64,7 +65,7 @@ import { createSettingsModal, syncSettingsDialog } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createAdvisorCard } from './ui/advisorCard';
 import { adviseFor } from './game/advisor';
-import { noticesBetween } from './game/notifications';
+import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
 import { createToastHost } from './ui/toasts';
 import { VICTORY_NAMES } from './sim/victory';
 import { applySettings, isFullscreenKey, loadSettings, saveSettings, type Settings } from './game/settings';
@@ -222,26 +223,35 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const setSpeed = (s: Speed) => {
     loop.setSpeed(s);
-    mapView.setSimRunning(s !== 0);
     render();
+  };
+  /** Hız düğmelerini ve harita canlandırmasını döngünün gerçek durumuna eşitler. */
+  const syncClock = () => {
+    hud.update(state, loop.speed, loop.held);
+    mapView.setSimRunning(loop.running);
   };
 
   let modal: HTMLElement | null = null;
   let activeModalRefresh: (() => void) | null = null;
   let activeModalCleanup: (() => void) | null = null;
-  const closeModal = () => {
+  const dropModal = () => {
     activeModalCleanup?.();
     activeModalCleanup = null;
     modal?.remove();
     modal = null;
     activeModalRefresh = null;
   };
+  const closeModal = () => {
+    dropModal();
+    loop.release('modal'); // savaş afişinden açılan pencere kapandı: oyun kaldığı hızdan sürer
+    if (!disposed) syncClock();
+  };
   // Oyun içi ayarlar: ses durumu HUD'a yansır, çıkış onay ister, veri kaynakları buradan da açılır.
   const gameSettings = () =>
     settingsModal(closeModal, { onChanged: (s) => hud.setMuted(s.muted), confirmQuit: true, onSources: () => openModal(createSourcesScreen(closeModal)) });
 
   const openModal = (el: HTMLElement, refresh?: () => void, cleanup?: () => void) => {
-    closeModal();
+    dropModal();
     modal = el;
     activeModalRefresh = refresh ?? null;
     activeModalCleanup = cleanup ?? null;
@@ -401,7 +411,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
   });
   mapView.setFxEnabled(fxEnabled);
-  mapView.setSimRunning(loop.speed !== 0);
 
   const selectAndFocus = (id: string) => {
     const owner = ownerOf(state, id);
@@ -440,7 +449,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const warStrip = createWarStrip({
     onOpenWarRoom: openWarRoom,
   });
-  const warBanner = createWarBanner();
+  // Savaş afişi okunurken oyun bekler; kapatılınca ya da süresi dolunca kaldığı hızdan sürer.
+  const warBanner = createWarBanner((visible) => {
+    if (visible) loop.hold('banner');
+    else loop.release('banner');
+    if (!disposed) syncClock();
+  });
+  /** Afişteki düğmeden açılan pencere kapanana dek de oyun bekler. */
+  const openFromBanner = (open: () => void) => () => {
+    loop.hold('modal');
+    open();
+    syncClock();
+  };
 
   const advisor = createAdvisorCard({
     onAction: (action) => {
@@ -456,6 +476,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const hud = createHud({
     onSpeed: (s) => {
       sound.click();
+      warBanner.hide(); // oyuncu hıza dokunduysa afişi okumuştur
       setSpeed(s);
     },
     onFocusPlayer: () => {
@@ -718,7 +739,21 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   let gameOver = false;
   let victoryShown = Boolean(state.victory?.achieved);
-  let dialog: HTMLElement | null = null;
+  let dialog: HTMLElement | null = null; // açıkken oyun bekler; aynı anda tek pencere
+  let closeNotice: (() => void) | null = null; // açık pencere yalnızca bilgi veriyorsa Esc de kapatır
+  const eventNotices: EventNotice[] = []; // okunmayı bekleyen seçeneksiz olaylar
+  const openDialog = (el: HTMLElement) => {
+    dialog = el;
+    app.append(el);
+    loop.hold('dialog');
+    syncClock();
+  };
+  const closeDialog = () => {
+    dialog?.remove();
+    dialog = null;
+    loop.release('dialog');
+    render(); // sırada bekleyen pencere varsa açar
+  };
   type TrackedWar = { enemyId: string; enemyName: string; kind: 'land' | 'naval'; adv: number; alertedPos: boolean; alertedNeg: boolean; alertedVictory: boolean };
   const trackedWars = new Map<string, TrackedWar>();
   for (const w of warsOf(state, playerId)) {
@@ -766,7 +801,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           title: iAttacked ? `${enemyName} Üzerine Harekât Başlatıldı` : `${enemyName} Savaş İlan Etti`,
           detail: 'Ordu gruplarını cepheye sevk edip Harekât Odası üzerinden çatışmayı yönetebilirsin.',
           actionLabel: 'Harekât Odasını Aç',
-          onAction: () => openWarRoom(enemyId),
+          onAction: openFromBanner(() => openWarRoom(enemyId)),
         });
       } else {
         if (!prev.alertedVictory && adv >= 99.5) {
@@ -778,7 +813,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             title: `${enemyName} Direnişi Kırıldı — Barış Masası Hazır`,
             detail: 'İlhak, uydu devlet, savaş tazminatı veya silahsızlandırma şartlarından birini seçebilirsin.',
             actionLabel: 'Barış Masasını Aç',
-            onAction: () => openPeaceTable(enemyId),
+            onAction: openFromBanner(() => openPeaceTable(enemyId)),
           });
         } else if (!prev.alertedPos && adv >= 50) {
           prev.alertedPos = true;
@@ -789,7 +824,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             title: `${enemyName} Cephesinde Büyük İlerleme (+%${Math.round(adv)})`,
             detail: 'Taarruz üstünlüğü sende; Barış Masasında tazminat veya silahsızlandırma talep edebilirsin.',
             actionLabel: 'Barış Masası',
-            onAction: () => openPeaceTable(enemyId),
+            onAction: openFromBanner(() => openPeaceTable(enemyId)),
           });
         } else if (!prev.alertedNeg && adv <= -50) {
           prev.alertedNeg = true;
@@ -800,7 +835,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             title: `${enemyName} Cephesinde Savunma Çöküyor (−%${Math.round(Math.abs(adv))})`,
             detail: 'Acil takviye birlik sevk et veya taktik duruşu Savunma konumuna al.',
             actionLabel: 'Harekât Odasını Aç',
-            onAction: () => openWarRoom(enemyId),
+            onAction: openFromBanner(() => openWarRoom(enemyId)),
           });
         }
         prev.adv = adv;
@@ -851,6 +886,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const shownMilestones = new Set<string>();
   const pushNotices = () => {
     if (state === noticeBase) return;
+    eventNotices.push(...playerEventNotices(noticeBase, state));
     for (const n of noticesBetween(noticeBase, state)) {
       if (n.id.startsWith('war-')) continue;
       if (n.id.startsWith('milestone-')) {
@@ -871,8 +907,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
     }
     syncWarNotifications();
-    hud.update(state, loop.speed);
-    mapView.setSimRunning(loop.speed !== 0);
+    syncClock();
     mapView.render(state, selectedId, mapMode);
     warStrip.update(state);
     const pendingOffers = state.incomingProposals?.length ?? 0;
@@ -888,44 +923,46 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     techPanel.update(state);
     activeModalRefresh?.();
 
-    if (state.pendingWarCall && !dialog && me) {
-      if (loop.speed !== 0) resumeSpeed = loop.speed;
-      loop.setSpeed(0);
-      hud.update(state, loop.speed);
-      sound.war();
-      saveGame('autosave', state, history);
-      dialog = createWarCallDialog(state, (honor) => {
-        if (honor) sound.war();
-        else sound.click();
-        state = respondToWarCall(state, honor);
-        dialog?.remove();
-        dialog = null;
-        render();
-      });
-      app.append(dialog);
-    } else if (state.pendingDecision && !dialog && me) {
-      if (loop.speed !== 0) resumeSpeed = loop.speed;
-      loop.setSpeed(0);
-      hud.update(state, loop.speed);
-      sound.decision();
-      saveGame('autosave', state, history);
-      dialog = createDecisionDialog(state, (option) => {
-        sound.click();
-        state = resolveDecision(state, option);
-        dialog?.remove();
-        dialog = null;
-        render();
-      });
-      app.append(dialog);
+    if (!dialog && me) {
+      if (state.pendingWarCall) {
+        sound.war();
+        saveGame('autosave', state, history);
+        openDialog(
+          createWarCallDialog(state, (honor) => {
+            if (honor) sound.war();
+            else sound.click();
+            state = respondToWarCall(state, honor);
+            closeDialog();
+          }),
+        );
+      } else if (state.pendingDecision) {
+        sound.decision();
+        saveGame('autosave', state, history);
+        openDialog(
+          createDecisionDialog(state, (option) => {
+            sound.click();
+            state = resolveDecision(state, option);
+            closeDialog();
+          }),
+        );
+      } else if (eventNotices.length > 0) {
+        sound.decision();
+        closeNotice = () => {
+          closeNotice = null;
+          sound.click();
+          closeDialog();
+        };
+        openDialog(createEventNotice(eventNotices.shift()!, closeNotice));
+        dialog!.querySelector('button')?.focus();
+      }
     }
 
     // Zafer bir kez gösterilir; zaten kazanılmış bir kayıt yüklenince yeniden açılmaz.
     const won = state.victory?.achieved;
-    if (me && won && !victoryShown && !gameOver) {
+    if (me && won && !victoryShown && !gameOver && !dialog) {
       victoryShown = true;
-      if (loop.speed !== 0) resumeSpeed = loop.speed;
-      loop.setSpeed(0);
-      hud.update(state, loop.speed);
+      loop.hold('victory');
+      syncClock();
       sound.victory();
       saveGame('autosave', state, history);
       const originalCountry = data.countries.find((c) => c.id === playerId);
@@ -944,14 +981,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           treatiesCount: Object.values(state.treaties).filter((t) => t.a === playerId || t.b === playerId).length,
           annexedCount: Object.values(state.annexed).filter((owner) => owner === playerId).length,
         },
-        () => setSpeed(resumeSpeed),
+        () => {
+          loop.release('victory');
+          render();
+        },
       );
     }
 
     if (!me && !gameOver) {
       gameOver = true;
       loop.setSpeed(0);
-      hud.update(state, loop.speed);
+      syncClock();
       sound.war();
       const text = [...state.log].reverse().find((e) => e.text.startsWith('Ülken'))?.text ?? 'Ülken artık haritada yok.';
       const originalCountry = data.countries.find((c) => c.id === playerId);
@@ -976,7 +1016,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       return;
     }
     if (gameOver) return;
-    if (event.key === 'Escape' && modal) {
+    if (event.key === 'Escape' && closeNotice) {
+      event.preventDefault();
+      closeNotice();
+      return;
+    }
+    if (event.key === 'Escape' && modal && !dialog) {
       event.preventDefault();
       closeModal();
       return;
@@ -991,6 +1036,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (event.code === 'Space') {
       event.preventDefault();
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      if (warBanner.visible) {
+        warBanner.hide(); // önce afişi kapatır: seçili hız varsa oyun sürer
+        if (loop.running) return;
+      }
       if (loop.speed === 0) setSpeed(resumeSpeed);
       else {
         resumeSpeed = loop.speed;

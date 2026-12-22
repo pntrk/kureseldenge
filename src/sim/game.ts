@@ -16,6 +16,7 @@ import { stepPrograms } from './military/programs';
 import { processRecruitment } from './military/recruit';
 import { buildStrategicIndex, stepCoalitionsAndProxyAid, stepStrategicDynamics } from './military/strategy';
 import { stepPolitics, supportStability } from './politics';
+import { dropStaleWarCalls } from './military/war';
 import { ensureCountryFields } from './military/units';
 import { stepResearch } from './tech/engine';
 import type { Change, Country, DifficultyId, GameState, LogEntry } from './types';
@@ -160,7 +161,7 @@ export function tick(state: GameState): GameState {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);
   }
-  return stepVictory(rollEvents(next));
+  return stepVictory(dropStaleWarCalls(rollEvents(next)));
 }
 
 /** n gün ilerletir; oyuncudan karar veya acil savaş çağrısı yanıtı beklenirse o gün durur. */

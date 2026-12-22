@@ -59,3 +59,39 @@ describe('GameLoop', () => {
     expect(days).toEqual([1]);
   });
 });
+
+describe('GameLoop bekletme (olay pencereleri)', () => {
+  it('bekletilirken gün geçmez, bırakılınca seçili hızdan sürer', () => {
+    const { l, days } = setup();
+    l.setSpeed(4);
+    l.frame(0);
+    l.hold('olay');
+    expect(l.speed).toBe(4);
+    expect(l.running).toBe(false);
+    l.frame(5000);
+    expect(days).toEqual([]);
+    l.release('olay');
+    expect(l.running).toBe(true);
+    l.frame(20000);
+    l.frame(20500);
+    expect(days).toEqual([2]);
+  });
+
+  it('birden çok bekletmede sonuncusu bırakılana dek durur', () => {
+    const { l } = setup();
+    l.setSpeed(2);
+    l.hold('a');
+    l.hold('b');
+    l.release('a');
+    expect(l.running).toBe(false);
+    l.release('b');
+    expect(l.running).toBe(true);
+  });
+
+  it('oyuncu durdurmuşsa bekletme bitince de duruk kalır', () => {
+    const { l } = setup();
+    l.hold('a');
+    l.release('a');
+    expect(l.running).toBe(false);
+  });
+});

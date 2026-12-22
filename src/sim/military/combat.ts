@@ -15,6 +15,7 @@ import {
   type UnitType,
   type War,
 } from '../types';
+import { withoutBlocMember } from '../diplomacy/actions';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
 import { branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
@@ -458,6 +459,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   // İlhakta GSYİH'nin hemen yalnızca %25'i gelir; kalan %55 işgal uyumuyla kademeli açılır
   countries[conqueror] = {
     ...winner,
+    overlordId: winner.overlordId === victim ? null : winner.overlordId,
     population: winner.population + loser.population,
     gdp: winner.gdp + ANNEX_INITIAL_GDP_SHARE * loser.gdp,
     treasury: winner.treasury + loser.treasury * 0.5,
@@ -510,13 +512,19 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     armyGroups: (state.armyGroups ?? []).filter((g) => g.ownerId !== victim),
     reparations: (state.reparations ?? []).filter((r) => r.payer !== victim && r.receiver !== victim),
     truces: without(state.truces ?? {}),
+    guarantees: without(state.guarantees ?? {}),
+    secondarySanctions: without(state.secondarySanctions ?? {}),
+    energyLeverage: without(state.energyLeverage ?? {}),
+    blocs: withoutBlocMember(state.blocs, victim),
     occupations,
     coalitions,
     neighbors,
     annexed,
   };
   next = addThreat(next, conqueror, est.annexThreat, true);
-  next = endAllyWars(next, conqueror, victim);
+  // Kurbana saldıran herkesin, kurbanın müttefikleriyle süren yan savaşları da biter
+  const attackers = new Set(Object.values(next.wars).filter((w) => w.allyOf === victim).map((w) => w.attacker));
+  for (const attacker of attackers) next = endAllyWars(next, attacker, victim);
   next = recallInvalidGroups(next);
   const text =
     victim === state.playerId

@@ -11,6 +11,7 @@ export class GameLoop {
   private currentSpeed: Speed = 0;
   private lastTime: number | null = null;
   private accumulated = 0;
+  private readonly holds = new Set<string>();
 
   constructor(opts: { onDays(days: number): void; msPerDay?: number; maxDaysPerFrame?: number }) {
     this.onDays = opts.onDays;
@@ -27,10 +28,29 @@ export class GameLoop {
     this.lastTime = null; // bir sonraki kare yalnızca zamanı kaydeder
   }
 
+  /** Hız seçili ve hiçbir pencere beklenmiyorsa günler akar. */
+  get running(): boolean {
+    return this.currentSpeed !== 0 && this.holds.size === 0;
+  }
+
+  get held(): boolean {
+    return this.holds.size > 0;
+  }
+
+  /** Olay penceresi açıkken günleri durdurur; seçili hıza dokunmaz. Aynı ad ikinci kez etkisizdir. */
+  hold(reason: string): void {
+    this.holds.add(reason);
+  }
+
+  /** Bekletmeyi kaldırır; son bekletme kalkınca oyun kaldığı hızdan sürer (bekleme süresi güne dönüşmez). */
+  release(reason: string): void {
+    if (this.holds.delete(reason)) this.lastTime = null;
+  }
+
   frame(nowMs: number): void {
     const last = this.lastTime;
     this.lastTime = nowMs;
-    if (last === null || this.currentSpeed === 0) return;
+    if (last === null || !this.running) return;
     this.accumulated += (nowMs - last) * this.currentSpeed;
     const days = Math.floor(this.accumulated / this.msPerDay);
     if (days === 0) return;

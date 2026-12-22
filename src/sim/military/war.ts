@@ -1,6 +1,6 @@
-import { defenseBlocAlliesOf } from '../diplomacy/actions';
+import { defenseBlocAlliesOf, withoutBlocMember } from '../diplomacy/actions';
 import { adjustBlocLoyalty, adjustCredibility, difficultyOf } from '../diplomacy/geopolitics';
-import { adjustRelation, getRelation, guaranteeKey, hasTreaty, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
+import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
 import { ALL_TREATY_TYPES, type ProposalResult } from '../diplomacy/treaties';
 import { logForPlayer } from '../log';
 import { clamp, type DoctrineId, type FrontStance, type GameState, type PendingWarCall, type War } from '../types';
@@ -14,6 +14,8 @@ const PACT_BREAK_STABILITY = -10;
 const PACT_BREAK_RELATION = -10;
 const RELATION_ON_PEACE = 10;
 const PEACE_THRESHOLD = 0;
+/** Teklifle biten savaşın ateşkesi: Barış Masasındaki beyaz barıştan (3 yıl) kısa, dünya donup kalmasın. */
+export const NEGOTIATED_TRUCE_DAYS = 365;
 const WAR_WEARINESS_START = 365; // bu günden sonra her ay barışa +1
 /** Oyunun ilk yılında yapay zekâ ülkeler oyuncuya savaş ilan edemez. */
 export const PLAYER_GRACE_DAYS = 365;
@@ -71,7 +73,16 @@ export function warKindBetween(state: GameState, a: string, b: string): 'land' |
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
 
-function breakPact(state: GameState, attacker: string, defender: string): GameState {
+/** Saldırılan ülkeye verilmiş sözün adı (yoksa null). Söz bozulunca saldırgan bedel öder. */
+function brokenPledge(state: GameState, attacker: string, defender: string): string | null {
+  if (hasTreaty(state, attacker, defender, 'alliance')) return 'İttifakı';
+  if (hasTreaty(state, attacker, defender, 'nonAggression')) return 'Saldırmazlık paktını';
+  if (isGuaranteeing(state, attacker, defender)) return 'Bağımsızlık garantini';
+  const sharesDefenseBloc = Object.values(state.blocs ?? {}).some((b) => b.kind === 'defense' && b.members.includes(attacker) && b.members.includes(defender));
+  return sharesDefenseBloc ? 'Savunma paktını' : null;
+}
+
+function breakPledge(state: GameState, attacker: string, defender: string, pledge: string): GameState {
   const c = state.countries[attacker];
   const relations = { ...state.relations };
   for (const other of Object.keys(state.countries)) {
@@ -84,20 +95,26 @@ function breakPact(state: GameState, attacker: string, defender: string): GameSt
     countries: { ...state.countries, [attacker]: { ...c, stability: Math.max(0, c.stability + PACT_BREAK_STABILITY) } },
   };
   next = adjustCredibility(next, attacker, Math.round(-20 * difficultyOf(state).credibilityPenaltyMult));
-  return logForPlayer(next, [attacker], 'Saldırmazlık paktını bozdun: istikrar −10, itibar −20, tüm ülkelerle ilişki −10');
+  const credLoss = Math.round(20 * difficultyOf(state).credibilityPenaltyMult);
+  return logForPlayer(next, [attacker], `${pledge} bozdun: istikrar −10, itibar −${credLoss}, tüm ülkelerle ilişki −10`);
 }
 
 export function declareWar(state: GameState, attacker: string, defender: string, isCoalitionIntervention = false): GameState {
   if (canDeclareWar(state, attacker, defender)) return state;
-  const hadPact = hasTreaty(state, attacker, defender, 'nonAggression');
+  const pledge = brokenPledge(state, attacker, defender);
   const threatEst = estimateWarThreat(state, attacker, defender);
   const kind = warKindBetween(state, attacker, defender);
   const treaties = { ...state.treaties };
   for (const type of ALL_TREATY_TYPES) delete treaties[treatyKey(type, attacker, defender)];
 
-  let next: GameState = { ...state, treaties };
+  const guarantees = { ...(state.guarantees ?? {}) };
+  delete guarantees[guaranteeKey(attacker, defender)];
+  // Kendi savunma paktının üyesine saldıran paktın dışında kalır; kalan üyeler savunanı korur.
+  const blocs = withoutBlocMember(state.blocs, attacker, (b) => b.kind === 'defense' && b.members.includes(defender));
+
+  let next: GameState = { ...state, treaties, guarantees, blocs };
   next = adjustRelation(next, attacker, defender, RELATION_ON_WAR);
-  if (hadPact) next = breakPact(next, attacker, defender);
+  if (pledge) next = breakPledge(next, attacker, defender, pledge);
   if (!isCoalitionIntervention) {
     // Uluslararası tehdit artışı (ilk düşük eşikte nötr ülkelerle ilişkiyi bozmaz, tırmandıkça tepki doğurur)
     const prevThreat = next.countries[attacker]?.threat ?? 0;
@@ -167,25 +184,25 @@ export function declareWar(state: GameState, attacker: string, defender: string,
 
   for (const ally of [...allies].sort()) {
     if (warKey(attacker, ally) in next.wars) continue;
-    // Oyuncu müttefik / garanti / savunma bloğu kapsamında çağrılırsa anında zorunlu karar (Savaş Çağrısı İkilemi) sunulur
-    if (ally === state.playerId && !isCoalitionIntervention && !next.pendingWarCall && !coalSet.has(ally)) {
+    // Uydu ile efendisi karşı karşıya gelmez (canDeclareWar ile aynı kural)
+    if (state.countries[ally].overlordId === attacker || state.countries[attacker].overlordId === ally) continue;
+    // Oyuncu asla sorulmadan savaşa girmez: çağrı karar penceresine düşer, açık bir çağrı varsa sıraya girer
+    if (ally === state.playerId) {
       const reason: PendingWarCall['reason'] =
         defOverlord === ally ? 'vassal' : guarantorSet.has(ally) ? 'guarantee' : blocSet.has(ally) ? 'bloc' : 'alliance';
       const blocName =
         reason === 'bloc'
           ? Object.values(next.blocs ?? {}).find((b) => b.kind === 'defense' && b.members.includes(ally) && b.members.includes(defender))?.name
           : undefined;
-      next = {
-        ...next,
-        pendingWarCall: {
-          id: `call:${attacker}>${defender}:${state.day}`,
-          allyId: defender,
-          attackerId: attacker,
-          reason,
-          ...(blocName ? { blocName } : {}),
-          day: state.day,
-        },
+      const call: PendingWarCall = {
+        id: `call:${attacker}>${defender}:${state.day}`,
+        allyId: defender,
+        attackerId: attacker,
+        reason,
+        ...(blocName ? { blocName } : {}),
+        day: state.day,
       };
+      next = next.pendingWarCall ? { ...next, warCallQueue: [...(next.warCallQueue ?? []), call] } : { ...next, pendingWarCall: call };
       next = logForPlayer(
         next,
         [ally],
@@ -217,25 +234,43 @@ export function declareWar(state: GameState, attacker: string, defender: string,
       },
     };
     next = adjustRelation(next, attacker, ally, RELATION_ON_WAR);
-    const text =
-      ally === state.playerId
-        ? guarantorSet.has(ally)
-          ? `Bağımsızlık garantin gereği ${nameOf(state, defender)} için ${nameOf(state, attacker)} ile savaşa girdin`
-          : `Müttefikin ${nameOf(state, defender)} için ${nameOf(state, attacker)} ile savaşa girdin`
-        : coalSet.has(ally)
-          ? `${nameOf(state, ally)}, Savunma Koalisyonu kapsamında ${nameOf(state, defender)} safında savaşa girdi!`
-          : guarantorSet.has(ally)
-            ? `${nameOf(state, ally)}, bağımsızlık garantisi gereği ${nameOf(state, defender)} savunmasına katıldı!`
-            : blocSet.has(ally)
-              ? `${nameOf(state, ally)}, savunma bloğu kapsamında ${nameOf(state, defender)} safında savaşa girdi!`
-              : `${nameOf(state, ally)}, ${nameOf(state, defender)} müttefiki olarak savaşa girdi`;
+    const text = coalSet.has(ally)
+      ? `${nameOf(state, ally)}, Savunma Koalisyonu kapsamında ${nameOf(state, defender)} safında savaşa girdi!`
+      : guarantorSet.has(ally)
+        ? `${nameOf(state, ally)}, bağımsızlık garantisi gereği ${nameOf(state, defender)} savunmasına katıldı!`
+        : blocSet.has(ally)
+          ? `${nameOf(state, ally)}, savunma bloğu kapsamında ${nameOf(state, defender)} safında savaşa girdi!`
+          : `${nameOf(state, ally)}, ${nameOf(state, defender)} müttefiki olarak savaşa girdi`;
     next = logForPlayer(next, [attacker, defender, ally], text);
   }
   return next;
 }
 
-/** Oyuncunun acil müttefik savaş çağrısına verdiği kararı (savaşa katıl / reddet) uygular. */
+/**
+ * Yanıtlanacak bir şeyi kalmayan çağrıları (savaş bitmiş, taraf haritadan silinmiş ya da oyuncu o saldırganla
+ * zaten savaşta) düşürür; sıradaki geçerli çağrıyı öne alır.
+ */
+export function dropStaleWarCalls(state: GameState): GameState {
+  if (!state.pendingWarCall && !state.warCallQueue?.length) return state;
+  const player = state.playerId;
+  const calls = [...(state.pendingWarCall ? [state.pendingWarCall] : []), ...(state.warCallQueue ?? [])];
+  const live = calls.filter(
+    (c) =>
+      player !== null &&
+      Boolean(state.countries[player]) &&
+      state.wars[warKey(c.attackerId, c.allyId)]?.attacker === c.attackerId &&
+      !isAtWar(state, c.attackerId, player),
+  );
+  if (live.length === calls.length && state.pendingWarCall) return state;
+  return { ...state, pendingWarCall: live[0] ?? null, warCallQueue: live.slice(1) };
+}
+
+/** Oyuncunun acil müttefik savaş çağrısına verdiği kararı (savaşa katıl / reddet) uygular ve sıradaki çağrıyı öne alır. */
 export function respondToWarCall(state: GameState, honor: boolean): GameState {
+  return dropStaleWarCalls(answerWarCall(state, honor));
+}
+
+function answerWarCall(state: GameState, honor: boolean): GameState {
   const call = state.pendingWarCall;
   const player = state.playerId;
   if (!call || !player || !state.countries[player]) return { ...state, pendingWarCall: null };
@@ -305,18 +340,7 @@ export function respondToWarCall(state: GameState, honor: boolean): GameState {
     countries[defender] = { ...countries[defender], overlordId: null };
   }
 
-  let blocs = next.blocs;
-  if (call.reason === 'bloc' && blocs) {
-    const updatedBlocs = { ...blocs };
-    for (const [bid, b] of Object.entries(updatedBlocs)) {
-      if (b.kind === 'defense' && b.members.includes(player) && b.members.includes(defender)) {
-        const rem = b.members.filter((m) => m !== player);
-        if (rem.length < 2) delete updatedBlocs[bid];
-        else updatedBlocs[bid] = { ...b, leaderId: b.leaderId === player ? rem[0] : b.leaderId, members: rem };
-      }
-    }
-    blocs = updatedBlocs;
-  }
+  const blocs = call.reason === 'bloc' ? withoutBlocMember(next.blocs, player, (b) => b.kind === 'defense' && b.members.includes(defender)) : next.blocs;
 
   next = { ...next, treaties, guarantees, countries, blocs };
   next = adjustRelation(next, player, defender, -35);
@@ -390,12 +414,14 @@ export function proposePeace(state: GameState, from: string, to: string): { stat
     delete deployments[`${from}>${to}`];
     delete deployments[`${to}>${from}`];
   }
-  let next = adjustRelation({ ...state, wars, deployments }, from, to, RELATION_ON_PEACE);
+  // Barış ertesi gün bozulamaz
+  const truces = { ...(state.truces ?? {}), [warKey(from, to)]: state.day + NEGOTIATED_TRUCE_DAYS };
+  let next = adjustRelation({ ...state, wars, deployments, truces }, from, to, RELATION_ON_PEACE);
   const ended = state.wars[warKey(from, to)];
   next = endAllyWars(next, ended.attacker, ended.defender);
   next = recallInvalidGroups(next);
   const other = from === state.playerId ? to : from;
-  next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı`);
+  next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı (1 yıl ateşkes)`);
   return { state: next, result };
 }
 
