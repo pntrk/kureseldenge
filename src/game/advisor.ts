@@ -51,6 +51,38 @@ function tradePartner(state: GameState, player: string, enemies: string[]): stri
   return friends.find((id) => evaluateProposal(able, player, id, 'trade').accepted) ?? null;
 }
 
+/** Kesilmeden önce uyarılacak tek zayıflık: önce tek satıcı, sonra riskli yol, sonra azalan stok. */
+function supplyWeakness(state: GameState, player: string): Advice | null {
+  const { reliance, low, route } = supplyRisks(state, player);
+  if (reliance) {
+    const { row, seller } = reliance;
+    return {
+      id: `reliance-${row.good}`,
+      severity: 'warning',
+      title: 'Tek satıcıya bağlısın',
+      text: `${row.label} ihtiyacının %${num(seller.need * 100)} kadarı ${seller.name} ülkesinden geliyor ve aranız soğuk. Başka bir satıcıya yıldız ver, stok yap ya da yerli üretime başla.`,
+      action: { kind: 'trade', tab: 'supply' },
+    };
+  }
+  if (route) {
+    return {
+      id: `route-${route.row.good}`,
+      severity: 'warning',
+      title: 'Riskli yol',
+      text: `${route.row.label} ihtiyacının %${num(route.need * 100)} kadarı riskli bir yoldan geliyor (${route.note}). Yolu farklı bir satıcıya yıldız ver ya da stok yap.`,
+      action: { kind: 'trade', tab: route.strait ? 'straits' : 'supply' },
+    };
+  }
+  if (!low) return null;
+  return {
+    id: `lowstock-${low.good}`,
+    severity: 'warning',
+    title: 'Stok azaldı',
+    text: `${low.label} stoku ${num(low.stock)} güne indi ve satıcılarından biri riskli. Yeni bir kesintide çabuk biter.`,
+    action: { kind: 'trade', tab: 'supply' },
+  };
+}
+
 /** Oyuncunun durumundan, önem sırasıyla en fazla `max` öneri çıkarır (saf; durumu değiştirmez). */
 export function adviseFor(state: GameState, max = 3): Advice[] {
   const player = state.playerId;
@@ -111,36 +143,6 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       action: { kind: 'trade', tab: cut.cause === 'strait' || cut.cause === 'blockade' ? 'straits' : 'supply' },
     });
   }
-  // Uyarı: henüz kesilmemiş tedarikin zayıf yerleri
-  const { reliance, low, route } = supplyRisks(state, player);
-  if (reliance) {
-    const { row, seller } = reliance;
-    out.push({
-      id: `reliance-${row.good}`,
-      severity: 'warning',
-      title: 'Tek satıcıya bağlısın',
-      text: `${row.label} ihtiyacının %${num(seller.need * 100)} kadarı ${seller.name} ülkesinden geliyor ve aranız soğuk. Başka bir satıcıya yıldız ver, stok yap ya da yerli üretime başla.`,
-      action: { kind: 'trade', tab: 'supply' },
-    });
-  }
-  if (route) {
-    out.push({
-      id: `route-${route.row.good}`,
-      severity: 'warning',
-      title: 'Riskli yol',
-      text: `${route.row.label} ihtiyacının %${num(route.need * 100)} kadarı riskli bir yoldan geliyor (${route.note}). Yolu farklı bir satıcıya yıldız ver ya da stok yap.`,
-      action: { kind: 'trade', tab: route.strait ? 'straits' : 'supply' },
-    });
-  }
-  if (low) {
-    out.push({
-      id: `lowstock-${low.good}`,
-      severity: 'warning',
-      title: 'Stok azaldı',
-      text: `${low.label} stoku ${num(low.stock)} güne indi. Yeni bir kesintide çabuk biter.`,
-      action: { kind: 'trade', tab: 'supply' },
-    });
-  }
   // Uyarı: düşman ve güçlü komşu (en güçlüsü)
   let rival: { id: string; power: number; rel: number } | null = null;
   for (const n of state.neighbors[player] ?? []) {
@@ -169,6 +171,9 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       action: { kind: 'tab', tab: 'economy' },
     });
   }
+  // Uyarı: henüz kesilmemiş tedarikin en zayıf yeri. Savaş ve seçim daha acildir; aynı anda en çok biri konuşur.
+  const weak = supplyWeakness(state, player);
+  if (weak) out.push(weak);
   // Fırsat: bekleyen teklifler
   const pending = state.incomingProposals?.length ?? 0;
   if (pending > 0) {

@@ -206,8 +206,8 @@ Tasarımın sustuğu yerlerde verilen kararlar. Kullanıcı bu bölümün uygula
 12. **Yerli üretimin bedeli peşindir, program iptal edilmez.** Bedel, süre ve kazanç başlamadan görünür. Temiz Enerji ve Otomasyon'un payı bir kez işlenir; eski kayıtlarda tamamlanmış teknolojinin payı da eklenir.
 13. **"Payın %40'ı" ithalat içindeki paydır** ve ancak o satıcıdan gelen ihtiyaç %5'i aşıyorsa sayılır. Kimse küçük bir ihtiyaç için anlaşma aramaz.
 14. **Yapay zekâ risk geçince stok hedefini başlangıca döndürür** (bütün satıcılarının payı %30'un altında ya da ilişkisi 20 ve üstü). Soğuk ilişkili bir satıcıdan ihtiyacının %30'undan fazlasını alıyorsa ve hazinesi bedelin üç katıysa yerli üretime de başlar. İlk denemede her riskli mal yetiyordu; altı yılda 175 program çıktı ve bağımlılık ağı eridi.
-15. **Danışmanın üç uyarısı:** soğuk ilişkili tek satıcıdan gelen ihtiyaç %40'ı aşınca; stok 30 günün ve oyuncunun hedefinin altına inince; ihtiyacın %10'u aynı riskli yoldan gelince. Kesik malda yalnız kesinti uyarısı konuşur.
-16. **Riskli yol**, oyunun kurallarıyla gerçekten kapanabilecek yoldur: ara ülkeyle ya da geçidi denetleyenle ilişkin −25'in altında, ya da denetleyen bir savaşı kaybediyor (hâkimiyet −25 ve altı).
+15. **Danışmanın üç uyarısı:** soğuk ilişkili tek satıcıdan gelen ihtiyaç %40'ı aşınca; stok 30 günün ve oyuncunun hedefinin altına inince; ihtiyacın %10'u aynı riskli yoldan gelince. Kesik malda yalnız kesinti uyarısı konuşur. Aynı anda en çok biri çıkar, tehlikeli komşu ile seçimden sonra sıralanır. Oyuncu o malda önlem aldıysa (yıldız, 90 gün ve üstü stok hedefi, süren program) hepsi susar; stok uyarısı yalnız satıcılardan biri riskliyken çıkar.
+16. **Riskli yol**, oyunun kurallarıyla gerçekten kapanabilecek yoldur: ara ülkeyle ya da geçidi denetleyenle ilişkin −25'in altında, ya da denetleyen bir savaşı kaybediyor (hâkimiyet −25 ve altı). Dolaşacak başka yol varsa risk sayılmaz: korkulan olsa da mal gelir. Geçidi kapatabilen üst güç de sayılır.
 
 **Ölçüm** (`scripts/trade-balance.ts`, 16 tohum, 10 yıl, pasif Türkiye; önceki sürüm ac56c40 ile yan yana):
 

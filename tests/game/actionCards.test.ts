@@ -9,6 +9,7 @@ import { TECHS } from '../../src/sim/tech/catalog';
 import { stepTrade } from '../../src/sim/trade/flow';
 import type { Country, GameState, IncomingProposal, TreatyType } from '../../src/sim/types';
 import { makeCountry } from '../helpers';
+import { realWorld } from '../realWorld';
 import { close, sanction, seal, setSupply, tradeWorld, war } from '../sim/trade/world';
 
 const IDS = ['TUR', 'GRC', 'BGR', 'ITA', 'ESP'];
@@ -187,6 +188,13 @@ describe('eylem kartları', () => {
 
   it('her öneri türünün kartı vardır; düğme metni en çok üç kelimedir', () => {
     const base = world();
+    const own = { food: { self: 1, shares: {} }, industry: { self: 1, shares: {} }, chips: { self: 1, shares: {} } };
+    const warm = (s: GameState) => ['IRQ', 'RUS'].reduce((x, id) => adjustRelation(x, 'TUR', id, 30 - getRelation(x, 'TUR', id)), s);
+    /** Lesotho denize yalnız Güney Afrika'dan çıkar. */
+    const inland = () => {
+      const s = setSupply({ ...realWorld(), playerId: 'LSO' }, 'LSO', { energy: { self: 0.64, stock: 60, target: 60, shares: { SAU: 1 } }, ...own });
+      return adjustRelation(adjustRelation(s, 'LSO', 'SAU', 40), 'LSO', 'ZAF', -40 - getRelation(s, 'LSO', 'ZAF'));
+    };
     const states: [string, GameState][] = [
       ['war-losing', war(strong(base, 'GRC'), 'GRC', 'TUR')],
       ['stability', { ...patch(base, 'TUR', { stability: 30 }), lastChanges: [{ stat: 'stability', delta: -0.3, reasons: [{ label: 'Kamu', amount: 0.1 }, { label: 'İşsizlik', amount: -0.1 }, { label: 'Vergi', amount: -0.3 }] }] }],
@@ -195,8 +203,8 @@ describe('eylem kartları', () => {
       ['supply-', cutBy(sanction(tradeWorld(), 'IRQ', 'TUR'))],
       ['threat-', adjustRelation(strong(base, 'GRC'), 'TUR', 'GRC', -60)],
       ['reliance-', setSupply(tradeWorld(), 'TUR', { energy: { shares: { IRQ: 0.6, RUS: 0.4 } }, chips: { self: 1, shares: {} } })],
-      ['lowstock-', setSupply(tradeWorld(), 'TUR', { energy: { stock: 12 } })],
-      ['route-', adjustRelation(setSupply(tradeWorld(), 'TUR', { chips: { self: 1, shares: {} } }), 'TUR', 'GEO', -40)],
+      ['lowstock-', adjustRelation(warm(setSupply(tradeWorld(), 'TUR', { energy: { stock: 12, shares: { IRQ: 0.6, RUS: 0.4 } }, ...own })), 'TUR', 'RUS', -60)],
+      ['route-', inland()],
       ['election', patch(base, 'TUR', { nextElection: 62, support: 41 })],
       ['proposals', withOffers(base, offer('GRC', 'trade'))],
       ['research', base],
@@ -217,7 +225,7 @@ describe('eylem kartları', () => {
     expect(card(states[3][1], 'debt').title).toBe('Hazine boş');
     expect(card(states[6][1], 'reliance-')).toMatchObject({ icon: 'energy', flags: ['IRQ'], chips: [{ icon: 'energy', text: '%43', tone: 'bad' }], main: { label: 'Ticareti aç' } });
     expect(card(states[7][1], 'lowstock-')).toMatchObject({ icon: 'energy', chips: [{ icon: 'supply', text: '12 gün', tone: 'bad' }] });
-    expect(card(states[8][1], 'route-')).toMatchObject({ icon: 'energy', chips: [{ text: '%36' }], note: 'GEO ile ilişki gergin' });
+    expect(card(states[8][1], 'route-')).toMatchObject({ icon: 'energy', chips: [{ text: '%36' }], note: `${realWorld().countries.ZAF.name} ile ilişki gergin` });
     expect(card(states[9][1], 'election')).toMatchObject({ note: '62 gün', chips: [{ icon: 'people', text: expect.stringMatching(/^41\/\d+$/) }] });
   });
 
