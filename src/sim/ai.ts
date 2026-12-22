@@ -1,3 +1,4 @@
+import { STRAITS } from '../data/trade';
 import { setSpending, setTaxRate } from './actions';
 import { enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
 import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
@@ -27,9 +28,10 @@ import { DOCTRINES, UNITS } from './military/units';
 import { canChangeDoctrine, canDeclareWar, declareWar, isAtWar, isDigesting, PLAYER_GRACE_DAYS, proposePeace, setDoctrine, setWarStance, warsOf } from './military/war';
 import { AI_RESTRICTION_DAYS } from './trade/goods';
 import { bestRestriction, relianceOn, restrictExport } from './trade/restrictions';
+import { blockadeBlock, canControl, closeStrait, DEPENDENT_NEED, forceBlock, forceOpen, setBlockade, straitNeed } from './trade/straits';
 import { TECH_IDS, TECHS } from './tech/catalog';
 import { canStartResearch, maxResearchSlots, startResearch, techScore } from './tech/engine';
-import { UNIT_TYPES, type Country, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
+import { UNIT_TYPES, type Country, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type StraitId, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
 
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
@@ -39,6 +41,11 @@ const SUPPLIER_CAUTION = 15; // ... yaptırım ve savaş eşikleri bu kadar sert
 const RESTRICT_THRESHOLD = -40;
 const RESTRICT_COOLDOWN_DAYS = 365;
 const OVERSEAS_HATE = -75;
+const STRAIT_IDS = Object.keys(STRAITS) as StraitId[];
+const LOSING_CONTROL = -50; // kendi açısından denetim bunun altındaysa geçidi herkese kapatmayı göze alır
+const CLOSURE_COOLDOWN_DAYS = 1095;
+const FORCE_PATIENCE_DAYS = 60;
+const FORCE_NEED = 0.1;
 const SOUR_TREATY_THRESHOLD = -30;
 const AI_TRADE_ROOM = 7;
 const SANCTION_MAX_DAYS = 730;
@@ -667,12 +674,50 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
   return maybeStartDefenseProgram(next, id);
 }
 
-/** Bir yapay zekâ ülkesinin tek karar turu: ekonomi, Ar-Ge, diplomasi ve askeri/silah eylemleri. */
+/** Geçidin tam kapanmasından zarar görecek ülke sayısı. */
+function dependentsOn(state: GameState, strait: StraitId, except: string): number {
+  return Object.keys(state.countries).filter((id) => id !== except && straitNeed(state, id, strait).need > DEPENDENT_NEED).length;
+}
+
+/** Savaşta düşmana geçit kapatma ve abluka, ağır yenilgide geçidi herkese kapatma, muhtaç olduğu geçidi zorla açma. */
+export function straitAction(state: GameState, id: string): GameState {
+  const wars = warsOf(state, id);
+  const shut = Object.values(state.trade?.closures ?? {}).filter((c) => c.targets === null && c.by !== id);
+  if (!state.trade || (wars.length === 0 && shut.length === 0)) return state;
+  let next = state;
+
+  const enemies = wars.map((w) => (w.attacker === id ? w.defender : w.attacker)).sort();
+  const mine = enemies.length > 0 ? STRAIT_IDS.filter((s) => canControl(state, s, id)) : [];
+  for (const strait of mine) for (const enemy of enemies) next = closeStrait(next, strait, id, enemy);
+
+  const own = wars.filter((w) => !w.allyOf); // müttefik için girdiği savaşta bu kadar ileri gitmez
+  const losing = own.some((w) => (w.attacker === id ? w.control : -w.control) <= LOSING_CONTROL);
+  const cooldown = `strait:${id}`;
+  if (losing && mine.length > 0 && (next.cooldowns[cooldown] ?? -1) <= next.day) {
+    const reach = (strait: StraitId) => (mine.length > 1 ? dependentsOn(state, strait, id) : 0);
+    const widest = mine.map((strait) => ({ strait, reach: reach(strait) })).reduce((best, x) => (x.reach > best.reach ? x : best)).strait;
+    const closed = closeStrait(next, widest, id, null);
+    if (closed !== next) next = { ...closed, cooldowns: { ...closed.cooldowns, [cooldown]: next.day + CLOSURE_COOLDOWN_DAYS } };
+  }
+
+  if (own.length > 0 && next.countries[id].forces.navy >= MIN_NAVY_FOR_OVERSEAS * 3) {
+    const rivals = own.map((w) => (w.attacker === id ? w.defender : w.attacker)).sort();
+    for (const rival of rivals) if (!blockadeBlock(next, id, rival)) next = setBlockade(next, id, rival, true);
+  }
+
+  for (const { strait, since } of shut) {
+    if (next.day - since < FORCE_PATIENCE_DAYS || straitNeed(next, id, strait).need <= FORCE_NEED) continue;
+    if (!forceBlock(next, strait, id)) next = forceOpen(next, strait, id);
+  }
+  return next;
+}
+
+/** Bir yapay zekâ ülkesinin tek karar turu: ekonomi, Ar-Ge, diplomasi, geçitler ve askeri/silah eylemleri. */
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const top = topByGdp ?? topCountriesByGdp(state);
   const afterEconomy = economyAction(state, countryId);
   const afterResearch = researchAction(afterEconomy, countryId);
   const afterDiplomacy = diplomacyAction(afterResearch, countryId, top);
-  return militaryAction(afterDiplomacy, countryId, top);
+  return militaryAction(straitAction(afterDiplomacy, countryId), countryId, top);
 }

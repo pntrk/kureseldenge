@@ -23,6 +23,7 @@ const THREAT_ON_CLOSE = 15;
 const FORCE_RATIO = 1.5;
 const RELATION_ON_FORCE = -40;
 export const FORCED_DAYS = 90;
+const AI_CLOSURE_DAYS = 180; // yapay zekâ geçidi en çok bu kadar kapalı tutar
 const BLOCKADE_RATIO = 2; // kurmak için
 const HOLD_RATIO = 1.5; // sürdürmek için
 
@@ -239,7 +240,7 @@ function dropTargets(state: GameState, key: string, closure: StraitClosure): Gam
   return kept.length > 0 ? withClosures(state, { ...state.trade!.closures, [key]: { ...closure, targets: Object.fromEntries(kept) } }) : withoutClosure(state, key);
 }
 
-/** Günlük adım: süresi dolan, sahibi ya da nedeni kalmayan kapatma ve ablukalar kalkar; oyuncu 30 günde bir bedel öder. */
+/** Günlük adım: süresi dolan, sahibi ya da nedeni kalmayan kapatma ve ablukalar kalkar; oyuncu 30 günde bir bedel öder, yapay zekâ 180 günde ya da savaşı bitince açar. */
 export function stepStraits(state: GameState): GameState {
   const closures = Object.entries(state.trade?.closures ?? {});
   let next = stepBlockades(expireForced(state));
@@ -254,7 +255,11 @@ export function stepStraits(state: GameState): GameState {
       next = dropTargets(next, key, closure);
       continue;
     }
-    if (by !== next.playerId || next.day <= since || (next.day - since) % HOLD_DAYS !== 0) continue;
+    if (by !== next.playerId) {
+      if (next.day - since >= AI_CLOSURE_DAYS || warsOf(next, by).length === 0) next = openStrait(next, strait, by);
+      continue;
+    }
+    if (next.day <= since || (next.day - since) % HOLD_DAYS !== 0) continue;
     next = canAffordCapital(next, by, 'holdStrait').ok
       ? spendCapital(next, by, 'holdStrait')
       : announce(withoutClosure(next, key), by, `Diplomatik sermaye bitti: ${STRAIT_NAMES[strait]} yeniden açıldı`);
