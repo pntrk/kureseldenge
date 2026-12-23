@@ -11,7 +11,7 @@ import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { blockadeKey } from '../sim/trade/goods';
 import { blockadeBlock } from '../sim/trade/straits';
 import { causeOf } from '../sim/un/agenda';
-import { unOf } from '../sim/un/council';
+import { draftOf } from '../sim/un/council';
 import { raiseBlock } from '../sim/un/player';
 import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } from '../sim/types';
 import { formatMoneyShort, formatScore } from '../ui/format';
@@ -278,7 +278,7 @@ function nuclearTiles(state: GameState, target: string): Tile[] {
 /** Saldıran ya da bilinen nükleer programı olan ülkeyi Konsey'e taşıma; başka ülkede karo yoktur. */
 function councilTile(state: GameState, target: string): Tile[] {
   const kinds = (['condemn', 'embargo', 'ceasefire'] as const).filter((k) => causeOf(state, target, k) === null);
-  const { draft } = unOf(state);
+  const draft = draftOf(state);
   const tabled = draft?.target === target;
   if (kinds.length === 0 && !tabled) return [];
   const look: Look = { id: 'council', icon: 'council', label: 'BM’ye taşı', hint: 'Güvenlik Konseyi’nde kınama, ambargo ya da ateşkes çağrısı iste', command: { kind: 'council', target } };

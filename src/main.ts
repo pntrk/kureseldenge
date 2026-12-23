@@ -361,7 +361,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         sound.select();
         act((s) => castVote(s, vote));
       },
-      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı: seçim yılbaşında'),
+      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı'),
       onClose: closeModal,
       onCountry: (id) => {
         closeModal();

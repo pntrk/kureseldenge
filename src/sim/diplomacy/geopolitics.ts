@@ -349,6 +349,13 @@ export function canAffordCapital(state: GameState, actorId: string, action: Dipl
   return { ok: have >= cost, cost, have };
 }
 
+/** Boşa çıkan hamlenin bedelini oyuncuya geri verir. */
+export function refundCapital(state: GameState, action: DiplomaticActionKind): GameState {
+  const c = state.countries[state.playerId ?? ''];
+  if (!c) return state;
+  return { ...state, countries: { ...state.countries, [c.id]: { ...c, diplomaticCapital: clamp(c.diplomaticCapital + capitalCostFor(state, action), 0, 100) } } };
+}
+
 export function spendCapital(state: GameState, actorId: string, action: DiplomaticActionKind): GameState {
   if (actorId !== state.playerId) return state;
   const c = state.countries[actorId];
@@ -877,6 +884,8 @@ function hasConflictingBlocPartner(state: GameState, countryId: string, index: D
  * Günlük sermaye yenilenmesi, itibar/sadakat dengelemesi ve 30 günlük periyodik kriz denetimleri
  * (blok ihracı, ikincil yaptırım tırmanışı).
  */
+const CREDIBILITY_HEAL = 0.015; // 70'in altındaki itibarın günlük toparlanması
+
 export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacyIndex(state)): GameState {
   const diff = difficultyOf(state);
   let next = state;
@@ -890,7 +899,7 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
     const credFactor = 0.65 + 0.35 * (cred / 100);
     const dailyRegen = 0.42 * diff.capitalRegenMult * stabFactor * credFactor;
     const nextCap = clamp((p.diplomaticCapital ?? 100) + dailyRegen, 0, 100);
-    const nextCred = cred < 70 ? clamp(cred + 0.015, 0, 100) : cred;
+    const nextCred = cred < 70 ? clamp(cred + CREDIBILITY_HEAL, 0, 100) : cred;
 
     const conflictingBloc = hasConflictingBlocPartner(next, playerId, index);
     const curLoyalty = p.blocLoyalty ?? 85;
@@ -911,6 +920,17 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
         },
       };
     }
+  }
+
+  // Barıştaki yapay zekânın düşen itibarı da oyuncununki hızda toparlanır
+  if (next.day > 0 && next.day % 15 === 0) {
+    const fighting = new Set(Object.values(next.wars).flatMap((w) => [w.attacker, w.defender]));
+    const healed: Record<string, Country> = {};
+    for (const id in next.countries) {
+      const c = next.countries[id];
+      if (id !== playerId && (c.credibility ?? 75) < 70 && !fighting.has(id)) healed[id] = { ...c, credibility: Math.min(70, c.credibility + 15 * CREDIBILITY_HEAL) };
+    }
+    if (Object.keys(healed).length > 0) next = { ...next, countries: { ...next.countries, ...healed } };
   }
 
   // Süresi dolan ikincil yaptırımları temizle (her 15 günde bir)
