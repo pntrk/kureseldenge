@@ -1,0 +1,32 @@
+/* Kritik parçalar: yerli yeşil, dışarıdan mavi, yok kırmızı */
+.model-item { display: grid; }
+.production .model-item .model-row { width: 100%; }
+.part-strip { display: flex; align-items: center; gap: 6px; min-height: 34px; margin: 0; padding: 3px 10px; border: 0; border-radius: 0 0 10px 10px; background: rgba(255, 255, 255, 0.03); color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.part-strip[hidden] { display: none; }
+.part-strip:hover { color: inherit; }
+.production-count > .part-strip { border-radius: 10px; }
+.part-strip-more { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+.is-own { --part: #6fd3a0; }
+.is-foreign { --part: #7fb8ee; }
+.is-missing { --part: #f08d83; }
+.part-dot { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 20px; background: color-mix(in srgb, var(--part) 16%, transparent); color: var(--part); }
+.part-dot .icon { font-size: 15px; }
+.part-dot.is-missing { outline: 1px dashed var(--part); outline-offset: -1px; }
+.parts-pane { display: grid; gap: 10px; }
+.parts-pane .hint { margin: 0; font-size: 12px; line-height: 1.4; }
+.part-cards { display: grid; gap: 8px; }
+.part-card { display: grid; gap: 8px; padding: 9px 11px; border-radius: 10px; border-left: 3px solid var(--part); background: #0d1c2d; }
+.part-head { display: flex; align-items: center; gap: 8px; }
+.part-state { margin-left: auto; color: var(--part); font-size: 12px; font-weight: 700; }
+.part-note { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.part-sellers { display: flex; flex-wrap: wrap; gap: 6px; }
+.part-seller { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin: 0; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: #11253a; color: inherit; font-size: 12.5px; font-weight: 400; white-space: normal; text-align: left; }
+.part-seller[aria-pressed='true'], .part-seller[aria-pressed='true']:hover { border-color: var(--accent); }
+.part-research { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 34px; margin: 0; white-space: normal; text-align: left; }
+.production-coming.is-waiting { color: var(--neg); }
+.card-parts, .tech-node-opens { display: flex; align-items: center; gap: 6px; margin: 0; color: #7fb8ee; font-size: 12px; line-height: 1.35; }
+.card-parts[hidden] { display: none; }
+.card-parts .icon, .tech-node-opens .icon { flex: none; font-size: 15px; }
+@media (pointer: coarse) {
+  .part-strip, .part-seller, .part-research { min-height: 44px; }
+}

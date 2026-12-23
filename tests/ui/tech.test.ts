@@ -29,11 +29,11 @@ const best = rankResearch(world(), 'TUR')[0];
 const busy = startResearch(world(), 'TUR', best);
 
 describe('Ar-Ge paneli', () => {
-  it('ilk görünüm: boş yuva, üç öneri, altı dal; en çok 45 kelime', () => {
+  it('ilk görünüm: boş yuva, üç öneri, yedi dal; en çok 45 kelime', () => {
     const t = setup(world());
     expect(t.text()).toContain('Boş yuva');
     expect(t.p.el.querySelectorAll('.tile')).toHaveLength(3);
-    expect(t.p.el.querySelectorAll('.steps')).toHaveLength(6);
+    expect(t.p.el.querySelectorAll('.steps')).toHaveLength(7);
     expect((t.text().match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
     t.press('Teknoloji ağacı');
     expect(t.got).toEqual(['tree']);

@@ -130,7 +130,7 @@ export function delayAdvancedOrders(state: GameState): GameState {
   if (!state.trade || state.recruitment.length === 0) return state;
   let changed = false;
   const recruitment = state.recruitment.map((r) => {
-    if (r.source === 'import' || !r.modelId) return r;
+    if (r.source === 'import' || !r.modelId || r.waiting) return r; // bekleyen sipariş zaten ilerlemiyor
     const speed = chipSpeed(state, r.countryId);
     if (speed >= 1 || (modelDef(r.modelId, state.customModels)?.generation ?? 1) < ADVANCED_GENERATION) return r;
     changed = true;

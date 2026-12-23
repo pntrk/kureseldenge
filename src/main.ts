@@ -25,6 +25,7 @@ import { advanceDays, createGame } from './sim/game';
 import { settlePeace } from './sim/military/combat';
 import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } from './sim/military/groups';
 import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military/programs';
+import { switchSupplier } from './sim/military/parts';
 import { orderModel, orderUnits } from './sim/military/recruit';
 import { setOccupationPolicy } from './sim/military/strategy';
 import { proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
@@ -1026,6 +1027,14 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       act((s) => (modelId ? orderModel(s, playerId, modelId, count) : orderUnits(s, playerId, unitType, count)));
     },
+    onSupplier: (part, seller) => {
+      sound.select();
+      act((s) => switchSupplier(s, playerId, part, seller));
+    },
+    onResearch: (techId) => {
+      sound.select();
+      act((s) => startResearch(s, playerId, techId));
+    },
     onAssignGroup: (groupId, targetId) => {
       sound.click();
       act((s) => assignArmyGroup(s, playerId, groupId, targetId));
@@ -1215,6 +1224,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
   const commands: Record<FinderCommand, () => void> = {
     army: () => openArmyHq('groups'),
+    production: () => {
+      openAdvice({ kind: 'tab', tab: 'military' });
+      military.openProduction();
+    },
     techTree: openTechTree,
     rankings: openRankings,
     settings: openSettings,

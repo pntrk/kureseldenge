@@ -1,8 +1,9 @@
-import { modelBuildDays, modelUnitCost } from '../sim/military/models';
+import { canProduce, productionCost, productionDays } from '../sim/military/parts';
 import { recruitableCount, unitBuildDays, unitCost } from '../sim/military/recruit';
 import { UNITS } from '../sim/military/units';
 import { UNIT_TYPES, type Country, type GameState, type ModelId, type UnitType } from '../sim/types';
 import { formatInt, formatMoneyShort } from '../ui/format';
+import { partWord } from './parts';
 import { ready, type Look, type Tile } from './tiles';
 
 export type OrderCommand = { kind: 'order'; unit: UnitType; count: number; model?: ModelId };
@@ -36,9 +37,10 @@ export function orderTiles(state: GameState, unit: UnitType, model?: ModelId): T
   const me = state.countries[state.playerId ?? ''];
   if (!me) return [];
   const { orderSizes, unitLabel } = UNITS[unit];
-  const price = model ? modelUnitCost(me, model, state.customModels) : unitCost(me, unit);
-  const days = model ? modelBuildDays(me, model, state.customModels) : unitBuildDays(me, unit);
-  const block = unitBlock(state, me, unit);
+  const price = model ? productionCost(state, me.id, model) : unitCost(me, unit);
+  const days = model ? productionDays(state, me.id, model) : unitBuildDays(me, unit);
+  const missing = model ? canProduce(state, me.id, model).missing : undefined;
+  const block = unitBlock(state, me, unit) ?? (missing ? { note: `${partWord(missing)} yok`, hint: 'Parçayı satan ülke yok: model satırına bas, çaresini gör' } : null);
   return orderSizes.map((count) => {
     const real = recruitableCount(state, me.id, count, model ?? unit);
     const short: Block | null =

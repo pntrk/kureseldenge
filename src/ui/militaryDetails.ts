@@ -1,3 +1,4 @@
+import { waitingLine } from '../game/parts';
 import { armyPower } from '../game/forces';
 import { deployedTotal, frontTargets, isNeighbor, reserve } from '../sim/military/forces';
 import { ARMY_ROLES, groupPower, groupsOf } from '../sim/military/groups';
@@ -155,7 +156,7 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
 
   const ordersOf = (s: GameState, me: Country) => s.recruitment.filter((r) => r.countryId === me.id);
   const orders: Section = {
-    key: (s, me) => ordersOf(s, me).map((o) => [o.modelId ?? o.unitType, o.count, o.arrives]),
+    key: (s, me) => ordersOf(s, me).map((o) => [o.modelId ?? o.unitType, o.count, o.arrives, o.waiting]),
     build(s, me) {
       const list = ordersOf(s, me);
       if (list.length === 0) return [];
@@ -167,7 +168,7 @@ export function createMilitaryDetails(handlers: MilitaryHandlers): {
           list.map((o) =>
             h('li', { className: 'list-row' }, [
               h('span', { text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId, s.customModels)?.name : undefined) ?? UNITS[o.unitType].short}${o.source === 'import' ? ' (İthalat)' : ''}` }),
-              h('span', { className: 'hint mono', text: formatDate(Math.ceil(o.arrives)) }),
+              h('span', { className: 'hint mono', text: waitingLine(o) ?? formatDate(Math.ceil(o.arrives)) }),
             ]),
           ),
         ),

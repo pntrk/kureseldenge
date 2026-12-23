@@ -7,6 +7,7 @@ import { UNIT_TYPES, type Country, type FrontStance, type GameState, type UnitTy
 import { nextRedLine } from '../sim/nuclear/standoff';
 import { deterrenceNote, deterrenceView } from './deterrence';
 import { logShare, makeBar, type Chip, type PowerBar, type Tone } from './indicators';
+import { partWord, stoppedLines } from './parts';
 import { ready, type Tile } from './tiles';
 
 const STRENGTH_WORDS = ['Zayıf', 'Orta', 'Güçlü', 'Süper'] as const;
@@ -106,6 +107,7 @@ export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
   if (!me) return [];
   const deterrence = deterrenceView(state);
   const orders = state.recruitment.filter((r) => r.countryId === me.id).length;
+  const [stopped] = stoppedLines(state);
   const programs = me.programs ?? [];
   const slots = `${programs.length}/${MAX_ACTIVE_PROGRAMS}`;
   const stalled = programs.some((p) => me.treasury < p.dailyCost);
@@ -120,7 +122,7 @@ export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
     command: { kind: 'program' },
   });
   return [
-    ready({ id: 'produce', icon: 'plus', label: 'Üretim', note: orders > 0 ? `${orders} sipariş yolda` : 'sipariş yok', hint: 'Beş kuvvet için birlik üret', command: { kind: 'produce' } }),
+    ready({ id: 'produce', icon: 'plus', label: 'Üretim', note: stopped ? `${stopped.model}: ${partWord(stopped.part)} bekliyor` : orders > 0 ? `${orders} sipariş yolda` : 'sipariş yok', hint: 'Beş kuvvet için birlik üret', command: { kind: 'produce' } }),
     programs.length < MAX_ACTIVE_PROGRAMS ? program : { ...program, state: 'info', command: null, hint: 'Program yuvaları dolu' },
     ...(deterrence ? [ready<ArmyCommand>({ id: 'deterrence', icon: 'nuclear', label: 'Caydırıcılık', note: deterrenceNote(state, deterrence), hint: 'Seni kimin koruduğu ve nükleer program', command: { kind: 'deterrence' } })] : []),
   ];

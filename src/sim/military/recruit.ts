@@ -2,7 +2,8 @@ import { GENERIC_MODEL } from '../../data/models';
 import { logForPlayer } from '../log';
 import { aggregateTechEffects } from '../tech/engine';
 import type { Country, GameState, ModelBranch, ModelId, UnitType } from '../types';
-import { addToInventory, bestBuildableModel, canBuildModel, modelBuildDays, modelDef, modelUnitCost, type CustomModels } from './models';
+import { addToInventory, modelDef } from './models';
+import { bestProducible, buyParts, canProduce, productionCost, productionDays } from './parts';
 import { manpowerTotal, UNITS } from './units';
 import { copyTable } from '../table';
 
@@ -34,26 +35,25 @@ export function pendingTroops(state: GameState, id: string): number {
 }
 
 /** Bir kolun ya da modelin üretim hedefi: piyade modelsizdir; kol adı verilirse en iyi üretilebilir model seçilir. */
-function resolveTarget(c: Country, unitOrModel: UnitType | ModelId, custom?: CustomModels): { unitType: UnitType; modelId?: ModelId } {
-  const def = modelDef(unitOrModel, custom);
+function resolveTarget(state: GameState, id: string, unitOrModel: UnitType | ModelId): { unitType: UnitType; modelId?: ModelId } {
+  const def = modelDef(unitOrModel, state.customModels);
   if (def) return { unitType: def.branch, modelId: def.id };
   const unitType = unitOrModel as UnitType;
   if (unitType === 'infantry') return { unitType };
-  return { unitType, modelId: bestBuildableModel(c, unitType as ModelBranch, custom) };
+  return { unitType, modelId: bestProducible(state, id, unitType as ModelBranch) };
 }
 
 /** Siparişin sınırlar (kıyı, üretilebilirlik, nüfus %1 / %5 ve hazine) doğrultusunda üretebileceği gerçek birim sayısı. */
 export function recruitableCount(state: GameState, id: string, count: number, unitOrModel: UnitType | ModelId = 'infantry'): number {
   const c = state.countries[id];
   if (!c || !Number.isFinite(count) || count < 1) return 0;
-  const custom = state.customModels;
-  const { unitType, modelId } = resolveTarget(c, unitOrModel, custom);
+  const { unitType, modelId } = resolveTarget(state, id, unitOrModel);
   const spec = UNITS[unitType];
   if (spec.coastalOnly && !c.coastal) return 0;
   if ((c.demilitarizedUntil ?? 0) > state.day && unitType !== 'infantry') return 0;
-  if (modelId && !canBuildModel(c, modelId, custom).ok) return 0;
+  if (modelId && !canProduce(state, id, modelId).ok) return 0;
 
-  const cost = modelId ? modelUnitCost(c, modelId, custom) : unitCost(c, unitType);
+  const cost = modelId ? productionCost(state, id, modelId) : unitCost(c, unitType);
   const roomManpower = c.population * MAX_ARMY_SHARE - c.troops - pendingTroops(state, id);
   const maxOrderManpower = c.population * MAX_ORDER_SHARE;
   const maxByManpower = Math.max(0, Math.min(roomManpower, maxOrderManpower) / spec.manpowerPerUnit);
@@ -69,14 +69,15 @@ export function orderModel(state: GameState, id: string, modelId: ModelId, count
   if (!c || !def) return state;
   const actual = recruitableCount(state, id, count, modelId);
   if (actual < 1) return state;
-  const cost = modelUnitCost(c, modelId, custom);
-  const days = modelBuildDays(c, modelId, custom);
+  const cost = productionCost(state, id, modelId);
+  const days = productionDays(state, id, modelId);
+  const { state: paid, parts } = buyParts(state, id, modelId, actual);
   return {
-    ...state,
-    countries: { ...state.countries, [id]: { ...c, treasury: Math.max(0, c.treasury - actual * cost) } },
+    ...paid,
+    countries: { ...paid.countries, [id]: { ...c, treasury: Math.max(0, c.treasury - actual * cost) } },
     recruitment: [
       ...state.recruitment,
-      { countryId: id, unitType: def.branch, modelId, count: actual, arrives: state.day + days, startedDay: state.day, source: 'domestic' },
+      { countryId: id, unitType: def.branch, modelId, count: actual, arrives: state.day + days, startedDay: state.day, source: 'domestic', ...(parts ? { parts } : {}) },
     ],
   };
 }
@@ -84,7 +85,7 @@ export function orderModel(state: GameState, id: string, modelId: ModelId, count
 export function orderUnits(state: GameState, id: string, unitType: UnitType, count: number): GameState {
   const c = state.countries[id];
   if (!c) return state;
-  if (unitType !== 'infantry') return orderModel(state, id, bestBuildableModel(c, unitType as ModelBranch, state.customModels), count);
+  if (unitType !== 'infantry') return orderModel(state, id, bestProducible(state, id, unitType as ModelBranch), count);
   const actual = recruitableCount(state, id, count, unitType);
   if (actual < 1) return state;
   const cost = unitCost(c, unitType);

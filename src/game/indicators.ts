@@ -89,6 +89,11 @@ export type IconId =
   | 'news'
   | 'later'
   | 'skip'
+  | 'forge'
+  | 'hull'
+  | 'engine'
+  | 'electronics'
+  | 'munitions'
   | 'auto';
 
 export interface Chip {

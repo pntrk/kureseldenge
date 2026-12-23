@@ -18,13 +18,16 @@ import { makeCountry } from '../../helpers';
 const g = (over = {}) => createGame([makeCountry({ id: 'A', ...over })], 'A');
 
 describe('Ar-Ge', () => {
-  it('katalog tutarlı: 31 teknoloji, her önkoşul aynı dalda ve bir alt kademede; yol ayrımı karşılıklı', () => {
-    expect(TECH_IDS).toHaveLength(31);
+  it('katalog tutarlı: 37 teknoloji, her önkoşul aynı dalda ve bir alt kademede (savunma sanayii öteki dallardan beslenir); yol ayrımı karşılıklı', () => {
+    expect(TECH_IDS).toHaveLength(37);
     for (const id of TECH_IDS) {
       const t = TECHS[id];
       expect(t.id).toBe(id);
       const before = [...(t.prereq ? [t.prereq] : []), ...(t.anyOf ?? [])];
-      for (const p of before) expect([TECHS[p].branch, TECHS[p].tier]).toEqual([t.branch, t.tier - 1]);
+      for (const p of before) {
+        expect(TECHS[p].tier).toBeLessThan(t.tier);
+        if (t.branch !== 'defense') expect([TECHS[p].branch, TECHS[p].tier]).toEqual([t.branch, t.tier - 1]);
+      }
       if (before.length === 0) expect(t.tier).toBe(1);
       if (t.rival) expect(TECHS[t.rival]).toMatchObject({ rival: id, tier: t.tier, branch: t.branch });
     }
@@ -43,6 +46,12 @@ describe('Ar-Ge', () => {
     expect(canStartResearch(makeCountry({ techs: [...base, 'ind_automation'], research: [{ techId: 'nrg_nuclear', progress: 0, cost: 340 }] }), 'nrg_renewable')).toBe('Yol seçildi: Nükleer Santral');
     expect(canStartResearch(makeCountry({ techs: [...base] }), 'nrg_fusion')).toBe('Önkoşul gerekli: Nükleer Santral ya da Güneş ve Rüzgâr');
     for (const way of ['nrg_nuclear', 'nrg_renewable'] as const) expect(canStartResearch(makeCountry({ techs: [...base, way] }), 'nrg_fusion')).toBeNull();
+  });
+
+  it('uzun menzilli güdüm hem akıllı mühimmat hem uydu ister', () => {
+    expect(canStartResearch(makeCountry({ techs: ['cyb_satellites'] }), 'def_guidance')).toBe('Önkoşul gerekli: Akıllı Mühimmat');
+    expect(canStartResearch(makeCountry({ techs: ['def_munitions'] }), 'def_guidance')).toContain('Önkoşul gerekli');
+    expect(canStartResearch(makeCountry({ techs: ['def_munitions', 'cyb_satellites'] }), 'def_guidance')).toBeNull();
   });
 
   it('önkoşul, yuva ve tekrar kuralları', () => {

@@ -19,7 +19,7 @@ import { attackOdds, FAR_HELPER } from './military/odds';
 import { nuclearAction } from './nuclear/program';
 import { dares, isArmed } from './nuclear/shield';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength, warDays } from './military/forces';
-import { bestBuildableModel, modelUnitCost } from './military/models';
+import { bestProducible, productionCost } from './military/parts';
 import { coalitionAgainst, overextensionOf, warScoreFor } from './military/strategy';
 import {
   BRANCH_TRAITS,
@@ -493,7 +493,7 @@ function chooseAiUnitOrder(state: GameState, id: string): { unitType: UnitType; 
     const desiredCount = UNITS[unitType].orderSizes[0];
     const actual = recruitableCount(state, id, desiredCount, unitType);
     // Yedek akçe, gerçekten sipariş edilecek modelin birim maliyetiyle ölçülür (piyade modelsiz)
-    const perUnit = unitType === 'infantry' ? unitCost(me, unitType) : modelUnitCost(me, bestBuildableModel(me, unitType, custom), custom);
+    const perUnit = unitType === 'infantry' ? unitCost(me, unitType) : productionCost(state, id, bestProducible(state, id, unitType));
     if (actual >= 1 && me.treasury > 2.2 * actual * perUnit) {
       return { unitType, count: actual };
     }

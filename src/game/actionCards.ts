@@ -3,6 +3,7 @@ import { envoysOf, MAX_ENVOYS, proposalStillValid, respondToProposal, sendEnvoy 
 import { getRelation, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, liftSanction, proposeTreaty } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
+import { supplierChoices, SWITCH_DAYS, switchSupplier } from '../sim/military/parts';
 import { evaluatePeaceOption, PEACE_OPTION_IDS } from '../sim/military/strategy';
 import { TECHS, type TechEffects, techCost } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
@@ -10,7 +11,7 @@ import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tec
 import { chipSpeed } from '../sim/trade/effects';
 import { GOOD_IDS } from '../sim/trade/goods';
 import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
-import type { AutoTask, Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
+import type { AutoTask, Country, GameState, IncomingProposal, PartId, TechId, TreatyType } from '../sim/types';
 import { ambitionOf } from '../sim/ambition/engine';
 import { measure } from '../sim/ambition/measure';
 import { learnAmbition, learnBlock } from '../sim/ambition/player';
@@ -21,6 +22,7 @@ import { AMBITION_ICONS, ambitionLine } from './ambitions';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
 import { pollOf, promiseView } from './elections';
 import { financeGauges } from './finance';
+import { partsStep, stoppedLines } from './parts';
 import { councilCall, UN_ICONS } from './un';
 import type { Chip, IconId } from './indicators';
 import { GOOD_ICONS } from './supply';
@@ -32,7 +34,8 @@ export type StateCommand =
   | { kind: 'research'; tech: TechId }
   | { kind: 'propose'; id: string }
   | { kind: 'liftSanction'; id: string }
-  | { kind: 'probe'; id: string };
+  | { kind: 'probe'; id: string }
+  | { kind: 'switchSupplier'; part: PartId; id: string };
 export type CardCommand = StateCommand | { kind: 'open'; action: AdviceAction } | { kind: 'peaceTable'; id: string };
 
 export interface ActionCard {
@@ -174,6 +177,18 @@ function supplyCard(state: GameState, me: Country, action: AdviceAction): CardBo
   };
 }
 
+function stoppedCard(state: GameState, me: Country, action: AdviceAction): CardBody {
+  const { model, generation, part, seller } = stoppedLines(state)[0];
+  const [other] = supplierChoices(state, me.id, part, generation);
+  const step = partsStep(state, part, generation);
+  const chip: Chip = { icon: part, text: 'Yok', tone: 'bad' };
+  const body = (flag: string, chips: Chip[], note: string, main: CardBody['main']): CardBody => ({ icon: 'forge', title: `${model} üretimi durdu`, flags: state.countries[flag] ? [flag] : [], chips: [chip, ...chips], note, main, look: main.command.kind === 'open' ? null : action });
+  if (other) return body(other.id, [{ icon: 'later', text: `+${SWITCH_DAYS} gün`, tone: 'plain' }], state.countries[other.id].name, { label: 'Tedarikçiyi değiştir', command: { kind: 'switchSupplier', part, id: other.id }, blocked: null });
+  if (isSanctioning(state, me.id, seller) && !isSanctioning(state, seller, me.id)) return body(seller, [], state.countries[seller].name, { label: 'Yaptırımı kaldır', command: { kind: 'liftSanction', id: seller }, blocked: null });
+  if (step) return body(seller, [{ icon: 'later', text: `${researchDays(state, me, step)} gün`, tone: 'plain' }], TECHS[step].short, { label: 'Araştır', command: { kind: 'research', tech: step }, blocked: null });
+  return body(seller, [], state.countries[seller]?.name ?? '', open('Orduyu aç', action));
+}
+
 function offersCard(state: GameState, action: AdviceAction): CardBody {
   const offers = state.incomingProposals;
   const safe = safeOffers(state);
@@ -253,6 +268,8 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
     }
     case 'supply':
       return supplyCard(state, me, action);
+    case 'parts':
+      return stoppedCard(state, me, action);
     case 'reliance': {
       const { row, seller } = supplyRisks(state, me.id).reliance!;
       return { ...plain, icon: GOOD_ICONS[row.good], title: 'Tek satıcıya bağlısın', flags: [seller.id], chips: [{ icon: GOOD_ICONS[row.good], text: `%${Math.round(seller.need * 100)}`, tone: 'bad' }], note: seller.name, main: open('Ticareti aç', action) };
@@ -396,6 +413,10 @@ export function runCardCommand(state: GameState, c: StateCommand): { state: Game
       const learned = learnAmbition(state, c.id);
       const line = ambitionLine(learned, c.id);
       return learned === state || !line ? refuse(learnBlock(state, c.id) ?? lackingCapital(state, player, 'probe') ?? 'Şimdi yapılamaz') : { state: learned, ok: true, message: `${nameOf(c.id)}: ${line.label}${line.target ? ` (${nameOf(line.target)})` : ''}` };
+    }
+    case 'switchSupplier': {
+      const next = switchSupplier(state, player, c.part, c.id);
+      return next === state ? refuse(`${nameOf(c.id)} artık satmıyor`) : { state: next, ok: true, message: `Yeni tedarikçi: ${nameOf(c.id)}` };
     }
     case 'liftSanction':
       if (!isSanctioning(state, player, c.id)) return refuse('Yaptırım zaten yok');

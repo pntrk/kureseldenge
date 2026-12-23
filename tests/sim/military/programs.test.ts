@@ -30,7 +30,7 @@ const rich = (over: Partial<Country> = {}) =>
     gdp: 1.5e12,
     treasury: 2e11,
     exports: ['agriculture'],
-    techs: ['ind_ports', 'ind_modular', 'ind_automation', 'ind_logistics', 'mil_infantry', 'mil_armor', 'mil_air', 'mil_hypersonic', 'cyb_shield', 'cyb_satellites'],
+    techs: ['ind_ports', 'ind_modular', 'ind_automation', 'ind_logistics', 'mil_infantry', 'mil_armor', 'mil_air', 'mil_hypersonic', 'cyb_shield', 'cyb_satellites', 'def_engine', 'def_munitions'],
     ...over,
   });
 

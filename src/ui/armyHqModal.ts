@@ -10,7 +10,9 @@ import {
   groupsOf,
   zeroForces,
 } from '../sim/military/groups';
-import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS, topModels } from '../sim/military/models';
+import { waitingLine } from '../game/parts';
+import { modelBuildDays, modelDef, TRAIT_LABELS, topModels } from '../sim/military/models';
+import { bestProducible, productionCost, productionDays } from '../sim/military/parts';
 import { MAX_ACTIVE_PROGRAMS } from '../sim/military/programs';
 import { recruitableCount, unitBuildDays, unitCost } from '../sim/military/recruit';
 import { DOCTRINE_IDS, DOCTRINES, manpowerTotal, UNITS } from '../sim/military/units';
@@ -127,15 +129,15 @@ export function createArmyHqModal(
       const spec = UNITS[u];
       const locked = Boolean(spec.coastalOnly && !me.coastal);
       const branch = u === 'infantry' ? null : (u as ModelBranch);
-      const entries = branch ? modelEntries(me, branch, custom) : [];
+      const entries = branch ? modelEntries(state, me.id, branch) : [];
       let chosen: ModelId | undefined;
       if (branch) {
         const cur = selectedModels[branch];
-        chosen = cur && entries.some((e) => e.def.id === cur && e.ok) ? cur : bestBuildableModel(me, branch, custom);
+        chosen = cur && entries.some((e) => e.def.id === cur && e.ok) ? cur : bestProducible(state, me.id, branch);
         selectedModels[branch] = chosen;
       }
-      const uCost = chosen ? modelUnitCost(me, chosen, custom) : unitCost(me, u);
-      const days = chosen ? modelBuildDays(me, chosen, custom) : unitBuildDays(me, u);
+      const uCost = chosen ? productionCost(state, me.id, chosen) : unitCost(me, u);
+      const days = chosen ? productionDays(state, me.id, chosen) : unitBuildDays(me, u);
       const target = chosen ?? u;
       const maxNow = recruitableCount(state, me.id, spec.orderSizes[2] * 2, target);
       const currentVal = Math.max(1, Math.min(Math.max(maxNow, 1), customCounts[u]));
@@ -196,7 +198,7 @@ export function createArmyHqModal(
             entries.map((e) => {
               const opt = h('option', {
                 value: e.def.id,
-                text: modelOptionLabel(me, e, custom),
+                text: modelOptionLabel(state, me.id, e),
               });
               opt.disabled = !e.ok;
               return opt;
@@ -262,7 +264,7 @@ export function createArmyHqModal(
                     h('strong', { text: `+${formatInt(o.count)} ${(o.modelId ? modelDef(o.modelId, custom)?.name : undefined) ?? UNITS[o.unitType].label}` }),
                     h('span', {
                       className: 'mono hint',
-                      text: `${o.source === 'import' ? 'İthalat' : 'Yerli Üretim'} · ${formatDate(Math.ceil(o.arrives))} (${rem} gün)`,
+                      text: waitingLine(o) ?? `${o.source === 'import' ? 'İthalat' : 'Yerli Üretim'} · ${formatDate(Math.ceil(o.arrives))} (${rem} gün)`,
                     }),
                   ]),
                   h('div', { className: 'tech-track' }, [bar]),

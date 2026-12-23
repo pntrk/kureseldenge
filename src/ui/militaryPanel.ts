@@ -1,7 +1,7 @@
 import { armyAlerts, armyBar, armyTiles, forceRows, frontRows, type ArmyCommand, type ForceRow, type FrontRow } from '../game/forces';
 import type { Tile } from '../game/tiles';
 import { DOCTRINES, STANCE_DEFS, UNITS } from '../sim/military/units';
-import type { FrontStance, GameState, ModelBranch, ModelId, OccupationPolicy, UnitType } from '../sim/types';
+import type { FrontStance, GameState, ModelBranch, ModelId, OccupationPolicy, PartId, TechId, UnitType } from '../sim/types';
 import type { HqTab } from './armyHqModal';
 import { createDetails } from './details';
 import { h, syncChildren } from './dom';
@@ -18,6 +18,8 @@ import { createViews } from './views';
 
 export interface MilitaryHandlers {
   onOrderUnits(unitType: UnitType, count: number, modelId?: ModelId): void;
+  onSupplier(part: PartId, seller: string): void;
+  onResearch(tech: TechId): void;
   onAssignGroup(groupId: string, targetId: string | null): void;
   onOpenHq(tab?: HqTab): void;
   onOpenWarRoom(enemyId: string): void;
@@ -44,6 +46,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   back(): boolean;
   /** Panel kapanınca: yeniden açılışta ilk görünüm gelsin. */
   reset(): void;
+  /** Üretim görünümünü ilk adımıyla açar. */
+  openProduction(): void;
 } {
   const now = handlers.now ?? (() => performance.now());
   const guard = createPressGuard(now);
@@ -150,6 +154,8 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   ]);
   const production = createProductionView({
     onOrder: (c) => handlers.onOrderUnits(c.unit, c.count, c.model),
+    onSupplier: handlers.onSupplier,
+    onResearch: handlers.onResearch,
     onHq: () => handlers.onOpenHq('production'),
     onClose: () => {
       views.back();
@@ -197,6 +203,10 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
 
   return {
     el,
+    openProduction() {
+      production.open();
+      views.show('production');
+    },
     back: () => (views.current === 'production' ? production.back() || views.back() : views.current === 'deterrence' ? views.back() : details.open && list.back()),
     reset() {
       views.show('main');

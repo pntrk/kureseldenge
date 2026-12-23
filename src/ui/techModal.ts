@@ -1,3 +1,4 @@
+import { techOpens } from '../game/parts';
 import { TECH_BRANCHES, TECH_IDS, TECH_MAX, techCost, TECHS } from '../sim/tech/catalog';
 import { chipSpeed } from '../sim/trade/effects';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
@@ -5,6 +6,7 @@ import type { GameState, TechId } from '../sim/types';
 import { h } from './dom';
 import { createCountryFlag } from './emblems';
 import { formatDecimal } from './format';
+import { createIcon } from './icons';
 import { createSceneBanner, createTechBranchIcon } from './visualAssets';
 
 export function createTechModal(
@@ -66,6 +68,7 @@ export function createTechModal(
             cardEls.push(conn);
           }
 
+          const opens = techOpens(state, def.id);
           const footerNodes: HTMLElement[] = [];
           if (done) {
             footerNodes.push(h('span', { className: 'pos mono', text: 'Tamamlandı' }));
@@ -111,6 +114,7 @@ export function createTechModal(
               h('strong', { text: def.name }),
             ]),
             h('p', { className: 'tech-node-summary', text: def.summary }),
+            ...(opens.length > 0 ? [h('p', { className: 'tech-node-opens', title: done ? 'Kendi silahlarına kattıkları' : 'Kendi silahlarında açacakları' }, [createIcon('forge'), opens.join(', ')])] : []),
             h('p', { className: 'tech-node-desc hint', text: def.description }),
             h('div', { className: 'tech-node-foot' }, footerNodes),
           ]);

@@ -15,6 +15,7 @@ import { appendLog } from './log';
 import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
 import { initialPlayerGroups } from './military/groups';
+import { stepPartOrders } from './military/parts';
 import { stepPrograms } from './military/programs';
 import { processRecruitment } from './military/recruit';
 import { buildStrategicIndex, stepCoalitionsAndProxyAid, stepStrategicDynamics } from './military/strategy';
@@ -140,7 +141,7 @@ function withFlow(changes: Change[], label: string, amount: number): Change[] {
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
-  const state = delayAdvancedOrders(noteTradeAlerts(today, stepTrade(stepStraits(today))));
+  const state = stepPartOrders(delayAdvancedOrders(noteTradeAlerts(today, stepTrade(stepStraits(today)))));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];

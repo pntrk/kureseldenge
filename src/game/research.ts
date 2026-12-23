@@ -9,7 +9,7 @@ import { ready, type Tile } from './tiles';
 
 export type ResearchCommand = { kind: 'research'; tech: TechId };
 
-export const BRANCH_ICONS: Record<TechBranch, IconId> = { military: 'army', economy: 'growth', industry: 'industry', cyber: 'cyber', energy: 'energy', society: 'people' };
+export const BRANCH_ICONS: Record<TechBranch, IconId> = { military: 'army', defense: 'forge', economy: 'growth', industry: 'industry', cyber: 'cyber', energy: 'energy', society: 'people' };
 
 const SUGGESTIONS = 3;
 

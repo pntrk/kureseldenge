@@ -1,3 +1,4 @@
+import { partTechsFor } from '../military/parts';
 import { warsOf } from '../military/war';
 import { hash01, personalityOf } from '../personality';
 import { dependency } from '../trade/network';
@@ -18,6 +19,7 @@ export function rankResearch(state: GameState, id: string): TechId[] {
   const temper = state.personalities && id !== state.playerId ? personalityOf(state, id) : null;
   const needs = { energy: dependency(state, id, 'energy'), food: dependency(state, id, 'food'), chips: dependency(state, id, 'chips') };
   const branch: Record<TechBranch, number> = {
+    defense: (atWar ? 14 : 0) + (temper === 'expansionist' ? 8 : 0),
     military: (atWar ? 30 : 0) + (temper === 'expansionist' ? 18 : 0),
     cyber: atWar ? 18 : 0,
     economy: (atWar ? 0 : 20) + (debtRatio > 0.8 ? 25 : 0) + (temper === 'mercantile' ? 8 : 0),
@@ -25,6 +27,8 @@ export function rankResearch(state: GameState, id: string): TechId[] {
     energy: 24 * needs.energy,
     society: Math.max(0, 60 - c.stability) * 0.6 + 16 * needs.food + (temper === 'pacifist' ? 10 : 0),
   };
+  const parts = partTechsFor(c, state.customModels);
+  const waiting = state.recruitment.some((r) => r.countryId === id && r.waiting);
   const scoreTech = (tid: TechId): number => {
     const def = TECHS[tid];
     let score = (5 - def.tier) * 10 + branch[def.branch];
@@ -32,6 +36,7 @@ export function rankResearch(state: GameState, id: string): TechId[] {
     if (c.coastal && tid === 'ind_ports') score += 14;
     if (tid === 'mil_fleet') score += c.coastal ? 6 : -40;
     if (tid === 'ind_chips') score += 14 * needs.chips;
+    if (parts.has(tid)) score += waiting ? 30 : 10; // kendi silahının dışa bağımlı parçası
     if (def.effects.inflationCut) score += Math.min(30, 2 * Math.max(0, inflation - 6));
     if (def.effects.jobsBonus) score += 2 * Math.max(0, c.unemployment - 7);
     // Tutumlu dünyada benzer ülkeler aynı sırayı izlemesin

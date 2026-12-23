@@ -9,7 +9,7 @@ import { makeCountry } from '../helpers';
 let clock = 0;
 const baseHandlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
   onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
-  onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
+  onSupplier: () => {}, onResearch: () => {}, onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
   onOpenPeaceTable: (e) => calls.push(`masa:${e}`),

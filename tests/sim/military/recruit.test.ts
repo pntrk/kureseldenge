@@ -79,7 +79,7 @@ describe('asker toplama', () => {
   });
 
 describe('model bazlı üretim', () => {
-  const w = (over = {}) => createGame([makeCountry({ id: 'TUR', population: 8e7, gdp: 9e11, treasury: 1e11, troops: 1000, coastal: true, techs: ['mil_armor'], ...over })], 'TUR');
+  const w = (over = {}) => createGame([makeCountry({ id: 'TUR', population: 8e7, gdp: 9e11, treasury: 1e11, troops: 1000, coastal: true, techs: ['mil_armor', 'def_engine'], ...over })], 'TUR');
 
   it('TUR zırhlı siparişi varsayılan olarak Altay; teslimatta envantere Altay girer', () => {
     let s = orderUnits(w(), 'TUR', 'armor', 50);

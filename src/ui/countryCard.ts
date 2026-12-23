@@ -1,6 +1,7 @@
 import { computeRankings } from '../game/history';
 import { shieldBadge } from '../game/deterrence';
 import { countryBars, type PowerBar } from '../game/indicators';
+import { partsFromText } from '../game/parts';
 import { powerText } from '../game/shortReason';
 import type { TileCommand } from '../game/tiles';
 import { getRelation } from '../sim/diplomacy/relations';
@@ -36,6 +37,7 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
   closeBtn.addEventListener('click', () => o.onClose());
 
   const relation = createRelationGauge();
+  const parts = h('p', { className: 'card-parts' });
   const barBox = h('div', { className: 'card-bars' });
   const bars = new Map<PowerBar['id'], ReturnType<typeof createSegmentBar>>();
 
@@ -54,12 +56,14 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
       el.classList.toggle('is-sub', !main);
       foot.hidden = !main;
       relation.el.hidden = !main;
+      if (!main) parts.hidden = true;
     },
   });
   const foot = h('div', { className: 'card-foot' }, [actions.more, detailsBtn]);
   const el = h('section', { className: 'country-card' }, [
     h('header', { className: 'card-head' }, [flag, h('div', { className: 'card-name' }, [name, h('div', { className: 'card-sub' }, [regime, power, shield])]), rank, closeBtn]),
     relation.el,
+    parts,
     actions.row,
     barBox,
     actions.el,
@@ -109,6 +113,9 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
       closeBtn.hidden = own;
       relation.el.hidden = own || !me || el.classList.contains('is-sub');
       if (!own && me) relation.update(getRelation(state, me.id, id));
+      const from = own ? null : partsFromText(state, id);
+      parts.hidden = !from || el.classList.contains('is-sub');
+      if (from && parts.textContent !== from) parts.replaceChildren(createIcon('forge'), from);
       barBox.hidden = !own;
       if (!own) return;
       syncChildren(barBox, countryBars(state, id).map((b) => {

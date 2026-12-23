@@ -135,6 +135,12 @@ const TECH_BRANCH_PATHS: Record<TechBranch, string[]> = {
     'M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z',
     'M9 12l2 2 4-4',
   ],
+  defense: [
+    'M3 20h18',
+    'M4 20v-8l5 3v-3l5 3v-3l3 2V4h3v16',
+    'M8 17h2',
+    'M13 17h2',
+  ],
   economy: [
     'M3 19h18',
     'M5 15l4-4 4 2 6-7',

@@ -7,7 +7,7 @@ import type { Country, GameState } from '../../src/sim/types';
 import { formatMoneyShort } from '../../src/ui/format';
 import { makeCountry } from '../helpers';
 
-const world = (me: Partial<Country> = {}): GameState => createGame([makeCountry({ id: 'TUR', treasury: 1e11, coastal: true, ...me })], 'TUR');
+const world = (me: Partial<Country> = {}): GameState => createGame([makeCountry({ id: 'TUR', treasury: 1e11, coastal: true, techs: ['def_engine'], ...me })], 'TUR');
 const patch = (g: GameState, me: Partial<Country>): GameState => ({ ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, ...me } } });
 
 describe('kuvvet karoları', () => {

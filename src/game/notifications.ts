@@ -11,6 +11,7 @@ import { ASSEMBLY_CREDIBILITY, ASSEMBLY_THREAT, UN_KINDS } from '../sim/un/agend
 import { VICTORY_NAMES } from '../sim/victory';
 import { electionNotices } from './elections';
 import { financeNotices } from './finance';
+import { partWord, stoppedLines } from './parts';
 import { rewardText } from './priorities';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -224,6 +225,15 @@ function straitNotices(prev: GameState, next: GameState, player: string): GameNo
   return out;
 }
 
+/** Parçası kesilen üretim hatları. */
+function lineNotices(prev: GameState, next: GameState): GameNotice[] {
+  if (prev.recruitment === next.recruitment) return [];
+  const before = stoppedLines(prev);
+  return stoppedLines(next)
+    .filter((x) => !before.some((y) => y.model === x.model && y.part === x.part))
+    .map((x) => ({ id: `line-${x.model}-${x.part}@${next.day}`, tone: 'alert' as const, title: `${x.model} üretimi durdu`, text: `${nameOf(prev, next, x.seller)} ${partWord(x.part)} göndermiyor. Sipariş bekler; yeni tedarikçi seç ya da parçayı yerlileştir.`, ...(next.countries[x.seller] ? { countryId: x.seller } : {}) }));
+}
+
 export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   const player = next.playerId;
   if (prev === next || !player) return [];
@@ -302,6 +312,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   }
 
   if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
+  out.push(...lineNotices(prev, next));
   out.push(...nuclearNotices(prev, next, player));
   out.push(...councilNotices(prev, next, player));
   out.push(...priorityNotices(prev, next));

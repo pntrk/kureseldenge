@@ -1,22 +1,28 @@
 import { orderTiles, unitTiles, type OrderCommand, type PickUnit } from '../game/production';
-import { bestBuildableModel, modelBuildDays, modelDef, modelUnitCost, TRAIT_LABELS } from '../sim/military/models';
+import { waitingLine } from '../game/parts';
+import { modelDef, TRAIT_LABELS } from '../sim/military/models';
+import { bestProducible, modelParts, productionCost, productionDays } from '../sim/military/parts';
 import { UNITS } from '../sim/military/units';
-import type { Country, GameState, ModelBranch, ModelId, UnitType } from '../sim/types';
+import type { Country, GameState, ModelBranch, ModelId, PartId, TechId, UnitType } from '../sim/types';
 import { h, syncChildren } from './dom';
 import { formatDate, formatInt, formatMoneyShort } from './format';
 import { createIcon } from './icons';
 import { modelEntries, modelPowerLabel, modelProducer, type ModelEntry } from './modelList';
+import { createPartsPane, createPartStrip } from './partsPane';
 import { createPressGuard } from './pressGuard';
 import { createTileGrid } from './tiles';
 import { createUnitVisual } from './unitVisuals';
 
-type Step = 'unit' | 'model' | 'count';
-const STEPS: readonly Step[] = ['unit', 'model', 'count'];
-const STEP_LABELS: Record<Step, string> = { unit: 'Kuvvet', model: 'Model', count: 'Adet' };
+type Tab = 'unit' | 'model' | 'count';
+type Step = Tab | 'parts'; // parçalar, modelin alt görünümüdür
+const STEPS: readonly Tab[] = ['unit', 'model', 'count'];
+const STEP_LABELS: Record<Tab, string> = { unit: 'Kuvvet', model: 'Model', count: 'Adet' };
 
 /** Üretim: kuvvet, model, adet. Piyadenin modeli yoktur, o adım atlanır. */
 export function createProductionView(o: {
   onOrder(c: OrderCommand): void;
+  onSupplier(part: PartId, seller: string): void;
+  onResearch(tech: TechId): void;
   onHq(): void;
   /** İlk adımda "Geri"ye basıldı. */
   onClose(): void;
@@ -54,28 +60,41 @@ export function createProductionView(o: {
     },
   });
 
+  let inspected: ModelId | null = null; // parçalarına bakılan model
+  const inspect = (id: ModelId) => {
+    inspected = id;
+    go('parts');
+  };
+  const partsPane = createPartsPane({ press: () => guard.accept(since), onSupplier: o.onSupplier, onResearch: o.onResearch });
+
   const list = h('div', { className: 'model-list' });
   let rows = new Map<ModelId, ReturnType<typeof createRow>>();
   function createRow(def: ModelEntry['def']) {
     const meta = h('span', { className: 'model-meta' });
-    const el = button('', 'model-row', () => {
-      if (el.getAttribute('aria-disabled') === 'true') return;
+    let missing = false;
+    const row = button('', 'model-row', () => {
+      if (missing) return inspect(def.id);
+      if (row.getAttribute('aria-disabled') === 'true') return;
       picked[def.branch] = def.id;
       go('count');
     });
-    el.replaceChildren(
+    row.replaceChildren(
       h('span', { className: 'model-main' }, [h('strong', { className: 'model-name', text: def.name }), h('span', { className: 'hint', text: `${modelProducer(def)} · ${def.generation}. nesil · ${modelPowerLabel(def)}` })]),
       h('span', { className: 'model-traits' }, def.traits.map((t) => h('span', { className: 'trait-badge', text: TRAIT_LABELS[t] }))),
       meta,
     );
+    const strip = createPartStrip(() => guard.accept(since) && inspect(def.id));
+    const el = h('div', { className: 'model-item' }, [row, strip.el]);
     return {
       el,
       update(state: GameState, me: Country, e: ModelEntry, active: boolean) {
-        const text = e.ok ? `${formatMoneyShort(modelUnitCost(me, def.id, state.customModels))} · ${modelBuildDays(me, def.id, state.customModels)} gün` : (e.reason ?? '');
+        const text = e.ok ? `${formatMoneyShort(productionCost(state, me.id, def.id))} · ${productionDays(state, me.id, def.id)} gün` : (e.reason ?? '');
         if (meta.textContent !== text) meta.textContent = text;
-        el.classList.toggle('is-locked', !e.ok);
-        el.classList.toggle('active', active);
-        el.setAttribute('aria-disabled', String(!e.ok));
+        missing = e.missing !== undefined;
+        row.classList.toggle('is-locked', !e.ok);
+        row.classList.toggle('active', active);
+        row.setAttribute('aria-disabled', String(!e.ok && !missing));
+        strip.update(state, e.parts);
       },
     };
   }
@@ -87,9 +106,14 @@ export function createProductionView(o: {
   });
   const picture = h('div', { className: 'production-picture' });
   let shownPicture = '';
+  const chosenParts = createPartStrip(() => {
+    const me = last?.countries[last.playerId ?? ''];
+    const model = last && me ? modelOf(last, me) : undefined;
+    if (model && guard.accept(since)) inspect(model);
+  });
   const coming = h('p', { className: 'production-coming' });
 
-  const bodies: Record<Step, HTMLElement> = { unit: units.el, model: list, count: h('div', { className: 'production-count' }, [counts.el, picture, coming]) };
+  const bodies: Record<Step, HTMLElement> = { unit: units.el, model: list, count: h('div', { className: 'production-count' }, [counts.el, chosenParts.el, picture, coming]), parts: partsPane.el };
   const el = h('div', { className: 'production' }, [
     h('div', { className: 'step-tabs', role: 'group', 'aria-label': 'Üretim adımları' }, track.map((t) => t.el)),
     ...Object.values(bodies),
@@ -100,8 +124,8 @@ export function createProductionView(o: {
   function modelOf(state: GameState, me: Country): ModelId | undefined {
     if (unit === 'infantry') return undefined;
     const want = picked[unit];
-    if (want && modelEntries(me, unit, state.customModels).some((e) => e.ok && e.def.id === want)) return want;
-    return bestBuildableModel(me, unit, state.customModels);
+    if (want && modelEntries(state, me.id, unit).some((e) => e.ok && e.def.id === want)) return want;
+    return bestProducible(state, me.id, unit);
   }
 
   function go(next: Step): void {
@@ -135,7 +159,7 @@ export function createProductionView(o: {
     const state = last;
     const model = modelOf(state, me);
     const def = model ? modelDef(model, state.customModels) : undefined;
-    const at = STEPS.indexOf(step);
+    const at = STEPS.indexOf(step === 'parts' ? 'model' : step);
     track.forEach(({ id, el: tab }, i) => {
       const passed = i < at;
       const text = passed && id === 'unit' ? UNITS[unit].short : passed && id === 'model' && def ? def.name : STEP_LABELS[id];
@@ -146,12 +170,13 @@ export function createProductionView(o: {
       if (i === at) tab.setAttribute('aria-current', 'step');
       else tab.removeAttribute('aria-current');
     });
-    for (const id of STEPS) bodies[id].hidden = id !== step;
+    for (const id of [...STEPS, 'parts'] as const) bodies[id].hidden = id !== step;
+    if (step === 'parts' && inspected) partsPane.update(state, inspected);
 
     if (step === 'unit') units.update(unitTiles(state));
     if (step === 'model' && unit !== 'infantry') {
       const next: typeof rows = new Map();
-      for (const e of modelEntries(me, unit, state.customModels)) {
+      for (const e of modelEntries(state, me.id, unit)) {
         const row = rows.get(e.def.id) ?? createRow(e.def);
         row.update(state, me, e, e.def.id === model);
         next.set(e.def.id, row);
@@ -162,17 +187,20 @@ export function createProductionView(o: {
     }
     if (step === 'count') {
       counts.update(orderTiles(state, unit, model));
+      chosenParts.update(state, model ? modelParts(state, me.id, model) : []);
       const key = `${unit}:${model ?? ''}`;
       if (key !== shownPicture) {
         shownPicture = key;
         picture.replaceChildren(createUnitVisual(unit, { variant: 'preview', title: def?.name ?? UNITS[unit].label, subtitle: UNITS[unit].role }));
       }
-      const mine = state.recruitment.filter((r) => r.countryId === me.id).sort((a, b) => a.arrives - b.arrives);
+      const mine = state.recruitment.filter((r) => r.countryId === me.id).sort((a, b) => Number(Boolean(b.waiting)) - Number(Boolean(a.waiting)) || a.arrives - b.arrives);
       const first = mine[0];
       coming.hidden = !first;
       if (first) {
         const name = (first.modelId ? modelDef(first.modelId, state.customModels)?.name : undefined) ?? UNITS[first.unitType].short;
-        const text = `Yolda: ${formatInt(first.count)} ${name}, ${formatDate(Math.ceil(first.arrives))}${mine.length > 1 ? ` · ${mine.length - 1} sipariş daha` : ''}`;
+        const wait = waitingLine(first);
+        coming.classList.toggle('is-waiting', wait !== null);
+        const text = `${wait ? 'Durdu' : 'Yolda'}: ${formatInt(first.count)} ${name}, ${wait ?? formatDate(Math.ceil(first.arrives))}${mine.length > 1 ? ` · ${mine.length - 1} sipariş daha` : ''}`;
         if (coming.textContent !== text) coming.replaceChildren(createIcon('later'), text);
       }
     }

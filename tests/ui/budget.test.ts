@@ -82,7 +82,7 @@ describe('pencerelerin söz bütçesi', () => {
   };
   const military = () => {
     const p = createMilitaryPanel({
-      onOrderUnits: none, onAssignGroup: none, onOpenHq: none, onOpenWarRoom: none, onOpenPeaceTable: none, onSetOccupationPolicy: none,
+      onOrderUnits: none, onSupplier: () => {}, onResearch: () => {}, onAssignGroup: none, onOpenHq: none, onOpenWarRoom: none, onOpenPeaceTable: none, onSetOccupationPolicy: none,
       onSetStance: none, onStartNuclear: none, onAbandonNuclear: none, onOpenProgramModal: none, onCancelProgram: none, onUpgradeModel: none, onJumpCountry: none,
     });
     p.update(fighting);

@@ -18,6 +18,7 @@ import type { GameState } from '../sim/types';
 import { UN_KINDS } from '../sim/un/agenda';
 import { victoryProgress } from '../sim/victory';
 import { pollOf, promiseView } from './elections';
+import { partWord, stoppedLines } from './parts';
 import { councilCall } from './un';
 
 export type AdviceSeverity = 'critical' | 'warning' | 'opportunity' | 'info';
@@ -201,6 +202,17 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       title: `${row.label} kesik`,
       text: `${row.label} ihtiyacının %${num(row.cutNeed * 100)} kadarı gelmiyor (${cut.note}). ${days > 0 ? `Stok ${num(Math.max(1, days))} gün yeter.` : 'Stok bitti.'}`,
       action: { kind: 'trade', tab: cut.cause === 'strait' || cut.cause === 'blockade' ? 'straits' : 'supply' },
+    });
+  }
+  // Uyarı: parçası gelmeyen üretim hattı
+  const [stopped] = stoppedLines(state);
+  if (stopped) {
+    out.push({
+      id: `parts-${stopped.part}`,
+      severity: 'warning',
+      title: `${stopped.model} üretimi durdu`,
+      text: `${state.countries[stopped.seller]?.name ?? 'Tedarikçi'} ${partWord(stopped.part)} göndermiyor. Yeni tedarikçi 30 gün gecikmeyle başlar; parçayı yerlileştiren teknoloji bağımlılığı bitirir.`,
+      action: { kind: 'tab', tab: 'military' },
     });
   }
   // Uyarı: düşman ve güçlü komşu (en güçlüsü)

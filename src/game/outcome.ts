@@ -12,6 +12,7 @@ import { shieldOf } from '../sim/nuclear/shield';
 import type { Country, GameState } from '../sim/types';
 import { formatMoney, formatScore, formatShare } from '../ui/format';
 import { TREATY_CHIPS, up } from './actionCards';
+import { stallNotes } from './parts';
 import type { Chip, IconId } from './indicators';
 import { powerText } from './shortReason';
 import { runTile } from './tileCommands';
@@ -225,6 +226,7 @@ export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
   const kind = actionKind(c);
   const fx = kind ? analyzeDiplomaticAction(state, me, target, kind) : null;
   const notes = [
+    ...(c.kind === 'sanction' || c.kind === 'war' ? stallNotes(state, target) : []),
     ...(fx && fx.secondarySanctioners.length > 0 ? [`${fx.secondarySanctioners.map((x) => x.name).join(', ')} ikincil yaptırım uygular`] : []),
     ...(extra.notes ?? []),
     ...(fx?.economicTradeOff ? [fx.economicTradeOff] : []),

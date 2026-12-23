@@ -1,6 +1,6 @@
 # Savunma üretimi: teknoloji, kritik parça ve malzeme — tasarım
 
-Tarih: 2026-12-23 · Durum: taslak (onay bekliyor)
+Tarih: 2026-12-23 · Durum: onaylandı (2026-12-23)
 
 ## Amaç
 

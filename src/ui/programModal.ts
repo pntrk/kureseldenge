@@ -1,3 +1,4 @@
+import { programParts } from '../game/parts';
 import { GEN_POWER, TRAIT_LABELS } from '../sim/military/models';
 import {
   BRANCH_TRAITS,
@@ -17,6 +18,7 @@ import { UNITS } from '../sim/military/units';
 import { TECHS } from '../sim/tech/catalog';
 import type { GameState, ModelBranch, ModelId, ProgramGeneration, TraitId } from '../sim/types';
 import { h } from './dom';
+import { createIcon } from './icons';
 import { createCountryFlag } from './emblems';
 import { formatDecimal, formatInt, formatMoney } from './format';
 import { createUnitVisual } from './unitVisuals';
@@ -215,6 +217,7 @@ export function createProgramModal(
         ]),
       ]),
       h('p', { className: 'hint program-req-line', text: requirementHint(selectedBranch, selectedGen) }),
+      h('p', { className: 'hint program-parts-line' }, [createIcon('forge'), ` ${programParts(state, selectedGen)}`]),
       ...(exportBonus
         ? [h('p', { className: 'pos hint program-bonus-line', text: 'Sanayi/Teknoloji ihracatçısı avantajı: geliştirme süresi −%20.' })]
         : []),

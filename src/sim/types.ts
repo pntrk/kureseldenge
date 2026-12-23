@@ -72,7 +72,7 @@ export interface ArmyGroup {
   stance: FrontStance;
 }
 
-export type TechBranch = 'military' | 'economy' | 'industry' | 'cyber' | 'energy' | 'society';
+export type TechBranch = 'military' | 'economy' | 'industry' | 'cyber' | 'energy' | 'society' | 'defense';
 
 export type TechId =
   | 'mil_airdefense'
@@ -105,7 +105,13 @@ export type TechId =
   | 'cyb_shield'
   | 'cyb_satellites'
   | 'cyb_ew'
-  | 'cyb_quantum';
+  | 'cyb_quantum'
+  | 'def_munitions'
+  | 'def_engine'
+  | 'def_aesa'
+  | 'def_composite'
+  | 'def_guidance'
+  | 'def_turbofan';
 
 export type ResourceId = 'oil' | 'gas' | 'agriculture' | 'industry' | 'tech' | 'tourism';
 
@@ -177,7 +183,8 @@ export interface Country {
   coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)
   techs: TechId[];
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
-  programs: DefenseProgram[]; // yürüyen yerli savunma sanayii programları (en fazla 2)
+  programs: DefenseProgram[];
+  partSuppliers?: Partial<Record<PartId, string>>; // oyuncunun seçtiği tedarikçiler // yürüyen yerli savunma sanayii programları (en fazla 2)
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
   support: number; // halk desteği, 0–100
@@ -499,6 +506,9 @@ export interface IncomingProposal {
   summary: string;
 }
 
+/** Üretimin kritik parçaları. */
+export type PartId = 'hull' | 'engine' | 'electronics' | 'munitions';
+
 export interface Recruitment {
   countryId: string;
   unitType: UnitType;
@@ -507,6 +517,8 @@ export interface Recruitment {
   arrives: number; // gün
   startedDay?: number;
   source?: 'domestic' | 'import';
+  parts?: Partial<Record<PartId, string>>; // dışarıdan gelen parça → satıcı
+  waiting?: PartId; // satıcısı kesilen parça: sipariş ilerlemez
 }
 
 export interface CombatBreakdown {
