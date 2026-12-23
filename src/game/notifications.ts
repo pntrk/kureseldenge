@@ -2,7 +2,7 @@ import { PRIORITIES } from '../sim/priorities/catalog';
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
 import { imposedTerms, nuclearRuin } from './warEnd';
-import type { EventKind, ForcedPassage, GameState, StraitId } from '../sim/types';
+import type { EventKind, ForcedPassage, GameState, Priority, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
 import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
@@ -120,13 +120,24 @@ const SENTENCE = { condemn: 'kınadı', embargo: 'ambargoya aldı', ceasefire: '
 function priorityNotices(prev: GameState, next: GameState): GameNotice[] {
   const [before, after] = [prev.priorities, next.priorities];
   if (!before || !after || before === after) return [];
-  const fresh = after.active.find((p) => !before.active.some((q) => q.kind === p.kind && q.target === p.target));
-  return after.won.slice(0, after.total - before.total).map((w, i) => ({
+  const missing = (from: Priority[], list: Priority[]) => from.filter((p) => !list.some((q) => q.kind === p.kind && q.target === p.target));
+  const [fresh] = missing(after.active, before.active);
+  const won = after.won.slice(0, after.total - before.total);
+  // Oyuncunun değiştirdiği değil, kendiliğinden düşen öncelik bildirilir.
+  const gone = after.swappedAt === before.swappedAt ? missing(before.active, after.active).filter((p) => !won.some((w) => w.kind === p.kind && w.target === p.target)) : [];
+  const dropped = gone.map((p) => ({
+    id: `priority-gone-${p.kind}-${p.target ?? ''}@${next.day}`,
+    tone: 'info' as const,
+    title: 'Öncelik değişti',
+    text: `“${PRIORITIES[p.kind].name}” gündemden düştü.${fresh ? ` Yerine “${PRIORITIES[fresh.kind].name}” geldi.` : ''}`,
+  }));
+  const done = won.slice(0, after.total - before.total).map((w, i) => ({
     id: `priority-${w.kind}-${w.target ?? ''}@${w.day}`,
     tone: 'good' as const,
     title: `Öncelik tamamlandı: ${PRIORITIES[w.kind].name}`,
-    text: `${rewardText(w.kind)}.${i === 0 && fresh ? ` Yeni öncelik: ${PRIORITIES[fresh.kind].name}.` : ''}`,
+    text: `${rewardText(w.kind)}.${i === 0 && fresh && gone.length === 0 ? ` Yeni öncelik: ${PRIORITIES[fresh.kind].name}.` : ''}`,
   }));
+  return [...done, ...dropped];
 }
 
 /** Oyuncuyu ilgilendiren tasarılar, sonuçları ve Konsey üyeliği. */

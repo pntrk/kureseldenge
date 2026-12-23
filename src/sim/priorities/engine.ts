@@ -1,7 +1,7 @@
 import { adjustCredibility } from '../diplomacy/geopolitics';
 import { appendLog } from '../log';
 import { GOOD_IDS } from '../trade/goods';
-import { clamp, type Country, type GameState, type PrioritiesState, type Priority } from '../types';
+import { clamp, type Country, type GameState, type PrioritiesState, type Priority, type PriorityKind } from '../types';
 import { PRIORITIES, PRIORITY_KINDS, type Candidate } from './catalog';
 
 export const MAX_PRIORITIES = 3;
@@ -22,13 +22,18 @@ export function priorityProgress(state: GameState, p: Priority): number {
   return clamp((PRIORITIES[p.kind].measure(state, me, p) - p.from) / (p.goal - p.from), 0, 1);
 }
 
+/** Hâlâ anlamlı mı: ilgili ülke haritada ve koşulu sürüyor. */
+const alive = (state: GameState, me: Country, p: Priority): boolean => (!p.target || p.target in state.countries) && PRIORITIES[p.kind].valid?.(state, me, p) !== false;
+
 /** Boş yerleri en ağır adaylarla doldurur: her türden bir, aynı alandan en çok iki. */
 function fill(state: GameState, me: Country, list: PrioritiesState): PrioritiesState {
   if (list.active.length >= MAX_PRIORITIES) return list;
   const found: (Candidate & Pick<Priority, 'kind'>)[] = [];
   for (const kind of PRIORITY_KINDS) {
     if (list.active.some((p) => p.kind === kind)) continue;
-    for (const c of PRIORITIES[kind].find(state, me)) if ((list.closed[keyOf({ kind, target: c.target })] ?? 0) <= state.day) found.push({ ...c, kind });
+    for (const c of PRIORITIES[kind].find(state, me)) {
+      if ((list.closed[keyOf({ kind, target: c.target })] ?? 0) <= state.day && alive(state, me, { ...c, kind, since: state.day })) found.push({ ...c, kind });
+    }
   }
   found.sort((a, b) => b.weight - a.weight || (keyOf(a) < keyOf(b) ? -1 : 1));
   const active = [...list.active];
@@ -38,6 +43,14 @@ function fill(state: GameState, me: Country, list: PrioritiesState): PrioritiesS
     active.push({ ...c, since: state.day });
   }
   return active.length === list.active.length ? list : { ...list, active };
+}
+
+/** Üstüne savaş açılan ülkede liste doluysa en az ilerlemiş öncelik yerini "Savaşı bitir"e bırakır. */
+function makeRoom(state: GameState, me: Country, active: Priority[], closed: PrioritiesState['closed']): Priority[] {
+  if (active.length < MAX_PRIORITIES || active.some((p) => p.kind === 'endWar')) return active;
+  if (!PRIORITIES.endWar.find(state, me).some((c) => (closed[keyOf({ kind: 'endWar', target: c.target })] ?? 0) <= state.day)) return active;
+  const least = active.reduce((a, b) => (priorityProgress(state, b) <= priorityProgress(state, a) ? b : a));
+  return active.filter((p) => p !== least);
 }
 
 function reward(state: GameState, me: Country, p: Priority): GameState {
@@ -53,11 +66,10 @@ export function stepPriorities(state: GameState): GameState {
   if (!id || !state.personalities || !state.countries[id]) return state;
   const list = state.priorities ?? { active: [], closed: {}, won: [], total: 0 };
   let next = state;
-  const active: Priority[] = [];
+  let active: Priority[] = [];
   let { closed, won, total } = list;
   for (const p of list.active) {
-    const spec = PRIORITIES[p.kind];
-    if ((p.target && !state.countries[p.target]) || spec.valid?.(state, state.countries[id], p) === false) continue;
+    if (!alive(state, state.countries[id], p)) continue;
     if (priorityProgress(state, p) < 1) {
       active.push(p);
       continue;
@@ -67,6 +79,7 @@ export function stepPriorities(state: GameState): GameState {
     won = [{ kind: p.kind, ...(p.target ? { target: p.target } : {}), day: state.day }, ...won].slice(0, WON_LIMIT);
     total += 1;
   }
+  active = makeRoom(next, next.countries[id], active, closed);
   const left = active.length < list.active.length;
   if (!left && state.priorities && (active.length >= MAX_PRIORITIES || state.day % LOOK_DAYS !== 0)) return state;
   const kept: PrioritiesState = left ? { ...list, active, closed, won, total } : list;
@@ -74,23 +87,28 @@ export function stepPriorities(state: GameState): GameState {
   return filled === state.priorities ? state : { ...next, priorities: filled };
 }
 
+/** Öncelik bırakılınca listenin alacağı hâl: yerine sıradaki aday gelir. */
+function without(state: GameState, list: PrioritiesState, index: number): PrioritiesState {
+  const rest = list.active.filter((_, i) => i !== index);
+  const filled = fill(state, state.countries[state.playerId!], { ...list, active: rest, closed: { ...list.closed, [keyOf(list.active[index])]: state.day + LEFT_REST }, swappedAt: state.day });
+  return { ...filled, active: [...rest.slice(0, index), ...filled.active.slice(rest.length), ...rest.slice(index)] };
+}
+
 /** Bir önceliğin neden değiştirilemeyeceği; değiştirilebiliyorsa null. */
-export function swapBlock(state: GameState, index: number): string | null {
+export function swapBlock(state: GameState, kind: PriorityKind): string | null {
   const list = state.priorities;
-  if (!list?.active[index]) return 'Öncelik yok';
+  const index = list?.active.findIndex((p) => p.kind === kind) ?? -1;
+  if (!list || index < 0 || !state.countries[state.playerId ?? '']) return 'Öncelik yok';
   const wait = (list.swappedAt ?? -Infinity) + SWAP_DAYS - state.day;
-  return wait > 0 ? `${wait} gün sonra` : null;
+  if (wait > 0) return `${wait} gün sonra`;
+  return without(state, list, index).active.length < list.active.length ? 'Başka aday yok' : null;
 }
 
 /** Oyuncu önceliği bırakır; yerine sıradaki aday gelir. */
-export function swapPriority(state: GameState, index: number): GameState {
-  if (swapBlock(state, index) !== null) return state;
+export function swapPriority(state: GameState, kind: PriorityKind): GameState {
+  if (swapBlock(state, kind) !== null) return state;
   const list = state.priorities!;
-  const old = list.active[index];
-  const rest = list.active.filter((_, i) => i !== index);
-  const filled = fill(state, state.countries[state.playerId!], { ...list, active: rest, closed: { ...list.closed, [keyOf(old)]: state.day + LEFT_REST }, swappedAt: state.day });
-  const added = filled.active.slice(rest.length);
-  return { ...state, priorities: { ...filled, active: [...rest.slice(0, index), ...added, ...rest.slice(index)] } };
+  return { ...state, priorities: without(state, list, list.active.findIndex((p) => p.kind === kind)) };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

@@ -1,7 +1,7 @@
 import { assignPersonalities } from '../sim/personality';
 import { restoreAmbitions } from '../sim/ambition/engine';
 import { restoreNuclear } from '../sim/nuclear/catalog';
-import { restorePriorities } from '../sim/priorities/engine';
+import { restorePriorities, stepPriorities } from '../sim/priorities/engine';
 import { restoreUn } from '../sim/un/council';
 import { getStore } from '../platform/desktop';
 import { strength } from '../sim/military/forces';
@@ -109,7 +109,8 @@ function migrateState(saved: GameState & { energyLeverage?: unknown }): GameStat
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
   }
-  return { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated), ambitions: restoreAmbitions(raw.ambitions, migrated), nuclear: restoreNuclear(raw.nuclear, migrated), un: restoreUn(raw.un, migrated), priorities: restorePriorities(raw.priorities, migrated) };
+  const restored: GameState = { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated), ambitions: restoreAmbitions(raw.ambitions, migrated), nuclear: restoreNuclear(raw.nuclear, migrated), un: restoreUn(raw.un, migrated), priorities: restorePriorities(raw.priorities, migrated) };
+  return restored.priorities ? restored : stepPriorities(restored); // eski kayıtta öncelikler ilk günü beklemez
 }
 
 const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);

@@ -334,13 +334,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         closeModal();
         openAdvice(action);
       },
-      onSwap: (index) => {
+      onSwap: (kind) => {
         sound.select();
-        act((s) => swapPriority(s, index));
+        act((s) => swapPriority(s, kind));
       },
     });
-    openModal(goals.el, () => goals.update(state, history));
-    seenPriorities = state.priorities?.total ?? 0;
+    const see = () => {
+      goals.update(state, history);
+      seenPriorities = state.priorities?.total ?? 0; // açıkken tamamlanan da görülmüş sayılır
+    };
+    openModal(goals.el, see);
+    see();
     render();
   };
 

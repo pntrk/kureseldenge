@@ -28,3 +28,15 @@ Oyuncunun ülkesinin **üç ulusal önceliği** olur. Hepsi ülkenin o günkü g
 ## Ölçütler
 
 20 farklı ülkeyle başlangıçta: her ülkede en az iki, ortalama 2,8'den çok öncelik; en az on ayrı tür görülür. Hiçbir şey yapmayan oyuncu iki yılda ortalama birden az öncelik tamamlar (kendiliğinden dolmasınlar). Sekiz genişlikte taşma yok.
+
+## Kararlar (inceleme sonrası)
+
+1. **"İşsizliği düşür" ve "Dünyanın güvenini kazan" kalktı.** İlki 37 ülkenin 37'sinde hiçbir şey yapılmadan bir iki ayda doluyordu; ikincisini yükselten bir eylem yok. Yanlışsa: iki tür eksik kalır, geri eklemek birkaç satır.
+2. **Borç ve istikrar hedefi doğal yolun ötesindedir:** ülkenin ekonomisi bütçeye dokunulmadan iki yıl ileri sarılır (`drift`), hedef bunun 5 puan (istikrarda 6) ötesine konur. Kendiliğinden düzelecek ülkeye istikrar önceliği gelmez. Yanlışsa: hedefler biraz kolay ya da zor kalır.
+3. **"Ekonomide öne geç" yalnız %90'dan yakınken**, −80'in altındaki komşuda "arayı düzelt" adımı 15 puan.
+4. **Çip stoku yalnız sanayi ya da teknoloji ülkesi olan büyük ekonomilere** önerilir; stok ödülü +10 yerine +5 sermaye (tek tıkla bitiyor). "Yeni ticaret ortakları"nın ağırlığı düştü.
+5. **"Nasıl?" işin yapılabileceği ülke kartını açar:** teklife en yatkın ticaret ortağı ya da müttefik, güvence için silahlı ülke, yaptırım için aranın en iyi olduğu yaptırımcı.
+6. **Yerine gelecek aday yoksa "Değiştir" kapalıdır** ("Başka aday yok"). Düğmeler sırayla değil türle çalışır; yeri yeni değişen kart 0,4 saniye basış almaz.
+7. **Yenilgi ödüllenmez:** silahsızlandırılan ülke de "Savaşı bitir" ödülü almaz. Oyundan önce başlayan savaşı saldıran ülke de bitirebilir (Rusya); müttefik için girilen savaş sayılmaz. Üstüne savaş açılınca liste doluysa en az ilerlemiş öncelik yerini "Savaşı bitir"e bırakır.
+8. **Ukrayna'nın savaşı zor kalır:** savaş dengesi bu dalın konusu değildir; BM ateşkes çağrısı ve ittifaklar yolu açıktır.
+9. Kendiliğinden düşen öncelik bildirilir; eski kayıtta öncelikler yükleme anında hazırdır.

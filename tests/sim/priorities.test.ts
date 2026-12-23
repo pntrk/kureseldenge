@@ -89,17 +89,17 @@ describe('değiştirme ve kayıt', () => {
   const tur = realStart('TUR');
 
   it('bırakılanın yerine başka öncelik gelir; doksan gün yeniden değiştirilemez, bırakılan bir yıl gelmez', () => {
-    expect(swapBlock(tur, 0)).toBeNull();
-    const old = tur.priorities!.active[0];
-    const s = swapPriority(tur, 0);
+    const [old, { kind: other }] = tur.priorities!.active;
+    expect(swapBlock(tur, old.kind)).toBeNull();
+    const s = swapPriority(tur, old.kind);
     expect(s.priorities!.active).toHaveLength(tur.priorities!.active.length);
     expect(s.priorities!.active[0]).not.toEqual(old);
-    expect(swapBlock(s, 1)).toBe(`${SWAP_DAYS} gün sonra`);
-    expect(swapPriority(s, 1)).toBe(s);
+    expect(swapBlock(s, other)).toBe(`${SWAP_DAYS} gün sonra`);
+    expect(swapPriority(s, other)).toBe(s);
     const later = { ...s, day: s.day + SWAP_DAYS };
-    expect(swapBlock(later, 1)).toBeNull();
-    expect(swapPriority(later, 1).priorities!.active.some((p) => p.kind === old.kind && p.target === old.target)).toBe(false);
-    expect(swapPriority(tur, 9)).toBe(tur);
+    expect(swapBlock(later, other)).toBeNull();
+    expect(swapPriority(later, other).priorities!.active.some((p) => p.kind === old.kind && p.target === old.target)).toBe(false);
+    expect(swapPriority(tur, 'endWar')).toBe(tur);
   });
 
   it('kayıt geri yüklenir; bozuk alanlar ayıklanır', () => {

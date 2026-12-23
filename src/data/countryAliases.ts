@@ -1,6 +1,6 @@
 /** Aramada geçerli başka adlar: yaygın Türkçe karşılıklar, İngilizce adlar ve kısaltmalar. */
 export const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  USA: ['Amerika Birleşik Devletleri', 'USA', 'United States', 'Washington'], GBR: ['İngiltere', 'Britanya', 'United Kingdom', 'UK', 'England', 'İskoçya'], DEU: ['Germany', 'Deutschland'], FRA: ['France'],
+  USA: ['Amerika Birleşik Devletleri', 'USA', 'United States', 'America', 'Washington'], GBR: ['İngiltere', 'Britanya', 'United Kingdom', 'UK', 'England', 'İskoçya'], DEU: ['Germany', 'Deutschland'], FRA: ['France'],
   TUR: ['Turkey', 'Turkiye'], RUS: ['Russia'], CHN: ['China', 'Çin Halk Cumhuriyeti'], JPN: ['Japan'], IND: ['India'], KOR: ['South Korea', 'Kore'], ESP: ['Spain'], ITA: ['Italy'], NLD: ['Netherlands', 'Holland'],
   BEL: ['Belgium'], CHE: ['Switzerland'], AUT: ['Austria'], SWE: ['Sweden'], NOR: ['Norway'], DNK: ['Denmark'], FIN: ['Finland'], ISL: ['Iceland'], IRL: ['Ireland'], PRT: ['Portugal'], GRC: ['Greece'],
   POL: ['Poland', 'Lehistan'], CZE: ['Çekya', 'Czechia'], SVK: ['Slovakia'], SVN: ['Slovenia'], HUN: ['Hungary'], ROU: ['Romania'], BGR: ['Bulgaria'], SRB: ['Serbia'], HRV: ['Croatia'], BIH: ['Bosnia'], MKD: ['North Macedonia', 'Makedonya'],
@@ -12,4 +12,5 @@ export const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   ZAF: ['South Africa'], ZMB: ['Zambia'], ZWE: ['Zimbabwe'], MOZ: ['Mozambique'], BWA: ['Botswana'], NAM: ['Namibia'], MDG: ['Madagascar'], MWI: ['Malawi'], LSO: ['Lesotho'], SWZ: ['Esvatini', 'Eswatini', 'Swaziland'], CPV: ['Yeşil Burun Adaları', 'Cabo Verde'], COM: ['Comoros'], SYC: ['Seychelles'], MRT: ['Mauritania'],
   AUS: ['Australia'], NZL: ['New Zealand'], IDN: ['Indonesia'], MYS: ['Malaysia'], SGP: ['Singapore'], THA: ['Thailand'], PHL: ['Philippines'], MMR: ['Burma', 'Birmanya'], KHM: ['Cambodia'], BGD: ['Bangladesh'], LKA: ['Seylan'], BTN: ['Bhutan'], MDV: ['Maldives'], TLS: ['Doğu Timor', 'East Timor'], PNG: ['Papua New Guinea'], MHL: ['Marshall Islands'], SLB: ['Solomon Islands'], FSM: ['Micronesia'],
   CAN: ['Canada'], MEX: ['Mexico'], BRA: ['Brazil'], ARG: ['Argentina'], CHL: ['Chile'], COL: ['Colombia'], BOL: ['Bolivia'], ECU: ['Ecuador'], CUB: ['Cuba'], JAM: ['Jamaica'], DOM: ['Dominican Republic'], DMA: ['Dominica'], CRI: ['Costa Rica'], NIC: ['Nicaragua'], TTO: ['Trinidad and Tobago'], ATG: ['Antigua and Barbuda'], BHS: ['Bahamas'], SUR: ['Suriname'],
+  AFG: ['Afghanistan'], GMB: ['Gambia'], LBR: ['Liberia'], KNA: ['Saint Kitts and Nevis'], STP: ['Sao Tome'], VCT: ['Saint Vincent and the Grenadines'],
 };
