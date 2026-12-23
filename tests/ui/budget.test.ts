@@ -37,7 +37,7 @@ describe('ana ekranın söz bütçesi', () => {
       'BGR',
       50,
     );
-    const hud = createHud({ onSpeed: none, onJumpCountry: none, onRankings: none, onSettings: none, onOpen: none, onMenu: none });
+    const hud = createHud({ onSpeed: none, onFind: none, onRemedy: none, onRankings: none, onSettings: none, onOpen: none, onMenu: none });
     const menu = createSideMenu({ onSelect: none });
     const country = createCountryCard({ details: document.createElement('section'), onClose: none, onDetails: none, onCommand: none });
     const cards = createActionCards({ onCommand: none, onLook: none, onSnooze: none });

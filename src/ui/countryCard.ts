@@ -21,6 +21,8 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
   back(): boolean;
   /** Seçili ülkenin niyet görünümünü açar. */
   openAmbition(): void;
+  /** Seçili ülkedeki bir eylemi özetiyle açar. */
+  openAct(tile: string): void;
   readonly detailsOpen: boolean;
 } {
   const flag = h('span', { className: 'card-flag' });
@@ -70,6 +72,7 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
     el,
     back: actions.back,
     openAmbition: actions.openAmbition,
+    openAct: actions.openAct,
     get detailsOpen() {
       return !o.details.hidden;
     },

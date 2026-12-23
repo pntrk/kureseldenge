@@ -1,0 +1,48 @@
+/* Arayüz hareketi: yalnız açılış ve değişim anında oynar, sürekli dönen canlandırma yoktur */
+@property --fill { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.no-motion) {
+    & .overlay { animation: veil 180ms ease-out; }
+    & .overlay > .dialog { animation: rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+    & .drawer:not([hidden]) { animation: slide-right 240ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+    & .news-box:not([hidden]) { animation: rise 220ms ease-out; }
+    & .hud-search:not([hidden]), & .gauge-pop:not([hidden]), & .mobile-menu:not([hidden]) { animation: drop 170ms ease-out; }
+    & .action-card { animation: card-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards; }
+    & .action-card:nth-child(2) { animation-delay: 70ms; }
+    & .action-card:nth-child(3) { animation-delay: 140ms; }
+    & .toast .chip { animation: pop 300ms cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
+    & .toast .chip:nth-child(2) { animation-delay: 90ms; }
+    & .toast .chip:nth-child(3) { animation-delay: 180ms; }
+    & .toast .chip:nth-child(4) { animation-delay: 270ms; }
+    & .toast .chip:nth-child(5) { animation-delay: 360ms; }
+    & .action-view:not([hidden]) { animation: slide-left 200ms ease-out; }
+    & .outcome-side .chip { animation: pop 260ms ease-out backwards; }
+    & .outcome-side .chip:nth-of-type(2) { animation-delay: 60ms; }
+    & .outcome-side .chip:nth-of-type(3) { animation-delay: 120ms; }
+    & .journal-list li { animation: rise 220ms ease-out backwards; }
+    & .ring { transition: --fill 700ms ease-out; }
+    & .seg { transition: background-color 300ms, box-shadow 300ms; }
+    & .relation-pin { transition: left 500ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+    & .badge:not([hidden]) { animation: pop 280ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+    & :is(.btn-primary, .btn-secondary, .tile, .menu-btn, .mnav-btn, .gauge-remedy, .guide-next, .hud-speed-btn, .map-btn):active:not(:disabled) { transform: scale(0.96); }
+    & :is(.btn-primary, .btn-secondary, .tile, .menu-btn, .gauge-remedy) { transition: transform 110ms, background-color 140ms, border-color 140ms; }
+    & .is-fresh .gauge-past polyline { stroke-dasharray: 1; animation: draw 700ms ease-out; }
+    & .guide-ring { transition: left 320ms, top 320ms, width 320ms, height 320ms; animation: beacon 1.5s ease-out infinite; }
+    & .guide-card { transition: left 320ms cubic-bezier(0.2, 0.9, 0.3, 1), top 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+    & .ring-float { animation: float-up 1.4s ease-out forwards; }
+  }
+}
+.ring { position: relative; }
+.ring-float { position: absolute; left: 4px; top: 100%; z-index: 2; padding: 1px 7px; border-radius: 9px; background: #0a1624; font-size: 13px; font-weight: 800; pointer-events: none; }
+
+@keyframes veil { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes slide-right { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes slide-left { from { opacity: 0; transform: translateX(16px); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(26px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes beacon { from { box-shadow: 0 0 0 0 rgba(244, 197, 91, 0.6); } to { box-shadow: 0 0 0 16px rgba(244, 197, 91, 0); } }
+@keyframes float-up { 0% { opacity: 0; transform: translateY(8px); } 18% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }

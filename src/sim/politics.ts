@@ -41,6 +41,27 @@ export function supportTarget(state: GameState, id: string, idx?: StrategicIndex
   return 55 - 1.5 * (c.unemployment - 6) - 60 * Math.max(0, c.taxRate - 0.3) + 0.3 * (c.stability - 50) + war + exhaustionPenalty + overextPenalty + dipDrag + foodSupportDrag(state, id) + fatigue + financeSupport(state, id);
 }
 
+/** Destek hedefini 55'ten ayıran nedenler (ekran için); toplamları `supportTarget` ile aynıdır. */
+export function supportReasons(state: GameState, id: string): Reason[] {
+  const c = state.countries[id];
+  if (!c) return [];
+  const wars = warsOf(state, id).reduce((sum, w) => sum + (state.day - w.since < RALLY_DAYS ? RALLY_BONUS : WAR_WEARINESS), 0);
+  const war = clamp(wars, MAX_WAR_PENALTY, RALLY_BONUS);
+  const all: Reason[] = [
+    { label: 'İşsizlik', amount: -1.5 * (c.unemployment - 6) },
+    { label: 'Vergi yükü', amount: -60 * Math.max(0, c.taxRate - 0.3) },
+    { label: 'İstikrar', amount: 0.3 * (c.stability - 50) },
+    { label: war > 0 ? 'Bayrak etrafında birlik' : 'Uzayan savaş', amount: war },
+    { label: 'Savaş yorgunluğu', amount: -0.26 * (c.warExhaustion ?? 0) },
+    { label: 'Aşırı yayılma', amount: -0.18 * overextensionOf(state, id) },
+    { label: 'Dış politika', amount: diplomaticSupportDrag(state, id) },
+    { label: 'Gıda sıkıntısı', amount: foodSupportDrag(state, id) },
+    { label: 'İktidar yıpranması', amount: electionPeriod(c.regime) === null ? 0 : Math.max(MAX_FATIGUE, (FATIGUE_PER_YEAR * Math.max(0, state.day - c.govSince)) / 365) },
+    { label: 'Fiyatlar ve sosyal harcama', amount: financeSupport(state, id) },
+  ];
+  return all.filter((r) => r.amount !== 0);
+}
+
 /** Desteğin istikrara günlük etkisi; otoriter rejimde düşük destek iki kat acıtır. */
 export function supportStability(c: Country): Reason[] {
   const gap = c.support - 50;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
+import type { FinderGoal } from '../../src/game/finder';
 import type { MenuId } from '../../src/game/indicators';
 import { createGame } from '../../src/sim/game';
 import type { Country, GameState } from '../../src/sim/types';
@@ -9,7 +10,8 @@ import { makeCountry } from '../helpers';
 const game = (me: Partial<Country> = {}): GameState => createGame([makeCountry({ id: 'TUR', name: 'Türkiye', ...me }), makeCountry({ id: 'GRC', name: 'Yunanistan' })], 'TUR');
 const handlers = (over: Partial<HudHandlers> = {}): HudHandlers => ({
   onSpeed: () => {},
-  onJumpCountry: () => {},
+  onFind: () => {},
+  onRemedy: () => {},
   onRankings: () => {},
   onSettings: () => {},
   onOpen: () => {},
@@ -94,7 +96,7 @@ describe('üst çubuk', () => {
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(pop().hidden).toBe(true);
     rings()[0].click();
-    pop().querySelector('button')!.click();
+    pop().querySelector<HTMLButtonElement>('.gauge-pop-go')!.click();
     expect(opened).toEqual(['economy']);
     expect(pop().hidden).toBe(true);
   });
@@ -102,7 +104,7 @@ describe('üst çubuk', () => {
   it('açıklama kutusu açıkken değer güncellenir, kutu kapanmaz, odak kaybolmaz', () => {
     const { hud, rings, pop } = mount({}, withReasons(game()));
     rings()[0].click();
-    const go = pop().querySelector('button')!;
+    const go = pop().querySelector<HTMLButtonElement>('.gauge-pop-go')!;
     go.focus();
     hud.update(withReasons(game({ stability: 41 })), 1);
     expect(pop().hidden).toBe(false);
@@ -119,8 +121,8 @@ describe('üst çubuk', () => {
   });
 
   it('arama simgesi kutuyu açar, Enter ülkeye atlar ve kutuyu kapatır; focusSearch da açar', () => {
-    const jumps: string[] = [];
-    const { hud } = mount({ onJumpCountry: (id) => jumps.push(id) });
+    const goals: FinderGoal[] = [];
+    const { hud } = mount({ onFind: (goal) => goals.push(goal) });
     const box = hud.el.querySelector<HTMLElement>('.hud-search')!;
     const input = hud.el.querySelector<HTMLInputElement>('.hud-search-input')!;
     expect(box.hidden).toBe(true);
@@ -131,7 +133,7 @@ describe('üst çubuk', () => {
     input.dispatchEvent(new Event('input'));
     expect(hud.el.querySelector('.hud-search-results')!.textContent).toContain('Yunanistan');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(jumps).toEqual(['GRC']);
+    expect(goals).toEqual([{ kind: 'country', id: 'GRC' }]);
     expect(box.hidden).toBe(true);
     hud.focusSearch();
     expect(box.hidden).toBe(false);

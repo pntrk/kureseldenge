@@ -29,8 +29,10 @@ const setVar = (el: HTMLElement, name: string, value: string) => {
   if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 };
 
+const FLOAT_MS = 1500;
+
 /** 0–100 arası bir durum: dolan halka, değer ve yön. Basılınca açıklaması açılır. */
-export function createRing(icon: IconId, label: string): { el: HTMLButtonElement; update(v: RingView): void } {
+export function createRing(icon: IconId, label: string): { el: HTMLButtonElement; update(v: RingView): void; bump(delta: number, good: boolean): void } {
   const value = h('strong', { className: 'ring-value' });
   const trend = h('span', { className: 'ring-trend' });
   const el = h('button', { className: 'ring', type: 'button' }, [
@@ -46,6 +48,13 @@ export function createRing(icon: IconId, label: string): { el: HTMLButtonElement
       setTone(el, `tone-${v.tone}`);
       setVar(el, '--fill', String(Number.isFinite(v.fill) ? Math.min(1, Math.max(0, v.fill)) : 0));
       setAttr(el, 'aria-label', `${label}: ${v.text}${t.word}`);
+    },
+    /** Belirgin değişim halkadan yükselip söner. */
+    bump(delta, good) {
+      el.querySelector('.ring-float')?.remove();
+      const float = h('span', { className: `ring-float ${good ? 'pos' : 'neg'}`, 'aria-hidden': 'true', text: `${delta > 0 ? '+' : '−'}${Math.abs(delta)}` });
+      el.append(float);
+      setTimeout(() => float.remove(), FLOAT_MS);
     },
   };
 }

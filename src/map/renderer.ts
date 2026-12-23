@@ -4,6 +4,8 @@ import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom';
 import type { MultiLineString } from 'geojson';
 import { CAPITALS } from '../data/capitals';
 import { STRAITS } from '../data/trade';
+import { WorldFx } from './worldFx';
+import type { MapEffect } from '../game/mapEffects';
 import { alliesIndex, buildDiplomacyIndex } from '../sim/diplomacy/effects';
 import { getRelation } from '../sim/diplomacy/relations';
 import { strength } from '../sim/military/forces';
@@ -107,6 +109,8 @@ export interface MapView {
   setInsets(insets: Insets): void;
   setFxEnabled(enabled: boolean): void;
   setSimRunning(running: boolean): void;
+  /** Dünyada olanları bir kez canlandırır; efektler kapalıysa bir şey yapmaz. */
+  play(effects: readonly MapEffect[]): void;
   destroy(): void;
 }
 
@@ -256,6 +260,7 @@ export function createMapView(
   let fxEnabled = !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   let simRunning = false;
   const combatFx = new CombatFxEngine();
+  const worldFx = new WorldFx();
 
   // Savaş, ilerleyen işgal, direniş ve ince kara topografya dokusu (60fps için bir kez önbelleklenir)
   const warHatchPattern = makeDiagonalPattern(ctx, 'rgba(223, 91, 79, 0.24)', 10, 1.25);
@@ -776,7 +781,7 @@ export function createMapView(
 
   /** Efekt katmanında kendiliğinden oynayan bir şey var mı? Yoksa döngü çalışmaz. */
   function hasMotion(scene: Scene): boolean {
-    if (scene.wars.length > 0 || scene.proposals.size > 0 || scene.supply.length > 0) return true;
+    if (worldFx.active || scene.wars.length > 0 || scene.proposals.size > 0 || scene.supply.length > 0) return true;
     return scene.allies.length + scene.trades.length + scene.energy.length + scene.envoys.length > 0;
   }
 
@@ -936,6 +941,10 @@ export function createMapView(
       ctx.restore();
     }
 
+    if (worldFx.active) {
+      const { owners } = scene;
+      worldFx.draw(ctx, { k: transform.k, x: transform.x, y: transform.y, ratio, width, centroid: centroidOf, shapes: (id) => meta.filter((_, i) => owners[i] === id).map((m) => m.path) });
+    }
     ctx.restore();
     if (fxEnabled && warArcs.length > 0) combatFx.drawScreenFloats(ctx, transform);
   }
@@ -1173,7 +1182,9 @@ export function createMapView(
     fxLastTime = now;
     ambientPhase += dt;
     if (warArcs.length > 0) combatFx.step(dt, simRunning, scene.state, warArcs, transform.k);
+    worldFx.step(dt);
     paintFx(scene);
+    if (!hasMotion(scene)) return; // son efekt söndü: boş kare istenmez
     fxTimer = window.setTimeout(() => {
       fxTimer = 0;
       fxFrame = requestAnimationFrame(tickFx);
@@ -1401,8 +1412,10 @@ export function createMapView(
   return {
     layers,
     render(state, selectedId, mode = 'political') {
+      const chosen = selectedId !== null && current !== null && current.selectedId !== selectedId;
       if (current?.state !== state || current.selectedId !== selectedId || current.mode !== mode) scene = null;
       current = { state, selectedId, mode };
+      if (chosen && fxEnabled) worldFx.play([{ kind: 'glow', to: selectedId, tone: 'gold' }]);
       if (meta.length === 0) resize();
       else draw();
     },
@@ -1419,11 +1432,19 @@ export function createMapView(
     },
     setFxEnabled(enabled) {
       fxEnabled = enabled;
-      if (!enabled) combatFx.clear();
+      if (!enabled) {
+        combatFx.clear();
+        worldFx.clear();
+      }
       draw();
     },
     setSimRunning(running) {
       simRunning = running;
+    },
+    play(effects) {
+      if (!fxEnabled || effects.length === 0 || document.hidden) return;
+      worldFx.play(effects);
+      scheduleDraw();
     },
     destroy() {
       cancelAnim();

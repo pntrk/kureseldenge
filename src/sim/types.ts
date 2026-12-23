@@ -246,6 +246,17 @@ export interface FinanceState {
   crises: { id: string; day: number; kind: 'default' | 'program' | 'broken' }[]; // yeniden eskiye, en çok 12
 }
 
+/** Oyuncunun bir hamlesi: ne yaptığı ve hemen öncesindeki değerler. */
+export interface PlayerMove {
+  key: string; // aynı işin üst üste yinelenmesi tek satırdır
+  day: number;
+  icon: string;
+  label: string;
+  target?: string;
+  before: { gdp: number; stability: number; support: number; credibility: number; threat: number; inflation?: number; relation?: number; theirs?: number };
+  told?: true; // sonucu bildirildi
+}
+
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
 
 export type PriorityKind =
@@ -676,6 +687,7 @@ export interface GameState {
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   priorities?: PrioritiesState; // oyuncunun ulusal öncelikleri (eski kayıtlarda yok; ilk günde seçilir)
+  moves?: PlayerMove[]; // oyuncunun son hamleleri ve o günkü değerler (yalnız ekran için; simülasyon okumaz)
   finance?: FinanceState; // maliye ve dış alacaklar (tutumsuz dünyada yok)
   elections?: ElectionsState; // oyuncunun seçim hamleleri ve son sonuçlar (ilk seçime dek yok)
   yearbook?: Yearbook; // yılbaşı fotoğrafı ve raporlar (eski kayıtlarda yok; ilk günde başlar)

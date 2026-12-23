@@ -9,6 +9,9 @@ export interface HistorySample {
   stability: number;
   strength: number;
   worldShare?: number; // dünya GSYİH payı (eski kayıtlarda yok)
+  support?: number;
+  capital?: number;
+  credibility?: number;
 }
 
 export const HISTORY_INTERVAL_DAYS = 7;
@@ -31,6 +34,9 @@ export function samplePlayer(state: GameState): HistorySample | null {
     stability: c.stability,
     strength: strength(c, state.customModels),
     worldShare: world > 0 ? c.gdp / world : 0,
+    support: c.support,
+    capital: c.diplomaticCapital ?? 100,
+    credibility: c.credibility ?? 75,
   };
 }
 

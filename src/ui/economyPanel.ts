@@ -12,7 +12,7 @@ import { createIcon } from './icons';
 import { createRange } from './range';
 import type { Chip } from '../game/indicators';
 
-const SPENDING_LABELS: Record<SpendingKey, string> = { health: 'Sağlık', education: 'Eğitim', infrastructure: 'Altyapı', military: 'Ordu' };
+export const SPENDING_LABELS: Record<SpendingKey, string> = { health: 'Sağlık', education: 'Eğitim', infrastructure: 'Altyapı', military: 'Ordu' };
 const COLORS: Record<Lever | 'interest' | 'social', string> = { social: '#e07fb0', tax: 'var(--pos)', health: '#3bb3c4', education: '#4b94d6', infrastructure: '#e5a93c', military: '#df5b4f', interest: '#9b77cf' };
 const STAT_LABELS: Record<StatKey, string> = { gdp: 'GSYİH', unemployment: 'İşsizlik', stability: 'İstikrar', treasury: 'Hazine', debt: 'Borç' };
 const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);

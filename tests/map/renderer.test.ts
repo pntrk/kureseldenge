@@ -101,6 +101,22 @@ describe('harita çizim yükü', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('dünya efekti oynar, bitince döngü yine durur; kapalıyken hiç başlamaz', () => {
+    const { view } = open(peace());
+    vi.advanceTimersByTime(200);
+    const painted = landFills();
+    view.play([{ kind: 'link', from: 'TUR', to: 'RUS', tone: 'good', label: 'Ticaret' }]);
+    vi.advanceTimersByTime(500);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    expect(landFills()).toBe(painted);
+    vi.advanceTimersByTime(6000);
+    expect(vi.getTimerCount()).toBe(0);
+    view.setFxEnabled(false);
+    view.play([{ kind: 'ring', to: 'RUS', tone: 'bad' }]);
+    vi.advanceTimersByTime(100);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('başka ülkelerin görünmeyen savaşı döngüyü başlatmaz, savaş görünen modda başlatır', () => {
     const state = war(peace(), 'RUS', 'DEU');
     const { view } = open(state);

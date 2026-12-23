@@ -1,9 +1,12 @@
+import type { Chip } from '../game/indicators';
 import { h } from './dom';
+import { createChip } from './gauges';
 
 export interface ToastInput {
   tone: 'alert' | 'good' | 'info';
   title: string;
   text: string;
+  chips?: Chip[]; // hamlenin etkisi: yazı yerine rozetler
   onClick?(): void;
 }
 
@@ -24,7 +27,8 @@ export function createToastHost(opts: { max?: number; durationMs?: number } = {}
   const push = (input: ToastInput) => {
     const card = h('div', { className: `toast tone-${input.tone}${input.onClick ? ' is-clickable' : ''}` }, [
       h('strong', { className: 'toast-title', text: input.title }),
-      h('span', { className: 'toast-text', text: input.text }),
+      ...(input.text ? [h('span', { className: 'toast-text', text: input.text })] : []),
+      ...(input.chips?.length ? [h('span', { className: 'toast-chips' }, input.chips.map(createChip))] : []),
     ]);
     card.addEventListener('click', () => {
       input.onClick?.();

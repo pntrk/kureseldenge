@@ -54,6 +54,8 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
   row: HTMLButtonElement;
   /** Seçili ülkenin niyet görünümünü açar; niyeti yoksa bir şey yapmaz. */
   openAmbition(): void;
+  /** Karoyu kimliğiyle açar: yapılabiliyorsa özeti, yapılamıyorsa nedenleri. */
+  openAct(id: string): void;
   update(state: GameState, target: string): void;
   /** Alt görünümü kapatır; ana görünümdeyse `false`. */
   back(): boolean;
@@ -237,6 +239,16 @@ export function createCountryActions(o: { onCommand(c: TileCommand): void; onVie
     more,
     row: row.el,
     back,
+    openAct(id) {
+      const tile = last && findTile(last, target, id);
+      if (!tile) return;
+      const { state, command } = tile;
+      const go = (state === 'ready' || state === 'active') && command !== null;
+      if (go && opensWindow(command)) return o.onCommand(command);
+      if (view === 'reasons' || view === 'confirm') show('main');
+      since = now(); // aramadaki ikinci basış özeti onaylamasın
+      openTile(tile, go ? 'confirm' : 'reasons');
+    },
     openAmbition() {
       if (view !== 'ambition' && lineOf()) show('ambition');
     },

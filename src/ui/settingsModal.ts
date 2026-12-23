@@ -15,7 +15,7 @@ const SHORTCUTS: [string, string][] = [
   ['H', 'Hedefler'],
   ['O', 'Ordu karargâhı'],
   ['T', 'Teknoloji ağacı'],
-  ['/', 'Ülke ara'],
+  ['/', 'Bul: ülke, pencere, eylem'],
   ['Home', 'Kendi ülkene odaklan'],
   ['Esc', 'Açık olanı kapat / Ayarlar'],
   ['F11', 'Tam ekran (masaüstü)'],
@@ -29,7 +29,7 @@ export interface SettingsModalOptions {
   onQuit(): void;
   onSources?(): void; // verilirse "Veri kaynakları" düğmesi
   onSaves?(): void; // oyun içinde: kayıt penceresini açar
-  fx?: { on: boolean; onChange(on: boolean): void }; // oyun içinde: harita canlandırmaları (oturumluk)
+  fx?: { on: boolean; onChange(on: boolean): void }; // oyun içinde: harita ve arayüz canlandırmaları (oturumluk)
 }
 
 /**
@@ -113,7 +113,7 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       h('h3', { text: 'Görüntü' }),
       row('Tam ekran (F11)', fullscreen),
       row('Arayüz ölçeği', uiScale),
-      ...(opts.fx ? [row('Harita efektleri', fx)] : []),
+      ...(opts.fx ? [row('Canlandırmalar', fx)] : []),
       ...(opts.desktop ? [] : [h('p', { className: 'hint', text: 'Tam ekran ve arayüz ölçeği: Yalnızca masaüstü sürümünde. Tarayıcıda yakınlaştırmayı kullan.' })]),
       h('h3', { text: 'Ses' }),
       row('Ses seviyesi', volume, volumeValue),

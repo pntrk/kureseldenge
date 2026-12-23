@@ -17,6 +17,7 @@ import {
   recallEnvoy,
   respondToProposal,
 } from './sim/diplomacy/actions';
+import { EVENTS } from './sim/events/catalog';
 import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
 import { settlePeace } from './sim/military/combat';
@@ -34,7 +35,8 @@ import { createDecisionDialog } from './ui/decisionDialog';
 import { createDiplomacyPanel } from './ui/diplomacyPanel';
 import { h } from './ui/dom';
 import { createDrawer } from './ui/drawer';
-import { createEconomyPanel } from './ui/economyPanel';
+import { createEconomyPanel, SPENDING_LABELS } from './ui/economyPanel';
+import { formatShare } from './ui/format';
 import { createEventNotice } from './ui/eventNotice';
 import { showGameOver } from './ui/gameOver';
 import { createHud } from './ui/hud';
@@ -61,9 +63,18 @@ import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } from './ui/settingsModal';
 import { createBriefing } from './ui/briefingDialog';
+import type { Chip } from './game/indicators';
+import type { FinderCommand, FinderGoal } from './game/finder';
+import { dueMove, instantChips, markTold, moveTitle, recordMove, REVIEW_DAYS, sinceChips, type MoveInfo } from './game/journal';
+import { mapEffects, reactionEffects } from './game/mapEffects';
+import { cardMove, tileMove } from './game/moveInfo';
+import { guideSeen, markGuideSeen } from './game/settings';
+import { createGuide, firstVisible } from './ui/guide';
+import { createChronicle, createJournalPanel } from './ui/journalPanel';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createYearReport } from './ui/yearReport';
 import { readReport, unreadReport } from './sim/yearbook';
+import { GOODS, STRAIT_NAMES } from './sim/trade/goods';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { createElectionNight } from './ui/electionNight';
 import { createElectionsModal } from './ui/electionsModal';
@@ -71,7 +82,7 @@ import { createFinanceModal, type FinanceTab } from './ui/financeModal';
 import type { MoveId } from './game/finance';
 import { MIXES, STANCES } from './sim/finance/books';
 import { forgive, printMoney, repayDebt, restructure, sellBonds, setMix, setSocial, setStance, settleLoan, startProgram as startImf } from './sim/finance/moves';
-import { callElection, EARLY_DAYS, endorse, makePromise, PROMISE_SUPPORT, PROMISES } from './sim/elections/player';
+import { callElection, EARLY_DAYS, endorse, makePromise, PROMISES } from './sim/elections/player';
 import { createUnModal } from './ui/unModal';
 import { swapPriority } from './sim/priorities/engine';
 import { UN_KINDS, UN_VOTE_DAYS } from './sim/un/agenda';
@@ -240,6 +251,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onDays: (days) => {
       state = advanceDays(state, days);
       history = recordHistory(history, state);
+      tellMove();
       if (state.day - lastAutoSaveDay >= AUTOSAVE_INTERVAL_DAYS && state.playerId && state.countries[state.playerId]) {
         lastAutoSaveDay = state.day;
         saveGame('autosave', state, history);
@@ -256,7 +268,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
   /** Hız düğmelerini ve harita canlandırmasını döngünün gerçek durumuna eşitler. */
   const syncClock = () => {
-    hud.update(state, loop.speed, loop.held);
+    hud.update(state, loop.speed, loop.held, { history, selected: selectedId });
     mapView.setSimRunning(loop.running);
   };
 
@@ -288,6 +300,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           on: fxEnabled,
           onChange: (on) => {
             fxEnabled = on;
+            document.documentElement.classList.toggle('no-motion', !on);
             mapView.setFxEnabled(on);
           },
         },
@@ -332,6 +345,37 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     render();
   };
 
+  let moveChips: Chip[] = []; // hamlenin etkisi: aynı anda gelen imza bildirimi de bunu gösterir
+  /** Oyuncunun hamlesi: deftere yazılır, tepki veren ülkeler haritada yanar. Etkisini rozetlerle döndürür; değişiklik yoksa boştur. */
+  const makeMove = (next: GameState, info: MoveInfo): Chip[] => {
+    const before = state;
+    if (next === before) {
+      render();
+      return [];
+    }
+    const chips = (moveChips = instantChips(before, next, info.target ?? null));
+    act(() => recordMove(before, next, info));
+    moveChips = [];
+    mapView.play(reactionEffects(before, next));
+    return chips;
+  };
+  /** Pencerelerden verilen kararlar: olduysa etkisi, olmadıysa yalnız tıklama sesi. */
+  const decide = (title: string) => (next: GameState, ok: string, info: MoveInfo) => {
+    const done = next !== state;
+    if (done) sound.treaty();
+    else sound.click();
+    const chips = makeMove(next, info);
+    if (done) toasts.push({ tone: 'good', title, text: ok, chips });
+  };
+  /** Süresi dolan hamlenin sonucu bir kez söylenir. */
+  const tellMove = () => {
+    const move = dueMove(state);
+    if (!move) return;
+    state = markTold(state, move);
+    const chips = sinceChips(state, move);
+    if (chips.length > 0) toasts.push({ tone: 'info', title: `${REVIEW_DAYS} gün sonra: ${moveTitle(state, move)}`, text: 'O günden beri değişenler', chips, onClick: () => showChronicle('journal') });
+  };
+
   const openGoals = () => {
     sound.click();
     const goals = createGoalsModal(state, history, {
@@ -369,22 +413,16 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const openCouncil = (target?: string) => {
     sound.click();
-    const change = (next: GameState, ok: string) => {
-      if (next !== state) sound.treaty();
-      else sound.click();
-      const done = next !== state;
-      act(() => next);
-      if (done) toasts.push({ tone: 'good', title: 'Güvenlik Konseyi', text: ok });
-    };
+    const change = decide('Güvenlik Konseyi');
     const council = createUnModal(state, {
       target,
-      onRaise: (id, kind) => change(raiseDraft(state, id, kind), `${UN_KINDS[kind]} tasarısı masada: ${UN_VOTE_DAYS} gün sonra oylanacak`),
-      onLobby: (member, side) => change(lobby(state, member, side), `${state.countries[member].name} ile görüşüldü`),
+      onRaise: (id, kind) => change(raiseDraft(state, id, kind), `${UN_KINDS[kind]} tasarısı masada: ${UN_VOTE_DAYS} gün sonra oylanacak`, { key: `un-${kind}`, icon: 'council', label: `${UN_KINDS[kind]} tasarısı`, target: id }),
+      onLobby: (member, side) => change(lobby(state, member, side), `${state.countries[member].name} ile görüşüldü`, { key: 'lobby', icon: 'council', label: 'Kulis', target: member }),
       onVote: (vote) => {
         sound.select();
         act((s) => castVote(s, vote));
       },
-      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı'),
+      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı', { key: 'stand', icon: 'council', label: 'Konsey adaylığı' }),
       onClose: closeModal,
       onCountry: (id) => {
         closeModal();
@@ -396,27 +434,26 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const openFinance = (tab?: FinanceTab) => {
     sound.click();
-    const change = (next: GameState, ok: string) => {
-      const done = next !== state;
-      if (done) sound.treaty();
-      else sound.click();
-      act(() => next);
-      if (done) toasts.push({ tone: 'good', title: 'Maliye', text: ok });
-    };
+    const change = decide('Maliye');
     const moves: Record<MoveId, [(s: GameState, id: string) => GameState, string]> = {
       bonds: [sellBonds, 'Tahvil satıldı'],
       repay: [repayDebt, 'Borç ödendi'],
-      print: [printMoney, 'Para basıldı: enflasyon sıçradı'],
+      print: [printMoney, 'Para basıldı'],
       program: [startImf, 'IMF programı başladı'],
       restructure: [restructure, 'Borç yapılandırıldı'],
     };
+    const loanMove = (id: number, key: string, label: string): MoveInfo => {
+      const loan = state.finance?.loans.find((l) => l.id === id);
+      const target = loan && (loan.from === playerId ? loan.to : loan.from);
+      return { key, icon: 'credit', label, ...(target ? { target } : {}) };
+    };
     const finance = createFinanceModal(state, {
       ...(tab ? { tab } : {}),
-      onStance: (x) => change(setStance(state, playerId, x), `Para politikası: ${STANCES[x].name}`),
-      onMix: (x) => change(setMix(state, playerId, x), `Vergi düzeni: ${MIXES[x].name}`),
-      onMove: (m) => change(moves[m][0](state, playerId), moves[m][1]),
-      onForgive: (id) => change(forgive(state, id), 'Alacak silindi, ilişki güçlendi'),
-      onSettle: (id) => change(settleLoan(state, id), 'Kredi kapatıldı'),
+      onStance: (x) => change(setStance(state, playerId, x), `Para politikası: ${STANCES[x].name}`, { key: 'stance', icon: 'inflation', label: `Para politikası: ${STANCES[x].name}` }),
+      onMix: (x) => change(setMix(state, playerId, x), `Vergi düzeni: ${MIXES[x].name}`, { key: 'mix', icon: 'money', label: `Vergi düzeni: ${MIXES[x].name}` }),
+      onMove: (m) => change(moves[m][0](state, playerId), moves[m][1], { key: m, icon: m === 'print' ? 'inflation' : 'credit', label: moves[m][1] }),
+      onForgive: (id) => change(forgive(state, id), 'Alacak silindi', loanMove(id, 'forgive', 'Alacak silindi')),
+      onSettle: (id) => change(settleLoan(state, id), 'Kredi kapatıldı', loanMove(id, 'settle', 'Kredi kapatıldı')),
       onClose: closeModal,
       onCountry: (id) => {
         closeModal();
@@ -428,18 +465,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const openElections = (target?: string) => {
     sound.click();
-    const change = (next: GameState, ok: string) => {
-      const done = next !== state;
-      if (done) sound.treaty();
-      else sound.click();
-      act(() => next);
-      if (done) toasts.push({ tone: 'good', title: 'Seçimler', text: ok });
-    };
+    const change = decide('Seçimler');
     const elections = createElectionsModal(state, {
       target,
-      onPromise: (kind) => change(makePromise(state, kind), `“${PROMISES[kind].name}” sözü verildi: destek +${PROMISE_SUPPORT}`),
-      onCall: () => change(callElection(state), `Sandık ${EARLY_DAYS} gün sonra`),
-      onEndorse: (id, side) => change(endorse(state, id, side), `${state.countries[id].name}: ${side === 1 ? 'iktidarı' : 'muhalefeti'} destekledin`),
+      onPromise: (kind) => change(makePromise(state, kind), `“${PROMISES[kind].name}” sözü verildi`, { key: 'promise', icon: 'election', label: `Vaat: ${PROMISES[kind].name}` }),
+      onCall: () => change(callElection(state), `Sandık ${EARLY_DAYS} gün sonra`, { key: 'election', icon: 'election', label: 'Erken seçim kararı' }),
+      onEndorse: (id, side) => change(endorse(state, id, side), `${state.countries[id].name}: ${side === 1 ? 'iktidarı' : 'muhalefeti'} destekledin`, { key: 'endorse', icon: 'election', label: side === 1 ? 'İktidarına destek' : 'Muhalefetine destek', target: id }),
       onClose: closeModal,
       onCountry: (id) => {
         closeModal();
@@ -456,9 +487,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     else if (c.kind === 'war' || c.kind === 'ultimatum') sound.war();
     else if (PLEASANT.has(c.kind)) sound.treaty();
     else sound.click();
-    act(() => done.state);
-    if (done.ok && ANNOUNCED.has(c.kind)) return;
-    toasts.push({ tone: done.ok ? 'good' : 'alert', title: done.ok ? 'Tamam' : 'Olmadı', text: done.message });
+    const chips = makeMove(done.state, tileMove(c));
+    if (done.ok && ANNOUNCED.has(c.kind)) return; // imzanın bildirimi zaten gelir
+    toasts.push(done.ok ? { tone: 'good', title: done.message, text: '', chips } : { tone: 'alert', title: 'Olmadı', text: done.message });
   };
 
   const openTrade = (tab: TradeTab = 'supply') => {
@@ -471,15 +502,15 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       },
       onDomestic: (good) => {
         sound.click();
-        act((s) => startDomestic(s, playerId, good));
+        makeMove(startDomestic(state, playerId, good), { key: `domestic-${good}`, icon: 'industry', label: `Yerli üretim: ${GOODS[good].label}` });
       },
       onRestrict: (target, good, on) => {
         sound.click();
-        act((s) => (on ? restrictExport(s, playerId, target, good) : liftRestriction(s, playerId, target, good)));
+        makeMove(on ? restrictExport(state, playerId, target, good) : liftRestriction(state, playerId, target, good), { key: `restrict-${good}`, icon: 'supply', label: `${GOODS[good].label} satışı ${on ? 'kısıtlandı' : 'açıldı'}`, target });
       },
       onStrait: (c) => {
         sound.click();
-        act((s) => runStrait(s, c));
+        makeMove(runStrait(state, c), { key: `${c.kind}-${c.strait}`, icon: 'access', label: `${STRAIT_NAMES[c.strait]} ${{ closeStrait: 'kapatıldı', openStrait: 'açıldı', forceStrait: 'zorla açıldı' }[c.kind]}`, ...(c.target ? { target: c.target } : {}) });
       },
       onTile: runTileCommand,
       onSelectCountry: selectAndFocus,
@@ -620,6 +651,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       showCountryCard();
       render();
+      if (owner !== playerId) guide.did('country');
     },
     onHover: (info) => {
       lastHover = info;
@@ -630,6 +662,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
   });
   mapView.setFxEnabled(fxEnabled);
+  document.documentElement.classList.toggle('no-motion', !fxEnabled);
 
   // Haritanın üstünde duran parçaların payı: odaklama ve ipucu kutusu kalan alanı kullanır.
   let insets = NO_INSETS;
@@ -724,15 +757,21 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const snoozed = new Map<string, number>(); // öneri → yeniden görüneceği gün; yalnız bu oturumda
   const actionCards = createActionCards({
     onCommand: (c) => {
-      if (c.kind === 'open') return openAdvice(c.action);
+      if (c.kind === 'open') {
+        guide.did('card');
+        return openAdvice(c.action);
+      }
       if (c.kind === 'peaceTable') return openPeaceTable(c.id);
       const done = runCardCommand(state, c);
       if (!done.ok) sound.click();
       else if (c.kind === 'research') sound.select();
       else sound.treaty();
-      act(() => done.state);
+      const info = done.ok ? cardMove(state, c) : null;
+      const chips = info ? makeMove(done.state, info) : [];
+      if (!info) act(() => done.state);
+      guide.did('card');
       if (done.ok && c.kind === 'propose') return; // imzanın bildirimi zaten gelir
-      toasts.push({ tone: done.ok ? 'good' : 'alert', title: done.ok ? 'Tamam' : 'Olmadı', text: done.message });
+      toasts.push(done.ok ? { tone: 'good', title: done.message, text: '', chips } : { tone: 'alert', title: 'Olmadı', text: done.message });
     },
     onLook: openAdvice,
     onSnooze: (id) => {
@@ -749,8 +788,14 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.click();
       warBanner.hide(); // oyuncu hıza dokunduysa afişi okumuştur
       setSpeed(s);
+      if (s > 0) guide.did('time');
     },
-    onJumpCountry: selectAndFocus,
+    onFind: (goal) => {
+      guide.did('find');
+      runGoal(goal);
+    },
+    onRemedy: (action) => openAdvice(action),
+    onGauge: () => guide.did('gauge'),
     onRankings: openRankings,
     onSettings: openSettings,
     onOpen: (id) => openPlace(id, openPanel),
@@ -762,7 +807,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       { id: 'goals', label: 'Hedefler', icon: 'goal' },
       { id: 'news', label: 'Haberler', icon: 'news' },
       { id: 'modes', label: 'Harita modu', icon: 'world' },
-      { id: 'search', label: 'Ülke ara', icon: 'search' },
+      { id: 'search', label: 'Bul', icon: 'search' },
       { id: 'ranking', label: 'Sıralama', icon: 'ranking' },
       { id: 'settings', label: 'Ayarlar', icon: 'settings' },
     ],
@@ -771,7 +816,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         mobileShell.open('country');
         focusPlayer();
       } else if (id === 'goals') openGoals();
-      else if (id === 'news') mobileShell.show('log');
+      else if (id === 'news') showChronicle('log');
       else if (id === 'modes') showModes(!gameEl.classList.contains('show-modes'));
       else if (id === 'search') hud.focusSearch();
       else if (id === 'ranking') openRankings();
@@ -789,7 +834,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onRespondProposal: (proposalId, accept) => {
       if (accept) sound.treaty();
       else sound.click();
-      act((s) => respondToProposal(s, proposalId, accept));
+      const offer = state.incomingProposals.find((p) => p.id === proposalId);
+      const next = respondToProposal(state, proposalId, accept);
+      if (accept && offer) makeMove(next, { key: `offer-${proposalId}`, icon: 'offer', label: 'Teklif kabul edildi', target: offer.from });
+      else act(() => next);
     },
     onJoinBloc: (blocId) => {
       const { state: next, result } = applyToJoinBloc(state, playerId, blocId);
@@ -888,16 +936,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onTrade: () => openTrade(),
     onFinance: () => openFinance(),
     onSocial: (value) => {
-      state = setSocial(state, playerId, value);
-      render();
+      makeMove(setSocial(state, playerId, value), { key: 'social', icon: 'people', label: `Sosyal harcama: ${formatShare(value)}` });
     },
     onTax: (rate) => {
-      state = setTaxRate(state, playerId, rate);
-      render();
+      makeMove(setTaxRate(state, playerId, rate), { key: 'tax', icon: 'money', label: `Vergi: ${formatShare(rate)}` });
     },
     onSpending: (key, value) => {
-      state = setSpending(state, playerId, key, value);
-      render();
+      makeMove(setSpending(state, playerId, key, value), { key: `spend-${key}`, icon: 'money', label: `${SPENDING_LABELS[key]} harcaması: ${formatShare(value)}` });
     },
   });
 
@@ -908,8 +953,30 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       selectAndFocus(id);
     },
   });
+  const journal = createJournalPanel({
+    onSelectCountry: (id) => {
+      news.close();
+      selectAndFocus(id);
+    },
+  });
+  const chronicle = createChronicle({
+    log: log.el,
+    journal: journal.el,
+    onShow: () => {
+      sound.click();
+      refreshPanels();
+    },
+  });
+  /** Haberleri ya da hamle defterini açar. */
+  const showChronicle = (view: 'log' | 'journal') => {
+    sound.click();
+    chronicle.show(view);
+    if (mobileShell.attached) mobileShell.open('log');
+    else news.show();
+    refreshPanels();
+  };
   const news = createNewsStrip({
-    panel: log.el,
+    panel: chronicle.el,
     onToggle: () => {
       sound.click();
       refreshPanels();
@@ -938,6 +1005,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     else {
       sound.click();
       panel(id);
+      if (id === 'economy') guide.did('economy');
     }
   };
   const sideMenu = createSideMenu({ onSelect: (id) => openPlace(id, togglePanel) });
@@ -948,7 +1016,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   // Telefon kabuğu: aynı panel elemanlarını alt sayfaya taşır, masaüstüne dönünce yerlerine koyar.
   const mobileShell = createMobileShell({
-    panels: { country: countryCard.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: log.el },
+    panels: { country: countryCard.el, economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el, log: chronicle.el },
     onTrade: () => openTrade(),
     onDetach: () => {
       mobileMenu.close(); // masaüstünde görünmeyen açık liste Esc'i yutmasın
@@ -973,6 +1041,70 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const insetWatch = new ResizeObserver(syncInsets); // pencere, çekmece ya da kart boyut değiştirince
   for (const el of [mapArea, hud.el, sideMenu.el, drawer.el, rightSide, logBar]) insetWatch.observe(el);
   syncInsets();
+
+  const togglePause = () => {
+    if (loop.speed === 0) setSpeed(resumeSpeed);
+    else {
+      resumeSpeed = loop.speed;
+      setSpeed(0);
+    }
+    if (loop.speed > 0) guide.did('time');
+  };
+  const commands: Record<FinderCommand, () => void> = {
+    army: () => openArmyHq('groups'),
+    techTree: openTechTree,
+    rankings: openRankings,
+    settings: openSettings,
+    saves: openSaves,
+    home: focusPlayer,
+    journal: () => showChronicle('journal'),
+    news: () => showChronicle('log'),
+    guide: () => startGuide(),
+    pause: togglePause,
+  };
+  const runGoal = (goal: Exclude<FinderGoal, { kind: 'gauge' | 'fill' }>) => {
+    if (goal.kind === 'country') selectAndFocus(goal.id);
+    else if (goal.kind === 'open') openAdvice(goal.action);
+    else if (goal.kind === 'mode') setMapMode(goal.mode);
+    else if (goal.kind === 'command') commands[goal.id]();
+    else {
+      selectAndFocus(goal.target);
+      countryCard.openAct(goal.tile);
+    }
+  };
+
+  const spot = (selector: string) => () => firstVisible(gameEl, selector);
+  const guide = createGuide({
+    steps: [
+      { id: 'gauge', icon: 'stability', title: 'Ülkenin nabzı', text: 'Bu halkalar ülkenin durumudur; kırmızı olan acildir. Birine dokun: neden değiştiğini ve ne yapabileceğini gösterir.', target: spot('.hud-gauges .ring') },
+      { id: 'card', icon: 'offer', title: 'Sıradaki iş', text: 'Kartlar şu an en çok işine yarayacak işleri önerir. Altın düğme yapar, göz düğmesi ayrıntıyı açar.', target: spot('.action-cards .action-card') },
+      {
+        id: 'country',
+        icon: 'world',
+        title: 'Bir komşuna dokun',
+        text: 'Haritada yanıp sönen ülkeye dokun. Kartında onunla yapabileceğin her iş durur; onaylamadan önce kazancını ve bedelini görürsün.',
+        onShow: () => {
+          mobileShell.close();
+          selectedId = playerId;
+          mapView.focusCountry(playerId);
+          render();
+          const near = [...(state.neighbors[playerId] ?? [])].map((id) => state.countries[ownerOf(state, id)]).filter((c) => c && c.id !== playerId).sort((a, b) => b.gdp - a.gdp)[0];
+          if (near) mapView.play([{ kind: 'ring', to: near.id, tone: 'gold', label: near.name }, { kind: 'glow', to: near.id, tone: 'gold' }]);
+        },
+      },
+      { id: 'economy', icon: 'money', title: 'Para nereden gelir', text: 'Vergi, sağlık, eğitim ve sosyal harcama burada. Bütçe açık verirse borç ve faiz büyür.', target: spot('.side-menu .menu-btn, .mnav-btn') },
+      { id: 'find', icon: 'search', title: 'Aradığını yaz', text: '“Borç”, “veto” ya da “Rusya yaptırım” yaz: Bul seni doğrudan oraya götürür.', target: spot('.hud-search-btn, .hud-more') },
+      { id: 'time', icon: 'later', title: 'Zamanı başlat', text: '1× günleri akıtır. Önemli bir şey olunca oyun kendiliğinden bekler; hamlelerinin sonucu 90 gün sonra sana bildirilir.', target: spot('.hud-speed-btn:nth-child(2)') },
+    ],
+    onEnd: () => markGuideSeen(),
+  });
+  gameEl.append(guide.el);
+  const startGuide = () => {
+    drawer.close();
+    news.close();
+    guide.start();
+  };
+  window.addEventListener('resize', guide.place);
 
   let gameOver = false;
   let victoryShown = Boolean(state.victory?.achieved);
@@ -1132,9 +1264,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         shownMilestones.add(n.id);
       }
       const target = n.countryId;
-      toasts.push({ tone: n.tone, title: n.title, text: n.text, ...(target ? { onClick: () => selectAndFocus(target) } : {}) });
+      toasts.push({ tone: n.tone, title: n.title, text: n.text, ...(moveChips.length > 0 && n.title === 'Anlaşma imzalandı' ? { chips: moveChips } : {}), ...(target ? { onClick: () => selectAndFocus(target) } : {}) });
     }
     noticeBase = state;
+  };
+
+  let fxBase = state;
+  /** Son çizimden beri dünyada olanlar haritada bir kez oynar. */
+  const playEffects = () => {
+    if (state === fxBase) return;
+    mapView.play(mapEffects(fxBase, state));
+    fxBase = state;
   };
 
   /** Yalnızca görünen panelleri yeniler; gizli panel açıldığı anda yenilenir. */
@@ -1150,7 +1290,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (shown('diplomacy')) diplomacy.update(state);
     if (shown('military')) military.update(state);
     if (shown('tech')) techPanel.update(state);
-    if (shown('log')) log.update(state.log);
+    if (shown('log')) {
+      if (chronicle.current === 'log') log.update(state.log);
+      else journal.update(state);
+    }
     if (!mobileShell.attached) news.update(state.log);
   }
 
@@ -1164,6 +1307,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     syncWarNotifications();
     syncClock();
     mapView.render(state, selectedId, mapMode);
+    playEffects();
     warStrip.update(state);
     const badges = menuBadges(state);
     badges.goals += Math.max(0, (state.priorities?.total ?? 0) - seenPriorities);
@@ -1174,6 +1318,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const me = state.countries[playerId];
     refreshPanels();
     activeModalRefresh?.();
+    guide.place();
 
     if (!dialog && me) {
       if (state.pendingWarCall) {
@@ -1206,7 +1351,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         openDialog(
           createDecisionDialog(state, (option) => {
             sound.click();
-            state = resolveDecision(state, option);
+            const { kind } = state.pendingDecision!;
+            const label = EVENTS[kind].options[option]?.label;
+            const next = resolveDecision(state, option);
+            state = recordMove(state, next, { key: `event-${kind}`, icon: 'note', label: label ? `${EVENTS[kind].label}: ${label}` : EVENTS[kind].label });
             closeDialog();
           }),
         );
@@ -1338,7 +1486,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, clearSelection])) openSettings();
+      if (!firstHandled([hud.closePopover, guide.close, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, clearSelection])) openSettings();
       return;
     }
 
@@ -1351,11 +1499,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         warBanner.hide(); // önce afişi kapatır: seçili hız varsa oyun sürer
         if (loop.running) return;
       }
-      if (loop.speed === 0) setSpeed(resumeSpeed);
-      else {
-        resumeSpeed = loop.speed;
-        setSpeed(0);
-      }
+      togglePause();
       return;
     }
     if (event.key === '/') {
@@ -1413,6 +1557,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     disposed = true;
     stopClock();
     window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('resize', guide.place);
     stopLayoutWatch();
     insetWatch.disconnect();
     warBanner.destroy();
@@ -1426,6 +1571,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const briefing = createBriefing(state, () => {
       sound.select();
       closeModal();
+      if (!guideSeen()) startGuide();
     });
     loop.hold('modal'); // pencere kapanınca bırakılır
     openModal(briefing);

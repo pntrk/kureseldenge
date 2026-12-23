@@ -56,3 +56,9 @@ export function applySettings(settings: Settings, desktop: DesktopBridge | null 
 export function isFullscreenKey(e: KeyboardEvent, desktop: DesktopBridge | null = getDesktop()): boolean {
   return desktop !== null && e.key === 'F11' && !e.repeat;
 }
+
+const GUIDE_KEY = 'kuresel-denge:guide';
+
+/** İlk adımlar bir kez kendiliğinden açılır; sonra "Bul"dan. */
+export const guideSeen = (store: KeyValueStore = getStore()): boolean => store.get(GUIDE_KEY) !== null;
+export const markGuideSeen = (store: KeyValueStore = getStore()): void => void store.set(GUIDE_KEY, '"seen"');

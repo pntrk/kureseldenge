@@ -20,6 +20,7 @@ export function shortNews(text: string, max = 36): string {
 export function createNewsStrip(o: { panel: HTMLElement; onToggle(open: boolean): void }): {
   el: HTMLElement;
   update(log: readonly LogEntry[]): void;
+  show(): void;
   close(): boolean;
   readonly open: boolean;
 } {
@@ -56,6 +57,9 @@ export function createNewsStrip(o: { panel: HTMLElement; onToggle(open: boolean)
   return {
     el: h('div', { className: 'news' }, [box, bar]),
     update,
+    show() {
+      if (box.hidden) setOpen(true);
+    },
     close() {
       if (box.hidden) return false;
       setOpen(false);
