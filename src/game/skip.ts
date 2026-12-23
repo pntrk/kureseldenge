@@ -1,4 +1,5 @@
 import { EVENTS } from '../sim/events/catalog';
+import { rankResearch } from '../sim/tech/choice';
 import { TECHS } from '../sim/tech/catalog';
 import type { GameState, IncomingProposal } from '../sim/types';
 import { adviseFor } from './advisor';
@@ -22,9 +23,11 @@ export function stopReason(prev: GameState, next: GameState, after: GameState = 
   if (!was || !is) return { title: 'Ülkenin durumu değişti' };
   const [notice] = noticesBetween(prev, next);
   if (notice) return { title: notice.title, ...(notice.countryId ? { countryId: notice.countryId } : {}) };
-  if (was.techs !== is.techs && !next.auto?.research) {
+  if (was.techs !== is.techs) {
     const tech = is.techs.find((t) => !was.techs.includes(t));
-    if (tech) return { title: `Araştırma bitti: ${TECHS[tech].short}` };
+    if (tech && !next.auto?.research) return { title: `Araştırma bitti: ${TECHS[tech].short}` };
+    // Danışman yalnız yol ayrımı kalınca başlatmaz: boş laboratuvarla sarma sürmesin
+    if (tech && after.countries[me]?.research.length === 0 && rankResearch(after, me).length > 0) return { title: 'Yeni araştırmayı sen seç' };
   }
   if (prev.incomingProposals !== next.incomingProposals) {
     // Oyuncu bekleyen teklifi biliyor: aynı türden bir yenisi günü bölmez

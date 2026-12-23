@@ -8,7 +8,7 @@ const MAX_WAITING = 3;
 const SPARKS = 14;
 
 /** Güzel anların kısa sahnesi. Oyunu durdurmaz; sıradakiler peş peşe gelir, basınca ilgili yer açılır. */
-export function createMomentStage(o: { onOpen(m: Moment): void }): { el: HTMLElement; push(m: Moment): void; wait(on: boolean): void; clear(): void } {
+export function createMomentStage(o: { onOpen(m: Moment): void; /** Sıraya sığmayan an: başka yoldan bildirilir. */ onDrop?(m: Moment): void }): { el: HTMLElement; push(m: Moment): void; wait(on: boolean): void; clear(): void } {
   const el = h('div', { className: 'moment-stage', role: 'status', 'aria-live': 'polite' });
   let waiting: Moment[] = [];
   let playing: Moment | null = null;
@@ -43,7 +43,8 @@ export function createMomentStage(o: { onOpen(m: Moment): void }): { el: HTMLEle
   return {
     el,
     push(m) {
-      waiting = [...waiting, m].slice(-MAX_WAITING);
+      if (waiting.length >= MAX_WAITING) return o.onDrop?.(m);
+      waiting.push(m);
       if (timer === null) next();
     },
     wait(on) {

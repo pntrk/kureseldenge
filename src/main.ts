@@ -293,23 +293,27 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     skip = null;
     if (reason || !loop.held) skipPill.done(state.day - day, reason);
     else skipPill.hide(); // açılan pencere zaten anlatıyor
-    loop.setSpeed(from);
+    loop.setSpeed(gameOver ? 0 : from);
   };
   const endSkip = () => {
     settleSkip();
     render();
   };
+  /** Boşluk ya da Esc: sarma durur, oyun bekler; sonraki Boşluk önceki hızla sürdürür. */
   const stopSkipping = (): boolean => {
     if (!skip) return false;
+    if (skip.from) resumeSpeed = skip.from;
     skip.from = 0;
     endSkip();
     return true;
   };
   const toggleSkip = () => {
     if (skip) return endSkip();
+    warBanner.hide(); // hız düğmeleri gibi: afiş okunmuş sayılır
     if (gameOver || loop.held) return;
     sound.select();
     closeQuick();
+    while (countryCard.back()); // yarım kalan hamle özeti eskimesin
     skip = { from: loop.speed, day: state.day, reason: null };
     skipPill.run(0, state.day);
     setSpeed(16);
@@ -714,18 +718,33 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onPick: ({ goal }) => {
       sound.click();
       runGoal(goal);
+      // Klavyeyle seçildiyse sıradaki düğme açılan özette olsun
+      const focus = document.activeElement; // kapanan çarkın düğmesi bir kare daha odakta görünür
+      if (goal.kind === 'act' && (focus === document.body || wheel.el.contains(focus))) firstVisible(gameEl, '.country-actions .action-view button')?.focus({ preventScroll: true });
     },
   });
+  let wheelOn: { id: string; at: [number, number] | null } | null = null;
   const openWheel = (id: string, x: number, y: number) => {
     const c = state.countries[id];
     if (!c || gameOver) return;
+    endSkip();
+    mobileShell.close();
+    syncInsets(); // kapanan sayfanın yeri de çarka açılır
     sound.select();
     lastHover = null;
     updateTooltip();
     selectedId = id;
     render();
     wheel.open([x, y], c, wheelItems(state, id), { left: insets.left, top: insets.top, right: mapArea.clientWidth - insets.right, bottom: mapArea.clientHeight - insets.bottom });
+    wheelOn = { id, at: mapView.whereIs(id) };
     if (id !== playerId) guide.did('country');
+  };
+  /** Çark, ülkesi haritadan silinince ya da harita altından kayınca kapanır. */
+  const checkWheel = () => {
+    if (!wheelOn) return;
+    const [was, now] = [wheelOn.at, mapView.whereIs(wheelOn.id)];
+    const moved = was && now ? Math.hypot(now[0] - was[0], now[1] - was[1]) > 12 : was !== now;
+    if (moved || !state.countries[wheelOn.id]) closeQuick();
   };
   const openWheelHere = () => {
     const id = selectedId && state.countries[selectedId] ? selectedId : playerId;
@@ -733,11 +752,15 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const [x, y] = mapView.whereIs(id) ?? [mapArea.clientWidth / 2, mapArea.clientHeight / 2];
     openWheel(id, x, y);
   };
-  const closeQuick = (): boolean => wheel.close();
+  const closeQuick = (): boolean => {
+    wheelOn = null;
+    return wheel.close();
+  };
 
   const mapView = createMapView(canvas, mapFeatures, {
     sharedBorders,
     onMenu: openWheel,
+    onViewChange: checkWheel,
     onSelect: (id) => {
       const owner = ownerOf(state, id);
       if (!state.countries[owner]) return;
@@ -881,6 +904,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const toasts = createToastHost();
   const skipPill = createSkipPill({ onStop: () => endSkip(), onOpen: (id) => selectAndFocus(id) });
   const moments = createMomentStage({
+    onDrop: (m) => toasts.push({ tone: 'good', title: `${m.kicker}: ${m.title}`, text: m.text }),
     onOpen: (m) => {
       sound.click();
       if (m.action) openAdvice(m.action);
@@ -1177,12 +1201,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const insetWatch = new ResizeObserver(syncInsets); // pencere, çekmece ya da kart boyut değiştirince
   for (const el of [mapArea, hud.el, sideMenu.el, drawer.el, rightSide, logBar]) insetWatch.observe(el);
   syncInsets();
+  // Sararken karta ya da öneriye basmak oyuncunun karar anıdır
+  for (const el of [rightSide, actionCards.el]) el.addEventListener('click', () => skip && endSkip(), true);
 
   const togglePause = () => {
-    if (skip) {
-      skip.from = 0;
-      return endSkip();
-    }
+    if (stopSkipping()) return;
     if (loop.speed === 0) setSpeed(resumeSpeed);
     else {
       resumeSpeed = loop.speed;
@@ -1480,6 +1503,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (lastHover) updateTooltip();
     actionCards.update(cardsFor(state, snoozed));
     syncAuto();
+    checkWheel();
     const me = state.countries[playerId];
     refreshPanels();
     activeModalRefresh?.();
@@ -1590,6 +1614,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
     if (!me && !gameOver) {
       gameOver = true;
+      skip = null;
+      skipPill.hide();
+      closeQuick();
       loop.setSpeed(0);
       syncClock();
       sound.war();
@@ -1651,7 +1678,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([stopSkipping, closeQuick, hud.closePopover, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, guide.close, clearSelection])) openSettings();
+      if (!firstHandled([closeQuick, stopSkipping, hud.closePopover, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, guide.close, clearSelection])) openSettings();
       return;
     }
 

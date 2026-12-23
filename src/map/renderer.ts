@@ -215,6 +215,8 @@ export function createMapView(
     onSelect(id: string): void;
     onHover?(info: HoverInfo | null): void;
     onWarClick?(enemyId: string): void;
+    /** Harita kaydı ya da yakınlaştı. */
+    onViewChange?(): void;
     /** Sağ tık ya da uzun basış: ülkenin hızlı işleri istenir. */
     onMenu?(id: string, x: number, y: number): void;
     sharedBorders?: Record<string, MultiLineString>;
@@ -287,6 +289,7 @@ export function createMapView(
     .on('zoom', (event: { transform: ZoomTransform }) => {
       transform = event.transform;
       scheduleDraw();
+      opts.onViewChange?.();
     });
   selection.call(zoomBehavior);
 

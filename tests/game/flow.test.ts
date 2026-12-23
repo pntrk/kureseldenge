@@ -9,13 +9,15 @@ import { TECHS } from '../../src/sim/tech/catalog';
 import { advanceDays } from '../../src/sim/game';
 import { resolveDecision } from '../../src/sim/events/engine';
 import { declareWar } from '../../src/sim/military/war';
-import { imposeSanction, grantTreatyDirect } from '../../src/sim/diplomacy/treaties';
-import type { Country, GameState } from '../../src/sim/types';
+import { isSafeOffer } from '../../src/game/actionCards';
+import { buildDiplomacyIndex } from '../../src/sim/diplomacy/effects';
+import { imposeSanction, grantTreatyDirect, TREATY_SPECS } from '../../src/sim/diplomacy/treaties';
+import type { Country, GameState, TreatyType } from '../../src/sim/types';
 import { realStart } from '../realStart';
 
 const start = advanceDays(realStart('TUR'), 3);
 const mine = (s: GameState, me: Partial<Country>): GameState => ({ ...s, countries: { ...s.countries, TUR: { ...s.countries.TUR, ...me } } });
-const offer = (from: string, treatyType: 'trade' | 'alliance' | 'researchPact') => ({ id: `t-${from}`, from, to: 'TUR', kind: 'treaty' as const, treatyType, createdDay: start.day, expiresDay: start.day + 30, summary: 'Teklif' }) as unknown as GameState['incomingProposals'][number];
+const offer = (from: string, treatyType: TreatyType) => ({ id: `t-${from}`, from, to: 'TUR', kind: 'treaty' as const, treatyType, createdDay: start.day, expiresDay: start.day + 30, summary: 'Teklif' }) as unknown as GameState['incomingProposals'][number];
 
 describe('sıradaki ana sarma', () => {
   it('sakin günde durmaz; savaş, teklif, biten araştırma ve kesilen anlaşmada durur', () => {
@@ -73,6 +75,26 @@ describe('danışmana bırakılan işler', () => {
     const { state } = runAuto(s);
     expect(state.incomingProposals.map((p) => p.from)).toEqual(['GEO']);
     expect(state.moves?.[0].icon).toBe('offer');
+  });
+
+  it('sınırlı anlaşmanın son boş yerini doldurmaz, saldırmazlığı kendiliğinden imzalamaz', () => {
+    const from = Object.keys(start.countries).filter((id) => id !== 'TUR' && isSafeOffer(start, offer(id, 'researchPact')));
+    const max = TREATY_SPECS.researchPact.maxPartners;
+    expect(from.length).toBeGreaterThan(max);
+    const s = toggleAuto({ ...start, incomingProposals: from.slice(0, max + 1).map((id) => offer(id, 'researchPact')) }, 'offers');
+    const { state } = runAuto(s);
+    expect(buildDiplomacyIndex(state).countsByType.researchPact!.TUR).toBe(max - 1);
+    expect(runAuto(state).state).toBe(state);
+    const nap = toggleAuto({ ...start, incomingProposals: [offer('ITA', 'nonAggression')] }, 'offers');
+    expect(runAuto(nap).state).toBe(nap);
+  });
+
+  it('danışman yeni araştırma başlatamayınca sarma durur: yol ayrımı oyuncunundur', () => {
+    const before = toggleAuto(mine(start, { techs: start.countries.TUR.techs.slice(1) }), 'research');
+    const done = toggleAuto(start, 'research');
+    const busy = runAuto(mine(done, { research: [] })).state;
+    expect(stopReason(before, done, busy)).toBeNull();
+    expect(stopReason(before, done, mine(done, { research: [] }))).toMatchObject({ title: 'Yeni araştırmayı sen seç' });
   });
 
   it('kayıtta kalır; bozuk değer atılır; eski kayıtta yoktur', () => {

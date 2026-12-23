@@ -1,3 +1,5 @@
+import { buildDiplomacyIndex } from '../sim/diplomacy/effects';
+import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { TECHS } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { canStartResearch, startResearch } from '../sim/tech/engine';
@@ -11,7 +13,7 @@ export const AUTO_TASKS: readonly AutoTask[] = ['research', 'offers'];
 
 export const AUTO_LOOK: Record<AutoTask, { icon: IconId; label: string; hint: string }> = {
   research: { icon: 'tech', label: 'Ar-Ge', hint: 'Laboratuvar boşalınca önerilen teknoloji başlar. Yol ayrımlarını yine sen seçersin.' },
-  offers: { icon: 'offer', label: 'Teklifler', hint: 'Yükümlülük getirmeyen teklifler kabul edilir. İttifak ve garanti sana kalır.' },
+  offers: { icon: 'offer', label: 'Teklifler', hint: 'Yükümlülük getirmeyen teklifler kabul edilir. İttifak, saldırmazlık ve ortak sayısı sınırlı anlaşmanın son yeri sana kalır.' },
 };
 
 export interface AutoDone {
@@ -22,6 +24,23 @@ export interface AutoDone {
 export function toggleAuto(state: GameState, task: AutoTask): GameState {
   const { [task]: on, ...rest } = state.auto ?? {};
   return { ...state, auto: on ? rest : { ...rest, [task]: true } };
+}
+
+/** Danışmanın kabul edeceği teklifler. Bozması pahalı saldırmazlık ve sınırlı anlaşmaların son boş yeri oyuncunundur. */
+function routineOffers(state: GameState): string[] {
+  const safe = new Set(safeOffers(state));
+  if (safe.size === 0) return [];
+  const { countsByType } = buildDiplomacyIndex(state);
+  const taken = new Map<string, number>();
+  return state.incomingProposals.filter((p) => {
+    if (!safe.has(p.id) || p.treatyType === 'nonAggression') return false;
+    const max = p.treatyType ? TREATY_SPECS[p.treatyType].maxPartners : 0;
+    if (max === 0) return true;
+    const count = taken.get(p.treatyType!) ?? countsByType[p.treatyType!]?.[state.playerId!] ?? 0;
+    if (count + 1 >= max) return false;
+    taken.set(p.treatyType!, count + 1);
+    return true;
+  }).map((p) => p.id);
 }
 
 /** Danışmana bırakılan işleri yapar; oyuncunun elle yapacağı komutların aynısıdır. Yapacak iş yoksa durum aynı nesne kalır. */
@@ -39,7 +58,7 @@ export function runAuto(state: GameState): { state: GameState; done: AutoDone[] 
     }
   }
   if (auto.offers) {
-    const ids = safeOffers(next);
+    const ids = routineOffers(next);
     if (ids.length > 0) {
       const command = { kind: 'acceptOffers', ids } as const;
       const result = runCardCommand(next, command);

@@ -84,7 +84,7 @@ button.journal-name:hover { color: var(--accent-bright); background: none; }
   .gauge-remedy, .chron-tab, .guide-next, .journal-name { min-height: 44px; }
   .guide-quit { width: 44px; height: 44px; }
 }
-@media (max-width: 345px) {
+@media (max-width: 358px) {
   .is-quick li .hud-search-sub { display: none; }
   .hud { grid-template-columns: 1fr 44px; }
   .hud > .hud-search-btn { display: none; } /* menüde "Bul" var */

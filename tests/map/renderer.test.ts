@@ -261,6 +261,17 @@ describe('haritada hızlı işler ve renk geçişi', () => {
     expect(onSelect).toHaveBeenCalledWith('RUS');
   });
 
+  it('harita oynayınca haber verir', () => {
+    const canvas = document.createElement('canvas');
+    const onViewChange = vi.fn();
+    view = createMapView(canvas, squares(peace()), { onSelect: () => {}, onHover: () => {}, onViewChange });
+    view.render(peace(), null, 'political');
+    onViewChange.mockClear();
+    view.zoomBy(2);
+    vi.advanceTimersByTime(500);
+    expect(onViewChange).toHaveBeenCalled();
+  });
+
   it('haritayı kaydırmak ya da kısa dokunmak çarkı açmaz', () => {
     const { canvas, onMenu, at } = openMenu();
     press(canvas, 'pointerdown', at);

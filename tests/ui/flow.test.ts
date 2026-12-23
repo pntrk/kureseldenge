@@ -62,6 +62,15 @@ describe('kutlama sahnesi', () => {
     expect(s.el.childElementCount).toBe(0);
   });
 
+  it('sıraya sığmayan an kaybolmaz: geri verilir', () => {
+    const onDrop = vi.fn();
+    const s = createMomentStage({ onOpen: vi.fn(), onDrop });
+    s.wait(true);
+    for (const t of ['A', 'B', 'C', 'D']) s.push(moment(t));
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    expect(onDrop).toHaveBeenCalledWith(expect.objectContaining({ title: 'D' }));
+  });
+
   it('pencere açıkken bekler, kapanınca baştan oynar', () => {
     const s = createMomentStage({ onOpen: vi.fn() });
     s.push(moment('A'));
