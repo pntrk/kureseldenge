@@ -8,11 +8,12 @@ import { DOCTRINES, UNITS } from '../sim/military/units';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import { UNIT_TYPES, type Country, type DifficultyId, type GameState } from '../sim/types';
+import { countryMatches } from './countrySearch';
 import { h, keepFocus } from './dom';
 import { createCountryFlag } from './emblems';
 import type { IconId } from '../game/indicators';
 import { createIcon } from './icons';
-import { formatDate, formatDecimal, formatInt, formatMoney, normalizeSearch } from './format';
+import { formatDate, formatDecimal, formatInt, formatMoney } from './format';
 import { createSceneBanner } from './visualAssets';
 
 type SortKey = 'gdp' | 'military' | 'population' | 'name';
@@ -147,8 +148,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   const listEl = h('ul', { className: 'start-country-list' });
 
   function sortedFiltered(): Country[] {
-    const q = normalizeSearch(query.trim());
-    const filtered = q ? countries.filter((c) => normalizeSearch(c.name).includes(q)) : [...countries];
+    const filtered = countries.filter((c) => countryMatches(c, query));
     filtered.sort((a, b) => {
       if (sortKey === 'gdp') return b.gdp - a.gdp;
       if (sortKey === 'military') return military().power.get(b.id)! - military().power.get(a.id)!;

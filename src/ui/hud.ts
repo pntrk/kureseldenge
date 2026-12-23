@@ -1,9 +1,10 @@
 import { playerGauges, type Gauge, type GaugeId, type MenuId } from '../game/indicators';
 import type { Speed } from '../game/loop';
 import type { GameState } from '../sim/types';
+import { countryMatches } from './countrySearch';
 import { h, onOutsidePress, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
-import { formatDate, formatMoney, formatShortDate, normalizeSearch, signedStat } from './format';
+import { formatDate, formatMoney, formatShortDate, signedStat } from './format';
 import { createRing } from './gauges';
 import { createIcon, ICONS } from './icons';
 import { MENU } from './sideMenu';
@@ -60,10 +61,10 @@ function createSearch(onPick: (id: string) => void): { el: HTMLElement; button: 
     onPick(id);
   }
   function list(): void {
-    const q = normalizeSearch(input.value.trim());
+    const q = input.value.trim();
     matches = q && state
       ? Object.values(state.countries)
-          .filter((c) => normalizeSearch(c.name).includes(q))
+          .filter((c) => countryMatches(c, q))
           .sort((a, b) => b.gdp - a.gdp)
           .slice(0, MAX_MATCHES)
           .map((c) => ({ id: c.id, name: c.name, gdp: c.gdp }))
