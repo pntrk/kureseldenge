@@ -1,4 +1,5 @@
 import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects } from 'd3-geo';
+import { startBrief } from '../game/startBrief';
 import type { SaveRecord } from '../game/storage';
 import type { MapCountry } from '../map/geo';
 import { DIFFICULTY_IDS, DIFFICULTY_PROFILES } from '../sim/diplomacy/geopolitics';
@@ -6,9 +7,11 @@ import { quality, strength } from '../sim/military/forces';
 import { DOCTRINES, UNITS } from '../sim/military/units';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
-import { UNIT_TYPES, type Country, type DifficultyId } from '../sim/types';
+import { UNIT_TYPES, type Country, type DifficultyId, type GameState } from '../sim/types';
 import { h } from './dom';
 import { createCountryFlag } from './emblems';
+import type { IconId } from '../game/indicators';
+import { createIcon } from './icons';
 import { formatDate, formatDecimal, formatInt, formatMoney, normalizeSearch } from './format';
 import { createSceneBanner } from './visualAssets';
 
@@ -77,12 +80,22 @@ function createPreviewMap(map: MapCountry[]): { el: SVGSVGElement; highlight(id:
   };
 }
 
+/** Oyunun kurulacağı dünya: gerçek ilişkilerle Ocak 2025 ya da herkesin yeni tanıştığı karışık dünya. */
+export type WorldKind = 'real' | 'mixed';
+
+const WORLDS: { kind: WorldKind; label: string; hint: string }[] = [
+  { kind: 'real', label: 'Gerçek dünya (2025)', hint: 'İttifaklar, yaptırımlar ve süren savaş Ocak 2025’teki gibi.' },
+  { kind: 'mixed', label: 'Karışık dünya', hint: 'Antlaşma ve yaptırım yok; dostlukları oyun kurar.' },
+];
+
 export interface StartScreenOptions {
   countries: Country[];
   neighbors: Record<string, string[]>;
   mapFeatures: MapCountry[];
   latestSave: SaveRecord | null;
-  onStart(id: string, difficulty?: DifficultyId): void;
+  /** Gerçek dünyanın oyuncusuz ilk günü: seçilen ülkenin dost ve rakipleri buradan okunur. */
+  preview?(): GameState;
+  onStart(id: string, difficulty?: DifficultyId, world?: WorldKind): void;
   onResumeSave(save: SaveRecord): void;
   onOpenSaves(): void;
   onSources(): void;
@@ -104,6 +117,8 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   let sortKey: SortKey = 'gdp';
   let query = '';
   let difficulty: DifficultyId = 'realistic';
+  let world: WorldKind = 'real';
+  let previewState: GameState | null = null;
   let focusedId = byId.has('TUR') ? 'TUR' : [...countries].sort((a, b) => b.gdp - a.gdp)[0]?.id ?? '';
 
   const previewMap = createPreviewMap(mapFeatures);
@@ -144,20 +159,41 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
     return filtered;
   }
 
+  const flags = (ids: readonly string[]) => ids.map((id) => createCountryFlag(id, { size: 'xs', name: byId.get(id)?.name ?? id }));
+  const names = (ids: readonly string[]) => ids.map((id) => byId.get(id)?.name ?? id).join(', ');
+  const tieRow = (icon: IconId, label: string, ids: readonly string[] = [], tone = '') =>
+    ids.length === 0 ? null : h('div', { className: `brief-ties-row ${tone}`.trim(), role: 'img', 'aria-label': `${label}: ${names(ids)}` }, [createIcon(icon), h('span', { className: 'briefing-nb-label', text: label }), h('span', { className: 'brief-ties-flags' }, flags(ids))]);
+
+  /** Seçili dünya gerçekse onun ilk günü; bir kez kurulur. */
+  const realState = (): GameState | null => (world === 'real' && opts.preview ? (previewState ??= opts.preview()) : null);
+
+  /** Seçilen ülkenin dünyadaki yeri bayraklarla; dost, rakip, savaş ve kalkan yalnız gerçek dünyada bilinir, boş satır çizilmez. */
+  function ties(id: string, near: readonly string[]): HTMLElement {
+    const real = realState();
+    const b = real ? startBrief(real, id) : null;
+    const rows = [
+      tieRow('war', 'Savaşta', b?.war, 'tone-bad'),
+      tieRow('relation', 'Dostlar', b?.friends),
+      tieRow('sanction', 'Rakipler', b?.rivals),
+      tieRow('nuclear', b?.shield?.own ? 'Nükleer güç' : 'Nükleer şemsiye', b?.shield ? [b.shield.by] : []),
+      tieRow('access', 'Komşular', near),
+    ];
+    return h('div', { className: 'brief-ties' }, rows.filter((r) => r !== null));
+  }
+
   function renderBriefing(): void {
-    const c = byId.get(focusedId);
+    const real = realState();
+    const c = real?.countries[focusedId] ?? byId.get(focusedId);
     if (!c) {
       briefingEl.replaceChildren(h('p', { className: 'hint', text: 'İncelemek için soldan bir ülke seçin.' }));
       return;
     }
     previewMap.highlight(c.id);
     const nbIds = (neighbors[c.id] ?? []).filter((n) => byId.has(n));
-    const nbNames = nbIds.slice(0, 8).map((n) => byId.get(n)!.name);
-    const moreNb = nbIds.length > 8 ? ` +${nbIds.length - 8} diğer` : '';
     const debtRatio = c.gdp > 0 ? (c.debt / c.gdp) * 100 : 0;
 
     const startBtn = h('button', { className: 'btn-primary start-cta', text: `${c.name} Yönetimini Devral` });
-    startBtn.addEventListener('click', () => opts.onStart(c.id, difficulty));
+    startBtn.addEventListener('click', () => opts.onStart(c.id, difficulty, world));
 
     const diffButtons = DIFFICULTY_IDS.map((did) => {
       const prof = DIFFICULTY_PROFILES[did];
@@ -172,9 +208,25 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
       });
       return b;
     });
-    const diffBox = h('div', { className: 'briefing-difficulty' }, [
+    const choices = h('div', { className: 'briefing-difficulty' }, [
       h('div', { className: 'briefing-diff-head' }, [
-        h('span', { className: 'briefing-nb-label', text: 'Küresel Zorluk ve Siyasi Denge' }),
+        h('span', { className: 'briefing-nb-label', text: 'Dünya' }),
+        h(
+          'div',
+          { className: 'seg-group', role: 'group', 'aria-label': 'Başlangıç dünyası' },
+          WORLDS.map((w) => {
+            const b = h('button', { className: `seg-btn ${world === w.kind ? 'active' : ''}`, text: w.label, 'aria-pressed': String(world === w.kind) });
+            b.addEventListener('click', () => {
+              world = w.kind;
+              renderBriefing();
+            });
+            return b;
+          }),
+        ),
+      ]),
+      h('p', { className: 'hint briefing-diff-desc', text: WORLDS.find((w) => w.kind === world)!.hint }),
+      h('div', { className: 'briefing-diff-head' }, [
+        h('span', { className: 'briefing-nb-label', text: 'Zorluk' }),
         h('div', { className: 'seg-group', role: 'group', 'aria-label': 'Zorluk seviyesi' }, diffButtons),
       ]),
       h('p', { className: 'hint briefing-diff-desc', text: DIFFICULTY_PROFILES[difficulty].summary }),
@@ -186,10 +238,6 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         : c.coastal
           ? 'Ada / Deniz ülkesi'
           : 'Kara sınırı yok';
-    const forceLine = UNIT_TYPES.map((u) =>
-      u === 'navy' && !c.coastal ? `${UNITS[u].short} —` : `${UNITS[u].short} ${formatInt(Math.floor(c.forces[u]))}`,
-    ).join(' · ');
-
     briefingEl.replaceChildren(
       h('div', { className: 'briefing-header' }, [
         h('div', { className: 'briefing-title-row' }, [
@@ -203,6 +251,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
           ]),
         ]),
       ]),
+      ties(c.id, nbIds.slice(0, 9)),
       h('dl', { className: 'briefing-grid' }, [
         h('div', {}, [h('dt', { text: 'Yıllık GSYİH' }), h('dd', { text: formatMoney(c.gdp) })]),
         h('div', {}, [h('dt', { text: 'Nüfus' }), h('dd', { text: formatInt(c.population) })]),
@@ -213,15 +262,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         h('div', {}, [h('dt', { text: 'Kamu Borcu' }), h('dd', { text: `${formatMoney(c.debt)} (%${Math.round(debtRatio)})` })]),
         h('div', {}, [h('dt', { text: 'Coğrafya' }), h('dd', { text: geoSummary })]),
       ]),
-      h('div', { className: 'briefing-neighbors' }, [
-        h('span', { className: 'briefing-nb-label', text: 'Kuvvet Yapısı: ' }),
-        h('span', { className: 'briefing-nb-list mono', text: forceLine }),
-      ]),
-      h('div', { className: 'briefing-neighbors' }, [
-        h('span', { className: 'briefing-nb-label', text: 'Komşular: ' }),
-        h('span', { className: 'briefing-nb-list', text: nbNames.length > 0 ? `${nbNames.join(', ')}${moreNb}` : 'Kara komşusu yok' }),
-      ]),
-      diffBox,
+      choices,
       h('div', { className: 'briefing-actions' }, [startBtn]),
     );
   }
@@ -256,12 +297,12 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
           renderBriefing();
           openBriefing();
         });
-        li.addEventListener('dblclick', () => opts.onStart(c.id, difficulty));
+        li.addEventListener('dblclick', () => opts.onStart(c.id, difficulty, world));
         li.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             e.stopPropagation();
-            if (focusedId === c.id) opts.onStart(c.id, difficulty);
+            if (focusedId === c.id) opts.onStart(c.id, difficulty, world);
             else {
               focusedId = c.id;
               renderList();
@@ -288,7 +329,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && focusedId) {
       e.preventDefault();
-      opts.onStart(focusedId, difficulty);
+      opts.onStart(focusedId, difficulty, world);
     }
   });
 

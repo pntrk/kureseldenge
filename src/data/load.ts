@@ -1,10 +1,10 @@
 import type { Topology } from 'topojson-specification';
-import type { Country } from '../sim/types';
+import type { Country, StartWorld } from '../sim/types';
 import { COUNTRY_FILE } from './countries-data';
 import { historicalRelations } from './history';
 import { computeNeighbors, mergeDependencies } from './neighbors';
 import { hydrateCountry } from './normalize';
-
+import { realWorld } from './startWorld';
 
 export async function loadGameData(): Promise<{
   countries: Country[];
@@ -13,6 +13,7 @@ export async function loadGameData(): Promise<{
   topology: Topology;
   neighbors: Record<string, string[]>;
   history: Record<string, number>;
+  world: StartWorld;
 }> {
   // Natural Earth 1:50m sınırları (kamu malı), world-atlas paketinden; ayrı bir parça olarak yüklenir (CDN'e bağımlı değil).
   const topology = (await import('world-atlas/countries-50m.json')).default as unknown as Topology;
@@ -26,5 +27,6 @@ export async function loadGameData(): Promise<{
     topology,
     neighbors,
     history: historicalRelations(neighbors),
+    world: realWorld(countries.map((c) => c.id), neighbors),
   };
 }

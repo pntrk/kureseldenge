@@ -375,13 +375,14 @@ button.active {
   display: block !important;
 }
 
+/* `clip`: alttaki düğme ekranın altına yapışabilsin */
 .start-briefing {
   display: flex;
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .start-map-frame {
@@ -393,8 +394,7 @@ button.active {
 .start-map-svg {
   display: block;
   width: 100%;
-  height: auto;
-  max-height: 245px;
+  height: 190px;
 }
 
 .start-map-ocean {
@@ -473,9 +473,34 @@ button.active {
   text-align: right;
 }
 
-.briefing-neighbors {
+.brief-ties {
+  display: grid;
+  gap: 7px;
+}
+
+.brief-ties-row {
+  display: grid;
+  grid-template-columns: 18px 112px 1fr;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
-  line-height: 1.5;
+}
+
+.brief-ties-row .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.brief-ties-row.tone-bad .icon,
+.brief-ties-row.tone-bad .briefing-nb-label {
+  color: var(--neg);
+}
+
+.brief-ties-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .briefing-nb-label {
@@ -483,9 +508,13 @@ button.active {
 }
 
 .briefing-actions {
+  position: sticky;
+  bottom: 0;
   margin-top: auto;
+  padding: 10px 0;
   display: flex;
   justify-content: flex-end;
+  background: var(--surface);
 }
 
 .start-cta {
@@ -2706,10 +2735,6 @@ button.active {
     height: 140px;
   }
   .start-briefing .briefing-actions {
-    position: sticky;
-    bottom: 0;
-    background: var(--surface);
-    padding: 10px 0;
     margin-bottom: 0;
   }
   .start-cta {

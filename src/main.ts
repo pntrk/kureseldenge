@@ -52,7 +52,7 @@ import { createRankingsModal } from './ui/rankingsModal';
 import { createSaveModal } from './ui/saveModal';
 import { createSideMenu } from './ui/sideMenu';
 import { createSourcesScreen } from './ui/sourcesScreen';
-import { createStartScreen } from './ui/startScreen';
+import { createStartScreen, type WorldKind } from './ui/startScreen';
 import { createTechModal } from './ui/techModal';
 import { createTechPanel } from './ui/techPanel';
 import { createWarBanner } from './ui/warBanner';
@@ -184,9 +184,10 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
       neighbors: data.neighbors,
       mapFeatures,
       latestSave: getLatestSave(),
-      onStart: (id, difficulty) => {
+      preview: () => createGame(data.countries, null, data.neighbors, data.history, data.dependencies, 1, 'realistic', { personalities: true, world: data.world }),
+      onStart: (id, difficulty, world) => {
         sound.select();
-        startGame(data, mapFeatures, id, undefined, difficulty ?? 'realistic');
+        startGame(data, mapFeatures, id, undefined, difficulty ?? 'realistic', world);
       },
       onResumeSave: (rec) => {
         sound.select();
@@ -199,13 +200,13 @@ function showStartScreen(data: GameData, mapFeatures: MapCountry[]): void {
   );
 }
 
-function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, loaded?: SaveRecord, difficulty: DifficultyId = 'realistic'): void {
+function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, loaded?: SaveRecord, difficulty: DifficultyId = 'realistic', world: WorldKind = 'mixed'): void {
   teardownSession();
 
   const seed = Date.now() % 2147483647 || 1;
   let state: GameState = loaded
     ? loaded.state
-    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed, difficulty, { personalities: true });
+    : createGame(data.countries, playerId, data.neighbors, data.history, data.dependencies, seed, difficulty, { personalities: true, ...(world === 'real' ? { world: data.world } : {}) });
   let history: HistorySample[] = loaded ? loaded.history : [];
   if (history.length === 0) {
     const initial = samplePlayer(state);
