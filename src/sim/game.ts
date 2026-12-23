@@ -28,6 +28,7 @@ import { stepResearch } from './tech/engine';
 import { noteTradeAlerts } from './trade/alerts';
 import { importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { applyWorld } from './startWorld';
+import { stepUpkeep } from './military/upkeep';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
 import { stepUn } from './un/agenda';
@@ -142,7 +143,7 @@ function withFlow(changes: Change[], label: string, amount: number): Change[] {
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
-  const state = stepPartOrders(stepMaterials(noteTradeAlerts(today, stepTrade(stepStraits(today)))));
+  const state = stepUpkeep(stepPartOrders(stepMaterials(noteTradeAlerts(today, stepTrade(stepStraits(today))))));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];

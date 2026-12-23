@@ -280,6 +280,13 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     diplomaticCapital,
     credibility,
     blocLoyalty,
+    // Sonradan dolan alanlar baştan yer tutar: bütün ülkeler aynı biçimde kalır, günlük adım yavaşlamaz
+    defenseStock: raw.defenseStock,
+    partSuppliers: raw.partSuppliers,
+    readiness: raw.readiness,
+    licenses: raw.licenses,
+    modernized: raw.modernized,
+    modernizing: raw.modernizing,
   };
   if (!raw.inventory) return { ...base, inventory: initialInventory(base) };
   return syncInventory(base, customModels);

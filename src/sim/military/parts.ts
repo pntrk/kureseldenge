@@ -32,9 +32,9 @@ const CUT_RELATION = -25; // süren teslimat bunun altında kesilir
 /** Ülkenin bu parçada kendi başına ulaştığı düzey (1–4). */
 export function partLevel(c: Pick<Country, 'id' | 'techs' | 'exports'>, part: PartId): number {
   const techs = PART_TECHS[part];
-  if (c.techs.includes(techs[4])) return 4;
-  const base = c.techs.includes(techs[3]) ? 3 : c.techs.includes('ind_modular') || c.exports.includes('industry') || c.exports.includes('tech') ? 2 : 1;
-  return Math.max(base, START_PARTS[c.id]?.[PART_IDS.indexOf(part)] ?? 1);
+  const start = START_PARTS[c.id]?.[PART_IDS.indexOf(part)] ?? 1;
+  if (start === 4 || c.techs.includes(techs[4])) return 4;
+  return Math.max(start, c.techs.includes(techs[3]) ? 3 : c.techs.includes('ind_modular') || c.exports.includes('industry') || c.exports.includes('tech') ? 2 : 1);
 }
 
 /** Parçanın bu ülkeden neden alınamayacağı; alınabiliyorsa `null`. `running`: süren teslimat küçük dalgalanmadan etkilenmez. */
@@ -64,10 +64,22 @@ export function supplierChoices(state: GameState, buyer: string, part: PartId, n
   return out.sort((a, b) => b.relation - a.relation || a.id.localeCompare(b.id));
 }
 
+/** Parçayı bugün satacak bir ülke var mı? Sıralamadan ucuzdur. */
+export function hasSupplier(state: GameState, buyer: string, part: PartId, need: number): boolean {
+  for (const id in state.countries) if (supplierBlock(state, buyer, id, part, need) === null) return true;
+  return false;
+}
+
 function supplierFor(state: GameState, buyer: string, part: PartId, need: number): string | null {
   const wanted = state.countries[buyer].partSuppliers?.[part];
   if (wanted && supplierBlock(state, buyer, wanted, part, need) === null) return wanted;
-  return supplierChoices(state, buyer, part, need)[0]?.id ?? null;
+  let best: SupplierChoice | null = null;
+  for (const id in state.countries) {
+    if (partLevel(state.countries[id], part) < need || supplierBlock(state, buyer, id, part, need) !== null) continue;
+    const relation = getRelation(state, buyer, id);
+    if (!best || relation > best.relation || (relation === best.relation && id < best.id)) best = { id, relation };
+  }
+  return best?.id ?? null;
 }
 
 export interface PartStatus {
@@ -78,10 +90,10 @@ export interface PartStatus {
 }
 
 /** Bu nesildeki bir modelin dört parçası bugün nereden gelir. */
-export function partsAt(state: GameState, id: string, generation: number): PartStatus[] {
+export function partsAt(state: GameState, id: string, generation: number, parts: readonly PartId[] = PART_IDS): PartStatus[] {
   const c = state.countries[id];
   if (!c) return [];
-  return PART_IDS.map((part) => {
+  return parts.map((part) => {
     const own = partLevel(c, part) >= generation;
     return { part, need: generation, own, supplier: own ? null : supplierFor(state, id, part, generation) };
   });
@@ -95,11 +107,16 @@ export function modelParts(state: GameState, id: string, modelId: ModelId): Part
 
 const foreignParts = (c: Country, def: ModelDef): number => (def.generic || def.generation < 2 ? 0 : PART_IDS.reduce((n, p) => n + (partLevel(c, p) < def.generation ? 1 : 0), 0));
 
+/** Yerli olmayan ve bugün satanı da bulunmayan ilk parça. */
+export const lackingPart = (state: GameState, c: Country, def: ModelDef): PartId | undefined =>
+  def.generic || def.generation < 2 ? undefined : PART_IDS.find((p) => partLevel(c, p) < def.generation && !hasSupplier(state, c.id, p, def.generation));
+
 /** Üretim hakkı ve parçalar birlikte: bugün sipariş verilebilir mi? `missing`: yalnız parçası bulunamayan modelde dolu. */
 export function canProduce(state: GameState, id: string, modelId: ModelId): { ok: boolean; reason?: string; missing?: PartId } {
-  const right = canBuildModel(state.countries[id], modelId, state.customModels);
+  const c = state.countries[id];
+  const right = canBuildModel(c, modelId, state.customModels);
   if (!right.ok) return right;
-  const missing = modelParts(state, id, modelId).find((p) => !p.own && p.supplier === null)?.part;
+  const missing = lackingPart(state, c, modelDef(modelId, state.customModels)!);
   return missing ? { ok: false, reason: `${PART_NAMES[missing]} yok`, missing } : { ok: true };
 }
 

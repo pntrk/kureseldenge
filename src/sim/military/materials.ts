@@ -1,6 +1,6 @@
 import { getRelation, isSanctioning } from '../diplomacy/relations';
 import { shortageOf } from '../trade/effects';
-import type { DefenseStock, GameState, GoodId, ModelBranch, UnitType } from '../types';
+import type { Country, DefenseStock, GameState, GoodId, ModelBranch, UnitType } from '../types';
 import { buildableModels, modelDef } from './models';
 import { isAtWar } from './war';
 
@@ -16,6 +16,7 @@ const SPARE = 0.15; // geri dönüşüm ve aracılar bu kadar kesintiyi kapatır
 const OWN_WEIGHT = 3; // kendi madeni önce kendi fabrikasına gider
 const STOCK_COST = 0.01; // 90 günlük stokun yıllık bedeli, savunma bütçesinin payı
 const COLD_RELATION = -20;
+const STOCK_STEP = 10; // yapay zekânın stoku on günde bir yürür
 const BRANCHES: readonly ModelBranch[] = ['armor', 'air', 'navy', 'drones'];
 export const STOCK_TARGETS: readonly DefenseStock['target'][] = [90, 180];
 
@@ -88,14 +89,15 @@ function stepStocks(state: GameState, eaters: ReadonlySet<string>): GameState {
   let countries: GameState['countries'] | null = null;
   for (const id in state.countries) {
     const c = state.countries[id];
-    if (!c.defenseStock) continue;
+    const span = id === state.playerId ? 1 : STOCK_STEP;
+    if (!c.defenseStock || state.day % span !== 0) continue;
     const { days, target } = c.defenseStock;
     const missing = eaters.has(id) ? Math.max(lack(state, id, 'chips'), lack(state, id, 'minerals')) : 0;
     const paid = c.treasury > 0;
-    const left = missing > 0 ? Math.max(0, days - missing) : paid ? Math.min(target, days + 1) : days;
+    const left = missing > 0 ? Math.max(0, days - missing * span) : paid ? Math.min(target, days + span) : days;
     if (!paid && left === days) continue;
     countries ??= { ...state.countries };
-    countries[id] = { ...c, treasury: paid ? Math.max(0, c.treasury - stockYearCost(state, id, target) / 365) : c.treasury, defenseStock: { days: left, target } };
+    countries[id] = { ...c, treasury: paid ? Math.max(0, c.treasury - (stockYearCost(state, id, target) * span) / 365) : c.treasury, defenseStock: { days: left, target } };
   }
   return countries ? { ...state, countries } : state;
 }
@@ -104,8 +106,7 @@ function stepStocks(state: GameState, eaters: ReadonlySet<string>): GameState {
 export function setDefenseStock(state: GameState, id: string, target: 0 | DefenseStock['target']): GameState {
   const c = state.countries[id];
   if (!c || (c.defenseStock?.target ?? 0) === target) return state;
-  const { defenseStock, ...rest } = c;
-  const next = target === 0 ? rest : { ...rest, defenseStock: { days: Math.min(defenseStock?.days ?? 0, target), target } };
+  const next: Country = { ...c, defenseStock: target === 0 ? undefined : { days: Math.min(c.defenseStock?.days ?? 0, target), target } };
   return { ...state, countries: { ...state.countries, [id]: next } };
 }
 

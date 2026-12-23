@@ -15,7 +15,7 @@ describe('öncelik görünümü', () => {
     expect(war).toMatchObject({ kind: 'endWar', name: 'Savaşı bitir', flag: 'RUS', progress: 0, now: 'Savaş sürüyor', goal: null, swap: null });
     expect(priorityHow(ukr, 'endWar')).toEqual({ kind: 'country', id: 'RUS' });
     expect(war.reward.map((c) => c.text)).toEqual(['+20', '+6']);
-    expect(army).toMatchObject({ kind: 'army', now: 'Oran %28', goal: '%37' });
+    expect(army).toMatchObject({ kind: 'army', now: 'Oran %27', goal: '%37' });
     expect(priorityHow(ukr, 'army')).toEqual({ kind: 'tab', tab: 'military' });
     const start = realStart('USA');
     const usa = priorityViews(start);

@@ -170,6 +170,6 @@ describe('değiştirme ve yol gösterme', () => {
 
   it('oran görünen önceliklerde neyin oranı olduğu yazılır', () => {
     const [army] = priorityViews(only(as('UKR'), { kind: 'army', target: 'RUS', from: 0.28, goal: 0.37, since: 0 }));
-    expect(army.now).toBe('Oran %28');
+    expect(army.now).toBe('Oran %27');
   });
 });

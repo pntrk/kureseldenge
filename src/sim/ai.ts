@@ -6,7 +6,8 @@ import { pursueAmbition } from './ambition/conduct';
 import { ambitionOf, stepAmbition } from './ambition/engine';
 import { regionOf, warTemper } from './ambition/measure';
 import { areBlocPartners, enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
-import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
+import { improveFleet, reviewsFleet } from './military/fleetAi';
+import { armsDeliveryModel, armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
 import { alliesIndex, buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { difficultyOf } from './diplomacy/geopolitics';
 import { pairKey, getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
@@ -577,7 +578,7 @@ function maybeBuyArms(state: GameState, id: string, topByGdp: string[]): GameSta
   const unitPref: TradableUnit[] = me.coastal && me.forces.navy < 8 ? ['navy', 'drones', 'air', 'armor'] : ['drones', 'armor', 'air'];
   for (const unitType of unitPref) {
     if (!TRADABLE_UNITS.includes(unitType)) continue;
-    const price = armsPackagePrice(seller, unitType, state.customModels);
+    const price = armsPackagePrice(seller, unitType, state.customModels, armsDeliveryModel(seller, unitType, state.customModels, hasTreaty(state, id, sellerId, 'alliance')));
     if (me.treasury < price * 2.5) continue;
     if (evaluateArmsBuy(state, id, sellerId, unitType).accepted) {
       return buyArms(state, id, sellerId, unitType).state;
@@ -718,7 +719,8 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       }
     }
   }
-  return maybeStartDefenseProgram(next, id);
+  const improved = reviewsFleet(next, id) ? improveFleet(next, id, topByGdp) : next;
+  return improved === next ? maybeStartDefenseProgram(next, id) : improved;
 }
 
 /** Geçidin tam kapanmasından zarar görecek ülke sayısı. */

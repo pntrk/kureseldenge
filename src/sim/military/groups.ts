@@ -12,7 +12,7 @@ import {
   type UnitType,
 } from '../types';
 import { canDeployTo, frontKey, quality } from './forces';
-import { branchProfile, type CustomModels } from './models';
+import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, manpowerTotal, UNITS } from './units';
 
 export interface ArmyRoleDef {
@@ -134,7 +134,7 @@ export function forcesPower(c: Country, forces: Forces, custom?: CustomModels): 
               ? 1 + tech.navyBonus
               : 1 + tech.dronesBonus;
     const docMult = 1 + (doc?.unitBonus[u] ?? 0);
-    total += count * UNITS[u].powerPerUnit * techMult * docMult * branchProfile(c, u, custom).powerMult;
+    total += count * UNITS[u].powerPerUnit * techMult * docMult * branchMult(c, u, custom);
   }
   return total * quality(c);
 }

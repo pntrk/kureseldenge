@@ -5,6 +5,7 @@ import { initialPlayerGroups, syncDeploymentsFromGroups } from './military/group
 import { frontKey } from './military/forces';
 import { syncInventory } from './military/inventory';
 import { manpowerTotal, UNITS } from './military/units';
+import { settleReadiness } from './military/upkeep';
 import { warKey } from './military/war';
 import { restrictKey, treatyCooldownKey } from './ai';
 import { hash } from '../data/history';
@@ -61,7 +62,7 @@ export function applyWorld(state: GameState, world: StartWorld, seed: number): G
     ...(state.personalities ? { personalities: { ...state.personalities, ...traits } } : {}),
   };
   const calm = driftRelations(next, SETTLED_DAYS);
-  const settled = { ...calm, ...coldFronts(calm, seed) };
+  const settled = settleReadiness({ ...calm, ...coldFronts(calm, seed) });
   return state.playerId ? syncDeploymentsFromGroups(settled, state.playerId) : settled;
 }
 

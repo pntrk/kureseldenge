@@ -19,7 +19,7 @@ import {
 } from '../types';
 import { withoutBlocMember } from '../diplomacy/actions';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
-import { branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
+import { branchMult, branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import {
   addThreat,
@@ -144,7 +144,7 @@ function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType, custom?
             ? 1 + tech.navyBonus
             : 1 + tech.dronesBonus;
   const docMult = 1 + (DOCTRINES[c.doctrine]?.unitBonus[unit] ?? 0);
-  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit, custom).powerMult;
+  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchMult(c, unit, custom);
 }
 
 /** Cephede savaşan 5 birlik kolunun güç paylarını hesaplar. */

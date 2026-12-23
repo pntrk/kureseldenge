@@ -8,6 +8,9 @@ export const GEN_POWER: Record<1 | 2 | 3 | 4, number> = { 1: 0.7, 2: 1.0, 3: 1.3
 export const GEN_COST: Record<1 | 2 | 3 | 4, number> = { 1: 0.6, 2: 1.0, 3: 1.6, 4: 2.6 };
 export const GEN_DAYS: Record<1 | 2 | 3 | 4, number> = { 1: 0.85, 2: 1.0, 3: 1.15, 4: 1.3 };
 
+export const LICENSE_DAYS = 1.2; // lisanslı üretimin süre çarpanı
+export const MODERN_POWER = 0.15; // modernize edilen birimin güç artışı
+
 export const TRAIT_LABELS: Record<TraitId, string> = {
   armored: 'Ağır zırh',
   mobile: 'Hareketli',
@@ -75,7 +78,7 @@ export function canBuildModel(c: Country, id: ModelId, custom?: CustomModels): {
   const def = modelDef(id, custom);
   if (!def) return { ok: false, reason: 'Bilinmeyen model' };
   if (def.branch === 'navy' && !c.coastal) return { ok: false, reason: 'Kıyı gerekli' };
-  if (!def.generic && !def.origins.includes(c.id)) {
+  if (!def.generic && !def.origins.includes(c.id) && !c.licenses?.includes(id)) {
     return { ok: false, reason: `Yalnızca ${def.origins.join(', ')} üretir — satın alınabilir` };
   }
   if (def.requires && !c.techs.includes(def.requires)) {
@@ -86,7 +89,8 @@ export function canBuildModel(c: Country, id: ModelId, custom?: CustomModels): {
 
 export function buildableModels(c: Country, branch: ModelBranch, custom?: CustomModels): ModelDef[] {
   if (branch === 'navy' && !c.coastal) return [];
-  const candidates = [MODELS[GENERIC_MODEL[branch]], ...modelsOfOrigin(c.id, custom)];
+  const licensed = (c.licenses ?? []).flatMap((id) => modelDef(id, custom) ?? []).filter((m) => !m.origins.includes(c.id));
+  const candidates = [MODELS[GENERIC_MODEL[branch]], ...modelsOfOrigin(c.id, custom), ...licensed];
   return candidates
     .filter((m) => m.branch === branch && canBuildModel(c, m.id, custom).ok)
     .sort((a, b) => b.generation - a.generation || modelPowerFactor(b) - modelPowerFactor(a));
@@ -114,7 +118,8 @@ export function modelUnitCost(c: Country, id: ModelId, custom?: CustomModels): n
 export function modelBuildDays(c: Country, id: ModelId, custom?: CustomModels): number {
   const def = modelDef(id, custom);
   if (!def) return unitBuildDays(c, id as UnitType);
-  return Math.max(20, Math.round(unitBuildDays(c, def.branch) * GEN_DAYS[def.generation]));
+  const days = Math.max(20, Math.round(unitBuildDays(c, def.branch) * GEN_DAYS[def.generation]));
+  return !def.origins.includes(c.id) && c.licenses?.includes(id) ? Math.round(days * LICENSE_DAYS) : days;
 }
 
 export interface BranchProfile {
@@ -204,6 +209,37 @@ export function branchProfile(c: Country, branch: UnitType, custom?: CustomModel
   return profile;
 }
 
+interface ConditionCache {
+  readiness: Country['readiness'];
+  modernized: Country['modernized'];
+  perBranch: Partial<Record<UnitType, number>>;
+}
+const conditionMemo = new WeakMap<Record<ModelId, number>, ConditionCache>();
+
+/** Kolun yedek parça hazırlığı ve modernizasyonundan gelen güç çarpanı; ikisi de yoksa 1. */
+export function branchCondition(c: Country, branch: UnitType, custom?: CustomModels): number {
+  const { inventory, readiness, modernized } = c;
+  if ((!readiness && !modernized) || branch === 'infantry' || !inventory) return 1;
+  let memo = conditionMemo.get(inventory);
+  if (!memo || memo.readiness !== readiness || memo.modernized !== modernized) conditionMemo.set(inventory, (memo = { readiness, modernized, perBranch: {} }));
+  const hit = memo.perBranch[branch];
+  if (hit !== undefined) return hit;
+  let raw = 0;
+  let real = 0;
+  for (const id in inventory) {
+    const n = inventory[id];
+    const def = n > 0 ? modelDef(id, custom) : undefined;
+    if (!def || def.branch !== branch) continue;
+    const w = n * modelPowerFactor(def);
+    raw += w;
+    real += w * (readiness?.[id] ?? 1) * (1 + MODERN_POWER * Math.min(1, (modernized?.[id] ?? 0) / n));
+  }
+  return (memo.perBranch[branch] = raw > 0 ? real / raw : 1);
+}
+
+/** Kolun birim başına güç çarpanı: modellerin karışımı × durumları. */
+export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels): number => branchProfile(c, branch, custom).powerMult * branchCondition(c, branch, custom);
+
 /**
  * Verilen kollardaki güç payları × kol özellik payları toplamı (piyadede pay 0).
  * Varsayılan: cephedeki tüm kara/hava/deniz/SİHA kolları.
@@ -218,7 +254,7 @@ export function frontTraitShares(
   const raw: Partial<Record<UnitType, number>> = {};
   let total = 0;
   for (const u of branches) {
-    const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchProfile(c, u, custom).powerMult;
+    const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchMult(c, u, custom);
     raw[u] = p;
     total += p;
   }

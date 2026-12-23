@@ -1,6 +1,6 @@
 import { aggregateTechEffects } from '../tech/engine';
 import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType, type War } from '../types';
-import { branchProfile, type CustomModels } from './models';
+import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, UNITS } from './units';
 
 export const REFERENCE_SPENDING_PER_SOLDIER = 100_000;
@@ -61,7 +61,7 @@ export function branchPower(c: Country, unit: UnitType, custom?: CustomModels): 
             ? 1 + tech.navyBonus
             : 1 + tech.dronesBonus;
   const docMult = 1 + (DOCTRINES[c.doctrine]?.unitBonus[unit] ?? 0);
-  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchProfile(c, unit, custom).powerMult;
+  return count * UNITS[unit].powerPerUnit * techMult * docMult * branchMult(c, unit, custom);
 }
 
 /** Ülkenin deniz kuvveti puanı (denizaşırı harekât ve kıyı desteği için). */

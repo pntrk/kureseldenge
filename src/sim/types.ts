@@ -183,9 +183,13 @@ export interface Country {
   coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)
   techs: TechId[];
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
-  programs: DefenseProgram[];
+  programs: DefenseProgram[]; // yürüyen yerli savunma sanayii programları (en fazla 2)
   defenseStock?: DefenseStock; // ileri üretimin çip ve mineral stoku
-  partSuppliers?: Partial<Record<PartId, string>>; // oyuncunun seçtiği tedarikçiler // yürüyen yerli savunma sanayii programları (en fazla 2)
+  partSuppliers?: Partial<Record<PartId, string>>; // oyuncunun seçtiği tedarikçiler
+  readiness?: Record<ModelId, number>; // yedek parçası aksayan modellerin hazırlığı (0,6–1); yazılmayan tam hazırdır
+  licenses?: ModelId[]; // lisansla üretilen yabancı modeller
+  modernized?: Record<ModelId, number>; // modernize edilmiş adet
+  modernizing?: Modernization[];
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
   support: number; // halk desteği, 0–100
@@ -508,6 +512,12 @@ export interface IncomingProposal {
 }
 
 /** Kaç günlük çip ve mineral stoku var, hedefi kaç gün. */
+export interface Modernization {
+  model: ModelId;
+  count: number;
+  until: number;
+}
+
 export interface DefenseStock {
   days: number;
   target: 90 | 180;
