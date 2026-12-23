@@ -81,6 +81,9 @@ export function createCountryCard(o: { details: HTMLElement; onClose(): void; on
       if (!c) return;
       if (shownId !== id) {
         shownId = id;
+        el.classList.remove('is-new');
+        void el.offsetWidth; // çubukların dolması her ülkede yeniden oynar
+        el.classList.add('is-new');
         flag.replaceChildren(createCountryFlag(id, { size: 'lg', name: c.name }));
       }
       name.textContent = c.name;

@@ -1,4 +1,5 @@
-export type Speed = 0 | 1 | 2 | 4;
+/** 16: sıradaki ana sarma; hız düğmesi yoktur. */
+export type Speed = 0 | 1 | 2 | 4 | 16;
 
 /** 1× hızda bir oyun gününün süresi. */
 export const MS_PER_DAY = 1500;

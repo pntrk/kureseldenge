@@ -7,7 +7,7 @@ import type { GaugeId, IconId } from './indicators';
 import { findTile } from './tiles';
 
 /** Pencere açan ya da oyunu yöneten işler. */
-export type FinderCommand = 'army' | 'techTree' | 'rankings' | 'settings' | 'saves' | 'home' | 'journal' | 'news' | 'guide' | 'pause';
+export type FinderCommand = 'army' | 'techTree' | 'rankings' | 'settings' | 'saves' | 'home' | 'journal' | 'news' | 'guide' | 'pause' | 'skip' | 'autoResearch' | 'autoOffers' | 'wheel';
 
 export type FinderGoal =
   | { kind: 'country'; id: string }
@@ -63,6 +63,10 @@ export const PLACES: readonly Entry[] = [
   { id: 'settings', icon: 'settings', label: 'Ayarlar', sub: 'Ses, görüntü, kısayollar', words: 'ses müzik ekran kısayol tuş simge anlam gösterge', goal: run('settings') },
   { id: 'guide', icon: 'look', label: 'İlk adımlar', sub: 'Oyunun kısa turu', words: 'rehber yardım nasıl oynanır öğren tur başlangıç', goal: run('guide') },
   { id: 'pause', icon: 'pause', label: 'Duraklat ya da sürdür', sub: 'Boşluk tuşu', words: 'dur bekle hız zaman devam', goal: run('pause') },
+  { id: 'skip', icon: 'skip', label: 'Sıradaki ana sar', sub: 'Önemli bir şey olana kadar (N)', words: 'ileri sar atla hızlı geç zaman bekle', goal: run('skip') },
+  { id: 'autoResearch', icon: 'auto', label: 'Ar-Ge’yi danışmana bırak', sub: 'Aç ya da kapat', words: 'otomatik araştırma laboratuvar oto hep yap', goal: run('autoResearch') },
+  { id: 'autoOffers', icon: 'auto', label: 'Teklifleri danışmana bırak', sub: 'Aç ya da kapat', words: 'otomatik teklif kabul oto hep yap', goal: run('autoOffers') },
+  { id: 'wheel', icon: 'plus', label: 'Hızlı eylem çarkı', sub: 'Haritada sağ tık ya da uzun basış (Q)', words: 'çark menü sağ tık hızlı eylem', goal: run('wheel') },
   { id: 'g-stability', icon: 'stability', label: 'İstikrar neden değişiyor', sub: 'Nedenler ve çareler', words: 'istikrar huzur isyan neden düşüyor', goal: { kind: 'gauge', id: 'stability' } },
   { id: 'g-support', icon: 'people', label: 'Halk desteği neden değişiyor', sub: 'Nedenler ve çareler', words: 'destek halk memnuniyet oy neden düşüyor', goal: { kind: 'gauge', id: 'support' } },
   { id: 'g-treasury', icon: 'money', label: 'Hazine neden değişiyor', sub: 'Nedenler ve çareler', words: 'hazine kasa para bitti neden düşüyor', goal: { kind: 'gauge', id: 'treasury' } },

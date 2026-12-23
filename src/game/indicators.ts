@@ -87,7 +87,9 @@ export type IconId =
   | 'home'
   | 'pause'
   | 'news'
-  | 'later';
+  | 'later'
+  | 'skip'
+  | 'auto';
 
 export interface Chip {
   icon: IconId;

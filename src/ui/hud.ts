@@ -7,7 +7,7 @@ import type { Speed } from '../game/loop';
 import type { GameState } from '../sim/types';
 import { h, onOutsidePress, syncChildren } from './dom';
 import { createFinder } from './finder';
-import { formatDate, formatShortDate } from './format';
+import { formatDate, monthShare, formatShortDate } from './format';
 import { createGaugePop } from './gaugePop';
 import { createRing } from './gauges';
 import { createIcon, ICONS } from './icons';
@@ -26,6 +26,8 @@ const JOLT = 2;
 
 export interface HudHandlers {
   onSpeed(s: Speed): void;
+  /** Sıradaki önemli ana sar; sararken basılırsa durur. */
+  onSkip?(): void;
   /** Aramada seçilen yer; göstergeler burada açılır, buraya gelmez. */
   onFind(goal: Exclude<FinderGoal, { kind: 'gauge' | 'fill' }>): void;
   onRankings(): void;
@@ -57,7 +59,9 @@ export function createHud(handlers: HudHandlers): {
     b.addEventListener('click', () => handlers.onSpeed(speed));
     return { b, speed };
   });
-  const speedGroup = h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, buttons.map((x) => x.b));
+  const skip = h('button', { className: 'hud-speed-btn hud-skip', type: 'button', title: 'Önemli bir şey olana kadar sar (N)', 'aria-label': 'Sıradaki ana sar', 'aria-pressed': 'false' }, [createIcon('skip')]);
+  skip.addEventListener('click', () => handlers.onSkip?.());
+  const speedGroup = h('div', { className: 'hud-speed', role: 'group', 'aria-label': 'Simülasyon hızı' }, [...buttons.map((x) => x.b), skip]);
 
   const iconButton = (icon: 'ranking' | 'settings' | 'menu', title: string, className: string, onClick: () => void) => {
     const b = h('button', { className, type: 'button', title, 'aria-label': ICONS[icon].label }, [createIcon(icon)]);
@@ -83,8 +87,9 @@ export function createHud(handlers: HudHandlers): {
     },
   });
 
+  const date = h('span', { className: 'hud-date' }, [dateLong, dateShort]);
   const el = h('header', { className: 'hud' }, [
-    h('div', { className: 'hud-box hud-time' }, [h('span', { className: 'hud-date' }, [dateLong, dateShort]), speedGroup]),
+    h('div', { className: 'hud-box hud-time' }, [date, speedGroup]),
     gauges,
     h('div', { className: 'hud-box hud-tools' }, [
       iconButton('ranking', 'Küresel güç sıralaması', 'icon-btn', () => handlers.onRankings()),
@@ -151,6 +156,9 @@ export function createHud(handlers: HudHandlers): {
       dateLong.textContent = formatDate(state.day);
       dateShort.textContent = formatShortDate(state.day);
       for (const { b, speed: s } of buttons) b.classList.toggle('active', s === speed);
+      skip.classList.toggle('active', speed === 16);
+      skip.setAttribute('aria-pressed', String(speed === 16));
+      date.style.setProperty('--month', monthShare(state.day).toFixed(3));
       speedGroup.classList.toggle('is-held', held);
       speedGroup.title = held ? 'Olay penceresi açık: kapanınca oyun bu hızdan sürer' : '';
       latest = playerGauges(state);

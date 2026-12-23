@@ -1,5 +1,7 @@
 import type { ActionCard, CardCommand } from '../game/actionCards';
+import { AUTO_LOOK } from '../game/autopilot';
 import type { AdviceAction } from '../game/advisor';
+import type { AutoTask } from '../sim/types';
 import { h, syncChildren } from './dom';
 import { createCountryFlag } from './emblems';
 import { createChip } from './gauges';
@@ -10,6 +12,8 @@ interface Options {
   onCommand(c: CardCommand): void;
   onLook(a: AdviceAction): void;
   onSnooze(id: string): void;
+  /** "Hep yap": bu tür işler artık danışmanındır. */
+  onAuto?(task: AutoTask): void;
   now?: () => number;
 }
 
@@ -20,16 +24,18 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
   const title = h('h3');
   const count = h('small', { className: 'action-count' }); // telefonda kartlar yana kayar
   const later = h('button', { className: 'icon-btn action-later', type: 'button', title: '30 gün sonra hatırlat', 'aria-label': 'Sonra' }, [createIcon('later')]);
+  const auto = h('button', { className: 'icon-btn action-auto', type: 'button', 'aria-label': 'Hep yap: danışmana bırak' }, [createIcon('auto')]);
   const flags = h('span', { className: 'action-flags' });
   const note = h('span', { className: 'action-note' });
   const chips = h('span', { className: 'action-chips' });
   const main = h('button', { className: 'btn-primary action-main', type: 'button' });
   const look = h('button', { className: 'btn-secondary action-look', type: 'button', title: 'İlgili yere git', 'aria-label': 'Bak' }, [createIcon('look')]);
-  const el = h('article', {}, [h('header', {}, [icon, title, count, later]), h('div', { className: 'action-row' }, [flags, note, chips]), h('footer', {}, [main, look])]);
+  const el = h('article', {}, [h('header', {}, [icon, title, count, auto, later]), h('div', { className: 'action-row' }, [flags, note, chips]), h('footer', {}, [main, look])]);
 
   const press = (button: HTMLElement, run: () => void) => button.addEventListener('click', () => accept() && run());
   press(main, () => o.onCommand(card.main.command));
   press(look, () => card.look && o.onLook(card.look));
+  press(auto, () => card.auto && o.onAuto?.(card.auto));
   press(later, () => o.onSnooze(card.id));
 
   return {
@@ -46,6 +52,8 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
       el.title = card.hint;
       icon.replaceChildren(createIcon(card.icon));
       title.textContent = card.title;
+      auto.hidden = !card.auto;
+      auto.title = card.auto ? `Hep yap: ${AUTO_LOOK[card.auto].hint}` : '';
       later.hidden = card.severity === 'critical';
       flags.replaceChildren(...card.flags.map((id) => createCountryFlag(id, { size: 'sm' })));
       note.textContent = card.note;

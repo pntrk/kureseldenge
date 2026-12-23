@@ -10,7 +10,7 @@ import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tec
 import { chipSpeed } from '../sim/trade/effects';
 import { GOOD_IDS } from '../sim/trade/goods';
 import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
-import type { Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
+import type { AutoTask, Country, GameState, IncomingProposal, TechId, TreatyType } from '../sim/types';
 import { ambitionOf } from '../sim/ambition/engine';
 import { measure } from '../sim/ambition/measure';
 import { learnAmbition, learnBlock } from '../sim/ambition/player';
@@ -45,6 +45,7 @@ export interface ActionCard {
   note: string;
   hint: string; // danışmanın tam cümlesi
   main: { label: string; command: CardCommand; blocked: string | null };
+  auto?: AutoTask; // bu iş danışmana bırakılabilir
   look: AdviceAction | null; // ana düğme zaten aynı yeri açıyorsa null
 }
 
@@ -187,6 +188,7 @@ function offersCard(state: GameState, action: AdviceAction): CardBody {
     chips: uniqueByIcon(shown.flatMap(offerChips)).slice(0, MAX_EFFECTS),
     note: '',
     main: safe.length > 0 ? { label, command: { kind: 'acceptOffers', ids: safe }, blocked: null } : open('İncele', action),
+    ...(safe.length > 0 && !state.auto?.offers ? { auto: 'offers' as const } : {}),
     look: safe.length > 0 ? action : null,
   };
 }
@@ -208,6 +210,7 @@ function researchCard(state: GameState, me: Country, action: AdviceAction): Card
     chips: [...techChips(tech.effects).slice(0, 1), { icon: 'later', text: `${researchDays(state, me, tech.id)} gün`, tone: 'plain' }],
     note: tech.short,
     main: { label: 'Araştır', command: { kind: 'research', tech: tech.id }, blocked: null },
+    ...(state.auto?.research ? {} : { auto: 'research' as const }),
     look: action,
   };
 }

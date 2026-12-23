@@ -21,6 +21,7 @@ import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo'
 import { ambitionArrows, ambitionFill, drawAmbitions, type AmbitionArrow } from './ambitionLayer';
 import { drawNuclear, nuclearMarks } from './nuclearLayer';
 import { drawTradeLayer, straitMarks, tradeFill, type StraitMark } from './tradeLayer';
+import { drawVehicle, shuttle, type Vehicle } from './vehicles';
 import { centerOn, clampView, NO_INSETS, usable, type Insets } from './viewport';
 
 const COLORS = {
@@ -103,6 +104,8 @@ export interface MapView {
   render(state: GameState, selectedId: string | null, mode?: MapMode): void;
   focusCountry(id: string): void;
   focusFront(aId: string, bId: string): void;
+  /** Ülkenin haritanın alanındaki yeri; görünmüyorsa `null`. */
+  whereIs(id: string): [number, number] | null;
   zoomBy(factor: number): void;
   resetView(): void;
   /** Haritanın üstünde duran parçaların payı: odaklama kalan alana ortalar. */
@@ -153,6 +156,8 @@ interface ProjectedMeta {
 const MAX_PIXEL_RATIO = 2;
 /** İki efekt karesi arasındaki bekleme: 60 Hz ekranda iki karede bir, ~30 kare/sn. */
 const FX_REST_MS = 25;
+const LONG_PRESS_MS = 450;
+const PRESS_SLACK = 8; // parmağın titreme payı
 
 function drawArc(
   ctx: CanvasRenderingContext2D,
@@ -210,6 +215,8 @@ export function createMapView(
     onSelect(id: string): void;
     onHover?(info: HoverInfo | null): void;
     onWarClick?(enemyId: string): void;
+    /** Sağ tık ya da uzun basış: ülkenin hızlı işleri istenir. */
+    onMenu?(id: string, x: number, y: number): void;
     sharedBorders?: Record<string, MultiLineString>;
   },
 ): MapView {
@@ -225,8 +232,13 @@ export function createMapView(
     layer.className = 'map-layer';
     return layer;
   };
-  const layers = [canvas, overlay(), overlay()];
-  const [ctx, fxCtx, topCtx] = layers.map(layerContext);
+  // Örtü: mod ya da sınır değişince eski renkler burada söner; geçişi tarayıcı yapar, harita bir kez boyanır
+  const veil = overlay();
+  veil.classList.add('map-veil');
+  const layers = [canvas, veil, overlay(), overlay()];
+  const [ctx, veilCtx, fxCtx, topCtx] = layers.map(layerContext);
+  let paintedLook = '';
+  let paintedView = '';
   const projection = geoNaturalEarth1();
   const selection = select(canvas);
   const sharedBorders = opts.sharedBorders ?? {};
@@ -660,7 +672,15 @@ export function createMapView(
       scene.captures.map((c) => `${c.winner}>${c.loser}:${c.progress}:${c.winner === scene.player}`).join(),
     ].join('|');
     if (key === baseKey) return;
-    baseKey = key;
+    const look = `${scene.mode}|${scene.owners.join()}`;
+    if (fxEnabled && baseKey !== '' && look !== paintedLook && view === paintedView) {
+      veilCtx.setTransform(1, 0, 0, 1, 0, 0);
+      veilCtx.drawImage(canvas, 0, 0);
+      veil.classList.remove('is-fading');
+      void veil.offsetWidth; // canlandırma baştan başlasın
+      veil.classList.add('is-fading');
+    } else if (view !== paintedView) veil.classList.remove('is-fading'); // harita kayarken eski görüntü asılı kalmasın
+    [baseKey, paintedLook, paintedView] = [key, look, view];
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, width, height);
@@ -803,7 +823,8 @@ export function createMapView(
     const origin = scene.focus ? centroidOf(scene.focus) : null;
     if (origin) {
       const { allies, trades, energy: energyPartners, envoys: activeEnvoys } = scene;
-      const flowT = fxEnabled ? (ambientPhase * 0.22) % 1 : 0.5;
+      const vehicles: [Vehicle, ReturnType<typeof shuttle>, string][] = [];
+      const nextDoor = (id: string) => scene.focus !== null && (state.neighbors[scene.focus] ?? []).includes(id);
       const dashOffset = fxEnabled ? -(ambientPhase * 14) / transform.k : 0;
 
       // 1. Müttefik savunma hatları (kesintisiz lacivert-mavi yay + akan ışık noktası)
@@ -815,13 +836,7 @@ export function createMapView(
           const target = centroidOf(partner);
           if (!target) continue;
           const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.16);
-          if (fxEnabled) {
-            const pt = quadPoint(origin, ctrl, target, flowT);
-            ctx.fillStyle = '#8ac4f4';
-            ctx.beginPath();
-            ctx.arc(pt[0], pt[1], 1.85 / transform.k, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          if (fxEnabled) vehicles.push(['jet', shuttle(origin, ctrl, target, ambientPhase * 0.16 + vehicles.length * 0.37), '#9fd0f8']);
         }
         ctx.restore();
       }
@@ -837,13 +852,7 @@ export function createMapView(
           const target = centroidOf(partner);
           if (!target) continue;
           const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.22);
-          if (fxEnabled && (mode === 'alliances' || mode === 'gdp')) {
-            const pt = quadPoint(origin, ctrl, target, (flowT + 0.35) % 1);
-            ctx.fillStyle = '#f4c55b';
-            ctx.beginPath();
-            ctx.arc(pt[0], pt[1], 1.5 / transform.k, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          if (fxEnabled) vehicles.push([nextDoor(partner) ? 'truck' : 'ship', shuttle(origin, ctrl, target, ambientPhase * 0.09 + vehicles.length * 0.37), '#f4c55b']);
         }
         ctx.restore();
       }
@@ -859,13 +868,7 @@ export function createMapView(
           const target = centroidOf(partner);
           if (!target) continue;
           const { ctrl } = drawArc(ctx, origin, target, transform.k, 0.12);
-          if (fxEnabled) {
-            const pt = quadPoint(origin, ctrl, target, (flowT + 0.65) % 1);
-            ctx.fillStyle = '#73dba2';
-            ctx.beginPath();
-            ctx.arc(pt[0], pt[1], 1.7 / transform.k, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          if (fxEnabled) vehicles.push(['tanker', shuttle(origin, ctrl, target, ambientPhase * 0.08 + vehicles.length * 0.37), '#73dba2']);
         }
         ctx.restore();
       }
@@ -880,8 +883,12 @@ export function createMapView(
           ctx.strokeStyle = env.mission === 'improve' ? COLORS.envoyArc : COLORS.envoyHostileArc;
           ctx.setLineDash(env.mission === 'improve' ? [2.5 / transform.k, 2.5 / transform.k] : [5 / transform.k, 2.5 / transform.k]);
           ctx.lineDashOffset = dashOffset * 0.85;
-          const { mid } = drawArc(ctx, origin, target, transform.k, 0.26);
+          const { mid, ctrl } = drawArc(ctx, origin, target, transform.k, 0.26);
           ctx.setLineDash([]);
+          if (fxEnabled) {
+            vehicles.push(['plane', shuttle(origin, ctrl, target, ambientPhase * 0.13 + vehicles.length * 0.37), env.mission === 'improve' ? '#d7c8fb' : '#f28b7d']);
+            continue;
+          }
           ctx.fillStyle = env.mission === 'improve' ? '#c8b4f7' : '#f28b7d';
           ctx.beginPath();
           ctx.arc(mid[0], mid[1], 2.1 / transform.k, 0, Math.PI * 2);
@@ -889,6 +896,8 @@ export function createMapView(
         }
         ctx.restore();
       }
+      // Araçlar bütün çizgilerin üstünde gider
+      for (const [kind, { at, heading }, color] of vehicles) drawVehicle(ctx, kind, at, heading, 1 / transform.k, color);
     }
 
     // Tedarik yolları (Ticaret modu)
@@ -1333,7 +1342,42 @@ export function createMapView(
   }
 
   // d3-zoom sürüklemeden sonra gelen tıklamayı bastırır; burada yalnızca gerçek tıklamalar işlenir.
+  let pressed: { timer: number; x: number; y: number } | null = null;
+  let menuShown = false; // uzun basış çarkı açtı: parmak kalkınca gelen tıklama ülke seçmesin
+  const askMenu = (x: number, y: number): boolean => {
+    const id = current && pickCountry(map, invertClick(projection, transform.invert([x, y])));
+    const owner = id ? ownerOf(current!.state, id) : null;
+    if (!owner || !current!.state.countries[owner] || !opts.onMenu) return false;
+    opts.onMenu(owner, x, y);
+    return true;
+  };
+  const dropPress = () => {
+    if (pressed) clearTimeout(pressed.timer);
+    pressed = null;
+  };
+  canvas.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    dropPress();
+    if (!menuShown) askMenu(event.offsetX, event.offsetY); // Android uzun basışta bunu da yollar
+  });
+  // iOS uzun basışta sağ tık olayı üretmez: süreyi harita tutar
+  canvas.addEventListener('pointerdown', (event) => {
+    dropPress();
+    menuShown = false;
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    const { offsetX: x, offsetY: y } = event;
+    pressed = { x, y, timer: window.setTimeout(() => (menuShown = askMenu(x, y)), LONG_PRESS_MS) };
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (pressed && Math.hypot(event.offsetX - pressed.x, event.offsetY - pressed.y) > PRESS_SLACK) dropPress();
+  });
+  for (const end of ['pointerup', 'pointercancel', 'pointerleave'] as const) canvas.addEventListener(end, dropPress);
+
   canvas.addEventListener('click', (event) => {
+    if (menuShown) {
+      menuShown = false;
+      return;
+    }
     // Önce oyuncunun aktif savaş çarpışma işaretçisine tıklanıp tıklanmadığını kontrol et
     if (current && opts.onWarClick && current.state.playerId) {
       const player = current.state.playerId;
@@ -1411,6 +1455,12 @@ export function createMapView(
 
   return {
     layers,
+    whereIs(id) {
+      const c = centroidOf(id);
+      if (!c) return null;
+      const [x, y] = transform.apply(c);
+      return x >= 0 && y >= 0 && x <= width && y <= height ? [x, y] : null;
+    },
     render(state, selectedId, mode = 'political') {
       const chosen = selectedId !== null && current !== null && current.selectedId !== selectedId;
       if (current?.state !== state || current.selectedId !== selectedId || current.mode !== mode) scene = null;
@@ -1447,6 +1497,7 @@ export function createMapView(
       scheduleDraw();
     },
     destroy() {
+      dropPress();
       cancelAnim();
       stopFxLoop();
       cancelAnimationFrame(drawFrame);

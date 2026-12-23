@@ -16,6 +16,8 @@ const SHORTCUTS: [string, string][] = [
   ['O', 'Ordu karargâhı'],
   ['T', 'Teknoloji ağacı'],
   ['/', 'Bul: ülke, pencere, eylem'],
+  ['N', 'Sıradaki önemli ana sar'],
+  ['Q', 'Hızlı eylem çarkı (haritada sağ tık)'],
   ['Home', 'Kendi ülkene odaklan'],
   ['Esc', 'Açık olanı kapat / Ayarlar'],
   ['F11', 'Tam ekran (masaüstü)'],

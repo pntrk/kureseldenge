@@ -76,6 +76,8 @@ export const ICONS: Record<IconId, { label: string; paths: string[] }> = {
   pause: { label: 'Duraklat', paths: ['M9 6v12', 'M15 6v12'] },
   news: { label: 'Haberler', paths: ['M4 5h13v14H6a2 2 0 0 1-2-2z', 'M17 9h3v8a2 2 0 0 1-2 2', 'M7 9h7', 'M7 12h7', 'M7 15h4'] },
   later: { label: 'Sonra', paths: [circle(12, 12, 8.5), 'M12 7v5l3 2'] },
+  skip: { label: 'Sıradaki ana sar', paths: ['M5 6.5l6.5 5.5L5 17.5z', 'M12 6.5l6.5 5.5-6.5 5.5z', 'M20 6.5v11'] },
+  auto: { label: 'Danışmana bırak', paths: ['M19.5 9A8 8 0 0 0 5.2 7.6', 'M4.5 4v4h4', 'M4.5 15a8 8 0 0 0 14.3 1.4', 'M19.5 20v-4h-4'] },
 };
 
 /** Ayarlar'daki "Göstergeler" listesinin sırası. */

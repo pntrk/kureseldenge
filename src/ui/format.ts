@@ -20,6 +20,13 @@ export function formatDate(day: number): string {
   return dateFormat.format(new Date(START_MS + day * MS_PER_DAY));
 }
 
+/** Ayın ne kadarı geçti, 0–1. */
+export function monthShare(day: number): number {
+  const d = new Date(START_MS + day * MS_PER_DAY);
+  const [y, m] = [d.getUTCFullYear(), d.getUTCMonth()];
+  return d.getUTCDate() / new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+}
+
 /** Oyun başlamadan kurulmuş bağların uydurma bir tarihi yoktur. */
 export const sinceText = (day: number, format: (day: number) => string): string => (day < 0 ? 'oyundan önce' : format(day));
 
