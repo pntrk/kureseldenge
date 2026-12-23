@@ -1,8 +1,8 @@
 import { hasTreaty } from '../sim/diplomacy/relations';
 import { isAtWar } from '../sim/military/war';
 import type { GameState, Reason, UnDraft, UnitedNations, UnKind, UnResult, UnVote } from '../sim/types';
-import { causeOf, UN_KINDS } from '../sim/un/agenda';
-import { councilOf, isPermanent, unOf, YEAR } from '../sim/un/council';
+import { causeOf, CONDEMN_CREDIBILITY, CONDEMN_THREAT, UN_KINDS, VETO_CREDIBILITY, VETO_RELATION, victimOf } from '../sim/un/agenda';
+import { councilOf, draftOf, isPermanent, MONITORED_TRUCE_DAYS, nextVacancy, unOf, YEAR } from '../sim/un/council';
 import { candidacyBlock, lobbyBlock, raiseBlock } from '../sim/un/player';
 import { NEEDED, tally, voteOf, voteReasons } from '../sim/un/vote';
 import { formatDate } from '../ui/format';
@@ -11,6 +11,14 @@ import type { Chip, IconId, Tone } from './indicators';
 
 export const UN_ICONS: Record<UnKind, IconId> = { condemn: 'note', embargo: 'sanction', ceasefire: 'peace' };
 const KINDS: readonly UnKind[] = ['condemn', 'embargo', 'ceasefire'];
+/** Kabul edilen kararın hedefe etkisi. */
+export const UN_EFFECTS: Record<UnKind, Chip[]> = {
+  condemn: [{ icon: 'credibility', text: `−${CONDEMN_CREDIBILITY}`, tone: 'bad' }, { icon: 'threat', text: `+${CONDEMN_THREAT}`, tone: 'bad' }],
+  embargo: [{ icon: 'sanction', text: 'evet diyenlerden', tone: 'bad' }],
+  ceasefire: [{ icon: 'peace', text: `${MONITORED_TRUCE_DAYS / YEAR} yıl`, tone: 'good' }],
+};
+/** Oyuncunun vetosunun bedeli: itibarı ve getirenle mağdurun gönlü. */
+export const VETO_COST: Chip[] = [{ icon: 'credibility', text: `−${VETO_CREDIBILITY}`, tone: 'bad' }, { icon: 'relation', text: String(VETO_RELATION).replace('-', '−'), tone: 'bad' }];
 const MAX_REASONS = 3;
 const MAX_TOPICS = 6;
 
@@ -37,8 +45,9 @@ export interface UnView {
     yes: number;
     verdict: { tone: Tone; text: string };
     canVote: boolean;
-    myVote: UnVote | null;
+    myVote: UnVote | null; // seçmediyse kendiliğinden sayılan oy
     veto: boolean; // oyuncunun hayırı vetodur
+    vetoCosts: boolean; // kendini savunmayan veto itibar ve ilişki götürür
   } | null;
   topics: { target: string; victim: string | null; options: { kind: UnKind; block: string | null }[] }[];
   cost: Chip; // tasarı getirmenin bedeli
@@ -70,39 +79,42 @@ function verdictOf(state: GameState, draft: UnDraft): { yes: number; verdict: { 
   return { yes, verdict: { tone: 'mid', text: `${NEEDED - yes} oy eksik` } };
 }
 
-/** Oyuncunun getirebileceği konular: kendisini ve müttefiklerini ilgilendirenler önce, sonra büyük ülkeler. */
-function topicsOf(state: GameState): UnView['topics'] {
+/** Oyuncunun getirebileceği konular: ülke kartından gelinen, sonra kendisini ve müttefiklerini ilgilendirenler, sonra büyük ülkeler. */
+function topicsOf(state: GameState, aimed?: string): UnView['topics'] {
   const me = state.playerId;
-  if (!me || unOf(state).draft) return [];
-  const near = (id: string) => (isAtWar(state, me, id) ? 2 : Object.values(state.wars).some((w) => w.attacker === id && hasTreaty(state, me, w.defender, 'alliance')) ? 1 : 0);
+  if (!me || draftOf(state)) return [];
+  const near = (id: string) => (id === aimed ? 3 : isAtWar(state, me, id) ? 2 : Object.values(state.wars).some((w) => w.attacker === id && hasTreaty(state, me, w.defender, 'alliance')) ? 1 : 0);
   return Object.keys(state.countries)
     .filter((id) => id !== me)
     .map((target) => ({ target, options: KINDS.filter((kind) => causeOf(state, target, kind) === null).map((kind) => ({ kind, block: raiseBlock(state, target, kind) })) }))
     .filter((t) => t.options.length > 0)
     .sort((a, b) => near(b.target) - near(a.target) || state.countries[b.target].gdp - state.countries[a.target].gdp)
     .slice(0, MAX_TOPICS)
-    .map((t) => ({ ...t, victim: Object.values(state.wars).find((w) => w.attacker === t.target && !w.allyOf)?.defender ?? null }));
+    .map((t) => ({ ...t, victim: victimOf(state, t.target) }));
 }
 
 function membershipOf(state: GameState, un: UnitedNations): UnView['membership'] {
   const me = state.playerId!;
   const block = candidacyBlock(state);
-  const nextElection = (Math.floor(state.day / YEAR) + 1) * YEAR;
+  const vacancy = nextVacancy(state, me) ?? 0;
   const text = isPermanent(me)
     ? 'Daimî üyesin: hayır oyun vetodur'
     : un.elected[me]
       ? `Üyesin: ${formatDate(un.elected[me])} gününe dek`
       : un.candidate
-        ? `Adaysın: seçim ${formatDate(nextElection)}`
-        : 'Üye değilsin';
+        ? `Adaysın: seçim ${formatDate(vacancy)}`
+        : block && !block.endsWith('eksik')
+          ? `Üye değilsin · ${block}`
+          : `Üye değilsin · ilk koltuk ${formatDate(vacancy)}`;
   return { text, canStand: !isPermanent(me) && !un.elected[me] && !un.candidate, block, cost: costChip(state, 'unCandidacy') };
 }
 
 /** Konsey penceresinin gösterdiği her şey. */
-export function unView(state: GameState): UnView {
+export function unView(state: GameState, aimed?: string): UnView {
   const un = unOf(state);
-  const { draft } = un;
+  const draft = draftOf(state);
   const me = state.playerId!;
+  const settled = draft && [draft.target, draft.by, draft.victim].includes(me) && councilOf(state).includes(me) ? voteOf(state, draft, me) : null;
   return {
     seats: councilOf(state).map((id) => seatOf(state, draft, id)),
     draft: draft && {
@@ -114,10 +126,11 @@ export function unView(state: GameState): UnView {
       days: Math.max(0, draft.voteDay - state.day),
       ...verdictOf(state, draft),
       canVote: councilOf(state).includes(me),
-      myVote: draft.myVote ?? null,
+      myVote: draft.myVote ?? settled,
       veto: isPermanent(me),
+      vetoCosts: isPermanent(me) && draft.target !== me,
     },
-    topics: topicsOf(state),
+    topics: topicsOf(state, aimed),
     cost: costChip(state, 'unRaise'),
     membership: membershipOf(state, un),
     past: un.past,
@@ -126,7 +139,7 @@ export function unView(state: GameState): UnView {
 
 /** Masadaki tasarı oyuncudan ne bekliyor: oy, kulis ya da hiçbiri. */
 export function councilCall(state: GameState): { kind: 'vote' | 'accused' | 'victim' | 'ally'; draft: UnDraft } | null {
-  const { draft } = unOf(state);
+  const draft = draftOf(state);
   const me = state.playerId;
   if (!draft || !me) return null;
   if (draft.target === me) return { kind: 'accused', draft };

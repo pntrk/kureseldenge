@@ -2,12 +2,12 @@ import { PRIORITIES } from '../sim/priorities/catalog';
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
 import { imposedTerms, nuclearRuin } from './warEnd';
-import type { EventKind, ForcedPassage, GameState, StraitId } from '../sim/types';
+import type { EventKind, ForcedPassage, GameState, Priority, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
 import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
 import { DEPENDENT_NEED, straitNeed } from '../sim/trade/straits';
-import { UN_KINDS } from '../sim/un/agenda';
+import { ASSEMBLY_CREDIBILITY, ASSEMBLY_THREAT, UN_KINDS } from '../sim/un/agenda';
 import { VICTORY_NAMES } from '../sim/victory';
 import { rewardText } from './priorities';
 
@@ -120,13 +120,24 @@ const SENTENCE = { condemn: 'kınadı', embargo: 'ambargoya aldı', ceasefire: '
 function priorityNotices(prev: GameState, next: GameState): GameNotice[] {
   const [before, after] = [prev.priorities, next.priorities];
   if (!before || !after || before === after) return [];
-  const fresh = after.active.find((p) => !before.active.some((q) => q.kind === p.kind && q.target === p.target));
-  return after.won.slice(0, after.total - before.total).map((w, i) => ({
+  const missing = (from: Priority[], list: Priority[]) => from.filter((p) => !list.some((q) => q.kind === p.kind && q.target === p.target));
+  const [fresh] = missing(after.active, before.active);
+  const won = after.won.slice(0, after.total - before.total);
+  // Oyuncunun değiştirdiği değil, kendiliğinden düşen öncelik bildirilir.
+  const gone = after.swappedAt === before.swappedAt ? missing(before.active, after.active).filter((p) => !won.some((w) => w.kind === p.kind && w.target === p.target)) : [];
+  const dropped = gone.map((p) => ({
+    id: `priority-gone-${p.kind}-${p.target ?? ''}@${next.day}`,
+    tone: 'info' as const,
+    title: 'Öncelik değişti',
+    text: `“${PRIORITIES[p.kind].name}” gündemden düştü.${fresh ? ` Yerine “${PRIORITIES[fresh.kind].name}” geldi.` : ''}`,
+  }));
+  const done = won.slice(0, after.total - before.total).map((w, i) => ({
     id: `priority-${w.kind}-${w.target ?? ''}@${w.day}`,
     tone: 'good' as const,
     title: `Öncelik tamamlandı: ${PRIORITIES[w.kind].name}`,
-    text: `${rewardText(w.kind)}.${i === 0 && fresh ? ` Yeni öncelik: ${PRIORITIES[fresh.kind].name}.` : ''}`,
+    text: `${rewardText(w.kind)}.${i === 0 && fresh && gone.length === 0 ? ` Yeni öncelik: ${PRIORITIES[fresh.kind].name}.` : ''}`,
   }));
+  return [...done, ...dropped];
 }
 
 /** Oyuncuyu ilgilendiren tasarılar, sonuçları ve Konsey üyeliği. */
@@ -137,16 +148,18 @@ function councilNotices(prev: GameState, next: GameState, player: string): GameN
   const add = (key: string, tone: NoticeTone, title: string, text: string, countryId?: string) => out.push({ id: `council-${key}@${next.day}`, tone, title, text, ...(countryId ? { countryId } : {}) });
   const { draft } = after;
   if (draft && draft.target === player && (before.draft?.target !== player || before.draft.day !== draft.day)) {
-    add('raised', 'alert', 'Konsey’e taşındın', `${nameOf(prev, next, draft.by)} sana karşı ${UN_KINDS[draft.kind].toLocaleLowerCase('tr')} tasarısı getirdi. Üyelere kulis yapabilirsin.`, draft.by);
+    add('raised', 'alert', 'Konsey seni görüşecek', `${nameOf(prev, next, draft.by)} sana karşı ${UN_KINDS[draft.kind].toLocaleLowerCase('tr')} tasarısı getirdi. Üyelere kulis yapabilirsin.`, draft.by);
   }
   const [result] = after.past;
+  if (before.draft?.by === player && !draft && result === before.past[0]) add('dropped', 'info', 'Tasarın düştü', 'Dayanağı kalmadı; diplomatik sermayen geri verildi.', before.draft.target);
   if (result && result !== before.past[0] && [result.target, result.victim, result.by].includes(player)) {
     const passed = result.outcome === 'passed';
     const mine = result.target === player;
-    const title = mine && passed ? `BM seni ${SENTENCE[result.kind]}` : `${UN_KINDS[result.kind]} ${passed ? 'kabul edildi' : result.outcome === 'vetoed' ? 'veto edildi' : 'reddedildi'}`;
+    const blamed = mine && result.assembly?.passed === true; // veto kararı durdurdu, Genel Kurul durmadı
+    const title = blamed ? `Genel Kurul seni ${SENTENCE[result.kind]}` : mine && passed ? `BM seni ${SENTENCE[result.kind]}` : `${UN_KINDS[result.kind]} ${passed ? 'kabul edildi' : result.outcome === 'vetoed' ? 'veto edildi' : 'reddedildi'}`;
     const votes = `${result.yes} evet, ${result.no} hayır, ${result.abstain} çekimser.`;
-    const assembly = result.assembly ? ` Genel Kurul: ${result.assembly.yes} evet, ${result.assembly.no} hayır.` : '';
-    add('result', mine === passed ? 'alert' : 'good', title, votes + assembly, mine ? result.by : result.target);
+    const assembly = result.assembly ? ` Genel Kurul: ${result.assembly.yes} evet, ${result.assembly.no} hayır.${blamed && !result.assembly.repeat ? ` İtibar −${ASSEMBLY_CREDIBILITY}, tehdit +${ASSEMBLY_THREAT}.` : ''}` : '';
+    add('result', blamed || mine === passed ? 'alert' : 'good', title, votes + assembly, mine ? result.by : result.target);
   }
   const [was, is] = [player in before.elected, player in after.elected];
   if (!was && is) add('seat', 'good', 'Güvenlik Konseyi üyesisin', 'İki yıl boyunca her tasarıda oyun var.');

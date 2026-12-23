@@ -181,8 +181,8 @@ export interface Country {
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
 
 export type PriorityKind =
-  | 'endWar' | 'sanctions' | 'mend' | 'partners' | 'trust' | 'council'
-  | 'debt' | 'jobs' | 'diversify' | 'science' | 'rank'
+  | 'endWar' | 'sanctions' | 'mend' | 'befriend' | 'partners' | 'council'
+  | 'debt' | 'diversify' | 'science' | 'rank'
   | 'army' | 'shield' | 'ally' | 'reserve'
   | 'stability' | 'support';
 
@@ -272,7 +272,7 @@ export interface UnResult {
   abstain: number;
   outcome: 'passed' | 'vetoed' | 'failed';
   vetoes: string[];
-  assembly?: { yes: number; no: number; abstain: number; passed: boolean }; // veto edilen tasarının Genel Kurul oylaması
+  assembly?: { yes: number; no: number; abstain: number; passed: boolean; repeat?: true }; // veto edilen tasarının Genel Kurul oylaması; `repeat`: iki yıl içinde yinelendiği için etkisiz
 }
 
 export interface UnitedNations {

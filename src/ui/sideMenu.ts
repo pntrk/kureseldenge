@@ -40,7 +40,7 @@ export function createSideMenu(o: { onSelect(id: MenuId): void }): {
         x.count = count;
         x.badge.hidden = count === 0;
         x.badge.textContent = String(count);
-        x.el.setAttribute('aria-label', count > 0 ? `${x.label}, ${count} bekleyen iş` : x.label);
+        x.el.setAttribute('aria-label', count > 0 ? `${x.label}, ${count} yeni ya da bekleyen iş` : x.label);
       }
     },
   };

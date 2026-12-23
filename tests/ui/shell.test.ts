@@ -17,7 +17,7 @@ describe('sol menü', () => {
     const badge = buttons[1].querySelector<HTMLElement>('.badge')!;
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe('4');
-    expect(buttons[1].getAttribute('aria-label')).toBe('Diplomasi, 4 bekleyen iş');
+    expect(buttons[1].getAttribute('aria-label')).toBe('Diplomasi, 4 yeni ya da bekleyen iş');
     expect(buttons[0].querySelector<HTMLElement>('.badge')!.hidden).toBe(true);
     expect(buttons[0].getAttribute('aria-label')).toBe('Ekonomi');
     menu.setBadges(NONE);

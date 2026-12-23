@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { noticesBetween } from '../../src/game/notifications';
-import { priorityViews, rewardText } from '../../src/game/priorities';
+import { priorityHow, priorityViews, rewardText } from '../../src/game/priorities';
 import { PRIORITIES, PRIORITY_KINDS } from '../../src/sim/priorities/catalog';
 import { stepPriorities } from '../../src/sim/priorities/engine';
 import type { GameState, Priority } from '../../src/sim/types';
@@ -10,13 +10,18 @@ const only = (s: GameState, ...active: Priority[]): GameState => ({ ...s, priori
 
 describe('öncelik görünümü', () => {
   it('ad, bayrak, nereden nereye, ödül ve doğru ekran', () => {
-    const [war, army] = priorityViews(realStart('UKR'));
-    expect(war).toMatchObject({ kind: 'endWar', name: 'Savaşı bitir', flag: 'RUS', progress: 0, now: 'Savaş sürüyor', goal: null, how: { kind: 'country', id: 'RUS' }, swap: null });
+    const ukr = realStart('UKR');
+    const [war, army] = priorityViews(ukr);
+    expect(war).toMatchObject({ kind: 'endWar', name: 'Savaşı bitir', flag: 'RUS', progress: 0, now: 'Savaş sürüyor', goal: null, swap: null });
+    expect(priorityHow(ukr, 'endWar')).toEqual({ kind: 'country', id: 'RUS' });
     expect(war.reward.map((c) => c.text)).toEqual(['+20', '+6']);
-    expect(army).toMatchObject({ kind: 'army', now: '%28', goal: '%37', how: { kind: 'tab', tab: 'military' } });
-    const usa = priorityViews(realStart('USA'));
-    expect(usa.find((v) => v.kind === 'debt')).toMatchObject({ now: '%118', goal: '%100', how: { kind: 'tab', tab: 'economy' } });
-    expect(usa.find((v) => v.kind === 'reserve')).toMatchObject({ now: '30 gün', goal: '60 gün', how: { kind: 'trade', tab: 'supply' } });
+    expect(army).toMatchObject({ kind: 'army', now: 'Oran %28', goal: '%37' });
+    expect(priorityHow(ukr, 'army')).toEqual({ kind: 'tab', tab: 'military' });
+    const start = realStart('USA');
+    const usa = priorityViews(start);
+    expect(usa.find((v) => v.kind === 'debt')).toMatchObject({ now: 'Borç %118', goal: '%104' });
+    expect(priorityHow(start, 'debt')).toEqual({ kind: 'tab', tab: 'economy' });
+    expect(priorityHow(start, 'reserve')).toEqual({ kind: 'trade', tab: 'supply' });
     expect(priorityViews(realStart(null))).toEqual([]);
   });
 

@@ -21,6 +21,12 @@
 .un-kind .icon { width: 24px; height: 24px; color: var(--accent); }
 .un-draft .ring { padding: 0; opacity: 1; }
 
+/* Kararın etkisi ve vetonun bedeli */
+.un-effects { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; margin: 0; color: var(--muted); font-size: 12.5px; }
+.un-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.un-legend .un-effects { justify-content: flex-start; gap: 5px; font-size: 12px; }
+.un-legend .icon { width: 14px; height: 14px; }
+
 /* Yarım daire: beş daimî üye içte, seçilmişler dışta */
 .un-chamber { position: relative; width: 100%; max-width: 440px; aspect-ratio: 1 / 0.62; margin: 4px auto 0; }
 .un-seat { position: absolute; display: grid; place-items: center; width: 42px; height: 42px; margin: 0; padding: 0; border: 2px solid var(--tone, var(--border-strong)); border-radius: 50%; background: #0b1726; transform: translate(-50%, 50%); transition: border-color 0.3s, box-shadow 0.3s; }
@@ -82,7 +88,6 @@
 
 @media (max-width: 430px) {
   .un-seat { width: 38px; height: 38px; }
-  .un-seat::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
   .un-chamber { aspect-ratio: 1 / 0.74; }
   .un-draft { gap: 4px; }
   .un-topic .un-member { flex-basis: 100%; }
@@ -95,6 +100,8 @@
 }
 @media (pointer: coarse) {
   .un-option, .un-membership button, .un-member { min-height: 44px; }
+  .un-party { min-width: 44px; }
+  .un-seat::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .un-seat { transition: none; }

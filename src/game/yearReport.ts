@@ -30,12 +30,12 @@ export interface YearReportView {
 export const reportTitle = (r: YearReport): string => `${r.year} raporu`;
 
 const SAME_GROWTH = 0.005;
-const signed = (ratio: number) => `%${ratio < 0 ? '−' : '+'}${Math.abs(ratio * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
+const signed = (ratio: number) => `${ratio < 0 ? '−' : '+'}%${Math.abs(ratio * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
 
 /** İki tam sayı arasındaki yön; `better` artışın iyi (1) ya da kötü (−1) olduğunu söyler. */
 function step(from: number, to: number, better: 1 | -1, unit = ''): Pick<YearTile, 'change' | 'tone'> {
   const d = Math.round(to) - Math.round(from);
-  if (d === 0) return { change: '=', tone: 'mid' };
+  if (d === 0) return { change: 'değişmedi', tone: 'mid' };
   return { change: `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}${unit}`, tone: d * better > 0 ? 'good' : 'bad' };
 }
 
@@ -44,7 +44,7 @@ function tilesOf({ me }: YearReport): YearTile[] {
   const [was, is] = me.rank;
   return [
     { icon: 'growth', label: 'Ekonomi', value: signed(me.growth), change: `dünya ${signed(me.worldGrowth)}`, tone: edge > SAME_GROWTH ? 'good' : edge < -SAME_GROWTH ? 'bad' : 'mid' },
-    { icon: 'ranking', label: 'Dünya sırası', value: `${is}.`, ...step(-was, -is, 1) }, // sırada küçülmek yükselmektir
+    { icon: 'ranking', label: 'GSYİH sırası', value: `${is}.`, ...step(-was, -is, 1) }, // sırada küçülmek yükselmektir
     { icon: 'stability', label: 'İstikrar', value: String(Math.round(me.stability[1])), ...step(...me.stability, 1) },
     { icon: 'people', label: 'Destek', value: String(Math.round(me.support[1])), ...step(...me.support, 1) },
     { icon: 'money', label: 'Borç', value: `%${Math.round(me.debt[1] * 100)}`, ...step(me.debt[0] * 100, me.debt[1] * 100, -1, ' puan') },

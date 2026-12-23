@@ -1,5 +1,5 @@
 import type { Tone } from '../game/indicators';
-import { UN_ICONS, unView, type SeatView, type UnView } from '../game/un';
+import { UN_EFFECTS, UN_ICONS, unView, VETO_COST, type SeatView, type UnView } from '../game/un';
 import type { GameState, UnKind, UnResult, UnVote } from '../sim/types';
 import { UN_KINDS, UN_VOTE_DAYS } from '../sim/un/agenda';
 import { NEEDED } from '../sim/un/vote';
@@ -29,6 +29,7 @@ export interface UnModal {
 
 const VOTES: Record<UnVote, { label: string; tone: Tone }> = { yes: { label: 'Evet', tone: 'good' }, abstain: { label: 'Çekimser', tone: 'mid' }, no: { label: 'Hayır', tone: 'bad' } };
 const OUTCOMES: Record<UnResult['outcome'], { label: string; tone: Tone }> = { passed: { label: 'Kabul', tone: 'good' }, vetoed: { label: 'Veto', tone: 'bad' }, failed: { label: 'Ret', tone: 'mid' } };
+const SHORT: Record<UnKind, string> = { ...UN_KINDS, ceasefire: 'Ateşkes' };
 const PERMANENT_ARC = { rx: 25, ry: 45 };
 const ELECTED_ARC = { rx: 43.5, ry: 80 };
 const SHOWN_RESULTS = 5;
@@ -111,20 +112,20 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
   function ballot(d: NonNullable<UnView['draft']>): HTMLElement[] {
     if (!d.canVote) return [];
     const cast = (vote: UnVote) => button(`vote-${vote}`, `un-vote tone-${VOTES[vote].tone}`, [vote === 'no' && d.veto ? 'Veto et' : VOTES[vote].label], () => o.onVote(vote), { 'aria-pressed': String(d.myVote === vote) });
-    return [h('div', { className: 'un-ballot', role: 'group', 'aria-label': 'Oyun' }, [cast('yes'), cast('abstain'), cast('no')])];
+    return [h('div', { className: 'un-ballot', role: 'group', 'aria-label': 'Oyun' }, [cast('yes'), cast('abstain'), cast('no')]), ...(d.vetoCosts ? [h('p', { className: 'un-effects un-veto-cost' }, ['Vetonun bedeli', ...VETO_COST.map(createChip)])] : [])];
   }
 
   function draftHead(d: NonNullable<UnView['draft']>): HTMLElement {
     return h('div', { className: 'un-draft' }, [
       party(d.by, 'getiren'),
-      h('div', { className: 'un-kind' }, [createIcon(UN_ICONS[d.kind]), h('strong', { text: d.title }), ...(d.victim && d.victim !== d.by ? [h('small', { className: 'clip', text: `${nameOf(d.victim)} için` })] : [])]),
+      h('div', { className: 'un-kind' }, [createIcon(UN_ICONS[d.kind]), h('strong', { text: SHORT[d.kind] }), ...(d.victim && d.victim !== d.by ? [h('small', { className: 'clip', text: `${nameOf(d.victim)} için` })] : [])]),
       party(d.target, 'hedef'),
       ring.el,
     ]);
   }
 
   function topics(v: UnView): HTMLElement[] {
-    const list = o.target ? [...v.topics].sort((a, b) => Number(b.target === o.target) - Number(a.target === o.target)) : v.topics;
+    const list = v.topics;
     if (list.length === 0) return [h('p', { className: 'hint un-tip', text: 'Masada tasarı yok. Bir ülke saldırınca, tehdit saçınca ya da nükleer programı ortaya çıkınca buradan Konsey’e taşıyabilirsin.' })];
     return [
       h('h3', {}, ['Tasarı getir', createChip(v.cost)]),
@@ -137,11 +138,12 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
             h(
               'span',
               { className: 'un-options' },
-              t.options.map(({ kind, block }) => button(`raise-${t.target}-${kind}`, 'btn-secondary un-option', [createIcon(block ? 'lock' : UN_ICONS[kind]), kind === 'ceasefire' ? 'Ateşkes' : UN_KINDS[kind]], () => o.onRaise(t.target, kind), { title: block ?? UN_KINDS[kind], ...(block ? { disabled: '' } : {}) })),
+              t.options.map(({ kind, block }) => button(`raise-${t.target}-${kind}`, 'btn-secondary un-option', [createIcon(block ? 'lock' : UN_ICONS[kind]), SHORT[kind]], () => o.onRaise(t.target, kind), { title: block ?? UN_KINDS[kind], ...(block ? { disabled: '' } : {}) })),
             ),
           ]),
         ),
       ),
+      h('ul', { className: 'clean-list un-legend', 'aria-label': 'Kabul edilen kararın etkisi' }, (['condemn', 'embargo', 'ceasefire'] as const).map((kind) => h('li', { className: 'un-effects' }, [createIcon(UN_ICONS[kind]), SHORT[kind], ...UN_EFFECTS[kind].map(createChip)]))),
     ];
   }
 
@@ -174,10 +176,12 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
 
   function update(s: GameState): void {
     last = s;
-    const v = unView(s);
+    const v = unView(s, o.target);
     if (v.draft) ring.update({ fill: v.draft.days / UN_VOTE_DAYS, text: `${v.draft.days} gün`, tone: v.draft.days <= 5 ? 'bad' : 'mid' });
     const { days: _, ...still } = v.draft ?? { days: 0 };
-    const key = JSON.stringify([picked, { ...v, draft: v.draft && still }]);
+    // Nedenlerin günlük küçük oynaması düğmeleri yeniden kurmasın: yalnız açık koltuğunkiler, yuvarlanmış hâliyle
+    const seats = v.seats.map(({ reasons, ...seat }) => (seat.id === picked ? { ...seat, reasons: reasons.map((r) => [r.label, Math.round(r.amount)]) } : seat));
+    const key = JSON.stringify([picked, { ...v, seats, draft: v.draft && still }]);
     if (key === shown) return;
     shown = key;
     const tabled = v.draft ? `${v.draft.kind}:${v.draft.target}:${v.draft.by}` : '';
@@ -186,9 +190,10 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
       since = now();
       picked = v.seats.some((x) => x.id === picked) ? picked : null;
     }
+    const focused = body.contains(document.activeElement);
     keepFocus(body, () =>
       body.replaceChildren(
-        ...(v.draft ? [draftHead(v.draft)] : []),
+        ...(v.draft ? [draftHead(v.draft), h('p', { className: 'un-effects' }, ['Kabul edilirse', ...UN_EFFECTS[v.draft.kind].map(createChip)])] : []),
         chamber(v),
         ...(v.draft ? [voteBar(v.draft, v.seats.length), ...ballot(v.draft)] : []),
         ...seatDetail(v),
@@ -197,6 +202,8 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
         ...results(v),
       ),
     );
+    // Basılan düğme kalktıysa ya da kilitlendiyse odak pencereden çıkmasın
+    if (focused && !body.contains(document.activeElement)) (body.querySelector<HTMLElement>('.un-seat.is-picked') ?? close).focus();
   }
   update(state);
   return { el: overlay, update };

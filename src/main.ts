@@ -340,13 +340,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         sound.click();
         openModal(createYearReport(state, report, openGoals));
       },
-      onSwap: (index) => {
+      onSwap: (kind) => {
         sound.select();
-        act((s) => swapPriority(s, index));
+        act((s) => swapPriority(s, kind));
       },
     });
-    openModal(goals.el, () => goals.update(state, history));
-    seenPriorities = state.priorities?.total ?? 0;
+    const see = () => {
+      goals.update(state, history);
+      seenPriorities = state.priorities?.total ?? 0; // açıkken tamamlanan da görülmüş sayılır
+    };
+    openModal(goals.el, see);
+    see();
     render();
   };
 
@@ -367,7 +371,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         sound.select();
         act((s) => castVote(s, vote));
       },
-      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı: seçim yılbaşında'),
+      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı'),
       onClose: closeModal,
       onCountry: (id) => {
         closeModal();

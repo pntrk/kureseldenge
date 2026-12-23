@@ -420,13 +420,14 @@ export function proposePeace(state: GameState, from: string, to: string): { stat
     delete deployments[`${to}>${from}`];
   }
   // Barış ertesi gün bozulamaz
-  const truces = { ...(state.truces ?? {}), [warKey(from, to)]: state.day + (ceasefireCall(state, from, to) > 0 ? MONITORED_TRUCE_DAYS : NEGOTIATED_TRUCE_DAYS) };
+  const truceDays = ceasefireCall(state, from, to) > 0 ? MONITORED_TRUCE_DAYS : NEGOTIATED_TRUCE_DAYS;
+  const truces = { ...(state.truces ?? {}), [warKey(from, to)]: state.day + truceDays };
   let next = adjustRelation({ ...state, wars, deployments, truces }, from, to, RELATION_ON_PEACE);
   const ended = state.wars[warKey(from, to)];
   next = endAllyWars(next, ended.attacker, ended.defender);
   next = recallInvalidGroups(next);
   const other = from === state.playerId ? to : from;
-  next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı (1 yıl ateşkes)`);
+  next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile barış imzalandı (${Math.round(truceDays / 365)} yıl ateşkes)`);
   return { state: next, result };
 }
 

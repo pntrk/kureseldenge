@@ -13,7 +13,7 @@ describe('ülke arama', () => {
   });
 
   it('yaygın başka adlar, İngilizce adlar ve kısaltmalar', () => {
-    const known: [string, string][] = [['amerika', 'USA'], ['Birleşik Devletler', 'USA'], ['ingiltere', 'GBR'], ['Turkey', 'TUR'], ['germany', 'DEU'], ['çekya', 'CZE'], ['belarus', 'BLR'], ['kıbrıs', 'CYP'], ['burma', 'MMR'], ['bae', 'ARE'], ['dubai', 'ARE'], ['uk', 'GBR'], ['egypt', 'EGY'], ['filistin', 'PSE'], ['eswatini', 'SWZ'], ['greece', 'GRC'], ['kongo', 'COD']];
+    const known: [string, string][] = [['amerika', 'USA'], ['Birleşik Devletler', 'USA'], ['ingiltere', 'GBR'], ['Turkey', 'TUR'], ['germany', 'DEU'], ['çekya', 'CZE'], ['belarus', 'BLR'], ['kıbrıs', 'CYP'], ['burma', 'MMR'], ['bae', 'ARE'], ['dubai', 'ARE'], ['uk', 'GBR'], ['egypt', 'EGY'], ['filistin', 'PSE'], ['eswatini', 'SWZ'], ['greece', 'GRC'], ['kongo', 'COD'], ['america', 'USA'], ['afghanistan', 'AFG'], ['gambia', 'GMB']];
     for (const [query, id] of known) expect(find(query), query).toContain(id);
   });
 

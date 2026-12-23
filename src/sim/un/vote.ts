@@ -13,7 +13,10 @@ const LOBBY = 30;
 
 const BASE: Record<UnKind, number> = { condemn: 10, embargo: 5, ceasefire: 25 };
 
-const protects = (state: GameState, member: string, id: string) => hasTreaty(state, member, id, 'alliance') || isGuaranteeing(state, member, id) || state.countries[id]?.overlordId === member;
+/** İttifak antlaşması ya da ortak savunma bloğu. */
+export const allied = (state: GameState, a: string, b: string): boolean =>
+  hasTreaty(state, a, b, 'alliance') || Object.values(state.blocs ?? {}).some((x) => x.kind === 'defense' && x.members.includes(a) && x.members.includes(b));
+const protects = (state: GameState, member: string, id: string) => allied(state, member, id) || isGuaranteeing(state, member, id) || state.countries[id]?.overlordId === member;
 
 /** Üyenin tasarıya bakışı; toplamı artıysa evete, eksiyse hayıra yakındır. */
 export function voteReasons(state: GameState, draft: UnDraft, member: string): Reason[] {

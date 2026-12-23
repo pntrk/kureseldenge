@@ -28,10 +28,10 @@ describe('rapor görünümü', () => {
     const v = yearReportView(tur, report);
     expect(v).toMatchObject({ title: '2026 raporu', grade: 'B', headline: 'Güçlü bir yıl', note: '2 öncelik tamamlandı' });
     expect(v.tiles.map((t) => [t.label, t.value, t.change, t.tone])).toEqual([
-      ['Ekonomi', '%+5,2', 'dünya %+4,1', 'good'],
-      ['Dünya sırası', '8.', '▲ 1', 'good'],
+      ['Ekonomi', '+%5,2', 'dünya +%4,1', 'good'],
+      ['GSYİH sırası', '8.', '▲ 1', 'good'],
       ['İstikrar', '53', '▼ 3', 'bad'],
-      ['Destek', '52', '=', 'mid'],
+      ['Destek', '52', 'değişmedi', 'mid'],
       ['Borç', '%15', '▼ 6 puan', 'good'],
       ['Antlaşma', '14', '▲ 2', 'good'],
     ]);
