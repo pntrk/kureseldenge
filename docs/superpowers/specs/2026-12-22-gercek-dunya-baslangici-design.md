@@ -46,3 +46,16 @@ Oyun gerçek ülkeler, gerçek ekonomiler, gerçek ordular ve gerçek nükleer e
 - İlk yılda Türkiye'ye anlamsız düşmanlık yok: Azerbaycan, Katar, Pakistan en dost beşte; Ermenistan ya da Kıbrıs en soğuk beşte.
 - Yeni oyun kurulumu ≤ 150 ms; günlük süre artışı ≤ %10.
 - Ülke seçimi özeti telefonda taşmadan görünür.
+
+## Uygulama sırasında verilen kararlar
+
+1. **Blok listesi.** Körfez İşbirliği Konseyi ve ASEAN zaten oyundaydı; yalnız MERCOSUR ve ECOWAS eklendi.
+2. **Rusya–Ukrayna savaşı kalıyor.** Düz kurulumda 20. günde barış, yorgunluk düzeltilince 140. günde uydulaşma çıktı. Üç gerçek eklendi: Ukrayna'nın seferberliği (880 bin), Batı kredisi ve istihbaratı, siper savaşı (`War.trenches` 0,2: cephe beş kat yavaş). Ölçülen 12 tohumun hepsinde savaş 380. günde, cephe %40 dolayındayken anlaşmayla bitiyor. *Yanılırsak:* oyuncu bu savaşı fazla durağan bulabilir; `trenches` tek sayı.
+3. **Oyundan önce başlayan savaşın yorgunluğu ilk günden sayılır** (`warDays`); ekranda gerçek başlangıç tarihi görünür.
+4. **Eski husumetler donuk başlar.** İlişkisi −30'un altındaki her çiftin savaş (180 gün–3,5 yıl), yaptırım ve ihracat kısıtı (60 gün–4 yıl) için tohuma bağlı bir soğukluğu var. Bu olmadan İsrail–Lübnan, Sırbistan–Kosova, Rusya–Güney Kore savaşları ilk gün, her tohumda aynı sırayla başlıyordu. Oyuncunun çiftleri savaş için bunun dışında (ilk yıl koruma süresi geçerli). İlk yeni antlaşmalar da 20–560 gün arasına yayıldı.
+5. **Denizaşırı saldırıda hedefin uzak müttefikleri yarım güçle hesaba katılır** (iki dünyada da). Yapay zekâ önceden yalnız hedefin kendi gücüne bakıyordu; Çin, ABD ittifakını saymadan Japonya'ya saldırıyordu. Karışık dünyada savaş yılı 12 tohumda ortalama 8,25 (önce 7,67).
+6. **Barış Mimarı zaferi hazır antlaşmaları saymaz** (`basePartners`); yoksa ABD bir yılda oturduğu yerden kazanıyordu.
+7. **Nükleer programın "koruyucu bulamadım" gerekçesi yalnız düşmanlıkta geçer** (ilişki ≤ −50). Bangladeş her tohumda Myanmar yüzünden silahlanıyordu.
+8. **Gerçek dünya daha sakin.** On yılda yeni savaş görülen yıl ortalama 4,3 (karışık dünyada 8,25). Ağır teste gerçek dünya için ayrı ölçüt eklendi; var olan ölçütlere dokunulmadı.
+9. **Gerçek bayraklar.** Ülke seçiminde bayraklar öne çıkınca 94 ülkenin bayrağının uydurma olduğu görüldü (Somali, Mali bayrağı taşıyordu). 193 ülkenin gerçek bayrağı tek görüntüde (126 KB, flag-icons, MIT).
+10. **Ülke özetinden kuvvet dökümü ve komşu adları satırları çıktı**, yerlerine bayraklı bağlar geldi.

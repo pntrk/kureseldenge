@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import type { Topology } from 'topojson-specification';
 import world50m from 'world-atlas/countries-50m.json';
 import { historicalRelations } from '../../src/data/history';
+import { realWorld } from '../../src/data/startWorld';
 import { computeNeighbors, mergeDependencies } from '../../src/data/neighbors';
 import { resolveDecision } from '../../src/sim/events/engine';
 
@@ -88,5 +89,34 @@ describe('performans ve uzun dünya', () => {
     // Anlaşma yılları da aynı şekilde: tek tohumda 8 olağan (8 tohumluk ölçümde ortalama ~8,9, en az 8), üç tohumda toplam en az 26.
     expect(totalTreatyYears).toBeGreaterThanOrEqual(26);
     expect(worstYear).toBeLessThan(3000);
+  }, 300_000);
+
+  it('gerçek dünya başlangıcı: savaşlar seyrek ama var, süren savaş ilhakla bitmez, dünya savaşa boğulmaz', () => {
+    const file = JSON.parse(readFileSync('public/data/countries.json', 'utf8'));
+    const nb = mergeDependencies(computeNeighbors(world50m as unknown as Topology, file.numericToId), file.dependencies);
+    const world = realWorld(file.countries.map((c: { id: string }) => c.id), nb);
+    let warYears = 0;
+    for (const seed of [1, 7, 42]) {
+      let g = createGame(file.countries, 'TUR', nb, historicalRelations(nb), file.dependencies, seed, 'realistic', { personalities: true, world });
+      const known = new Set(Object.values(g.wars).map((w) => `${w.attacker}>${w.defender}@${w.since}`));
+      const started = known.size;
+      let treatyYears = 0;
+      for (let year = 0; year < 10; year++) {
+        const before = known.size;
+        const treaties = new Set(Object.keys(g.treaties));
+        for (let d = 0; d < 365; d++) {
+          g = tick(g);
+          if (g.pendingDecision) g = resolveDecision(g, 0);
+          for (const w of Object.values(g.wars)) known.add(`${w.attacker}>${w.defender}@${w.since}`);
+        }
+        if (known.size > before) warYears++;
+        if (Object.keys(g.treaties).some((k) => !treaties.has(k))) treatyYears++;
+        if (year === 0) expect(g.countries.UKR, `tohum ${seed}: Ukrayna ilk yılın sonunda`).toBeDefined();
+      }
+      expect(treatyYears, `tohum ${seed}: yeni anlaşma yılı`).toBeGreaterThanOrEqual(8);
+      // 12 tohumluk ölçüm: on yılda ortalama 20, en çok 35 yeni savaş kaydı; yeni savaş görülen yıl ortalama 4,3
+      expect(known.size - started, `tohum ${seed}: yeni savaş kaydı`).toBeLessThanOrEqual(60);
+    }
+    expect(warYears).toBeGreaterThanOrEqual(6);
   }, 300_000);
 });

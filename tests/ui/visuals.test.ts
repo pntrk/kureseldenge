@@ -1,22 +1,27 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CAPITALS } from '../../src/data/capitals';
 import { COUNTRY_FILE } from '../../src/data/countries-data';
-import { flagPatternFor } from '../../src/ui/emblems';
+import { FLAG_COLUMNS, FLAG_ORDER, FLAG_ROWS } from '../../src/data/flags';
+import { createCountryFlag } from '../../src/ui/emblems';
 import { createGameOver } from '../../src/ui/gameOver';
 import { createLogCategoryIcon, createTechBranchIcon, SCENE_IMAGES, sceneForEvent } from '../../src/ui/visualAssets';
 
 describe('Görsel varlık, bayrak ve başkent eşleştirme sistemi', () => {
-  it('tüm 211 ülke için geçerli ve deterministik bayrak şablonu üretir', () => {
+  it('her ülkenin gerçek bayrağı atlasta kendi hücresinde durur', () => {
     expect(COUNTRY_FILE.countries.length).toBeGreaterThan(180);
-    for (const c of COUNTRY_FILE.countries) {
-      const p1 = flagPatternFor(c.id);
-      const p2 = flagPatternFor(c.id);
-      expect(p1).toEqual(p2);
-      expect(['h3', 'v3', 'h2', 'cross', 'solid']).toContain(p1.type);
-    }
-    expect(flagPatternFor('TUR')).toEqual({ type: 'solid', bg: '#C8102E', motif: 'tur' });
-    expect(flagPatternFor('USA')).toEqual({ type: 'solid', bg: '#B22234', motif: 'usa' });
+    const places = COUNTRY_FILE.countries.map((c) => createCountryFlag(c.id).style.backgroundPosition);
+    expect(places.every((p) => p !== '')).toBe(true);
+    expect(new Set(places).size).toBe(COUNTRY_FILE.countries.length);
+    expect(FLAG_ORDER.length).toBeLessThanOrEqual(FLAG_COLUMNS * FLAG_ROWS);
+    expect(readFileSync('src/style.css', 'utf8')).toContain(`flags.webp') 0 0 / ${FLAG_COLUMNS * 100}% ${FLAG_ROWS * 100}%`);
+  });
+
+  it('bilinmeyen ülke boş plaka gösterir; adı ekran okuyucuya söylenir', () => {
+    const flag = createCountryFlag('ZAY', { name: 'Zayland', size: 'xs' });
+    expect(flag.className).toContain('flag-unknown');
+    expect(flag.getAttribute('aria-label')).toBe('Zayland bayrağı');
   });
 
   it('olay türlerini ve yeni sahne anahtarlarını eksiksiz eşleştirir', () => {

@@ -3173,10 +3173,15 @@ button.active {
 /* Çevrimdışı Vektör Bayraklar ve Bölgesel Blok Amblemleri */
 .country-flag {
   display: inline-block;
+  background: url('./assets/flags.webp') 0 0 / 1400% 1400% no-repeat;
   flex-shrink: 0;
   border-radius: 2px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.14);
   vertical-align: middle;
+}
+
+.country-flag.flag-unknown {
+  background: var(--border);
 }
 
 .country-flag.flag-xs {
@@ -4180,3 +4185,18 @@ ul.event-notice-effects { padding-left: 1.2em; line-height: 1.5; }
 .shortcut-list dd { margin: 0; color: var(--muted, #8fa1b3); align-self: center; }
 .shortcut-key { justify-self: start; min-width: 28px; padding: 2px 8px; border: 1px solid var(--border-strong, #3a4d63); border-bottom-width: 2px; border-radius: 6px; font-family: var(--font-mono, monospace); font-size: 0.78rem; text-align: center; background: var(--surface, #0f1924); }
 
+
+/* Başlangıç ekranı: dokunmatikte rahat düğmeler, uzun ülke adlarında alta inen yazı */
+.start-cta {
+  white-space: normal;
+}
+
+.briefing-grid dd {
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .start-briefing .seg-btn {
+    min-height: 40px;
+  }
+}

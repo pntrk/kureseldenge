@@ -14,6 +14,7 @@ export function createSourcesScreen(onClose: () => void): HTMLElement {
         h('li', { text: 'Nükleer başlık sayıları: SIPRI Yıllığı 2025 (Ocak 2025, yaklaşık değerler).' }),
         h('li', { text: 'Ocak 2025 ilişkileri, ittifaklar, yaptırımlar, istikrar ve karakterler: kamuya açık antlaşma ve yaptırım kayıtlarından oyun için derlendi; tutumlar yaklaşık puanlardır.' }),
         h('li', { text: 'Ülke sınırları: Natural Earth (kamu malı), world-atlas paketi aracılığıyla.' }),
+        h('li', { text: 'Bayraklar: flag-icons, Panayiotis Lipiridis (MIT).' }),
         h('li', { text: 'Türkçe ülke adları: i18n-iso-countries (MIT).' }),
       ]),
       h('p', { className: 'hint', text: 'Başlangıç verileri en son yayımlanan yıllardandır; oyun içindeki değerler simülasyonla değişir. Haritadaki sınırlar siyasi bir görüş bildirmez.' }),
