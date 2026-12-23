@@ -45,3 +45,4 @@
 8. **Tasarı getirmenin bedeli ilişkide de var** (hedefle −6) ve Genel Kurul aynı ülkeyi iki yılda bir cezalandırır; barıştaki yapay zekânın itibarı oyuncununki hızda toparlanır. Neden: beş yıllık tasarı yağmuru bir büyük gücü bedelsiz çökertiyordu.
 9. **Adaylık, bölgenin koltuğu boşalana dek sürer** ve kazanma olasılığı üçte iki kadardır; BM üyesi olmayan, bağlı ya da istikrarı 30'un altındaki ülke aday olamaz.
 10. **Savunma bloğu ortaklığı müttefiklik sayılır:** NATO ortağı hedefi korur, ona tasarı getirmez, ambargoya girmez.
+11. **İnceleme sonrası ölçüm** (12 tohum, on yıl): gerçek dünyada 5–15 tasarı, savaş yılı ortalama 2,5; karışık dünyada 25–41 tasarı, savaş yılı ortalama 7,75 (en az 5).

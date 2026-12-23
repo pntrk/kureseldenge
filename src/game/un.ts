@@ -14,7 +14,7 @@ const KINDS: readonly UnKind[] = ['condemn', 'embargo', 'ceasefire'];
 /** Kabul edilen kararın hedefe etkisi. */
 export const UN_EFFECTS: Record<UnKind, Chip[]> = {
   condemn: [{ icon: 'credibility', text: `−${CONDEMN_CREDIBILITY}`, tone: 'bad' }, { icon: 'threat', text: `+${CONDEMN_THREAT}`, tone: 'bad' }],
-  embargo: [{ icon: 'sanction', text: 'evet diyenler', tone: 'bad' }],
+  embargo: [{ icon: 'sanction', text: 'evet diyenlerden', tone: 'bad' }],
   ceasefire: [{ icon: 'peace', text: `${MONITORED_TRUCE_DAYS / YEAR} yıl`, tone: 'good' }],
 };
 /** Oyuncunun vetosunun bedeli: itibarı ve getirenle mağdurun gönlü. */
