@@ -3,11 +3,14 @@ import { fleetChanges, fleetNote, fleetRows, sparesFrom, spareNotes, worstModel 
 import { armyAlerts, armyTiles } from '../../src/game/forces';
 import { noticesBetween } from '../../src/game/notifications';
 import { outcomeOf } from '../../src/game/outcome';
-import { partsFromText, techOpens } from '../../src/game/parts';
+import { mineralNote } from '../../src/game/materials';
+import { partRows, partsFromText, techOpens } from '../../src/game/parts';
 import { runTile } from '../../src/game/tileCommands';
 import { allTiles, findTile } from '../../src/game/tiles';
 import { adjustRelation, getRelation } from '../../src/sim/diplomacy/relations';
 import { imposeSanction } from '../../src/sim/diplomacy/treaties';
+import { stepPartOrders, switchSupplier } from '../../src/sim/military/parts';
+import { orderModel } from '../../src/sim/military/recruit';
 import { modernize } from '../../src/sim/military/upkeep';
 import type { Country, GameState } from '../../src/sim/types';
 import { realStart } from '../realStart';
@@ -84,5 +87,33 @@ describe('model karoları ve lisans', () => {
     expect(done.state.countries.TUR.licenses).toEqual(['kf-21']);
     expect(section(done.state, 'KOR', 'Üretim lisansı')?.tiles.map((t) => t.label) ?? []).not.toContain('KF-21');
     expect(outcomeOf(s, { kind: 'license', target: 'KOR', model: 'kf-21' }).losses.some((c) => c.icon === 'money')).toBe(true);
+  });
+});
+
+describe('inceleme: metinler', () => {
+  it('düşüş süresi gerçek hıza göre yazılır', () => {
+    expect(spareNotes(base, imposeSanction(base, 'USA', 'TUR'))[0]).toMatch(/hazırlık 14 ayda %70/);
+  });
+  it('stok varken mineral notu "stok bitince" der', () => {
+    const s = me(base, { defenseStock: { days: 60, target: 90 } });
+    expect(mineralNote(s, imposeSanction(s, 'TUR', 'CHN'))).toContain('stok bitince');
+    expect(mineralNote(base, imposeSanction(base, 'TUR', 'CHN'))).not.toContain('stok');
+  });
+  it('bekleyen siparişte önerilen satıcı seçili sayılmaz: basınca hat yeniden başlar', () => {
+    const order = orderModel(relation(rich, 'KOR', 80), 'TUR', 'altay', 10);
+    const cut = stepPartOrders(imposeSanction(order, 'TUR', 'KOR'));
+    expect(cut.recruitment.at(-1)?.waiting).toBe('engine');
+    const sellers = partRows(cut, 'altay').find((r) => r.part === 'engine')!.suppliers;
+    expect(sellers.length).toBeGreaterThan(0);
+    expect(sellers.some((x) => x.chosen)).toBe(false);
+    const again = switchSupplier(cut, 'TUR', 'engine', sellers[0].id);
+    expect(partRows(again, 'altay').find((r) => r.part === 'engine')!.suppliers.find((x) => x.id === sellers[0].id)!.chosen).toBe(true);
+  });
+  it('kendi modelinin parçası yoksa öneri yerlileştirmedir', () => {
+    const alone = { ...base, countries: { TUR: { ...base.countries.TUR, inventory: { altay: 100 } } } };
+    const at = (r: number, day: number) => ({ ...me(alone, { readiness: { altay: r } }), day });
+    const [n] = noticesBetween(at(0.905, 1), at(0.895, 2));
+    expect(n.text).toContain('yerlileştir');
+    expect(n.text).not.toContain('lisans');
   });
 });

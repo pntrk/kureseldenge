@@ -59,6 +59,8 @@ function rowOf(state: GameState, me: Country, p: PartStatus): PartRow {
   const shown = suppliers.slice(0, MAX_SUPPLIERS);
   const chosen = suppliers.find((s) => s.id === p.supplier);
   if (chosen && !shown.includes(chosen)) shown[MAX_SUPPLIERS - 1] = chosen;
+  // Bekleyen siparişe önerilen satıcı henüz seçilmiş değildir
+  const waits = state.recruitment.some((r) => r.countryId === me.id && r.waiting === p.part && r.parts?.[p.part] !== p.supplier);
   const near = p.supplier ? null : nearestSeller(state, me.id, p);
   const wanted = near ? supplierBlock(state, me.id, near, p.part, p.need)!.match(/\d+/)![0] : '';
   return {
@@ -66,7 +68,7 @@ function rowOf(state: GameState, me: Country, p: PartStatus): PartRow {
     tone: p.supplier ? 'foreign' : 'missing',
     supplier: p.supplier,
     note: p.supplier ? (state.countries[p.supplier]?.name ?? p.supplier) : `Satan yok: ${TECHS[goal].short} araştır${near ? ` ya da ${state.countries[near].name} ile ilişkiyi ${wanted} yap` : ''}`,
-    suppliers: shown.map((s) => ({ ...s, name: state.countries[s.id].name, chosen: s.id === p.supplier })),
+    suppliers: shown.map((s) => ({ ...s, name: state.countries[s.id].name, chosen: !waits && s.id === p.supplier })),
     tech: { id: step, label: step === goal ? TECHS[step].short : `${TECHS[goal].short} yolu, ${TECHS[step].short}`, ready: block === null, block: block ?? '' },
   };
 }

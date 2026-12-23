@@ -3,7 +3,7 @@ import { adjustRelation, getRelation } from '../../../src/sim/diplomacy/relation
 import { improveFleet } from '../../../src/sim/military/fleetAi';
 import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
 import { branchPower } from '../../../src/sim/military/forces';
-import { buildableModels, canBuildModel, modelBuildDays, modelDef, modelUnitCost } from '../../../src/sim/military/models';
+import { branchCondition, buildableModels, canBuildModel, modelBuildDays, modelDef, modelUnitCost } from '../../../src/sim/military/models';
 import { modernizeBlock, modernizeCost, MODERNIZE_DAYS, modernize, readinessOf, readyTarget, stepUpkeep, UPKEEP_STEP } from '../../../src/sim/military/upkeep';
 import { declareWar } from '../../../src/sim/military/war';
 import type { Country, GameState } from '../../../src/sim/types';
@@ -137,5 +137,17 @@ describe('yapay zekâ', () => {
     const g = relation(rich(realStart(null), 'POL'), 'POL', 'DEU', 60);
     const s = improveFleet({ ...g, countries: { ...g.countries, POL: { ...g.countries.POL, inventory: {} } } }, 'POL', ['DEU']);
     expect(s.countries.POL.licenses).toHaveLength(1);
+  });
+});
+
+describe('inceleme', () => {
+  it('silahsızlandırılmış ülke modernize edemez', () => {
+    expect(modernizeBlock(world({ demilitarizedUntil: 90 }), 'TUR', 'f-16-b70')).toContain('Silahsızlandırma');
+  });
+  it('yerli modelin gücü artınca durum çarpanı eski hesaptan kalmaz', () => {
+    const def = (powerScale: number) => ({ x: { ...modelDef('f-15ex')!, id: 'x', origins: ['TUR'], powerScale } });
+    const c = only(start.countries.TUR, { x: 50, 'f-16-b70': 50 }, { readiness: { 'f-16-b70': 0.6 } });
+    const old = branchCondition(c, 'air', def(0.9));
+    expect(branchCondition(c, 'air', def(1))).toBeGreaterThan(old);
   });
 });

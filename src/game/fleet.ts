@@ -1,6 +1,6 @@
 import { modelDef, modelPowerFactor } from '../sim/military/models';
 import { PART_NAMES } from '../sim/military/parts';
-import { MODERNIZE_DAYS, modernizeBlock, modernizeCost, plainCount, readinessOf, readyTarget } from '../sim/military/upkeep';
+import { FALL, MODERNIZE_DAYS, modernizeBlock, modernizeCost, plainCount, readinessOf, readyTarget } from '../sim/military/upkeep';
 import { isSanctioning } from '../sim/diplomacy/relations';
 import { isAtWar } from '../sim/military/war';
 import type { Country, GameState, ModelBranch, ModelId } from '../sim/types';
@@ -99,22 +99,24 @@ export function spareNotes(before: GameState, after: GameState): string[] {
   const me = playerOf(before);
   if (!me || !after.countries[me.id]) return [];
   let floor = 1;
+  let days = 0;
   const hit = Object.keys(me.inventory).filter((m) => {
     if (me.inventory[m] < 1) return false;
     const is = readyTarget(after, me.id, m).target;
     if (is >= readyTarget(before, me.id, m).target) return false;
     floor = Math.min(floor, is);
+    days = Math.max(days, (readinessOf(me, m) - is) / FALL);
     return true;
   });
-  return hit.length > 0 ? [`${listNames(hit.map((m) => nameOf(before, m)))} yedek parçasız kalır: hazırlık 18 ayda %${Math.round(floor * 100)} düzeyine iner`] : [];
+  return hit.length > 0 ? [`${listNames(hit.map((m) => nameOf(before, m)))} yedek parçasız kalır: hazırlık ${Math.max(1, Math.round(days / 30))} ayda %${Math.round(floor * 100)} düzeyine iner`] : [];
 }
 
 /** İki gün arasında hazırlığı eşiğin altına inen ve modernize olan modeller. */
-export function fleetChanges(prev: GameState, next: GameState): { fell: { names: string[]; ready: number; why: string } | null; done: string[] } {
+export function fleetChanges(prev: GameState, next: GameState): { fell: { names: string[]; ready: number; why: string; ownPart: boolean } | null; done: string[] } {
   const [was, is] = [playerOf(prev), playerOf(next)];
   if (!was || !is || was.id !== is.id) return { fell: null, done: [] };
   const crossed = was.readiness === is.readiness ? [] : Object.entries(is.readiness ?? {}).filter(([m, r]) => (is.inventory[m] ?? 0) >= 1 && [LOW, BAD].some((edge) => r < edge && readinessOf(was, m) >= edge));
   crossed.sort((a, b) => a[1] - b[1]);
   const done = was.modernizing === is.modernizing ? [] : (was.modernizing ?? []).filter((j) => !is.modernizing?.some((x) => x.model === j.model)).map((j) => nameOf(next, j.model));
-  return { fell: crossed.length > 0 ? { names: crossed.map(([m]) => nameOf(next, m)), ready: Math.round(crossed[0][1] * 100), why: whyOf(next, is, crossed[0][0], crossed[0][1]) } : null, done };
+  return { fell: crossed.length > 0 ? { names: crossed.map(([m]) => nameOf(next, m)), ready: Math.round(crossed[0][1] * 100), why: whyOf(next, is, crossed[0][0], crossed[0][1]), ownPart: readyTarget(next, is.id, crossed[0][0]).part !== undefined } : null, done };
 }

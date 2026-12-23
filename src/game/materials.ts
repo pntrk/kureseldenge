@@ -81,7 +81,8 @@ export const mineralCause = (state: GameState): string => mineralCuts(state, sta
 export function mineralNote(before: GameState, after: GameState): string | null {
   const me = before.playerId ?? '';
   const [was, is] = [before, after].map((s) => (s.countries[me] ? mineralShortage(s, me) : 0));
-  return is > was + NOTABLE ? `Kritik mineral azalır: 3. ve 4. nesil üretim %${Math.round(100 - 60 * is)} hızla sürer` : null;
+  const stocked = (before.countries[me]?.defenseStock?.days ?? 0) > 0;
+  return is > was + NOTABLE ? `Kritik mineral azalır: ${stocked ? 'stok bitince ' : ''}3. ve 4. nesil üretim %${Math.round(100 - 60 * is)} hızla sürer` : null;
 }
 
 /** Satışını kıstığında karşı tarafın ileri silah üretimini yavaşlatan ülke misin? */

@@ -244,7 +244,7 @@ function lineNotices(prev: GameState, next: GameState): GameNotice[] {
 function fleetNotices(prev: GameState, next: GameState): GameNotice[] {
   const { fell, done } = fleetChanges(prev, next);
   return [
-    ...(fell ? [{ id: `spares@${next.day}`, tone: 'alert' as const, title: `Hazırlık düşüyor: %${fell.ready}`, text: `${listNames(fell.names)}: ${fell.why}. Gücü de aynı oranda düşer; arayı düzelt ya da lisans al.` }] : []),
+    ...(fell ? [{ id: `spares@${next.day}`, tone: 'alert' as const, title: `Hazırlık düşüyor: %${fell.ready}`, text: `${listNames(fell.names)}: ${fell.why}. Gücü de aynı oranda düşer; ${fell.ownPart ? 'parçayı yerlileştir ya da yeni satıcı bul' : 'arayı düzelt ya da lisans al'}.` }] : []),
     ...(done.length > 0 ? [{ id: `modern-${done[0]}@${next.day}`, tone: 'good' as const, title: 'Modernizasyon bitti', text: `${listNames(done)}: gücü %15 arttı.` }] : []),
   ];
 }

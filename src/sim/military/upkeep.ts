@@ -14,7 +14,7 @@ const READY_PART = 0.85; // kendi üretimin ama dış parçasını satan yok
 const SPAN = 1 - READY_WAR;
 export const UPKEEP_STEP = 10; // oyuncunun hazırlığı on günde, öteki ülkelerinki ayda bir yürür
 const WORLD_STEP = 30;
-const FALL = SPAN / 540; // günde; dibe yaklaşık 18 ayda iner
+export const FALL = SPAN / 540; // günde; dibe yaklaşık 18 ayda iner
 const RISE = SPAN / 90;
 
 export const MODERNIZE_DAYS = 120;
@@ -141,6 +141,7 @@ export function modernizeBlock(state: GameState, id: string, model: ModelId): st
   const def = modelDef(model, state.customModels);
   if (!c || !def) return 'Bilinmeyen model';
   if (c.modernizing?.some((j) => j.model === model)) return 'Sürüyor';
+  if ((c.demilitarizedUntil ?? 0) > state.day) return `Silahsızlandırma antlaşması (${Math.ceil(c.demilitarizedUntil! - state.day)} gün)`;
   if (plainCount(c, model) < MIN_COUNT) return c.modernized?.[model] ? 'Modernize edildi' : 'Elde yok';
   if (def.generation > 3) return '4. nesil zaten en üst düzey';
   const need = def.generation + 1;

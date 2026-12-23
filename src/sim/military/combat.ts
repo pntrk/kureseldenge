@@ -19,6 +19,7 @@ import {
 } from '../types';
 import { withoutBlocMember } from '../diplomacy/actions';
 import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
+import { handOverParts, mergedParts } from './parts';
 import { branchMult, branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
 import {
@@ -499,6 +500,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     debt: winner.debt + loser.debt * 0.6,
     coastal: gainedCoastal,
     techs: mergedTechs,
+    partBase: mergedParts(winner, loser),
   };
   const without = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([k]) => !involves(k, victim)));
 
@@ -541,7 +543,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     recentEvents: state.recentEvents.filter((e) => e.countryId !== victim),
     pendingDecision: state.pendingDecision && (state.pendingDecision.countryId === victim || state.pendingDecision.otherId === victim) ? null : state.pendingDecision,
     wars: Object.fromEntries(Object.entries(state.wars).filter(([, w]) => w.attacker !== victim && w.defender !== victim)),
-    recruitment: state.recruitment.filter((r) => r.countryId !== victim),
+    recruitment: handOverParts(state.recruitment.filter((r) => r.countryId !== victim), victim, conqueror),
     armyGroups: (state.armyGroups ?? []).filter((g) => g.ownerId !== victim),
     reparations: (state.reparations ?? []).filter((r) => r.payer !== victim && r.receiver !== victim),
     truces: without(state.truces ?? {}),

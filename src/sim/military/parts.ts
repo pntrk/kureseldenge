@@ -30,9 +30,9 @@ const TOP_RELATION = 40; // 4. düzey parça yakın dosta satılır (ya da mütt
 const CUT_RELATION = -25; // süren teslimat bunun altında kesilir
 
 /** Ülkenin bu parçada kendi başına ulaştığı düzey (1–4). */
-export function partLevel(c: Pick<Country, 'id' | 'techs' | 'exports'>, part: PartId): number {
+export function partLevel(c: Pick<Country, 'id' | 'techs' | 'exports' | 'partBase'>, part: PartId): number {
   const techs = PART_TECHS[part];
-  const start = START_PARTS[c.id]?.[PART_IDS.indexOf(part)] ?? 1;
+  const start = (c.partBase ?? START_PARTS[c.id])?.[PART_IDS.indexOf(part)] ?? 1;
   if (start === 4 || c.techs.includes(techs[4])) return 4;
   return Math.max(start, c.techs.includes(techs[3]) ? 3 : c.techs.includes('ind_modular') || c.exports.includes('industry') || c.exports.includes('tech') ? 2 : 1);
 }
@@ -209,6 +209,13 @@ export function stepPartOrders(state: GameState): GameState {
   if (!changed) return state;
   return notes.reduce((s, text) => logForPlayer(s, [state.playerId!], text), { ...state, recruitment });
 }
+
+/** İlhakta fabrikalar da el değiştirir: ilhak eden iki ülkenin yüksek düzeyini alır. */
+export const mergedParts = (winner: Country, loser: Country): number[] => PART_IDS.map((p) => Math.max(partLevel(winner, p), partLevel(loser, p)));
+
+/** İlhak edilen satıcının süren teslimatını yeni sahibi üstlenir. */
+export const handOverParts = (orders: Recruitment[], victim: string, owner: string): Recruitment[] =>
+  orders.map((r) => (r.parts && Object.values(r.parts).includes(victim) ? { ...r, parts: Object.fromEntries(entries(r.parts).map(([p, s]) => [p, s === victim ? owner : s])) } : r));
 
 /** Parçanın tedarikçisini seçer; bu parçayı bekleyen siparişler yeni satıcıya geçer. */
 export function switchSupplier(state: GameState, id: string, part: PartId, seller: string): GameState {

@@ -31,19 +31,34 @@ export function materialsFor(unit: UnitType, generation: number): MaterialId[] {
 
 /** Sanayi ürünü ya da çip kısıtlaması aynı satıcının minerallerini de keser. İlhak edilen ülkenin madeni yeni sahibinden akar. */
 const mineralsCut = (state: GameState, buyer: string, seller: string): boolean =>
-  state.countries[seller] !== undefined &&
+  seller !== buyer &&
   (isAtWar(state, buyer, seller) ||
     isSanctioning(state, buyer, seller) ||
     isSanctioning(state, seller, buyer) ||
     Object.values(state.trade?.restrictions ?? {}).some((r) => r.by === seller && r.target === buyer && (r.good === 'industry' || r.good === 'chips')));
 
+/** Madenlerin bugünkü sahipleri ve payları, büyükten küçüğe; sahibi bilinmeyen maden akar. */
+function mineOwners(state: GameState): [owner: string, share: number][] {
+  const out = new Map<string, number>();
+  for (const [source, share] of Object.entries(MINERAL_SOURCES)) {
+    const owner = state.countries[source] ? source : state.annexed[source];
+    if (owner && state.countries[owner]) out.set(owner, (out.get(owner) ?? 0) + share);
+  }
+  return [...out].sort((a, b) => b[1] - a[1]);
+}
+
 /** Mineral akışı kesik üretici ülkeler, büyükten küçüğe. */
-export const mineralCuts = (state: GameState, id: string): string[] => Object.keys(MINERAL_SOURCES).filter((s) => s !== id && mineralsCut(state, id, s));
+export const mineralCuts = (state: GameState, id: string): string[] => mineOwners(state).flatMap(([owner]) => (mineralsCut(state, id, owner) ? [owner] : []));
 
 /** Mineral ihtiyacının karşılanamayan payı, 0–1. */
 export function mineralShortage(state: GameState, id: string): number {
-  const cut = mineralCuts(state, id).reduce((sum, s) => sum + MINERAL_SOURCES[s], 0);
-  return Math.max(0, cut - SPARE - OWN_WEIGHT * (MINERAL_SOURCES[id] ?? 0));
+  let cut = 0;
+  let own = 0;
+  for (const [owner, share] of mineOwners(state)) {
+    if (owner === id) own = share;
+    else if (mineralsCut(state, id, owner)) cut += share;
+  }
+  return Math.max(0, cut - SPARE - OWN_WEIGHT * own);
 }
 
 const stocked = (m: MaterialId) => m === 'chips' || m === 'minerals';
@@ -66,15 +81,17 @@ export function orderSpeed(state: GameState, id: string, unit: UnitType, generat
 /** Yerli siparişler malzeme eksiği kadar ertelenir; savunma stokları dolar ya da erir. */
 export function stepMaterials(state: GameState): GameState {
   const speeds = new Map<string, number>();
-  const eaters = new Set<string>(); // ileri üretimi süren, stoku olan ülkeler
+  const eaters = new Map<string, number>(); // stoku olan ülkelerin üretiminde stoktan karşılanan eksik
   let changed = false;
   const recruitment = state.recruitment.map((r) => {
     if (r.source === 'import' || r.waiting || !state.countries[r.countryId]) return r;
     const generation = r.modelId ? (modelDef(r.modelId, state.customModels)?.generation ?? 1) : 1;
-    if (generation >= 2 && state.countries[r.countryId].defenseStock) eaters.add(r.countryId);
     const key = `${r.countryId}:${r.unitType}:${generation}`;
     let speed = speeds.get(key);
-    if (speed === undefined) speeds.set(key, (speed = orderSpeed(state, r.countryId, r.unitType, generation).speed));
+    if (speed === undefined) {
+      speeds.set(key, (speed = orderSpeed(state, r.countryId, r.unitType, generation).speed));
+      if (state.countries[r.countryId].defenseStock) eaters.set(r.countryId, Math.max(eaters.get(r.countryId) ?? 0, ...materialsFor(r.unitType, generation).filter(stocked).map((m) => lack(state, r.countryId, m))));
+    }
     if (speed >= 1) return r;
     changed = true;
     return { ...r, arrives: r.arrives + 1 - speed };
@@ -85,14 +102,14 @@ export function stepMaterials(state: GameState): GameState {
 
 export const stockYearCost = (state: GameState, id: string, target: number): number => (state.countries[id].gdp * state.countries[id].spending.military * STOCK_COST * target) / STOCK_TARGETS[0];
 
-function stepStocks(state: GameState, eaters: ReadonlySet<string>): GameState {
+function stepStocks(state: GameState, eaters: ReadonlyMap<string, number>): GameState {
   let countries: GameState['countries'] | null = null;
   for (const id in state.countries) {
     const c = state.countries[id];
     const span = id === state.playerId ? 1 : STOCK_STEP;
     if (!c.defenseStock || state.day % span !== 0) continue;
     const { days, target } = c.defenseStock;
-    const missing = eaters.has(id) ? Math.max(lack(state, id, 'chips'), lack(state, id, 'minerals')) : 0;
+    const missing = eaters.get(id) ?? 0;
     const paid = c.treasury > 0;
     const left = missing > 0 ? Math.max(0, days - missing * span) : paid ? Math.min(target, days + span) : days;
     if (!paid && left === days) continue;

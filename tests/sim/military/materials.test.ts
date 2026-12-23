@@ -4,6 +4,7 @@ import { imposeSanction } from '../../../src/sim/diplomacy/treaties';
 import { tick } from '../../../src/sim/game';
 import { materialsFor, mineralShortage, orderSpeed, setDefenseStock, stepMaterials, wantsStock } from '../../../src/sim/military/materials';
 import { orderModel, orderUnits } from '../../../src/sim/military/recruit';
+import { annex } from '../../../src/sim/military/combat';
 import { declareWar } from '../../../src/sim/military/war';
 import type { GameState, GoodId } from '../../../src/sim/types';
 import { realStart } from '../../realStart';
@@ -95,5 +96,20 @@ describe('malzeme ve üretim hızı', () => {
     const { speed } = orderSpeed(s, 'TUR', 'armor', 3);
     expect(speed).toBeLessThan(1);
     expect(arrives(tick(s)) - arrives(s)).toBeLessThanOrEqual(1 - 0.4 + 1e-9);
+  });
+});
+
+describe('inceleme: stok ve ilhak', () => {
+  const stocked = (s: GameState): GameState => ({ ...s, countries: { ...s.countries, TUR: { ...s.countries.TUR, defenseStock: { days: 90, target: 90 } } } });
+  it('çip ve mineral istemeyen üretim stoku eritmez', () => {
+    const s = stepMaterials(stocked(orderModel(noChina, 'TUR', 'm60t', 10)));
+    expect(s.countries.TUR.defenseStock!.days).toBe(90);
+    expect(stepMaterials(stocked(altay(noChina))).countries.TUR.defenseStock!.days).toBeLessThan(90);
+  });
+  it('madeni ilhak eden düşman kesebilir; dost akıtır', () => {
+    const taken = annex(start, 'RUS', 'CHN');
+    expect(mineralShortage(taken, 'TUR')).toBe(0);
+    expect(mineralShortage(imposeSanction(taken, 'RUS', 'TUR'), 'TUR')).toBeCloseTo(0.53);
+    expect(mineralShortage(imposeSanction(taken, 'RUS', 'TUR'), 'RUS')).toBe(0);
   });
 });

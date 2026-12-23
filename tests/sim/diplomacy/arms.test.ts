@@ -8,6 +8,7 @@ import { pendingTroops, processRecruitment } from '../../../src/sim/military/rec
 import { UNITS } from '../../../src/sim/military/units';
 import { declareWar } from '../../../src/sim/military/war';
 import { makeCountry } from '../../helpers';
+import { realStart } from '../../realStart';
 
 // P: oyuncu (alıcı), S: ileri teknolojili büyük satıcı
 const world = (rel = 20) =>
@@ -154,5 +155,38 @@ describe('model seçerek alım ve lisans', () => {
     const broke = { ...g, countries: { ...g.countries, P: { ...g.countries.P, treasury: 0 } } };
     expect(why(evaluateLicense(broke, 'P', 'USA', 'f-15ex'))).toBe('Hazine yetersiz');
     expect(buyLicense(broke, 'P', 'USA', 'f-15ex').state).toBe(broke);
+  });
+});
+
+describe('inceleme: lisans ve 4. nesil', () => {
+  const start = realStart('TUR');
+  const me = { ...start, countries: { ...start.countries, TUR: { ...start.countries.TUR, treasury: 1e13 } } };
+  const near = (id: string) => adjustRelation(me, 'TUR', id, 60 - getRelation(me, 'TUR', id));
+
+  it('lisans, silah paketiyle aynı diplomatik tepkiyi çeker', () => {
+    const g = near('RUS');
+    const before = getRelation(g, 'TUR', 'USA');
+    const { state, result } = buyLicense(g, 'TUR', 'RUS', 'su-35');
+    expect(result.accepted).toBe(true);
+    expect(getRelation(state, 'TUR', 'USA')).toBeLessThan(before - 5);
+  });
+
+  it('üretilemeyecek modelin lisansı satılmaz', () => {
+    const g = { ...near('USA'), treaties: { ...me.treaties, [treatyKey('alliance', 'TUR', 'USA')]: { type: 'alliance' as const, a: 'TUR', b: 'USA', since: 0 } } };
+    const usa = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, techs: [] }, USA: { ...g.countries.USA, techs: [...g.countries.USA.techs, 'mil_armor' as const] } } };
+    expect(evaluateLicense(usa, 'TUR', 'USA', 'm1e3').reasons[0].label).toMatch(/gerekir$/);
+  });
+
+  it('silahsızlandırılmış ülke lisans alamaz', () => {
+    const g = near('RUS');
+    const bound = { ...g, countries: { ...g.countries, TUR: { ...g.countries.TUR, demilitarizedUntil: 90 } } };
+    expect(evaluateLicense(bound, 'TUR', 'RUS', 'su-35').reasons[0].label).toContain('Silahsızlandırma');
+  });
+
+  it('4. nesil kuralı model seçilmeden de geçerlidir', () => {
+    const g = near('KAZ');
+    const tur = { ...g, treaties: {}, countries: { ...g.countries, TUR: { ...g.countries.TUR, techs: [...g.countries.TUR.techs, 'mil_air' as const] }, KAZ: { ...g.countries.KAZ, treasury: 1e13 } } };
+    expect(sellableModels(tur.countries.TUR, 'air').map((m) => m.id)).toEqual(['kaan']);
+    expect(evaluateArmsBuy(tur, 'KAZ', 'TUR', 'air').reasons[0].label).toBe('4. nesil yalnız müttefike satılır');
   });
 });

@@ -212,6 +212,7 @@ export function branchProfile(c: Country, branch: UnitType, custom?: CustomModel
 interface ConditionCache {
   readiness: Country['readiness'];
   modernized: Country['modernized'];
+  customToken: string;
   perBranch: Partial<Record<UnitType, number>>;
 }
 const conditionMemo = new WeakMap<Record<ModelId, number>, ConditionCache>();
@@ -220,8 +221,9 @@ const conditionMemo = new WeakMap<Record<ModelId, number>, ConditionCache>();
 export function branchCondition(c: Country, branch: UnitType, custom?: CustomModels): number {
   const { inventory, readiness, modernized } = c;
   if ((!readiness && !modernized) || branch === 'infantry' || !inventory) return 1;
+  const customToken = customScaleToken(getInvMemo(inventory), custom);
   let memo = conditionMemo.get(inventory);
-  if (!memo || memo.readiness !== readiness || memo.modernized !== modernized) conditionMemo.set(inventory, (memo = { readiness, modernized, perBranch: {} }));
+  if (!memo || memo.customToken !== customToken || memo.readiness !== readiness || memo.modernized !== modernized) conditionMemo.set(inventory, (memo = { readiness, modernized, customToken, perBranch: {} }));
   const hit = memo.perBranch[branch];
   if (hit !== undefined) return hit;
   let raw = 0;

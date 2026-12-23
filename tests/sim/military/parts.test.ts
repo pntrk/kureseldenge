@@ -6,6 +6,7 @@ import { imposeSanction, liftSanction } from '../../../src/sim/diplomacy/treatie
 import { bestProducible, canProduce, modelParts, PART_IDS, PART_TECHS, partLevel, partTechsFor, productionCost, productionDays, stepPartOrders, supplierChoices, switchSupplier } from '../../../src/sim/military/parts';
 import { modelBuildDays, modelUnitCost } from '../../../src/sim/military/models';
 import { orderModel, orderUnits } from '../../../src/sim/military/recruit';
+import { annex } from '../../../src/sim/military/combat';
 import { declareWar } from '../../../src/sim/military/war';
 import { TECHS } from '../../../src/sim/tech/catalog';
 import { rankResearch } from '../../../src/sim/tech/choice';
@@ -147,5 +148,18 @@ describe('kritik parçalar', () => {
   it('bekleyen sipariş çip eksiğiyle ikinci kez ertelenmez', () => {
     const cut = stepPartOrders(imposeSanction(altayOrder(), 'KOR', 'TUR'));
     expect(tick(cut).recruitment.find((r) => r.waiting)!.arrives).toBe(last(cut).arrives + 1);
+  });
+});
+
+describe('inceleme: ilhak edilen tedarikçi', () => {
+  it('tedarikçisini ilhak edenin parçası yerli olur, hattı durmaz', () => {
+    const s = stepPartOrders(annex(altayOrder(), 'TUR', 'KOR'));
+    expect(partLevel(s.countries.TUR, 'engine')).toBe(3);
+    expect(last(s).waiting).toBeUndefined();
+    expect(last(s).parts).toBeUndefined();
+  });
+  it('tedarikçiyi üçüncü ülke ilhak ederse parça ondan gelir', () => {
+    const s = annex(altayOrder(), 'JPN', 'KOR');
+    expect(last(s).parts).toEqual({ engine: 'JPN' });
   });
 });

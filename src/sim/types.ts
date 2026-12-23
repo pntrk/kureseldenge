@@ -185,6 +185,7 @@ export interface Country {
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
   programs: DefenseProgram[]; // yürüyen yerli savunma sanayii programları (en fazla 2)
   defenseStock?: DefenseStock; // ileri üretimin çip ve mineral stoku
+  partBase?: number[]; // ilhakla gelen parça düzeyleri (gövde, motor, elektronik, mühimmat); yoksa başlangıç tablosu geçerlidir
   partSuppliers?: Partial<Record<PartId, string>>; // oyuncunun seçtiği tedarikçiler
   readiness?: Record<ModelId, number>; // yedek parçası aksayan modellerin hazırlığı (0,6–1); yazılmayan tam hazırdır
   licenses?: ModelId[]; // lisansla üretilen yabancı modeller

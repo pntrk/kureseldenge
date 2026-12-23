@@ -121,3 +121,14 @@ Mermi sayan cephe stoku, piyade modelleri, fabrika binaları, 211 ülkenin ağı
 ## Uygulayıcıya bırakılanlar
 
 Başlangıç düzey tablosunun bütünü, mineral üreticilerinin payları, stok bedeli ve yapay zekâ eşikleri; yukarıdaki denge sınırları içinde.
+
+## Uygulama notları
+
+Uygularken verilen kararlar:
+
+- Yedek parçada, dört parça düzeyi modelin nesline yeten ülke açığın yarısını kendisi kapatır (yaptırımda %70 yerine %85).
+- Gerçek dünya başlangıcında yıllardır süren kopuklukların hazırlığı ilk günden düşüktür (ör. İran'ın F-4E'si).
+- Lisans bedeli, o kolun silah paketinin 3 katıdır (80 zırhlı, 16 uçak, 3 gemi, 80 SİHA/füze); her kolda 40 adet değil.
+- Modernizasyon adet adet tutulur: sonradan gelen birimler eski düzeydedir, yalnız onlar için yeniden ödenir.
+- Yapay zekâ ülkelerinin hazırlığı ayda bir, stoku on günde bir hesaplanır; oyuncununki günlük ya da on günde bir.
+- Lisans yalnız GSYİH'si 500 milyar $ üstündeki yapay zekâ ülkelerince, bir kez alınır.

@@ -3,6 +3,7 @@ import { GENERIC_MODEL, MODELS } from '../../data/models';
 import { modelDef, modelPowerFactor, modelsOfOrigin, modelUnitCost, type CustomModels } from '../military/models';
 import { UNITS } from '../military/units';
 import { isAtWar } from '../military/war';
+import { TECHS } from '../tech/catalog';
 import { techScore } from '../tech/engine';
 import type { Country, GameState, ModelDef, ModelId, Reason, UnitType } from '../types';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning } from './relations';
@@ -74,7 +75,7 @@ function commonArmsCheck(state: GameState, buyerId: string, sellerId: string, un
   if (isSanctioning(state, buyerId, sellerId) || isSanctioning(state, sellerId, buyerId)) return 'Yaptırım varken silah ticareti yapılamaz';
   if ((buyer.demilitarizedUntil ?? 0) > state.day) return `Silahsızlandırma antlaşması yürürlükte (${buyer.demilitarizedUntil - state.day} gün kaldı)`;
   if (unitType === 'navy' && (!buyer.coastal || !seller.coastal)) return 'Deniz paketi için iki ülkenin de kıyısı olmalı';
-  const refused = model ? modelBlock(state, buyerId, sellerId, unitType, model) : null;
+  const refused = modelBlock(state, buyerId, sellerId, unitType, model ?? dealModel(state, buyerId, sellerId, unitType));
   if (refused) return refused;
   const cd = state.cooldowns[armsCooldownKey(buyerId, sellerId)] ?? -1;
   if (cd > state.day) return `Silah ticareti bekleme süresi (${cd - state.day} gün kaldı)`;
@@ -225,7 +226,9 @@ export function evaluateLicense(state: GameState, buyerId: string, sellerId: str
   if (buyer.licenses?.includes(model) || def.origins.includes(buyerId)) return refuse('Lisansın var');
   if (isAtWar(state, buyerId, sellerId)) return refuse('Savaştasınız');
   if (isSanctioning(state, buyerId, sellerId) || isSanctioning(state, sellerId, buyerId)) return refuse('Yaptırım varken lisans verilmez');
+  if ((buyer.demilitarizedUntil ?? 0) > state.day) return refuse(`Silahsızlandırma antlaşması (${Math.ceil(buyer.demilitarizedUntil! - state.day)} gün)`);
   if (def.branch === 'navy' && !buyer.coastal) return refuse('Kıyı gerekli');
+  if (def.requires && !buyer.techs.includes(def.requires)) return refuse(`${TECHS[def.requires].name} gerekir`);
   const refused = modelBlock(state, buyerId, sellerId, def.branch as TradableUnit, model);
   if (refused) return refuse(refused);
   const relation = getRelation(state, buyerId, sellerId);
@@ -243,7 +246,7 @@ export function buyLicense(state: GameState, buyerId: string, sellerId: string, 
   const seller = state.countries[sellerId];
   const price = licensePrice(seller, model, state.customModels);
   const countries = { ...state.countries, [buyerId]: { ...buyer, treasury: buyer.treasury - price, licenses: [...(buyer.licenses ?? []), model] }, [sellerId]: { ...seller, treasury: seller.treasury + price } };
-  const next = spendCapital(adjustRelation({ ...state, countries }, buyerId, sellerId, RELATION_ON_ARMS_DEAL), buyerId, 'armsBuy');
+  const next = applyDiplomaticRipples(spendCapital(adjustRelation({ ...state, countries }, buyerId, sellerId, RELATION_ON_ARMS_DEAL), buyerId, 'armsBuy'), buyerId, sellerId, 'armsBuy');
   const name = modelDef(model, state.customModels)!.name;
   return { state: logForPlayer(next, [buyerId, sellerId], `${buyer.name}, ${seller.name} ülkesinden ${name} üretim lisansı aldı`), result };
 }
