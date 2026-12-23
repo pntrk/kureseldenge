@@ -229,3 +229,8 @@ describe('kısa nedenler', () => {
     expect(powerText(0, 50)).toBe('çok güçlü');
   });
 });
+
+it('lisansın ilişki şartı karoya sığar', () => {
+  expect(shortReason('İlişki en az 30 olmalı')).toBe('ilişki 30 gerekir');
+  expect(shortReason('4. nesil yalnız müttefike satılır')).toBe('yalnız müttefike');
+});
