@@ -50,12 +50,12 @@ MKD: 40 TUR; 20 SRB XKX
 MNE: 5 SRB; 30 XKX BIH; -20 RUS
 HRV: 5 SRB; 25 BIH; 45 SVN
 SRB: -75 XKX; 40 RUS CHN; 20 TUR BIH BLR; 10 UKR USA; 15 @bati
-XKX: 60 USA DEU GBR; 45 TUR; 40 @bati; -30 RUS; 5 BIH
+XKX: 60 USA DEU GBR; 45 TUR; 30 @bati; -30 RUS; 5 BIH; 0 GRC; -10 ROU SVK CYP; -15 ESP
 BIH: 45 TUR; 30 @bati; -5 RUS
 MDA: 45 UKR; -25 RUS; 35 TUR; 35 @bati
 UKR: 40 @bati; -70 RUS; -40 BLR; 35 TUR AZE; 25 GEO; 0 CHN IND; -30 IRN; 10 @arap; 15 KAZ
 BLR: -35 @bati; 75 RUS; 35 CHN; 30 KAZ AZE; 15 @ortaasya; 25 IRN VEN CUB
-RUS: 50 CHN; 45 KAZ KGZ TJK; 30 IRN; 25 UZB TKM; 20 AZE; 5 ARM; -20 GEO; 35 IND; 20 TUR; 15 SAU ARE QAT; 25 EGY DZA VNM MNG; 35 CUB VEN NIC ERI MLI BFA NER CAF; 10 SYR BRA ZAF; -35 @bati; -25 JPN; -15 KOR; 10 @afrika
+RUS: 50 CHN; 45 KAZ KGZ TJK IRN; 25 UZB TKM; 20 AZE; 5 ARM; -20 GEO; 35 IND; 20 TUR; 15 SAU ARE QAT; 25 EGY DZA VNM MNG; 35 CUB VEN NIC ERI MLI BFA NER CAF; 10 SYR BRA ZAF; -35 @bati; -25 JPN; -15 KOR; 10 @afrika
 TUR: 85 AZE; 55 QAT PAK; 45 LBY SOM; 35 GEO SYR BGD; 25 SAU ARE KWT IDN MYS; 20 EGY JOR IRQ OMN; 5 IRN; -25 ARM; -60 ISR; 40 PSE; 15 CHN IND; 30 KOR JPN; 25 ETH SDN NER SEN DJI; 20 @afrika; 25 @bati
 GEO: 45 AZE; 30 ARM; 25 @bati; 15 CHN
 ARM: -65 AZE; 35 IRN IND; 25 @bati; 10 KAZ
@@ -185,17 +185,15 @@ PAK: IND
 IND: PAK
 MAR: DZA
 XKX: SRB
-MLI: DZA
 `;
 
 /** `koruyan: korunanlar` — antlaşmayla ya da açık taahhütle üstlenilen koruma. */
 export const GUARANTEES = `
 USA: ISR FSM MHL PLW LBR
 FRA: MCO DJI
-IND: BTN MDV
+IND: BTN
 AUS: PNG NRU VUT
 GRC: CYP
-CHE: LIE
 ITA: SMR
 ESP: AND
 ZAF: LSO
@@ -205,10 +203,10 @@ SEN: GMB
 /** Ocak 2025'te devletler arasında süren savaş; `control` cephenin saldıran lehine yüzdesi, `since` 1 Ocak 2025'e göre gün (24 Şubat 2022). `trenches` siper savaşının cephe hızına çarpanı: 2024'te cephe yıl boyu birkaç yüz km² oynadı. */
 export const WARS = [{ attacker: 'RUS', defender: 'UKR', control: 18, since: -1042, trenches: 0.2 }] as const;
 
-/** Tehdit algısı yüksek başlayanlar. */
 /** Seferberlikteki ordular: Ukrayna devlet başkanının 15 Ocak 2025 açıklaması (880 bin). */
 export const MOBILIZED: Record<string, number> = { UKR: 880_000 };
 
+/** Tehdit algısı yüksek başlayanlar. */
 export const THREATS: Record<string, number> = { RUS: 45, ISR: 28, IRN: 28, RWA: 25, AZE: 18, VEN: 18, ERI: 18, CHN: 22, USA: 15 };
 
 /** Başlangıç istikrarı (öbür ülkeler 60). */

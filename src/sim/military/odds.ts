@@ -13,7 +13,7 @@ function helpersStrength(state: GameState, attacker: string, target: string, all
   let total = 0;
   const counted = new Set<string>();
   const join = (id: string, share: number) => {
-    if (counted.has(id) || !stands(id)) return;
+    if (share === 0 || counted.has(id) || !stands(id)) return; // sayılmayan müttefik, garantör ya da blok üyesi olarak yine sayılabilir
     counted.add(id);
     total += strength(state.countries[id], state.customModels) * share;
   };

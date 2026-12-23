@@ -22,6 +22,24 @@ function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, h
   return { value, change: { stat, delta, reasons: all } };
 }
 
+const NORMAL_STABILITY = 60; // etkiler olmasa istikrarın varacağı düzey
+const SETTLE_DAYS = 10 * DAYS_PER_YEAR;
+
+/** Ülkenin kendine özgü istikrar düzeyi yıllar içinde ortalamaya yaklaşır. */
+const settling = (c: Country): Pick<Country, 'baseStability'> => (c.baseStability === undefined ? {} : { baseStability: c.baseStability + (NORMAL_STABILITY - c.baseStability) / SETTLE_DAYS });
+
+/** Ülkenin bütçesi, işsizliği, borcu ve teknolojisi istikrarı düzeyinin ne kadar üstüne ya da altına çeker. */
+export function stabilityOffset(c: Country): number {
+  const debtRatio = c.debt / Math.max(c.gdp, 1);
+  return (
+    aggregateTechEffects(c.techs).stabilityBonus +
+    Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) -
+    1.5 * (c.unemployment - 5) -
+    80 * Math.max(0, c.taxRate - 0.3) -
+    15 * Math.max(0, debtRatio - 1)
+  );
+}
+
 /** extraGrowth: GSYİH'ye eklenecek yıllık büyüme oranı nedenleri (ör. diplomasiden). */
 /** extraStability: istikrara eklenecek günlük değişim nedenleri (ör. savaştan). */
 export function stepEconomy(
@@ -69,7 +87,7 @@ export function stepEconomy(
 
     const s = STABILITY_ADJUST;
     let stabDelta =
-      s * (60 + tech.stabilityBonus - c.stability) +
+      s * ((c.baseStability ?? NORMAL_STABILITY) + tech.stabilityBonus - c.stability) +
       s * Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) +
       s * -1.5 * (c.unemployment - 5) +
       s * -80 * Math.max(0, c.taxRate - 0.3) +
@@ -85,6 +103,7 @@ export function stepEconomy(
         debt: debtVal,
         unemployment: unempVal,
         stability: stabVal,
+        ...settling(c),
       },
       changes: [],
     };
@@ -151,7 +170,7 @@ export function stepEconomy(
     'stability',
     c.stability,
     [
-      { label: 'Denge eğilimi', amount: s * (60 + tech.stabilityBonus - c.stability) },
+      { label: 'Denge eğilimi', amount: s * ((c.baseStability ?? NORMAL_STABILITY) + tech.stabilityBonus - c.stability) },
       { label: 'Sağlık hizmetleri', amount: s * Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) },
       { label: 'İşsizlik', amount: s * -1.5 * (c.unemployment - 5) },
       { label: 'Vergi yükü', amount: s * -80 * Math.max(0, c.taxRate - 0.3) },
@@ -170,6 +189,7 @@ export function stepEconomy(
     debt: debt.value,
     unemployment: unemployment.value,
     stability: stability.value,
+    ...settling(c),
   };
   const changes = [gdp, treasury, debt, unemployment, stability].flatMap((x) => (x.change ? [x.change] : []));
   return { next, changes };

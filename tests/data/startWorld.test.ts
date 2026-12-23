@@ -3,8 +3,8 @@ import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
 import world50m from 'world-atlas/countries-50m.json';
 import { computeNeighbors, mergeDependencies } from '../../src/data/neighbors';
-import { parseGroups, parsePairs, realWorld } from '../../src/data/startWorld';
-import { CAMPS, EXTRA_BLOCS, GUARANTEES, PAIRS, PERSONALITIES_2025, SANCTIONS, STABILITY, THREATS, TREATIES, WARS } from '../../src/data/world2025';
+import { parseGroups, parsePairs, parseTreaties, realWorld } from '../../src/data/startWorld';
+import { CAMPS, EXTRA_BLOCS, GUARANTEES, MOBILIZED, PAIRS, PERSONALITIES_2025, SANCTIONS, STABILITY, THREATS, TREATIES, WARS } from '../../src/data/world2025';
 import { MAX_BLOCS_PER_COUNTRY } from '../../src/sim/diplomacy/actions';
 import { pairKey } from '../../src/sim/diplomacy/relations';
 import { TREATY_SPECS } from '../../src/sim/diplomacy/treaties';
@@ -30,10 +30,14 @@ describe('2025 tabloları', () => {
       if (p.b.startsWith('@')) expect(CAMPS[p.b.slice(1)], p.b).toBeDefined();
       expect(Math.abs(p.value)).toBeLessThanOrEqual(100);
     }
-    for (const text of [SANCTIONS, GUARANTEES, STABILITY, PERSONALITIES_2025]) for (const [head, members] of parseGroups(text)) note(...(known.has(head) ? [head] : []), ...members);
-    for (const [, a, b] of world.treaties) note(a, b);
+    for (const text of [SANCTIONS, GUARANTEES]) for (const [head, members] of parseGroups(text)) note(head, ...members);
+    for (const text of [STABILITY, PERSONALITIES_2025]) for (const members of parseGroups(text).values()) note(...members);
+    for (const [type, a, b] of parseTreaties(TREATIES)) {
+      note(a, b);
+      expect(TREATY_SPECS[type], type).toBeDefined();
+    }
     for (const w of WARS) note(w.attacker, w.defender);
-    note(...Object.keys(THREATS), ...EXTRA_BLOCS.flatMap((b) => [b.leaderId, ...b.members.split(' ')]));
+    note(...Object.keys(THREATS), ...Object.keys(MOBILIZED), ...EXTRA_BLOCS.flatMap((b) => [b.leaderId, ...b.members.split(' ')]));
     expect([...codes].filter((c) => !known.has(c))).toEqual([]);
   });
 
@@ -46,6 +50,12 @@ describe('2025 tabloları', () => {
       seen.set(key, p.value);
     }
     expect(twice).toEqual([]);
+    for (const text of [SANCTIONS, GUARANTEES]) {
+      const all = [...parseGroups(text)].flatMap(([head, members]) => members.map((m) => `${head} ${m}`));
+      expect(all.filter((x, i) => all.indexOf(x) !== i)).toEqual([]);
+    }
+    const signed = parseTreaties(TREATIES).map((t) => t.join(' '));
+    expect(signed.filter((x, i) => signed.indexOf(x) !== i)).toEqual([]);
     for (const text of [STABILITY, PERSONALITIES_2025]) {
       const all = [...parseGroups(text).values()].flat();
       expect(all.filter((x, i) => all.indexOf(x) !== i)).toEqual([]);
@@ -77,6 +87,10 @@ describe('gerçek dünya', () => {
   it('tanınan ilişkiler yerinde', () => {
     for (const [a, b] of [['TUR', 'AZE'], ['USA', 'JPN'], ['FRA', 'DEU'], ['RUS', 'BLR'], ['GRC', 'CYP'], ['IND', 'BTN'], ['ALB', 'XKX']]) expect(rel(a, b), `${a}–${b}`).toBeGreaterThanOrEqual(60);
     for (const [a, b] of [['IND', 'PAK'], ['SRB', 'XKX'], ['RUS', 'UKR'], ['ISR', 'IRN'], ['TUR', 'CYP'], ['MAR', 'DZA'], ['RWA', 'COD']]) expect(rel(a, b), `${a}–${b}`).toBeLessThanOrEqual(-50);
+    for (const x of ['ESP', 'GRC', 'ROU', 'SVK', 'CYP']) expect(rel(x, 'XKX'), x).toBeLessThanOrEqual(0); // Kosova'yı tanımayanlar
+    expect(rel('RUS', 'IRN')).toBeGreaterThanOrEqual(40);
+    expect(world.sanctions).not.toContainEqual(['DZA', 'MLI']);
+    expect(world.guarantees.map(([g]) => g)).not.toContain('CHE');
     expect(rel('TUR', 'ARM')).toBeLessThan(0);
     expect(rel('NOR', 'PRT')).toBe(35); // öbek içi
     expect(rel('RUS', 'DNK')).toBe(-35); // ülke–öbek

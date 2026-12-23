@@ -8,7 +8,8 @@ import { areBlocPartners, enqueueIncomingProposal, guaranteeIndependence, pickIn
 import { armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
 import { alliesIndex, buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { difficultyOf } from './diplomacy/geopolitics';
-import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
+import { pairKey, getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
+import { hash01 } from './personality';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
 import { isEnergyExporter } from './identity';
 import { settlePeace, victoryAim } from './military/combat';
@@ -64,6 +65,8 @@ const SOUR_TREATY_THRESHOLD = -30;
 const AI_TRADE_ROOM = 7;
 const CIRCLE_ROOM = 2; // dost çemberi arayanın fazladan ticaret ortağı
 const SANCTION_MAX_DAYS = 730;
+const OLD_ENMITY = -30; // bundan soğuk köklü ilişkide yaptırım daha uzun sürer
+const FORGIVE_AFTER_DAYS = 180; // ilişki düzelse de yaptırım bundan önce kalkmaz
 const SANCTION_COOLDOWN_DAYS = 365;
 const MAX_AI_TAX = 0.45;
 const MIN_AI_TAX_CUT = 0.2;
@@ -205,10 +208,10 @@ function otherSellers(state: GameState, id: string): string[] {
 /** Asıl tedarikçisine karşı düşmanlık eşiği daha sert olur. */
 const caution = (state: GameState, id: string, other: string) => (relianceOn(state, id, other) > SUPPLIER_RELIANCE ? SUPPLIER_CAUTION : 0);
 
-/** Kendisine bağımlı bir rakibin tedarikini 180 gün kısıtlar (en kötü ilişkiden başlayarak, turda en çok bir kez). */
 export const treatyCooldownKey = (id: string): string => `aitreaty:${id}`;
 export const restrictKey = (by: string, target: string): string => `restrict:${by}>${target}`;
 
+/** Kendisine bağımlı bir rakibin tedarikini 180 gün kısıtlar (en kötü ilişkiden başlayarak, turda en çok bir kez). */
 function restrictRival(state: GameState, id: string, list: readonly string[]): GameState {
   if (!state.trade) return state;
   for (let i = list.length - 1; i >= 0; i--) {
@@ -223,6 +226,21 @@ function restrictRival(state: GameState, id: string, list: readonly string[]): G
     return { ...next, cooldowns: { ...next.cooldowns, [cooldown]: state.day + RESTRICT_COOLDOWN_DAYS } };
   }
   return state;
+}
+
+const sanctionsBy = (state: GameState, id: string) => Object.values(state.sanctions).filter((s) => s.by === id && state.countries[s.target]).sort((x, y) => (x.target < y.target ? -1 : 1));
+
+/** Yaptırımın ömrü iki yıldır; köklü düşmanlıkta ülkeden ülkeye altı yıla uzar. */
+const sanctionTerm = (state: GameState, by: string, target: string): number =>
+  (state.history[pairKey(by, target)] ?? 0) <= OLD_ENMITY ? Math.round(SANCTION_MAX_DAYS * (1 + 2 * hash01(0, sanctionKey(by, target)))) : SANCTION_MAX_DAYS;
+
+/** Süresi dolan yaptırımı kaldırır. Hedef başka bir ülkeye saldırırken yaptırımlar sürer. */
+export function dropOldSanction(state: GameState, id: string): GameState {
+  const attacking = (target: string) => Object.values(state.wars).some((w) => w.attacker === target && !w.allyOf);
+  const expired = sanctionsBy(state, id).find((s) => state.day - s.since >= sanctionTerm(state, id, s.target) && !isAtWar(state, id, s.target) && !attacking(s.target))?.target;
+  if (!expired) return state;
+  const lifted = liftSanction(state, id, expired);
+  return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
 }
 
 function diplomacyAction(state: GameState, id: string, topByGdp: string[]): GameState {
@@ -263,17 +281,8 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
     }
   }
 
-  const own: { target: string; since: number }[] = [];
-  for (const k in state.sanctions) {
-    const s = state.sanctions[k];
-    if (s.by === id && state.countries[s.target]) own.push(s);
-  }
-  if (own.length > 1) own.sort((x, y) => (x.target < y.target ? -1 : 1));
-  const expired = own.find((s) => state.day - s.since >= SANCTION_MAX_DAYS && !isAtWar(state, id, s.target))?.target;
-  if (expired) {
-    const lifted = liftSanction(state, id, expired);
-    return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
-  }
+  const dropped = dropOldSanction(state, id);
+  if (dropped !== state) return dropped;
 
   const idx = buildDiplomacyIndex(state);
   let bestSour: { type: 'trade' | 'nonAggression'; other: string; key: string } | null = null;
@@ -361,7 +370,7 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
     if (offer) return enqueueIncomingProposal(state, offer);
   }
 
-  const forgiven = own.find((s) => getRelation(state, id, s.target) >= HATE_THRESHOLD)?.target;
+  const forgiven = sanctionsBy(state, id).find((s) => state.day - s.since >= FORGIVE_AFTER_DAYS && getRelation(state, id, s.target) >= HATE_THRESHOLD)?.target;
   return forgiven ? liftSanction(state, id, forgiven) : state;
 }
 
