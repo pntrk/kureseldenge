@@ -32,6 +32,7 @@ const LOOKS: Record<PriorityKind, Look> = {
   endWar: { icon: 'peace', state: 'Savaş sürüyor' },
   sanctions: { icon: 'sanction', format: count('ülke') },
   mend: { icon: 'relation', unit: 'İlişki', format: plain },
+  befriend: { icon: 'relation', unit: 'İlişki', format: plain },
   partners: { icon: 'trade', format: count('ortak') },
   council: { icon: 'council', state: 'Üye değilsin' },
   debt: { icon: 'money', unit: 'Borç', format: percent },
@@ -65,6 +66,7 @@ export function priorityHow(state: GameState, kind: PriorityKind): AdviceAction 
   switch (kind) {
     case 'endWar':
     case 'mend':
+    case 'befriend':
       return target ? { kind: 'country', id: target } : tab('diplomacy');
     case 'sanctions': {
       const [near] = Object.values(state.sanctions).filter((s) => s.target === me && state.countries[s.by]).map((s) => s.by).sort((a, b) => getRelation(state, me, b) - getRelation(state, me, a) || (a < b ? -1 : 1));

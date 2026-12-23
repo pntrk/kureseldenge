@@ -40,3 +40,4 @@ Oyuncunun ülkesinin **üç ulusal önceliği** olur. Hepsi ülkenin o günkü g
 7. **Yenilgi ödüllenmez:** silahsızlandırılan ülke de "Savaşı bitir" ödülü almaz. Oyundan önce başlayan savaşı saldıran ülke de bitirebilir (Rusya); müttefik için girilen savaş sayılmaz. Üstüne savaş açılınca liste doluysa en az ilerlemiş öncelik yerini "Savaşı bitir"e bırakır.
 8. **Ukrayna'nın savaşı zor kalır:** savaş dengesi bu dalın konusu değildir; BM ateşkes çağrısı ve ittifaklar yolu açıktır.
 9. Kendiliğinden düşen öncelik bildirilir; eski kayıtta öncelikler yükleme anında hazırdır.
+10. **"Güçlü bir dost edin" eklendi:** sorunsuz ülkelerin (Fransa) değiştirecek adayı kalmıyordu. Soğuk ya da düşman olmayan en büyük ekonomiyle ilişkiyi 30 puan yükseltmek; iki yılda kendiliğinden hiçbir ülkede dolmaz.

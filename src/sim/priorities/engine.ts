@@ -118,7 +118,7 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.is
 export function restorePriorities(raw: unknown, state: GameState): PrioritiesState | undefined {
   if (!isRecord(raw)) return undefined;
   const known = (v: unknown): v is Priority => isRecord(v) && PRIORITY_KINDS.includes(v.kind as Priority['kind']) && (v.target === undefined || (typeof v.target === 'string' && Object.hasOwn(state.countries, v.target)));
-  const needsTarget = new Set(['endWar', 'mend', 'diversify', 'rank', 'army', 'shield']);
+  const needsTarget = new Set(['endWar', 'mend', 'befriend', 'diversify', 'rank', 'army', 'shield']);
   const active = (Array.isArray(raw.active) ? raw.active : [])
     .filter((p): p is Priority => known(p) && isNumber(p.from) && isNumber(p.goal) && p.from !== p.goal && isNumber(p.since) && (!needsTarget.has(p.kind) || p.target !== undefined) && ((p.kind !== 'diversify' && p.kind !== 'reserve') || GOOD_IDS.includes(p.good!)))
     .slice(0, MAX_PRIORITIES);

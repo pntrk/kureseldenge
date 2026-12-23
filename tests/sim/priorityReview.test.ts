@@ -120,6 +120,16 @@ describe('değiştirme ve yol gösterme', () => {
     expect(swapPriority(s, kind)).toBe(s);
   });
 
+  it('başlangıçta her ülkenin değiştirecek adayı vardır; dost adayı büyük, savaşsız ve yaptırımsızdır', () => {
+    for (const { id } of countries as { id: string }[]) {
+      const s = as(id);
+      expect(s.priorities!.active.some((p) => swapBlock(s, p.kind) === null), id).toBe(true);
+    }
+    const [friend] = PRIORITIES.befriend.find(world, world.countries.FRA);
+    expect(world.countries[friend.target!].gdp).toBeGreaterThan(1e12);
+    expect(PRIORITIES.befriend.find(world, world.countries.RUS)[0]?.target).not.toBe('USA');
+  });
+
   it('türle değiştirilir: liste kayınca yanlış öncelik gitmez', () => {
     const tur = as('TUR');
     const { kind } = tur.priorities!.active[2];

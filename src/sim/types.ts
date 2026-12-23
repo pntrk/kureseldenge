@@ -181,7 +181,7 @@ export interface Country {
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
 
 export type PriorityKind =
-  | 'endWar' | 'sanctions' | 'mend' | 'partners' | 'council'
+  | 'endWar' | 'sanctions' | 'mend' | 'befriend' | 'partners' | 'council'
   | 'debt' | 'diversify' | 'science' | 'rank'
   | 'army' | 'shield' | 'ally' | 'reserve'
   | 'stability' | 'support';

@@ -1,7 +1,7 @@
 import { needFrom, dependency } from '../trade/network';
 import { GOOD_IDS } from '../trade/goods';
 import { MAX_TRADE_PARTNERS } from '../diplomacy/effects';
-import { getRelation, pairKey } from '../diplomacy/relations';
+import { getRelation, isSanctioning, pairKey } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { isArmed, shieldOf } from '../nuclear/shield';
 import { TECH_IDS } from '../tech/catalog';
@@ -29,6 +29,7 @@ export interface PrioritySpec {
 
 const HOSTILE = -25; // komşudan tehdit sayılan ilişki
 const COLD = -10;
+const WARM = 45; // bundan yakını zaten dosttur
 const RELIANT = 0.28; // ihtiyacın tek satıcıdan gelen payı
 
 const NEAR = 0.9; // sıradaki ülkeye bu kadar yaklaşılmadan sıra hedef olmaz
@@ -105,6 +106,24 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
           const now = Math.round(getRelation(state, me.id, c.id));
           return { target: c.id, from: now, goal: now + (now < -80 ? 15 : 25), weight: 40 + Math.min(20, -now / 4) + Math.min(10, (10 * c.gdp) / Math.max(1, me.gdp)) };
         }),
+    measure: (state, me, p) => getRelation(state, me.id, p.target!),
+    valid: friendly,
+  },
+  befriend: {
+    name: 'Güçlü bir dost edin',
+    area: 'foreign',
+    reward: { capital: 10, credibility: 3 },
+    find: (state, me) => {
+      let best: Country | null = null;
+      for (const c of Object.values(state.countries)) {
+        if (c.id === me.id || (best && c.gdp <= best.gdp)) continue;
+        const now = getRelation(state, me.id, c.id);
+        if (now >= COLD && now <= WARM && !atWar(state, me.id, c.id) && !isSanctioning(state, c.id, me.id) && !isSanctioning(state, me.id, c.id)) best = c;
+      }
+      if (!best) return [];
+      const now = Math.round(getRelation(state, me.id, best.id));
+      return [{ target: best.id, from: now, goal: now + 30, weight: 24 }];
+    },
     measure: (state, me, p) => getRelation(state, me.id, p.target!),
     valid: friendly,
   },
