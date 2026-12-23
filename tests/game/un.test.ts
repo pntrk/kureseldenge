@@ -10,13 +10,9 @@ import type { GameState, UnDraft } from '../../src/sim/types';
 import { openDraft, resolveDraft } from '../../src/sim/un/agenda';
 import { unOf } from '../../src/sim/un/council';
 import { castVote, lobby, standForCouncil } from '../../src/sim/un/player';
-import { realStart } from '../realStart';
+import { quiet, realStart } from '../realStart';
 
-const quiet = (player: string): GameState => {
-  const s = realStart(player);
-  return { ...s, wars: {}, nuclear: { ...s.nuclear!, programs: {} } };
-};
-const war = (player: string): GameState => declareWar({ ...quiet(player), truces: {} }, 'ERI', 'DJI');
+const war = (player: string): GameState => declareWar(quiet(realStart(player)), 'ERI', 'DJI');
 const table = (s: GameState, d: Partial<UnDraft> = {}): GameState => openDraft(s, d.by ?? 'SOM', d.kind ?? 'condemn', d.target ?? 'ERI', d.victim ?? 'DJI');
 
 describe('Konsey görünümü', () => {
@@ -62,15 +58,15 @@ describe('Konsey görünümü', () => {
     expect(row.options.map((o) => o.kind)).toEqual(['condemn', 'ceasefire']);
     expect(row.options.every((o) => o.block === null)).toBe(true);
     expect(unView(table(war('TUR'))).topics).toEqual([]);
-    expect(unView(quiet('TUR')).topics).toEqual([]);
+    expect(unView(quiet(realStart('TUR'))).topics).toEqual([]);
   });
 
   it('üyelik sözü: aday olunabilir, adaysın, üyesin, daimî üyesin', () => {
-    const s = quiet('TUR');
+    const s = quiet(realStart('TUR'));
     expect(unView(s).membership).toMatchObject({ text: 'Üye değilsin', canStand: true });
     expect(unView(standForCouncil(s)).membership).toMatchObject({ text: 'Adaysın: seçim 1 Ocak 2026', canStand: false });
-    expect(unView(quiet('PAK')).membership).toMatchObject({ text: 'Üyesin: 1 Ocak 2027 gününe dek', canStand: false });
-    expect(unView(quiet('CHN')).membership).toMatchObject({ text: 'Daimî üyesin: hayır oyun vetodur', canStand: false });
+    expect(unView(quiet(realStart('PAK'))).membership).toMatchObject({ text: 'Üyesin: 1 Ocak 2027 gününe dek', canStand: false });
+    expect(unView(quiet(realStart('CHN'))).membership).toMatchObject({ text: 'Daimî üyesin: hayır oyun vetodur', canStand: false });
   });
 });
 
@@ -107,7 +103,7 @@ describe('Konsey işaretleri', () => {
   it('oyuncuya karşı tasarı gelince ve üyelik kazanılınca bildirilir', () => {
     const s = war('ERI');
     expect(noticesBetween(s, table(s)).find((n) => n.id.startsWith('council'))).toMatchObject({ tone: 'alert', title: 'Konsey’e taşındın' });
-    const tur = quiet('TUR');
+    const tur = quiet(realStart('TUR'));
     const won = { ...tur, un: { ...unOf(tur), elected: { ...unOf(tur).elected, TUR: 1095 } } };
     expect(noticesBetween(tur, won).find((n) => n.id.startsWith('council'))).toMatchObject({ tone: 'good', title: 'Güvenlik Konseyi üyesisin' });
   });

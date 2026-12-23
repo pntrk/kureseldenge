@@ -13,6 +13,15 @@ export const neighbors = mergeDependencies(computeNeighbors(world50m as unknown 
 export const countries = file.countries.map((c: { id: string }) => hydrateCountry(c as never, (neighbors[c.id] ?? []).length));
 const world = realWorld(file.countries.map((c: { id: string }) => c.id), neighbors);
 
+/** Savaşı, nükleer programı ve kimseyi tedirgin eden ülkesi olmayan dünya: Konsey'in gündemi boştur. */
+export const quiet = (s: GameState): GameState => ({
+  ...s,
+  countries: Object.fromEntries(Object.entries(s.countries).map(([id, c]) => [id, { ...c, threat: 0 }])),
+  wars: {},
+  truces: {},
+  nuclear: { ...s.nuclear!, programs: {} },
+});
+
 /** Gerçek veriyle Ocak 2025 dünyası. */
 export const realStart = (player: string | null, seed = 7): GameState =>
   createGame(countries, player, neighbors, historicalRelations(neighbors), file.dependencies, seed, 'realistic', { personalities: true, world });

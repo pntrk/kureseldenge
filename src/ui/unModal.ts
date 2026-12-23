@@ -125,7 +125,7 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
 
   function topics(v: UnView): HTMLElement[] {
     const list = o.target ? [...v.topics].sort((a, b) => Number(b.target === o.target) - Number(a.target === o.target)) : v.topics;
-    if (list.length === 0) return [h('p', { className: 'hint un-tip', text: 'Masada tasarı yok. Bir ülke saldırınca ya da gizli nükleer programı ortaya çıkınca buradan Konsey’e taşıyabilirsin.' })];
+    if (list.length === 0) return [h('p', { className: 'hint un-tip', text: 'Masada tasarı yok. Bir ülke saldırınca, tehdit saçınca ya da nükleer programı ortaya çıkınca buradan Konsey’e taşıyabilirsin.' })];
     return [
       h('h3', {}, ['Tasarı getir', createChip(v.cost)]),
       h(
@@ -133,7 +133,7 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
         { className: 'clean-list un-topics' },
         list.map((t) =>
           h('li', { className: `un-topic${t.target === o.target ? ' is-aimed' : ''}` }, [
-            button(`topic-${t.target}`, 'un-member', [flag(t.target, 'sm'), h('span', { className: 'un-topic-name' }, [h('strong', { className: 'clip', text: nameOf(t.target) }), h('small', { className: 'clip', text: t.victim ? `savaş: ${nameOf(t.victim)}` : 'nükleer program' })])], () => o.onCountry(t.target)),
+            button(`topic-${t.target}`, 'un-member', [flag(t.target, 'sm'), h('span', { className: 'un-topic-name' }, [h('strong', { className: 'clip', text: nameOf(t.target) }), h('small', { className: 'clip', text: t.victim ? `savaş: ${nameOf(t.victim)}` : last.nuclear?.programs[t.target]?.known ? 'nükleer program' : 'yüksek tehdit' })])], () => o.onCountry(t.target)),
             h(
               'span',
               { className: 'un-options' },

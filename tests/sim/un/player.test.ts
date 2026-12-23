@@ -7,9 +7,9 @@ import { openDraft, resolveDraft, stepUn } from '../../../src/sim/un/agenda';
 import { unOf } from '../../../src/sim/un/council';
 import { candidacyBlock, castVote, lobby, lobbyBlock, raiseBlock, raiseDraft, standForCouncil } from '../../../src/sim/un/player';
 import { voteOf } from '../../../src/sim/un/vote';
-import { realStart } from '../../realStart';
+import { quiet, realStart } from '../../realStart';
 
-const war = (player: string): GameState => declareWar({ ...realStart(player), truces: {} }, 'ERI', 'DJI');
+const war = (player: string): GameState => declareWar(quiet(realStart(player)), 'ERI', 'DJI');
 const capital = (s: GameState) => s.countries[s.playerId!].diplomaticCapital;
 const poor = (s: GameState): GameState => ({ ...s, countries: { ...s.countries, [s.playerId!]: { ...s.countries[s.playerId!], diplomaticCapital: 2 } } });
 
@@ -29,7 +29,7 @@ describe('oyuncunun Konsey hamleleri', () => {
   });
 
   it('oyuncunun getirdiği konuyu dünya yeniden getirmez', () => {
-    const done = resolveDraft(raiseDraft({ ...tur, wars: { 'DJI|ERI': tur.wars['DJI|ERI'] }, nuclear: { ...tur.nuclear!, programs: {} } }, 'ERI', 'condemn'));
+    const done = resolveDraft(raiseDraft(tur, 'ERI', 'condemn'));
     let s = { ...done, un: { ...unOf(done), nextDay: 0 } };
     for (let d = 1; d <= 40; d++) s = stepUn({ ...s, day: d }) as typeof s;
     expect(unOf(s).draft).toBeNull();

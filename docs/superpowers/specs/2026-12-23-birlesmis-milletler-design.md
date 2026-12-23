@@ -32,3 +32,12 @@
 ## Ölçütler
 
 12 tohumda iki dünya: savaş yılı ve anlaşma yılı ölçütleri tutar; on yılda 15–45 tasarı, kabul edilen en az beşte bir, veto en az bir tohumun çoğunda; günlük süreye etkisi %2'nin altında. Sekiz genişlikte taşma yok.
+
+## Uygulama kararları
+
+1. **Vetonun eşiği −45.** Daimî üye biraz karşıysa çekimser kalır (gerçekte olduğu gibi); hayırı yalnız müttefikini korurken ya da çok karşıyken gelir.
+2. **Çağrı sürerken barış üç yıl bozulmaz ve kaybeden oyuncu beyaz barış isteyebilir** (rakip %50'ye dek öndeyken). Böylece ateşkes kararı oyuncu için gerçek bir çıkış yolu.
+3. **Ambargoya evet diyen oyuncu kendiliğinden yaptırıma girmez;** yaptırımı kendisi başlatır. Hedefin müttefiki de girmez.
+4. **Yüksek tehdit de gündem konusu.** Tehdidi 40'ı geçen ülke savaşta olmasa da kınanabilir; oyuncu da. Neden: gerçek dünyada savaş az, Konsey boş kalıyordu ve oyuncunun yayılmasına tepki vermiyordu.
+5. **Gerçek dünyada tasarı sayısı on yılda 5–15** (12 tohum); ölçütteki 15–45 karışık dünyada tutuyor (27–39). Kabul oranı gerçek dünyada sekizde bir, karışıkta dörtte bir; kalanın çoğu veto. Yanlışsa bedeli: Konsey gerçek dünyada daha seyrek açılır.
+6. **Eski kayıtta Konsey 2025 üyeleriyle kurulur,** görev süreleri kaydın gününden sonraya kaydırılır.

@@ -5,12 +5,9 @@ import type { GameState } from '../../src/sim/types';
 import { openDraft, resolveDraft } from '../../src/sim/un/agenda';
 import { castVote, lobby } from '../../src/sim/un/player';
 import { arcPlaces, createUnModal, type UnModalOptions } from '../../src/ui/unModal';
-import { realStart } from '../realStart';
+import { quiet, realStart } from '../realStart';
 
-const war = (player: string): GameState => {
-  const s = realStart(player);
-  return declareWar({ ...s, wars: {}, truces: {}, nuclear: { ...s.nuclear!, programs: {} } }, 'ERI', 'DJI');
-};
+const war = (player: string): GameState => declareWar(quiet(realStart(player)), 'ERI', 'DJI');
 const tabled = (player: string) => openDraft(war(player), 'SOM', 'condemn', 'ERI', 'DJI');
 function open(state: GameState, extra: Partial<UnModalOptions> = {}) {
   let clock = 0;

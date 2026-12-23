@@ -19,12 +19,14 @@ const ASSEMBLY_THREAT = 4;
 const ASSEMBLY_CREDIBILITY = 5;
 const CONDEMN_RELATION = -5;
 const EMBARGO_THREAT = 35;
+const ALARMING_THREAT = 40; // bu tehditteki ülke savaşta olmasa da kınanabilir
 const FRESH_WAR_DAYS = 45; // bundan yeni savaş kınanır, altmış günü aşana ateşkes çağrılır
 const LONG_WAR_DAYS = 60;
 const REPEAT_DAYS = 2 * YEAR; // aynı konu bu süre içinde yeniden gündeme gelmez
 const REST_DAYS = 60;
 const AGENDA_STEP = 5;
 const SPONSOR_RELATION = 15; // mağdura en az bu kadar yakın üye onun adına tasarı getirir
+const SPONSOR_COLDNESS = 5; // mağduru olmayan konuda hedefe en az bu kadar soğuk üye
 const PAST_LIMIT = 12;
 const VETO_RELATION = -10; // oyuncunun vetosu mağdurla ve tasarıyı getirenle arasını açar
 const VETO_CREDIBILITY = 3;
@@ -44,7 +46,8 @@ export function victimOf(state: GameState, target: string): string | null {
 export function causeOf(state: GameState, target: string, kind: UnKind): string | null {
   const attacks = attacksOf(state, target).length > 0;
   if (kind === 'ceasefire') return attacks ? null : 'Savaşta değil';
-  if (!attacks && !knownProgram(state, target)) return 'Nedeni yok';
+  const alarming = (state.countries[target]?.threat ?? 0) >= ALARMING_THREAT;
+  if (!attacks && !knownProgram(state, target) && !alarming) return 'Nedeni yok';
   return kind === 'embargo' && !knownProgram(state, target) && (state.countries[target]?.threat ?? 0) < EMBARGO_THREAT ? 'Tehdidi düşük' : null;
 }
 
@@ -144,15 +147,16 @@ function topics(state: GameState): Topic[] {
     else if (age >= LONG_WAR_DAYS) add({ key: `ceasefire:${key}@${w.since}`, kind: 'ceasefire', ...topic });
   }
   for (const id in state.nuclear?.programs ?? {}) if (state.countries[id] && knownProgram(state, id)) add({ key: `embargo:${id}`, kind: 'embargo', target: id, victim: null });
+  for (const id in state.countries) if ((state.countries[id].threat ?? 0) >= ALARMING_THREAT && attacksOf(state, id).length === 0) add({ key: `alarm:${id}`, kind: 'condemn', target: id, victim: null });
   return found.sort((a, b) => b.weight - a.weight || (a.key < b.key ? -1 : 1));
 }
 
-/** Tasarıyı getirecek ülke: mağdurun Konsey'deki en yakın dostu, yoksa mağdurun kendisi; programda hedefe en soğuk üye. Oyuncu adına getirilmez. */
+/** Tasarıyı getirecek ülke: mağdurun Konsey'deki en yakın dostu, yoksa mağdurun kendisi; mağduru olmayan konuda hedefe en soğuk üye. Oyuncu adına getirilmez. */
 function sponsorOf(state: GameState, { target, victim }: Topic): string | null {
   const members = councilOf(state).filter((id) => id !== state.playerId && id !== target && !hasTreaty(state, id, target, 'alliance'));
   const warmth = (id: string) => (victim ? getRelation(state, id, victim) : -getRelation(state, id, target));
   const best = members.filter((id) => id !== victim).sort((a, b) => warmth(b) - warmth(a) || (a < b ? -1 : 1))[0];
-  if (best && warmth(best) >= SPONSOR_RELATION) return best;
+  if (best && warmth(best) >= (victim ? SPONSOR_RELATION : SPONSOR_COLDNESS)) return best;
   return victim && victim !== state.playerId ? victim : null;
 }
 

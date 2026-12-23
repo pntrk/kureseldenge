@@ -11,7 +11,7 @@ const NO = -15;
 const VETO = -45; // daimî üye yalnız bu kadar karşıysa hayır der: hayırı vetodur
 const LOBBY = 30;
 
-const BASE: Record<UnKind, number> = { condemn: 10, embargo: -5, ceasefire: 25 };
+const BASE: Record<UnKind, number> = { condemn: 10, embargo: 5, ceasefire: 25 };
 
 const protects = (state: GameState, member: string, id: string) => hasTreaty(state, member, id, 'alliance') || isGuaranteeing(state, member, id) || state.countries[id]?.overlordId === member;
 

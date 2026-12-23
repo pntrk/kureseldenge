@@ -6,10 +6,9 @@ import { declareWar, evaluatePeace, proposePeace, warKey } from '../../../src/si
 import type { GameState, UnDraft } from '../../../src/sim/types';
 import { causeOf, openDraft, resolveDraft, stepUn, UN_VOTE_DAYS } from '../../../src/sim/un/agenda';
 import { ceasefireCall, createUn, unOf } from '../../../src/sim/un/council';
-import { realStart } from '../../realStart';
+import { quiet, realStart } from '../../realStart';
 
 const start = realStart('TUR');
-const quiet = (s: GameState): GameState => ({ ...s, wars: {}, nuclear: { ...s.nuclear!, programs: {} } });
 const at = (s: GameState, day: number): GameState => ({ ...s, day });
 const war = (s: GameState, attacker: string, defender: string): GameState => declareWar({ ...s, truces: {} }, attacker, defender);
 const table = (s: GameState, d: Partial<UnDraft>): GameState => ({ ...s, un: { ...unOf(s), draft: { kind: 'condemn', target: 'ERI', victim: 'DJI', by: 'SOM', day: s.day, voteDay: s.day, lobbied: {}, ...d } } });
@@ -42,6 +41,16 @@ describe('Konsey gündemi', () => {
     expect(unOf(nuke).draft).toMatchObject({ kind: 'embargo', target: 'IRN', victim: null });
     const secret = untilDraft({ ...quiet(start), nuclear: { ...start.nuclear!, programs: { IRN: { since: 0, progress: 0.4 } } } });
     expect(unOf(secret).draft).toBeNull();
+  });
+
+  it('dünyayı tedirgin eden ülke savaşta olmasa da kınanmak üzere gündeme gelir; oyuncu da', () => {
+    const loud = (player: string) => {
+      const s = quiet(realStart(player));
+      return { ...s, countries: { ...s.countries, TUR: { ...s.countries.TUR, threat: 50 } } };
+    };
+    for (const player of ['USA', 'TUR']) expect(unOf(untilDraft(loud(player))).draft).toMatchObject({ kind: 'condemn', target: 'TUR', victim: null });
+    expect(causeOf(loud('USA'), 'TUR', 'condemn')).toBeNull();
+    expect(causeOf(loud('USA'), 'TUR', 'ceasefire')).toBe('Savaşta değil');
   });
 
   it('aynı konu iki yıl içinde yeniden gelmez; iki tasarı arasında en az altmış gün geçer', () => {
