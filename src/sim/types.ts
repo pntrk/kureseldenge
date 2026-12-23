@@ -204,6 +204,48 @@ export interface PrioritiesState {
   swappedAt?: number;
 }
 
+export type YearGrade = 'A' | 'B' | 'C' | 'D' | 'E';
+
+/** Yılbaşında çekilen fotoğraf: raporun başlangıç değerleri. */
+export interface YearBase {
+  day: number;
+  gdp: Record<string, number>;
+  wars: string[];
+  armed: string[];
+  me: { stability: number; support: number; debt: number; treaties: number; priorities: number; lost: boolean } | null;
+}
+
+export type YearEvent =
+  | { kind: 'rise'; id: string; by: number } // ekonomide atlanan sıra
+  | { kind: 'warBegan' | 'warEnded'; id: string; other: string }
+  | { kind: 'annexed'; id: string; other: string } // ilhak eden, silinen
+  | { kind: 'nuclear'; id: string };
+
+export interface YearReport {
+  year: number;
+  partial: boolean; // yılın yalnız bir bölümü
+  grade: YearGrade;
+  score: number; // 0–100
+  me: {
+    growth: number;
+    worldGrowth: number;
+    rank: [number, number];
+    stability: [number, number];
+    support: [number, number];
+    debt: [number, number]; // GSYİH oranı
+    treaties: [number, number];
+    priorities: number; // yıl içinde tamamlanan
+    atWar: boolean;
+    lost: boolean; // yıl içinde bağlandı ya da tazminata mahkûm oldu
+  };
+  world: YearEvent[];
+}
+
+export interface Yearbook {
+  base: YearBase;
+  reports: YearReport[]; // yeniden eskiye, en çok 10
+}
+
 /** Güvenlik Konseyi karar türleri: kınama, ambargo, ateşkes çağrısı. */
 export type UnKind = 'condemn' | 'embargo' | 'ceasefire';
 export type UnVote = 'yes' | 'no' | 'abstain';
@@ -521,6 +563,7 @@ export interface GameState {
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   priorities?: PrioritiesState; // oyuncunun ulusal öncelikleri (eski kayıtlarda yok; ilk günde seçilir)
+  yearbook?: Yearbook; // yılbaşı fotoğrafı ve raporlar (eski kayıtlarda yok; ilk günde başlar)
   un?: UnitedNations; // Güvenlik Konseyi (eski kayıtlarda yok; ilk günde kurulur)
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
