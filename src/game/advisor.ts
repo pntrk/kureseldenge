@@ -6,6 +6,7 @@ import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { isArmed } from '../sim/nuclear/shield';
+import { holdsElections } from '../sim/elections/engine';
 import { HELD_DAYS, promiseBlock } from '../sim/elections/player';
 import { isAtWar, warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
@@ -229,7 +230,7 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
   // Uyarı: seçim
   const canPromise = promiseBlock(state) === null;
   const poll = pollOf(me);
-  if (me.nextElection !== null && me.nextElection >= state.day && (canPromise || (me.nextElection - state.day <= ELECTION_DAYS && poll.tone !== 'good'))) {
+  if (me.nextElection !== null && me.nextElection >= state.day && holdsElections(state, me.id) && (canPromise || (me.nextElection - state.day <= ELECTION_DAYS && poll.tone !== 'good'))) {
     out.push({
       id: 'election',
       severity: poll.tone === 'good' ? 'opportunity' : 'warning',

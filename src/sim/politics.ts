@@ -83,8 +83,8 @@ export function stepPolitics(state: GameState): GameState {
     else if (period !== null && c.nextElection !== null && c.nextElection <= state.day) {
       const needed = c.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;
       const vote = electionShare(state, id, c.support);
-      const share = Math.round(vote);
       const won = vote >= needed;
+      const share = won ? Math.round(vote) : Math.min(Math.round(vote), needed - 1);
       results.push({ id, day: state.day, share: vote, needed, won });
       c = won
         ? { ...c, stability: clamp(c.stability + WIN_STABILITY, ...LIMITS.stability), support: clamp(c.support + WIN_SUPPORT, ...LIMITS.support) }

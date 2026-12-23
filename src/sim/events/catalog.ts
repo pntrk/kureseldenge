@@ -1,3 +1,4 @@
+import { holdsElections } from '../elections/engine';
 import { hasResource, isEnergyExporter } from '../identity';
 import { isAtWar, warsOf } from '../military/war';
 import type { Country, EventKind, GameState } from '../types';
@@ -69,7 +70,7 @@ export const EVENTS: Record<EventKind, EventDef> = {
   govCrisis: {
     kind: 'govCrisis', label: 'Hükümet krizi', description: 'Koalisyon dağıldı, sokaklar karışık.', weight: 1,
     eligible: (s, id) => country(s, id).regime !== 'authoritarian',
-    options: [{ label: 'Erken seçim (istikrar −10, büyüme −%1/yıl, 90 gün)' }, { label: 'Sıkıyönetim (istikrar −5, komşularla ilişki −10)' }],
+    options: [{ label: 'Hükümeti yeniden kur (istikrar −10, büyüme −%1/yıl, 90 gün)' }, { label: 'Sıkıyönetim (istikrar −5, komşularla ilişki −10)' }],
   },
   coup: {
     kind: 'coup', label: 'Darbe', description: 'Ordunun bir kısmı yönetime el koydu.', weight: 1, options: [],
@@ -188,7 +189,7 @@ export const EVENTS: Record<EventKind, EventDef> = {
   },
   electionPromises: {
     kind: 'electionPromises', label: 'Seçim vaatleri', description: 'Seçim yaklaşıyor; parti kurmayları cömert bir paket istiyor.', weight: 1,
-    eligible: (s, id) => country(s, id).regime === 'democracy' && daysToElection(s, id) >= 60 && daysToElection(s, id) <= 240,
+    eligible: (s, id) => country(s, id).regime === 'democracy' && daysToElection(s, id) >= 60 && daysToElection(s, id) <= 240 && holdsElections(s, id),
     options: [
       opt('Popülist paket', [{ type: 'debt', gdpShare: 0.02 }, { type: 'support', amount: 10 }, { type: 'chain', kind: 'billsArrive', delay: 'afterElection' }], 'faturası seçimden sonra'),
       opt('Sorumlu bütçe', [{ type: 'support', amount: -2 }]),

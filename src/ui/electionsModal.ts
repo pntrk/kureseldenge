@@ -1,4 +1,4 @@
-import { BROKEN_CHIPS, electionsView, KEPT_CHIPS, SIDE_CHIPS, type ElectionsView, type WorldElection } from '../game/elections';
+import { BROKEN_CHIPS, electionsView, KEPT_CHIPS, SIDE_CHIPS, shownShare, type ElectionsView, type WorldElection } from '../game/elections';
 import type { Chip } from '../game/indicators';
 import { CAMPAIGN_DAYS, EARLY_DAYS, PROMISE_SUPPORT } from '../sim/elections/player';
 import { YEAR } from '../sim/elections/engine';
@@ -102,7 +102,7 @@ export function createElectionsModal(state: GameState, o: ElectionsModalOptions)
     if (v.world.length === 0) return [h('h3', { text: 'Dünyada' }), h('p', { className: 'hint', text: `${CAMPAIGN_DAYS} gün içinde seçim yok.` })];
     return [
       h('h3', {}, ['Dünyada: taraf tut', createChip(v.cost)]),
-      h('p', { className: 'hint vow-rule' }, ['Tuttuğun kazanırsa', createChip(SIDE_CHIPS.won), 'kaybederse', createChip(SIDE_CHIPS.lost)]),
+      h('p', { className: 'hint vow-rule' }, ['Tuttuğun kazanırsa', createChip(SIDE_CHIPS.won), 'farklı kazanırsa', createChip(SIDE_CHIPS.easy), 'kaybederse', createChip(SIDE_CHIPS.lost)]),
       h('ul', { className: 'clean-list vote-world' }, v.world.map(row)),
     ];
   }
@@ -113,7 +113,7 @@ export function createElectionsModal(state: GameState, o: ElectionsModalOptions)
       h('li', { className: 'vote-result', title: `${formatDate(r.day)} · ${nameOf(r.id)}` }, [
         flag(r.id, 'xs'),
         h('span', { className: 'clip', text: nameOf(r.id) }),
-        h('small', { text: `%${Math.round(r.share)}` }),
+        h('small', { text: `%${shownShare(r)}` }),
         h('span', { className: `vote-badge${r.won ? '' : ' is-new'}`, text: r.won ? 'Kaldı' : r.temper ? `Yeni: ${PERSONALITIES[r.temper].name}` : 'Değişti' }),
       ]);
     return [h('h3', { text: 'Son sonuçlar' }), h('ul', { className: 'clean-list vote-results' }, past.slice(0, SHOWN_RESULTS).map(line))];

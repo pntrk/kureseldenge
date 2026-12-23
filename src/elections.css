@@ -42,7 +42,7 @@
 .vow-text { flex: 1; }
 .vow-status { justify-items: end; text-align: right; }
 .vow-status strong { color: var(--tone); }
-.vote-early { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; }
+.vote-early { display: flex; flex-wrap: wrap; white-space: normal; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; }
 .vote-early small { font-weight: 500; }
 
 .vote-world { display: grid; gap: 8px; }

@@ -2,6 +2,7 @@ import { ELECTIONS_2025 } from '../../data/elections2025';
 import { adjustRelation, getRelation } from '../diplomacy/relations';
 import { electionPeriod } from '../identity';
 import { hash01, personalityOf } from '../personality';
+import { clamp } from '../types';
 import type { ElectionResult, ElectionsState, GameState, PersonalityId, RegimeId } from '../types';
 import { allied } from '../un/vote';
 
@@ -10,7 +11,9 @@ export const SWING = 5; // anketle sandık arasındaki en büyük fark
 export const POSTPONE_DAYS = 90;
 export const POWERS = 10; // seçimi herkesi ilgilendiren en büyük ekonomiler
 export const YEAR = 365;
-export const GRATITUDE = 15; // oyuncunun tuttuğu taraf kazanınca
+export const GRATITUDE = 15; // oyuncunun tuttuğu taraf başa baş seçimi kazanınca
+export const SMALL_THANKS = 5; // zaten farklı kazanacaksa
+export const CLOSE_RACE = 10; // eşikle oy arasındaki fark bundan çoksa seçim farklı bitmiştir
 export const GRUDGE = -10; // kaybedince
 const NEW_PAGE = 0.15; // iktidar değişince oyuncuyla ilişkinin sıfıra yaklaşan payı
 const PAST_LIMIT = 12;
@@ -41,7 +44,7 @@ export function holdsElections(state: GameState, id: string): boolean {
 
 /** İktidarın bugün alacağı oy: halk desteği ve bir sapma. Sapma günden ve desteğin kendisinden gelir: aynı durumda aynı, her oyunda başka. */
 export function electionShare(state: GameState, id: string, support = state.countries[id].support): number {
-  return state.personalities ? support + SWING * (2 * hash01(state.day, `${id}${support.toFixed(3)}`) - 1) : support;
+  return state.personalities ? clamp(support + SWING * (2 * hash01(state.day, `${id}${support.toFixed(3)}`) - 1), 0, 100) : support;
 }
 
 /** Yeni hükümetin tutumu: bugünkünden başka. */
@@ -66,6 +69,9 @@ export function concerns(state: GameState, id: string): boolean {
   return above < POWERS;
 }
 
+/** Kazanan tarafın minneti: desteğin işe yaradığı yarışta çok. */
+export const gratitude = ({ share, needed }: Pick<ElectionResult, 'share' | 'needed'>): number => (Math.abs(share - needed) > CLOSE_RACE ? SMALL_THANKS : GRATITUDE);
+
 /** Yapay zekâ ülkesinde iktidar değişti: yeni tutum, bırakılan hedef, oyuncuyla yeni sayfa. */
 function turnover(state: GameState, id: string): GameState {
   const me = state.playerId;
@@ -86,7 +92,7 @@ export function settleElections(state: GameState, results: ElectionResult[]): Ga
     const mine = r.id === state.playerId;
     if (!r.won && !mine) next = turnover(next, r.id);
     const { [r.id]: mark, ...backed } = electionsOf(next).backed;
-    if (mark) next = adjustRelation(next, r.id, next.playerId!, (mark.side === 1) === r.won ? GRATITUDE : GRUDGE);
+    if (mark) next = adjustRelation(next, r.id, next.playerId!, (mark.side === 1) === r.won ? gratitude(r) : GRUDGE);
     if (!mark && !concerns(next, r.id)) continue;
     const { promise, ...list } = electionsOf(next);
     const result: ElectionResult = { ...r, ...(r.won || mine ? {} : { temper: personalityOf(next, r.id) }), ...(mark ? { backed: mark.side } : {}) };

@@ -1,4 +1,4 @@
-import { concerns, electionsOf, GRATITUDE, GRUDGE, holdsElections, neededShare, SWING } from '../sim/elections/engine';
+import { concerns, electionsOf, GRATITUDE, gratitude, GRUDGE, holdsElections, neededShare, SMALL_THANKS, SWING } from '../sim/elections/engine';
 import { BROKEN, CAMPAIGN_DAYS, callBlock, endorseBlock, HELD_DAYS, KEPT, promiseBlock, promiseChoices, PROMISES, type PromiseChoice } from '../sim/elections/player';
 import { getRelation } from '../sim/diplomacy/relations';
 import { PERSONALITIES, personalityOf } from '../sim/personality';
@@ -56,7 +56,10 @@ const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
 const gain = (icon: IconId, n: number): Chip => ({ icon, text: signed(n), tone: n < 0 ? 'bad' : 'good' });
 export const KEPT_CHIPS: Chip[] = [gain('people', KEPT.support), gain('stability', KEPT.stability)];
 export const BROKEN_CHIPS: Chip[] = [gain('people', BROKEN.support), gain('stability', BROKEN.stability)];
-export const SIDE_CHIPS = { won: gain('relation', GRATITUDE), lost: gain('relation', GRUDGE) };
+export const SIDE_CHIPS = { won: gain('relation', GRATITUDE), easy: gain('relation', SMALL_THANKS), lost: gain('relation', GRUDGE) };
+
+/** Yazılan oy: kaybedilen seçim yuvarlanınca eşiğe ulaşmış görünmez. */
+export const shownShare = ({ share, needed, won }: Pick<ElectionResult, 'share' | 'needed' | 'won'>): number => (won ? Math.round(share) : Math.min(Math.round(share), needed - 1));
 
 /** Anket: sandıktaki en büyük sapma bile sonucu değiştirmiyorsa önde ya da geride. */
 export function pollOf({ support, regime }: Pick<Country, 'support' | 'regime'>): PollView {
@@ -158,7 +161,7 @@ export function electionNotices(prev: GameState, next: GameState): GameNotice[] 
     const pleased = r.backed ? (r.backed === 1) === r.won : null;
     const text = [
       ...(r.temper ? [`Yeni hükümet: ${PERSONALITIES[r.temper].name.toLocaleLowerCase('tr')}.`] : []),
-      ...(pleased === null ? [] : [pleased ? `Tuttuğun taraf kazandı: ilişki ${signed(GRATITUDE)}.` : `Tuttuğun taraf kaybetti: ilişki ${signed(GRUDGE)}.`]),
+      ...(pleased === null ? [] : [pleased ? `Tuttuğun taraf kazandı: ilişki ${signed(gratitude(r))}.` : `Tuttuğun taraf kaybetti: ilişki ${signed(GRUDGE)}.`]),
     ].join(' ');
     out.push({
       id: `election-${r.id}@${r.day}`,

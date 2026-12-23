@@ -80,7 +80,7 @@ describe('Diplomasi satırı', () => {
 });
 
 describe('bildirimler ve seçim gecesi', () => {
-  const night = (s: GameState, id: string, won: boolean) => settleElections(s, [{ id, day: 1000, share: won ? 60 : 30, needed: 45, won }]);
+  const night = (s: GameState, id: string, won: boolean) => settleElections(s, [{ id, day: 1000, share: won ? 50 : 40, needed: 45, won }]);
 
   it('ilgilendiren ülkede iktidar değişince yeni tutumla; kalınca bildirim yok', () => {
     const lost = night(tur, 'GRC', false);

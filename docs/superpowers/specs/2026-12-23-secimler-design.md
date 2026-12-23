@@ -33,3 +33,10 @@ Seçim **görülen, oynanan ve dünyayı değiştiren** bir olay olur: gerçek t
 - Gerçek dünyada 10 yılda demokrasilerde seçimlerin %35–55'inde, hibrit rejimlerde %10–30'unda iktidar değişir; ilk 25 ekonomide yılda ortalama 2 değişim.
 - Savaş dengesi: 12 tohum × 10 yıl, savaş yılı ortalaması BM ölçümünün (2,50) ±1 içinde; ağır testlerin denge ölçütleri geçer.
 - Günlük süreye etkisi %1'in altında. Sekiz genişlikte taşma yok.
+
+## Kararlar (inceleme sonrası)
+
+1. Erken seçim için destek eşiğin üstünde olmalı: bilerek kaybedip desteği sıfırlamak yok.
+2. Taraf tutma sandığa 30 gün kala kapanır; oy eşikten 10 puandan çok uzaktaysa kazananın minneti +15 değil +5'tir.
+3. Savaşılan ülkede taraf tutulmaz, eski kayıt düşer. Savunma savaşında seçim uyarısı ve seçim olayı çıkmaz.
+4. Bilinen görev süreleri karışık dünyada da geçerlidir: ülkenin gerçek özelliğidir, yalnız ilk tarihler karışıktır.

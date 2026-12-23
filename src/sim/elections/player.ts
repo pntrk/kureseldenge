@@ -3,9 +3,12 @@ import { adjustRelation, getRelation } from '../diplomacy/relations';
 import { appendLog } from '../log';
 import { drift } from '../priorities/catalog';
 import { clamp, LIMITS, type Country, type ElectionPromise, type ElectionsState, type GameState, type PromiseKind } from '../types';
-import { electionsOf, holdsElections, YEAR } from './engine';
+import { isAtWar } from '../military/war';
+import { PERSONALITIES } from '../personality';
+import { electionsOf, holdsElections, neededShare, termOf, YEAR } from './engine';
 
 export const CAMPAIGN_DAYS = 180; // seçimden önce vaat verilen ve taraf tutulan süre
+export const SILENT_DAYS = 30; // sandığa bu kadar kala taraf tutulamaz: sonuç artık bellidir
 export const EARLY_DAYS = 60; // erken seçim kararıyla sandık arası
 export const PROMISE_SUPPORT = 6;
 export const KEPT = { support: 5, stability: 2 } as const;
@@ -117,9 +120,11 @@ export function callBlock(state: GameState): string | null {
   const days = daysTo(state, me);
   if (typeof days === 'string') return days;
   if (days <= CAMPAIGN_DAYS) return 'Seçim yakın';
-  const wait = (electionsOf(state).last ?? -Infinity) + YEAR - state.day;
+  const wait = (electionsOf(state).last ?? state.day + days - termOf(state, me)) + YEAR - state.day;
   if (wait > 0) return `${wait} gün sonra`;
   if (state.countries[me].stability < FIT_STABILITY) return `İstikrar ${FIT_STABILITY}’ın altında`;
+  const needed = neededShare(state.countries[me].regime);
+  if (state.countries[me].support < needed) return `Destek ${needed}’ın altında`; // bilerek kaybedip sıfırlamak yok
   return broke(state, me, 'callElection');
 }
 
@@ -136,10 +141,12 @@ export function endorseBlock(state: GameState, id: string): string | null {
   const me = state.playerId;
   if (!me || !state.countries[me] || !state.countries[id] || !state.personalities) return 'Ülke yok';
   if (id === me) return 'Kendi ülken';
+  if (isAtWar(state, me, id)) return 'Savaştasınız';
   if (electionsOf(state).backed[id]) return 'Taraf tuttun';
   const days = daysTo(state, id);
   if (typeof days === 'string') return days;
   if (days > CAMPAIGN_DAYS) return `${days - CAMPAIGN_DAYS} gün sonra`;
+  if (days < SILENT_DAYS) return 'Kampanya bitti';
   if (getRelation(state, me, id) < LISTENS) return 'Seni dinlemezler';
   return broke(state, me, 'endorse');
 }
@@ -164,7 +171,7 @@ export function stepElections(state: GameState): GameState {
   const id = state.playerId;
   if (!list || !id || !state.countries[id]) return state;
   let next = state;
-  const gone = Object.keys(list.backed).filter((x) => !state.countries[x] || state.countries[x].nextElection === null);
+  const gone = Object.keys(list.backed).filter((x) => !state.countries[x] || state.countries[x].nextElection === null || isAtWar(state, id, x));
   if (gone.length > 0) next = put(next, { backed: Object.fromEntries(Object.entries(list.backed).filter(([x]) => !gone.includes(x))) });
   const p = list.promise;
   if (!p || p.due === null) return next;
@@ -197,6 +204,7 @@ export function restoreElections(raw: unknown, state: GameState): ElectionsState
     backed: Object.fromEntries(
       Object.entries(isRecord(raw.backed) ? raw.backed : {}).filter((e): e is [string, { side: 1 | -1; day: number }] => Object.hasOwn(state.countries, e[0]) && isRecord(e[1]) && (e[1].side === 1 || e[1].side === -1) && isNumber(e[1].day)),
     ),
-    past: (Array.isArray(raw.past) ? raw.past : []).filter((r): r is ElectionsState['past'][number] => isRecord(r) && typeof r.id === 'string' && isNumber(r.day) && isNumber(r.share) && isNumber(r.needed) && typeof r.won === 'boolean'),
+    past: (Array.isArray(raw.past) ? raw.past : []).filter((r): r is ElectionsState['past'][number] => isRecord(r) && typeof r.id === 'string' && isNumber(r.day) && isNumber(r.share) && isNumber(r.needed) && typeof r.won === 'boolean')
+      .map(({ temper, ...r }) => (temper && Object.hasOwn(PERSONALITIES, temper) ? { ...r, temper } : r)),
   };
 }
