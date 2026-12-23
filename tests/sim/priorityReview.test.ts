@@ -38,9 +38,9 @@ describe('kendiliğinden tamamlanmayan hedefler', () => {
       }
     }
     expect(seen).toBeGreaterThan(5);
-    // İşsizlik düştükçe kendiliğinden düzelecek ülkeye istikrar önceliği gelmez.
-    const jobless = patch(world, 'TUR', { stability: 40, unemployment: 25, baseStability: 60 });
-    expect(PRIORITIES.stability.find(jobless, jobless.countries.TUR)).toEqual([]);
+    // İşsizlik düştükçe kendiliğinden düzelecek (parasını sıkmayan) ülkeye istikrar önceliği gelmez.
+    const jobless = patch(world, 'POL', { stability: 40, unemployment: 25, baseStability: 60 });
+    expect(PRIORITIES.stability.find(jobless, jobless.countries.POL)).toEqual([]);
   });
 
   it('sıra yalnız arayı kapatmaya yakınken hedef olur; çok soğuk komşuda küçük adım', () => {
