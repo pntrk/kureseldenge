@@ -3,7 +3,7 @@ import { STRAIT_NAMES } from '../sim/trade/goods';
 import { straitStatus, type StraitStatus, type TradeLine } from '../sim/trade/view';
 import type { GameState, StraitId } from '../sim/types';
 import { multiStopColor, type RGB } from './colors';
-import { drawVehicle } from './vehicles';
+import { drawVehicle, VEHICLE_SIZE } from './vehicles';
 import type { MapMode } from './renderer';
 
 type Point = readonly [number, number];
@@ -83,7 +83,7 @@ function drawLine(ctx: CanvasRenderingContext2D, line: TradeLine, points: Point[
   const mix = (i: 0 | 1) => (1 - t) ** 2 * a[i] + 2 * (1 - t) * t * c[i] + t * t * b[i];
   ctx.setLineDash([]);
   const heading: Point = [2 * (1 - t) * (c[0] - a[0]) + 2 * t * (b[0] - c[0]), 2 * (1 - t) * (c[1] - a[1]) + 2 * t * (b[1] - c[1])];
-  drawVehicle(ctx, line.land ? 'truck' : 'ship', [mix(0), mix(1)], heading, 1 / k, '#f8dc94');
+  drawVehicle(ctx, line.land ? 'truck' : 'ship', [mix(0), mix(1)], heading, VEHICLE_SIZE / k, '#f8dc94');
 }
 
 function drawMark(ctx: CanvasRenderingContext2D, { strait, status }: StraitMark, [x, y]: Point, k: number): void {

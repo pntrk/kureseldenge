@@ -47,7 +47,7 @@ export function createSkipPill(o: { onStop(): void; onOpen(countryId: string): v
       el.classList.remove('is-running');
       el.setAttribute('aria-live', 'polite');
       count.textContent = `${days} gün geçti`;
-      text.textContent = reason?.title ?? 'Sakin geçti';
+      text.textContent = reason?.title ?? 'Önemli bir şey olmadı';
       stop.textContent = 'Göster';
       stop.hidden = country === null;
       el.hidden = false;

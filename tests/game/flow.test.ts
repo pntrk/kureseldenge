@@ -27,6 +27,12 @@ describe('sıradaki ana sarma', () => {
     expect(stopReason(mine(start, { techs: tech.slice(1) }), start)!.title).toContain('Araştırma bitti');
   });
 
+  it('yanıtlanmamış teklif varken aynı türden yenisi durdurmaz, başka tür durdurur', () => {
+    const waiting = { ...start, incomingProposals: [offer('EGY', 'trade')] };
+    expect(stopReason(waiting, { ...waiting, incomingProposals: [...waiting.incomingProposals, offer('ITA', 'trade')] })).toBeNull();
+    expect(stopReason(waiting, { ...waiting, incomingProposals: [...waiting.incomingProposals, offer('ITA', 'alliance')] })).toMatchObject({ title: 'Yeni teklif', countryId: 'ITA' });
+  });
+
   it('başkalarının işi durdurmaz', () => {
     expect(stopReason(start, imposeSanction(start, 'FRA', 'RUS'))).toBeNull();
   });

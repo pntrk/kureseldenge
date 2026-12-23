@@ -1,6 +1,6 @@
 import { EVENTS } from '../sim/events/catalog';
 import { TECHS } from '../sim/tech/catalog';
-import type { GameState } from '../sim/types';
+import type { GameState, IncomingProposal } from '../sim/types';
 import { adviseFor } from './advisor';
 import { noticesBetween } from './notifications';
 
@@ -27,7 +27,9 @@ export function stopReason(prev: GameState, next: GameState, after: GameState = 
     if (tech) return { title: `Araştırma bitti: ${TECHS[tech].short}` };
   }
   if (prev.incomingProposals !== next.incomingProposals) {
-    const offer = after.incomingProposals.find((p) => !prev.incomingProposals.some((q) => q.id === p.id));
+    // Oyuncu bekleyen teklifi biliyor: aynı türden bir yenisi günü bölmez
+    const kind = (p: IncomingProposal) => `${p.kind}:${p.treatyType ?? ''}`;
+    const offer = after.incomingProposals.find((p) => !prev.incomingProposals.some((q) => q.id === p.id || kind(q) === kind(p)));
     if (offer) return { title: 'Yeni teklif', countryId: offer.from };
   }
   if (prev.recentEvents !== next.recentEvents) {

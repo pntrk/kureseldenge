@@ -26,8 +26,8 @@
 .wheel-hub { position: absolute; left: -42px; top: -34px; display: grid; place-content: center; justify-items: center; gap: 5px; width: 84px; height: 68px; font-size: 12px; font-weight: 700; line-height: 1.1; text-align: center; pointer-events: none; }
 .wheel-item { position: absolute; left: var(--x); top: var(--y); display: grid; align-content: center; justify-items: center; gap: 2px; width: 74px; height: 74px; margin: 0; padding: 4px; border: 1px solid #315679; border-radius: 50%; background: #14283f; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); color: var(--text); font-size: 10.5px; font-weight: 700; line-height: 1.1; text-align: center; transform: translate(-50%, -50%); }
 .wheel-item .icon { font-size: 21px; color: var(--accent); }
-.wheel-item > span { max-width: 66px; overflow: hidden; text-overflow: ellipsis; }
-.wheel-item small { max-width: 60px; overflow: hidden; color: var(--muted); font-size: 9.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.wheel-item > span { max-width: 66px; white-space: normal; overflow-wrap: anywhere; }
+.wheel-item small { max-width: 62px; color: var(--muted); font-size: 9px; font-weight: 600; white-space: normal; }
 .wheel-item:hover:not(:disabled), .wheel-item:focus-visible { z-index: 1; border-color: var(--accent); background: var(--surface-hover); }
 .wheel-item.is-harsh .icon { color: var(--neg); }
 .wheel-item.is-harsh:hover:not(:disabled) { border-color: var(--neg); }
@@ -35,7 +35,7 @@
 .wheel-item.is-off .icon { color: var(--muted); }
 
 .moment-stage { position: absolute; z-index: 12; left: 50%; top: calc(var(--in-top, 0px) + 64px); translate: -50% 0; width: min(430px, calc(100% - 20px)); pointer-events: none; }
-.moment { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; margin: 0; padding: 14px 18px 14px 14px; border: 1px solid var(--accent); border-radius: 18px; background: linear-gradient(100deg, #2a2413 0%, #10233a 46%); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(244, 197, 91, 0.12); color: var(--text); text-align: left; pointer-events: auto; }
+.moment { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; margin: 0; padding: 14px 18px 14px 14px; border: 1px solid var(--accent); border-radius: 18px; background: linear-gradient(100deg, #2a2413 0%, #10233a 46%); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(244, 197, 91, 0.12); color: var(--text); text-align: left; white-space: normal; pointer-events: auto; }
 .moment:hover:not(:disabled) { background: linear-gradient(100deg, #342c16 0%, #152c48 46%); }
 .moment-medal { position: relative; display: grid; place-items: center; width: 66px; height: 66px; border: 2px solid var(--accent-bright); border-radius: 50%; background: radial-gradient(circle at 50% 32%, #6b5524, #2b2413 75%); color: var(--accent-bright); font-size: 32px; }
 .moment-sparks { position: absolute; left: 50%; top: 50%; }
@@ -47,8 +47,24 @@
 .moment-text strong { font-size: 17px; line-height: 1.2; }
 .moment-text > span { display: -webkit-box; overflow: hidden; color: #c6d5e4; font-size: 12.5px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
+@media (min-width: 761px) {
+  /* Paneller ile harita düğmeleri arasında kalan açık alanın ortası */
+  .skip-pill, .moment-stage { --open: calc(100% - var(--in-left, 0px) - var(--in-right, 0px) - 68px); left: calc(var(--in-left, 0px) + var(--open) / 2); max-width: calc(var(--open) - 16px); }
+  .war-strip:not([hidden]) ~ .skip-pill:not([hidden]) { z-index: 15; }
+  .map-area:has(> .war-strip:not([hidden])):has(> .skip-pill:not([hidden])) > .toast-host { margin-top: 48px; }
+  .war-strip:not([hidden]) ~ .skip-pill { top: calc(var(--in-top, 0px) + 92px); }
+  .war-strip:not([hidden]) ~ .moment-stage { top: calc(var(--in-top, 0px) + 144px); }
+}
 @media (min-width: 761px) and (max-width: 1180px) {
   .auto-pill { padding: 0 9px; }
+  .map-area:has(> .skip-pill:not([hidden])) > .auto-pills { visibility: hidden; }
+  .map-area:has(> .skip-pill:not([hidden])) > .toast-host { margin-top: 48px; }
+  .moment { grid-template-columns: 52px minmax(0, 1fr); padding: 12px; }
+  .moment-medal { width: 50px; height: 50px; font-size: 25px; }
+}
+@media (min-width: 761px) {
+  .map-area:has(> .moment-stage > .moment):has(> .moment-stage) > .toast-host { margin-top: 116px; }
+  .map-area:has(> .war-strip:not([hidden])):has(> .moment-stage > .moment) > .toast-host { margin-top: 160px; }
 }
 @media (max-width: 760px) {
   .skip-pill { top: 10px; }
@@ -57,6 +73,11 @@
   .auto-pill { min-height: 40px; }
   .action-auto { width: 44px; height: 44px; margin: -10px -4px -10px 0; }
   .moment-stage { top: 62px; }
+  .war-strip:not([hidden]) ~ :is(.skip-pill, .auto-pills) { top: 90px; }
+  .war-strip:not([hidden]) ~ .moment-stage { top: 142px; }
+  .map-area:has(> .skip-pill:not([hidden])) > .auto-pills { visibility: hidden; }
+  .map-area:has(> .skip-pill:not([hidden])) > .toast-host { margin-top: 58px; }
+  .map-area:has(> .moment-stage > .moment) > .toast-host { margin-top: 160px; }
   .game.sheet-open :is(.auto-pills, .moment-stage) { display: none; }
 }
 @media (max-width: 400px) {

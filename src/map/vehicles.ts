@@ -3,6 +3,9 @@ type Point = readonly [number, number];
 /** Yollarda giden araçlar; kuşbakışı, burnu doğuya bakar. */
 export type Vehicle = 'ship' | 'jet' | 'plane' | 'truck' | 'tanker';
 
+/** Aracın ekrandaki büyüklüğü: 1 iken gemi 11 piksel boyundadır. */
+export const VEHICLE_SIZE = 1.45;
+
 const SHAPES: Record<Vehicle, readonly Point[]> = {
   ship: [[5.5, 0], [3, 1.7], [-4.5, 1.7], [-5.2, 0.9], [-5.2, -0.9], [-4.5, -1.7], [3, -1.7]],
   tanker: [[6, 0], [4.4, 1.9], [-5, 1.9], [-6, 0], [-5, -1.9], [4.4, -1.9]],

@@ -8,15 +8,18 @@ const MAX_WAITING = 3;
 const SPARKS = 14;
 
 /** Güzel anların kısa sahnesi. Oyunu durdurmaz; sıradakiler peş peşe gelir, basınca ilgili yer açılır. */
-export function createMomentStage(o: { onOpen(m: Moment): void }): { el: HTMLElement; push(m: Moment): void; clear(): void } {
+export function createMomentStage(o: { onOpen(m: Moment): void }): { el: HTMLElement; push(m: Moment): void; wait(on: boolean): void; clear(): void } {
   const el = h('div', { className: 'moment-stage', role: 'status', 'aria-live': 'polite' });
   let waiting: Moment[] = [];
+  let playing: Moment | null = null;
+  let held = false; // açık pencerenin arkasında oynamaz
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   function next(): void {
     timer = null;
     el.replaceChildren();
-    const m = waiting.shift();
+    playing = held ? null : (waiting.shift() ?? null);
+    const m = playing;
     if (!m) return;
     const sparks = Array.from({ length: SPARKS }, (_, i) => {
       const s = h('i');
@@ -43,9 +46,17 @@ export function createMomentStage(o: { onOpen(m: Moment): void }): { el: HTMLEle
       waiting = [...waiting, m].slice(-MAX_WAITING);
       if (timer === null) next();
     },
+    wait(on) {
+      if (on === held) return;
+      held = on;
+      if (on && playing) waiting.unshift(playing);
+      if (timer !== null) clearTimeout(timer);
+      next();
+    },
     clear() {
       if (timer !== null) clearTimeout(timer);
       timer = null;
+      playing = null;
       waiting = [];
       el.replaceChildren();
     },

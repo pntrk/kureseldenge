@@ -277,22 +277,27 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         lastAutoSaveDay = state.day;
         saveGame('autosave', state, history);
       }
+      if (skip) skip.reason = reason;
       render();
       if (!skip) return;
-      if (reason || loop.held || state.day - skip.day >= SKIP_DAYS) endSkip(reason);
+      if (reason || state.day - skip.day >= SKIP_DAYS) endSkip();
       else skipPill.run(state.day - skip.day, state.day);
     },
   });
 
   // Sıradaki ana sarma: önemli bir şey olunca önceki hıza döner
-  let skip: { from: Speed; day: number } | null = null;
-  const endSkip = (reason: StopReason | null = null) => {
+  let skip: { from: Speed; day: number; reason: StopReason | null } | null = null;
+  const settleSkip = () => {
     if (!skip) return;
-    const { from, day } = skip;
+    const { from, day, reason } = skip;
     skip = null;
     if (reason || !loop.held) skipPill.done(state.day - day, reason);
     else skipPill.hide(); // açılan pencere zaten anlatıyor
-    setSpeed(from);
+    loop.setSpeed(from);
+  };
+  const endSkip = () => {
+    settleSkip();
+    render();
   };
   const stopSkipping = (): boolean => {
     if (!skip) return false;
@@ -305,7 +310,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (gameOver || loop.held) return;
     sound.select();
     closeQuick();
-    skip = { from: loop.speed, day: state.day };
+    skip = { from: loop.speed, day: state.day, reason: null };
     skipPill.run(0, state.day);
     setSpeed(16);
   };
@@ -318,8 +323,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
   /** Hız düğmelerini ve harita canlandırmasını döngünün gerçek durumuna eşitler. */
   const syncClock = () => {
+    if (skip && (loop.held || modal)) settleSkip(); // açılan pencere sarmayı bitirir
     hud.update(state, loop.speed, loop.held, { history, selected: selectedId });
     mapView.setSimRunning(loop.running);
+    moments.wait(loop.held || modal !== null);
   };
 
   let modal: HTMLElement | null = null;

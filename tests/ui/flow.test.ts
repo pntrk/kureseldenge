@@ -62,6 +62,21 @@ describe('kutlama sahnesi', () => {
     expect(s.el.childElementCount).toBe(0);
   });
 
+  it('pencere açıkken bekler, kapanınca baştan oynar', () => {
+    const s = createMomentStage({ onOpen: vi.fn() });
+    s.push(moment('A'));
+    s.wait(true);
+    expect(s.el.childElementCount).toBe(0);
+    s.push(moment('B'));
+    vi.advanceTimersByTime(9000);
+    expect(s.el.childElementCount).toBe(0);
+    s.wait(false);
+    expect(s.el.textContent).toContain('A');
+    s.wait(false);
+    vi.advanceTimersByTime(3700);
+    expect(s.el.textContent).toContain('B');
+  });
+
   it('basınca ilgili yer açılır, sıradaki gelir', () => {
     const onOpen = vi.fn();
     const s = createMomentStage({ onOpen });

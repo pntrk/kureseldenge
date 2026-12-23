@@ -21,7 +21,7 @@ import { borderPairKey, invertClick, pickCountry, type MapCountry } from './geo'
 import { ambitionArrows, ambitionFill, drawAmbitions, type AmbitionArrow } from './ambitionLayer';
 import { drawNuclear, nuclearMarks } from './nuclearLayer';
 import { drawTradeLayer, straitMarks, tradeFill, type StraitMark } from './tradeLayer';
-import { drawVehicle, shuttle, type Vehicle } from './vehicles';
+import { drawVehicle, shuttle, VEHICLE_SIZE, type Vehicle } from './vehicles';
 import { centerOn, clampView, NO_INSETS, usable, type Insets } from './viewport';
 
 const COLORS = {
@@ -897,7 +897,7 @@ export function createMapView(
         ctx.restore();
       }
       // Araçlar bütün çizgilerin üstünde gider
-      for (const [kind, { at, heading }, color] of vehicles) drawVehicle(ctx, kind, at, heading, 1 / transform.k, color);
+      for (const [kind, { at, heading }, color] of vehicles) drawVehicle(ctx, kind, at, heading, VEHICLE_SIZE / transform.k, color);
     }
 
     // Tedarik yolları (Ticaret modu)

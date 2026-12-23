@@ -223,3 +223,66 @@ describe('harita çizim yükü', () => {
     expect(left()[0]).toBeLessThanOrEqual(0);
   });
 });
+
+describe('haritada hızlı işler ve renk geçişi', () => {
+  /** Fareyle ya da parmakla basılan yer: `whereIs` gerçek çizim konumunu verir. */
+  const press = (canvas: HTMLCanvasElement, type: string, [offsetX, offsetY]: [number, number], pointerType = 'touch') =>
+    canvas.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { offsetX, offsetY, pointerType, isPrimary: true }));
+
+  function openMenu() {
+    const state = peace();
+    const canvas = document.createElement('canvas');
+    const [onMenu, onSelect] = [vi.fn(), vi.fn()];
+    view = createMapView(canvas, squares(state), { onSelect, onHover: () => {}, onMenu });
+    view.render(state, null, 'political');
+    return { canvas, onMenu, onSelect, at: view.whereIs('RUS')! };
+  }
+
+  it('sağ tık basılan ülkenin işlerini ister; tarayıcı menüsü açılmaz', () => {
+    const { canvas, onMenu, at } = openMenu();
+    expect(press(canvas, 'contextmenu', at, 'mouse')).toBe(false);
+    expect(onMenu).toHaveBeenCalledWith('RUS', at[0], at[1]);
+    press(canvas, 'contextmenu', [at[0], 2], 'mouse'); // deniz
+    expect(onMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('uzun basış bir kez açar, ardından gelen tıklama ülke seçmez', () => {
+    const { canvas, onMenu, onSelect, at } = openMenu();
+    press(canvas, 'pointerdown', at);
+    vi.advanceTimersByTime(500);
+    press(canvas, 'contextmenu', at);
+    expect(onMenu).toHaveBeenCalledTimes(1);
+    press(canvas, 'pointerup', at);
+    press(canvas, 'click', at);
+    expect(onSelect).not.toHaveBeenCalled();
+    press(canvas, 'pointerdown', at);
+    press(canvas, 'pointerup', at);
+    press(canvas, 'click', at);
+    expect(onSelect).toHaveBeenCalledWith('RUS');
+  });
+
+  it('haritayı kaydırmak ya da kısa dokunmak çarkı açmaz', () => {
+    const { canvas, onMenu, at } = openMenu();
+    press(canvas, 'pointerdown', at);
+    press(canvas, 'pointermove', [at[0] + 20, at[1]]);
+    vi.advanceTimersByTime(600);
+    press(canvas, 'pointerdown', at);
+    vi.advanceTimersByTime(100);
+    press(canvas, 'pointerup', at);
+    vi.advanceTimersByTime(600);
+    expect(onMenu).not.toHaveBeenCalled();
+  });
+
+  it('mod değişince eski renkler söner; aynı modda ve canlandırma kapalıyken geçiş olmaz', () => {
+    const { view } = open(peace());
+    const veil = view.layers[1];
+    view.render(peace(), 'TUR', 'political');
+    expect(veil.classList.contains('is-fading')).toBe(false);
+    view.render(peace(), null, 'gdp');
+    expect(veil.classList.contains('is-fading')).toBe(true);
+    veil.classList.remove('is-fading');
+    view.setFxEnabled(false);
+    view.render(peace(), null, 'political');
+    expect(veil.classList.contains('is-fading')).toBe(false);
+  });
+});
