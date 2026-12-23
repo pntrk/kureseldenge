@@ -242,6 +242,8 @@ export function branchCondition(c: Country, branch: UnitType, custom?: CustomMod
 /** Kolun birim başına güç çarpanı: modellerin karışımı × durumları. */
 export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels): number => branchProfile(c, branch, custom).powerMult * branchCondition(c, branch, custom);
 
+const FRONT_BRANCHES: readonly UnitType[] = ['infantry', ...PROFILE_BRANCHES];
+
 /**
  * Verilen kollardaki güç payları × kol özellik payları toplamı (piyadede pay 0).
  * Varsayılan: cephedeki tüm kara/hava/deniz/SİHA kolları.
@@ -249,17 +251,22 @@ export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels):
 export function frontTraitShares(
   c: Country,
   forces: Forces,
-  branches: readonly UnitType[] = ['infantry', ...PROFILE_BRANCHES],
+  branches: readonly UnitType[] = FRONT_BRANCHES,
   custom?: CustomModels,
 ): Record<TraitId, number> {
-  const out = emptyShares();
+  return sharesOf(c, frontPowers(c, forces, branches, custom), branches, custom);
+}
+
+function frontPowers(c: Country, forces: Forces, branches: readonly UnitType[], custom?: CustomModels): Partial<Record<UnitType, number>> {
   const raw: Partial<Record<UnitType, number>> = {};
+  for (const u of branches) raw[u] = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchMult(c, u, custom);
+  return raw;
+}
+
+function sharesOf(c: Country, raw: Partial<Record<UnitType, number>>, branches: readonly UnitType[], custom?: CustomModels): Record<TraitId, number> {
+  const out = emptyShares();
   let total = 0;
-  for (const u of branches) {
-    const p = Math.max(0, forces[u] ?? 0) * UNITS[u].powerPerUnit * branchMult(c, u, custom);
-    raw[u] = p;
-    total += p;
-  }
+  for (const u of branches) total += raw[u] ?? 0;
   if (total <= 0) return out;
   for (const u of branches) {
     const share = (raw[u] ?? 0) / total;
@@ -275,12 +282,12 @@ export function frontTraitShares(
  * hayalet hava+SİHA içinde, hareketli kara kollarında (piyade + zırhlı), gemisavar donanma kolunda ölçülür.
  */
 export function combatTraitShares(c: Country, forces: Forces, custom?: CustomModels): Record<TraitId, number> {
-  return {
-    ...frontTraitShares(c, forces, undefined, custom),
-    stealth: frontTraitShares(c, forces, ['air', 'drones'], custom).stealth,
-    mobile: frontTraitShares(c, forces, ['infantry', 'armor'], custom).mobile,
-    antiShip: branchProfile(c, 'navy', custom).traitShare.antiShip,
-  };
+  const raw = frontPowers(c, forces, FRONT_BRANCHES, custom); // kolların gücü üç ölçü için bir kez hesaplanır
+  const out = sharesOf(c, raw, FRONT_BRANCHES, custom);
+  out.stealth = sharesOf(c, raw, ['air', 'drones'], custom).stealth;
+  out.mobile = sharesOf(c, raw, ['infantry', 'armor'], custom).mobile;
+  out.antiShip = branchProfile(c, 'navy', custom).traitShare.antiShip;
+  return out;
 }
 
 /**

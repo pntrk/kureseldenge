@@ -46,6 +46,7 @@ import { blockadeBlock, blockadeRatio, canControl, closeStrait, DEPENDENT_NEED, 
 import { rankResearch } from './tech/choice';
 import { startResearch, techScore } from './tech/engine';
 import { UNIT_TYPES, type Country, type DoctrineId, type GameState, type ModelBranch, type ProgramGeneration, type StraitId, type TechId, type TraitId, type TreatyType, type UnitType, type War } from './types';
+import { copyTable } from './table';
 
 export const AI_PERIOD_DAYS = 30;
 const TOP_GDP_CANDIDATES = 20;
@@ -232,7 +233,10 @@ function restrictRival(state: GameState, id: string, list: readonly string[]): G
   return state;
 }
 
-const sanctionsBy = (state: GameState, id: string) => Object.values(state.sanctions).filter((s) => s.by === id && state.countries[s.target]).sort((x, y) => (x.target < y.target ? -1 : 1));
+function sanctionsBy(state: GameState, id: string): GameState['sanctions'][string][] {
+  if (!buildDiplomacyIndex(state).sanctionsImposed[id]) return [];
+  return Object.values(state.sanctions).filter((s) => s.by === id && state.countries[s.target]).sort((x, y) => (x.target < y.target ? -1 : 1));
+}
 
 /** Yaptırımın ömrü iki yıldır; köklü düşmanlıkta ülkeden ülkeye altı yıla uzar. */
 const sanctionTerm = (state: GameState, by: string, target: string): number =>
@@ -435,7 +439,7 @@ function redeploy(state: GameState, id: string, targets: string[], share: number
     if (unchanged) return state;
   }
 
-  const deployments = { ...state.deployments };
+  const deployments = copyTable(state.deployments);
   if (ownCount > 0) {
     for (const key in deployments) {
       if (key.startsWith(prefix)) delete deployments[key];

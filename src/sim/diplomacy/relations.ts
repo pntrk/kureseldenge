@@ -20,12 +20,31 @@ export function pairKey(a: string, b: string): string {
   return key;
 }
 
+const treatyKeys = new Map<TreatyType, Map<string, string>>();
+
+/** Anlaşma anahtarı; `pairKey` gibi saklanır: birleştirilen metin her aramada yeniden özetlenmesin. */
 export function treatyKey(type: TreatyType, a: string, b: string): string {
-  return `${type}:${pairKey(a, b)}`;
+  let row = treatyKeys.get(type);
+  if (!row) treatyKeys.set(type, (row = new Map()));
+  const pair = pairKey(a, b);
+  let key = row.get(pair);
+  if (key === undefined) row.set(pair, (key = `${type}:${pair}`));
+  return key;
+}
+
+const directedKeys = new Map<string, Map<string, string>>();
+
+/** Yönlü anahtar ("kimden>kime"); aynı nedenle saklanır. */
+function directedKey(from: string, to: string): string {
+  let row = directedKeys.get(from);
+  if (!row) directedKeys.set(from, (row = new Map()));
+  let key = row.get(to);
+  if (key === undefined) row.set(to, (key = `${from}>${to}`));
+  return key;
 }
 
 export function sanctionKey(by: string, target: string): string {
-  return `${by}>${target}`;
+  return directedKey(by, target);
 }
 
 export function getRelation(state: GameState, a: string, b: string): number {
@@ -66,7 +85,7 @@ export function isSanctioning(state: GameState, by: string, target: string): boo
 }
 
 export function guaranteeKey(guarantor: string, target: string): string {
-  return `${guarantor}>${target}`;
+  return directedKey(guarantor, target);
 }
 
 export function isGuaranteeing(state: GameState, guarantor: string, target: string): boolean {

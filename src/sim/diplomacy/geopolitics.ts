@@ -13,6 +13,7 @@ import {
 } from '../types';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './effects';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey } from './relations';
+import { copyTable } from '../table';
 
 // ---------------------------------------------------------------------------
 // 1. Küresel Zorluk Profilleri
@@ -705,7 +706,7 @@ export function applyDiplomaticRipples(
   let relCopy: Record<string, number> | null = null;
   const bumpRel = (a: string, b: string, delta: number) => {
     if (a === b || !delta || !next.countries[a] || !next.countries[b]) return;
-    if (!relCopy) relCopy = { ...next.relations };
+    if (!relCopy) relCopy = copyTable(next.relations);
     const k = pairKey(a, b);
     const cur = relCopy[k] ?? next.history[k] ?? 0;
     relCopy[k] = clamp(cur + delta, -100, 100);

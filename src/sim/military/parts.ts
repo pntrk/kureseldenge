@@ -6,6 +6,7 @@ import { TECHS } from '../tech/catalog';
 import { buildableModels, canBuildModel, modelBuildDays, modelDef, modelUnitCost, type CustomModels } from './models';
 import { isAtWar } from './war';
 import { GENERIC_MODEL } from '../../data/models';
+import { copyTable } from '../table';
 
 /** Her modelin istediği dört parça. Yerli düzey yetmiyorsa parça bir tedarikçi ülkeden gelir. */
 export const PART_IDS: readonly PartId[] = ['hull', 'engine', 'electronics', 'munitions'];
@@ -29,8 +30,18 @@ const START_RELATION = 0;
 const TOP_RELATION = 40; // 4. düzey parça yakın dosta satılır (ya da müttefike)
 const CUT_RELATION = -25; // süren teslimat bunun altında kesilir
 
-/** Ülkenin bu parçada kendi başına ulaştığı düzey (1–4). */
-export function partLevel(c: Pick<Country, 'id' | 'techs' | 'exports' | 'partBase'>, part: PartId): number {
+type PartMaker = Pick<Country, 'id' | 'techs' | 'exports' | 'partBase'>;
+type PartLevels = Pick<PartMaker, 'id' | 'exports' | 'partBase'> & { levels: Partial<Record<PartId, number>> };
+const levelMemo = new WeakMap<readonly TechId[], PartLevels>();
+
+/** Ülkenin bu parçada kendi başına ulaştığı düzey (1–4). Satıcı ararken bütün ülkelere sorulur: teknolojisi değişmeyen ülkeninki saklanır. */
+export function partLevel(c: PartMaker, part: PartId): number {
+  let memo = levelMemo.get(c.techs);
+  if (!memo || memo.id !== c.id || memo.exports !== c.exports || memo.partBase !== c.partBase) levelMemo.set(c.techs, (memo = { id: c.id, exports: c.exports, partBase: c.partBase, levels: {} }));
+  return (memo.levels[part] ??= computeLevel(c, part));
+}
+
+function computeLevel(c: PartMaker, part: PartId): number {
   const techs = PART_TECHS[part];
   const start = (c.partBase ?? START_PARTS[c.id])?.[PART_IDS.indexOf(part)] ?? 1;
   if (start === 4 || c.techs.includes(techs[4])) return 4;
@@ -142,7 +153,7 @@ export function buyParts(state: GameState, id: string, modelId: ModelId, count: 
   const foreign = modelParts(state, id, modelId).filter((p) => p.supplier !== null);
   if (foreign.length === 0) return { state };
   const share = count * modelUnitCost(state.countries[id], modelId, state.customModels) * PART_SHARE;
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   const parts: Recruitment['parts'] = {};
   for (const { part, supplier } of foreign) {
     countries[supplier!] = { ...countries[supplier!], treasury: countries[supplier!].treasury + share };

@@ -6,6 +6,7 @@ import { GOOD_IDS, GOODS } from '../trade/goods';
 import { clamp, type Book, type Country, type FinanceState, type GameState, type Loan, type Venture } from '../types';
 import { bookOf, createFinance, creditScore, deficitShare, MAX_SOCIAL, MIXES, nextBook, STANCES, YEAR } from './books';
 import { auditProgram, loanAmount, mixBlock, openLoan, pay, PROGRAM, programBlock, putFinance, restructure, restructureBlock, sellBonds, setMix, setSocial, setStance, stanceBlock, startProgram, ventureIncome } from './moves';
+import { copyTable } from '../table';
 
 const MONTH = 30;
 const REFRESH_DAYS = 5; // yabancı ülkenin defteri bu sıklıkta işlenir
@@ -78,7 +79,7 @@ function flows(state: GameState): GameState {
   const f = state.finance!;
   if (f.loans.length === 0 && f.ventures.length === 0) return state;
   const me = state.playerId;
-  const countries: Record<string, Country> = { ...state.countries };
+  const countries: Record<string, Country> = copyTable(state.countries);
   const move = (id: string, amount: number) => {
     countries[id] = { ...countries[id], ...pay(countries[id], amount) };
   };

@@ -32,7 +32,11 @@ export interface Shield {
 function covers(state: GameState, keeper: string, id: string, against?: string): boolean {
   if (keeper === against || (against && hasTreaty(state, keeper, against, 'alliance'))) return false;
   if (state.countries[id].overlordId === keeper || hasTreaty(state, keeper, id, 'alliance') || isGuaranteeing(state, keeper, id)) return true;
-  return Object.values(state.blocs ?? {}).some((b) => b.kind === 'defense' && b.members.includes(keeper) && b.members.includes(id) && !(against && b.members.includes(against)));
+  for (const key in state.blocs) {
+    const b = state.blocs[key];
+    if (b.kind === 'defense' && b.members.includes(keeper) && b.members.includes(id) && !(against && b.members.includes(against))) return true;
+  }
+  return false;
 }
 
 /** Ülkenin nükleer kalkanı: kendi silahı ya da koruyucusununki (en büyük envanterlisi). */

@@ -9,6 +9,7 @@ import { overextensionOf } from '../military/strategy';
 import { isDigesting } from '../military/war';
 import { isArmed, shieldOf } from '../nuclear/shield';
 import { hash01, personalityOf } from '../personality';
+import { copyTable } from '../table';
 import { GOOD_IDS, GOODS } from '../trade/goods';
 import { exposures } from '../trade/selfReliance';
 import { clamp, type Ambition, type AmbitionKind, type AmbitionState, type GameState } from '../types';
@@ -112,9 +113,13 @@ export function chooseAmbition(state: GameState, id: string): Ambition | null {
 }
 
 function withState(state: GameState, id: string, a: Ambition | null, rest?: number): GameState {
-  const { [id]: _old, ...active } = state.ambitions?.active ?? {};
-  const { [id]: _until, ...resting } = state.ambitions?.rest ?? {};
-  return { ...state, ambitions: { active: a ? { ...active, [id]: a } : active, rest: rest === undefined ? resting : { ...resting, [id]: rest } } };
+  const active = copyTable(state.ambitions?.active ?? {});
+  const resting = copyTable(state.ambitions?.rest ?? {});
+  delete active[id]; // yeni kayıt hep sona eklenir
+  delete resting[id];
+  if (a) active[id] = a;
+  if (rest !== undefined) resting[id] = rest;
+  return { ...state, ambitions: { active, rest: resting } };
 }
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? state.occupations?.[id]?.originalName ?? id;

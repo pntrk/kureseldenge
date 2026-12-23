@@ -12,6 +12,7 @@ import {
   spendCapital,
 } from './geopolitics';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey, sanctionKey, treatyKey } from './relations';
+import { copyTable } from '../table';
 
 export interface ProposalResult {
   accepted: boolean;
@@ -322,7 +323,8 @@ export function proposeTreaty(state: GameState, from: string, to: string, type: 
   }
   const [a, b] = from < to ? [from, to] : [to, from];
   const treaty = { type, a, b, since: state.day };
-  const treaties = { ...state.treaties, [treatyKey(type, a, b)]: treaty };
+  const treaties = copyTable(state.treaties);
+  treaties[treatyKey(type, a, b)] = treaty;
   propagateTreatyIndexAdd(state.treaties, treaties, treaty);
   let next: GameState = { ...state, treaties };
   next = spendCapital(next, from, type);
@@ -345,7 +347,7 @@ export function grantTreatyDirect(state: GameState, from: string, to: string, ty
 export function cancelTreaty(state: GameState, by: string, other: string, type: TreatyType): GameState {
   if (!hasTreaty(state, by, other, type)) return state;
   const treaty = state.treaties[treatyKey(type, by, other)];
-  const treaties = { ...state.treaties };
+  const treaties = copyTable(state.treaties);
   delete treaties[treatyKey(type, by, other)];
   // Ticaret iptal edilirse gümrük birliği de düşer; ittifak ve geçiş yoksa askeri üs düşer
   const extraDropped: TreatyType[] = [];
@@ -392,7 +394,7 @@ const SANCTION_DROPPED_TREATIES: readonly TreatyType[] = [
 
 export function imposeSanction(state: GameState, by: string, target: string): GameState {
   if (by === target || !state.countries[by] || !state.countries[target] || isSanctioning(state, by, target)) return state;
-  const treaties = { ...state.treaties };
+  const treaties = copyTable(state.treaties);
   const dropped = SANCTION_DROPPED_TREATIES.filter((type) => treatyKey(type, by, target) in treaties);
   for (const type of dropped) delete treaties[treatyKey(type, by, target)];
   const sanctions = { ...state.sanctions, [sanctionKey(by, target)]: { by, target, since: state.day } };

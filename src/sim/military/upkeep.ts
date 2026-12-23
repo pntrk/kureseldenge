@@ -5,6 +5,7 @@ import { armsMoney, payForArms } from './fund';
 import { modelDef, modelUnitCost } from './models';
 import { hasSupplier, lackingPart, partLevel, PART_COST, PART_IDS, PART_NAMES, PART_SHARE, partsAt } from './parts';
 import { isAtWar } from './war';
+import { copyTable } from '../table';
 
 /** Yedek parça ve modernizasyon: eldeki silahın durumu. */
 export const READY_WAR = 0.6;
@@ -109,7 +110,7 @@ export function stepUpkeep(state: GameState): GameState {
     let next = finishModernizing(c, state.day);
     if (id !== state.playerId) next = stepReadiness(state, trimModernized(next), WORLD_STEP);
     else if (state.day % UPKEEP_STEP === 0) next = stepReadiness(state, trimModernized(next), UPKEEP_STEP);
-    if (next !== c) (countries ??= { ...state.countries })[id] = next;
+    if (next !== c) (countries ??= copyTable(state.countries))[id] = next;
   }
   if (!countries) return state;
   const after = { ...state, countries };
@@ -121,7 +122,7 @@ export function stepUpkeep(state: GameState): GameState {
 
 /** Oyunun ilk gününde yıllardır süren kopukluklar zaten etkisini göstermiştir. */
 export function settleReadiness(state: GameState): GameState {
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   for (const id in countries) {
     const c = countries[id];
     const readiness = Object.fromEntries(Object.keys(c.inventory).map((m) => [m, readyTarget(state, id, m).target] as const).filter(([, r]) => r < 1));

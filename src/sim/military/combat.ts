@@ -50,7 +50,7 @@ function fitDeployments(state: GameState, id: string): GameState {
   const total = deployedTotal(state, id);
   if (total <= troops) return state;
   const factor = total > 0 ? troops / total : 0;
-  const deployments = { ...state.deployments };
+  const deployments = copyTable(state.deployments);
   for (const key of Object.keys(deployments)) {
     if (!key.startsWith(`${id}>`)) continue;
     const value = Math.min(troops, deployments[key] * factor);
@@ -377,8 +377,8 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
 
   const fromFront = Math.min(dFront, lossD);
   // Tablo bugün bu adımda kopyalandıysa üstüne yazılır; değilse (ilk savaş ya da ilhak sonrası) kopyalanır
-  const deployments = state.deployments === day.deployments ? day.deployments : (day.deployments = { ...state.deployments });
-  const countries = state.countries === day.countries ? day.countries : (day.countries = { ...state.countries });
+  const deployments = state.deployments === day.deployments ? day.deployments : (day.deployments = copyTable(state.deployments));
+  const countries = state.countries === day.countries ? day.countries : (day.countries = copyTable(state.countries));
   const setFront = (fKey: string, value: number) => (value > 0 ? (deployments[fKey] = value) : delete deployments[fKey]);
   if (aFront > 0) setFront(frontKey(war.attacker, war.defender), aFront - lossA);
   if (dFront > 0) setFront(frontKey(war.defender, war.attacker), dFront - fromFront);

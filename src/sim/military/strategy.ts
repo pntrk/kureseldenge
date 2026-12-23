@@ -407,7 +407,7 @@ export function addThreat(state: GameState, actorId: string, amount: number, app
   };
   if (!applyRelationBacklash) return next;
 
-  const relations = { ...next.relations };
+  const relations = copyTable(next.relations);
   const neighbors = new Set(next.neighbors[actorId] ?? []);
   const topPowers = new Set(
     Object.values(next.countries)

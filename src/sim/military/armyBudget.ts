@@ -4,6 +4,7 @@ import { applyCasualtiesToGroups, zeroForces } from './groups';
 import { modelDef, modelUnitCost, type CustomModels } from './models';
 import { manpowerTotal } from './units';
 import { warsOf } from './war';
+import { copyTable } from '../table';
 
 /** Ordunun yıllık gideri: maaş ve bakım. Savunma bütçesinin payını aşan bölüm hazineden çıkar, artan bölüm üretim ödeneği olur. */
 export const COVER = 0.65; // savunma bütçesinin maaş ve bakıma ayrılan payı; kalanı üs, Ar-Ge ve komutadır
@@ -77,7 +78,7 @@ const sound = (b: ArmyBooks | undefined): boolean => Boolean(b) && b!.rate > 0 &
 
 /** Dünya kurulunca ve eski kayıt yüklenince defteri olmayan ülkelerinki açılır; bozuk defter yeniden kurulur. */
 export function settleArmy(state: GameState): GameState {
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   for (const id in countries) if (!sound(countries[id].army)) countries[id] = { ...countries[id], army: opened(countries[id], warsOf(state, id).length > 0, state.customModels) };
   return { ...state, countries };
 }
@@ -110,7 +111,7 @@ export function stepArmyBudget(state: GameState): GameState {
   const me = state.playerId;
   if (!world && !(me && state.countries[me])) return state;
   const made = outputs(state, world ? null : me);
-  const countries = { ...state.countries };
+  const countries = copyTable(state.countries);
   for (const id of world ? Object.keys(countries) : [me!]) countries[id] = withBooks(state, countries[id], id === me ? 1 : WORLD_STEP, made[id] ?? 0);
   return { ...state, countries };
 }

@@ -31,7 +31,8 @@ const VOID: Measure = { progress: 0, done: false, void: true, detail: '' };
 
 const unit = (x: number) => clamp(Number.isFinite(x) ? x : 0, 0, 1);
 const percent = (x: number) => `%${Math.round(x * 100)}`;
-const times = (x: number) => x.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+const timesFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }); // her gün onlarca ülke ölçülür: biçimleyici bir kez kurulur
+const times = (x: number) => timesFormat.format(x);
 const powerOf = (state: GameState, id: string) => strength(state.countries[id], state.customModels);
 
 /** Gizli niyetin ifşa edilmesinin etkisi sürüyor mu? */

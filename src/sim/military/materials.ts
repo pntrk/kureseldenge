@@ -3,6 +3,7 @@ import { shortageOf } from '../trade/effects';
 import type { Country, DefenseStock, GameState, GoodId, ModelBranch, UnitType } from '../types';
 import { buildableModels, modelDef } from './models';
 import { isAtWar } from './war';
+import { copyTable } from '../table';
 
 export type MaterialId = GoodId | 'minerals';
 
@@ -113,7 +114,7 @@ function stepStocks(state: GameState, eaters: ReadonlyMap<string, number>): Game
     const paid = c.treasury > 0;
     const left = missing > 0 ? Math.max(0, days - missing * span) : paid ? Math.min(target, days + span) : days;
     if (!paid && left === days) continue;
-    countries ??= { ...state.countries };
+    countries ??= copyTable(state.countries);
     countries[id] = { ...c, treasury: paid ? Math.max(0, c.treasury - (stockYearCost(state, id, target) * span) / 365) : c.treasury, defenseStock: { days: left, target } };
   }
   return countries ? { ...state, countries } : state;

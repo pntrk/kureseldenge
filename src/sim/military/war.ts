@@ -9,6 +9,7 @@ import { isNeighbor, MIN_NAVY_FOR_OVERSEAS, warDays } from './forces';
 import { recallInvalidGroups } from './groups';
 import { addThreat, coalitionAgainst, estimateWarThreat, truceUntil } from './strategy';
 import { DOCTRINE_COOLDOWN_DAYS, DOCTRINES } from './units';
+import { copyTable } from '../table';
 
 const RELATION_ON_WAR = -50;
 const PACT_BREAK_STABILITY = -10;
@@ -87,7 +88,7 @@ function brokenPledge(state: GameState, attacker: string, defender: string): str
 
 function breakPledge(state: GameState, attacker: string, defender: string, pledge: string): GameState {
   const c = state.countries[attacker];
-  const relations = { ...state.relations };
+  const relations = copyTable(state.relations);
   for (const other of Object.keys(state.countries)) {
     if (other === attacker || other === defender) continue;
     relations[pairKey(attacker, other)] = clamp(getRelation(state, attacker, other) + PACT_BREAK_RELATION, ...RELATION_LIMITS);
@@ -107,7 +108,7 @@ export function declareWar(state: GameState, attacker: string, defender: string,
   const pledge = brokenPledge(state, attacker, defender);
   const threatEst = estimateWarThreat(state, attacker, defender);
   const kind = warKindBetween(state, attacker, defender);
-  const treaties = { ...state.treaties };
+  const treaties = copyTable(state.treaties);
   for (const type of ALL_TREATY_TYPES) delete treaties[treatyKey(type, attacker, defender)];
 
   const guarantees = { ...(state.guarantees ?? {}) };
@@ -214,7 +215,7 @@ export function declareWar(state: GameState, attacker: string, defender: string,
       continue;
     }
 
-    const remaining = { ...next.treaties };
+    const remaining = copyTable(next.treaties);
     for (const type of ALL_TREATY_TYPES) delete remaining[treatyKey(type, attacker, ally)];
     const allyKind = warKindBetween(next, attacker, ally);
     next = {
@@ -285,7 +286,7 @@ function answerWarCall(state: GameState, honor: boolean): GameState {
 
   if (honor) {
     if (next.countries[attacker] && !(warKey(attacker, player) in next.wars)) {
-      const remaining = { ...next.treaties };
+      const remaining = copyTable(next.treaties);
       for (const type of ALL_TREATY_TYPES) delete remaining[treatyKey(type, attacker, player)];
       const allyKind = warKindBetween(next, attacker, player);
       next = {
@@ -320,7 +321,7 @@ function answerWarCall(state: GameState, honor: boolean): GameState {
   }
 
   // Reddetme: ittifak/garanti/blok kırılır, itibar ve müttefik ilişkileri sert çöker
-  const treaties = { ...next.treaties };
+  const treaties = copyTable(next.treaties);
   delete treaties[treatyKey('alliance', player, defender)];
   const guarantees = { ...(next.guarantees ?? {}) };
   delete guarantees[guaranteeKey(player, defender)];
@@ -414,7 +415,7 @@ export function proposePeace(state: GameState, from: string, to: string): { stat
   const wars = { ...state.wars };
   delete wars[warKey(from, to)];
   // Denizaşırı cephe konuşlandırmalarını temizle
-  const deployments = { ...state.deployments };
+  const deployments = copyTable(state.deployments);
   if (!isNeighbor(state, from, to)) {
     delete deployments[`${from}>${to}`];
     delete deployments[`${to}>${from}`];
@@ -439,7 +440,7 @@ export function endAllyWars(state: GameState, attacker: string, mainDefender: st
   const ending = Object.entries(state.wars).filter(([, w]) => w.allyOf === mainDefender && w.attacker === attacker);
   if (ending.length === 0) return state;
   const wars = { ...state.wars };
-  const deployments = { ...state.deployments };
+  const deployments = copyTable(state.deployments);
   let next: GameState = state;
   for (const [key, w] of ending) {
     delete wars[key];

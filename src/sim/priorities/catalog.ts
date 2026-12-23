@@ -1,4 +1,4 @@
-import { diplomaticFiscalMods } from '../diplomacy/effects';
+import { buildDiplomacyIndex, diplomaticFiscalMods } from '../diplomacy/effects';
 import { bookOf, owedAbroad, withFinance } from '../finance/books';
 import type { Book } from '../types';
 import { needFrom, dependency } from '../trade/network';
@@ -64,10 +64,10 @@ export function drift(me: Country, state: GameState): Country {
 }
 const neighborsOf = (state: GameState, me: Country): Country[] => (state.neighbors[me.id] ?? []).map((id) => state.countries[id]).filter((c): c is Country => c !== undefined);
 const sanctioners = (state: GameState, id: string): number => Object.values(state.sanctions).filter((s) => s.target === id).length;
-const tradePartners = (state: GameState, id: string): number => Object.values(state.treaties).filter((t) => t.type === 'trade' && (t.a === id || t.b === id)).length;
+const tradePartners = (state: GameState, id: string): number => buildDiplomacyIndex(state).tradeCount[id] ?? 0;
 /** Antlaşmalı ve savunma bloğundan müttefik sayısı; tek üyeli blok sayılmaz. */
 const allies = (state: GameState, id: string): number =>
-  Object.values(state.treaties).filter((t) => t.type === 'alliance' && (t.a === id || t.b === id)).length +
+  (buildDiplomacyIndex(state).countsByType.alliance?.[id] ?? 0) +
   Object.values(state.blocs ?? {}).filter((b) => b.kind === 'defense' && b.members.length > 1 && b.members.includes(id)).length;
 const ratio = (state: GameState, me: Country, other: Country): number => {
   const theirs = strength(other, state.customModels);

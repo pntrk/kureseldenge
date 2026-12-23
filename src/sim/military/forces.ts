@@ -2,6 +2,7 @@ import { aggregateTechEffects } from '../tech/engine';
 import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType, type War } from '../types';
 import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, UNITS } from './units';
+import { copyTable } from '../table';
 
 export const REFERENCE_SPENDING_PER_SOLDIER = 100_000;
 const QUALITY_LIMITS = [0.25, 4] as const;
@@ -98,7 +99,7 @@ export function setDeployment(state: GameState, from: string, to: string, count:
   const key = frontKey(from, to);
   const elsewhere = deployedTotal(state, from) - (state.deployments[key] ?? 0);
   const value = clamp(count, 0, Math.max(0, c.troops - elsewhere));
-  const deployments = { ...state.deployments };
+  const deployments = copyTable(state.deployments);
   if (value > 0) deployments[key] = value;
   else delete deployments[key];
   return { ...state, deployments };

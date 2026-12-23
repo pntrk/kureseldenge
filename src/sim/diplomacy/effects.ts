@@ -454,15 +454,17 @@ export function driftRelations(state: GameState, days = 1): GameState {
   }
 
   const relations: Record<string, number> = {};
-  const keys = new Set<string>([...Object.keys(state.relations), ...targets.keys(), ...envoyDelta.keys()]);
-  for (const key of keys) {
-    const base = state.history[key] ?? 0;
-    const value = state.relations[key] ?? base;
+  const drift = (key: string, stored: number | undefined) => {
+    const base = key in state.history ? state.history[key] : 0;
+    const value = stored ?? base;
     const extra = targets.get(key) ?? 0;
     const envoyShift = envoyDelta.get(key) ?? 0;
     const next = clamp(value + rate * (base + extra - value) + envoyShift, ...RELATION_LIMITS);
-    if (extra === 0 && envoyShift === 0 && Math.abs(next - base) < DRIFT_EPSILON) continue; // tarihsel değere döndü: kayda gerek yok
+    if (extra === 0 && envoyShift === 0 && Math.abs(next - base) < DRIFT_EPSILON) return; // tarihsel değere döndü: kayda gerek yok
     relations[key] = next;
-  }
+  };
+  for (const key in state.relations) drift(key, state.relations[key]);
+  for (const key of targets.keys()) if (!(key in state.relations)) drift(key, undefined);
+  for (const key of envoyDelta.keys()) if (!(key in state.relations) && !targets.has(key)) drift(key, undefined);
   return { ...state, relations };
 }

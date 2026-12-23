@@ -28,7 +28,12 @@ export const gradeOf = (score: number): YearGrade => (score >= 75 ? 'A' : score 
 
 const debtRatio = (c: Country): number => (c.gdp > 0 ? c.debt / c.gdp : 0);
 const treatiesOf = (state: GameState, id: string): number => Object.values(state.treaties).filter((t) => t.a === id || t.b === id).length;
-const rankIn = (gdp: Record<string, number>, id: string): number => 1 + Object.keys(gdp).filter((other) => gdp[other] > gdp[id]).length;
+function rankIn(gdp: Record<string, number>, id: string): number {
+  const own = gdp[id];
+  let rank = 1;
+  for (const other in gdp) if (gdp[other] > own) rank++;
+  return rank;
+}
 
 function snapshot(state: GameState): YearBase {
   const me = state.countries[state.playerId!];
