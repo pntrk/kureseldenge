@@ -6,7 +6,7 @@ import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { isArmed } from '../sim/nuclear/shield';
-import { ELECTION_WIN } from '../sim/politics';
+import { HELD_DAYS, promiseBlock } from '../sim/elections/player';
 import { isAtWar, warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { canStartResearch } from '../sim/tech/engine';
@@ -14,12 +14,13 @@ import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/tra
 import type { GameState } from '../sim/types';
 import { UN_KINDS } from '../sim/un/agenda';
 import { victoryProgress } from '../sim/victory';
+import { pollOf, promiseView } from './elections';
 import { councilCall } from './un';
 
 export type AdviceSeverity = 'critical' | 'warning' | 'opportunity' | 'info';
 export type AdviceTab = 'economy' | 'diplomacy' | 'military' | 'tech';
 export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string; aim?: true } | // aim: kart niyet görünümüyle açılır
-  { kind: 'goals' } | { kind: 'council' } | { kind: 'trade'; tab: 'supply' | 'straits' };
+  { kind: 'goals' } | { kind: 'council' } | { kind: 'elections' } | { kind: 'trade'; tab: 'supply' | 'straits' };
 
 export interface Advice {
   id: string; // kart kimliği: aynı kimlik kümesinde kart yeniden kurulmaz
@@ -36,7 +37,7 @@ const DEBT_LIMIT = 0.9;
 const HOSTILE = -50;
 const WARY = -25;
 const ELECTION_DAYS = 90;
-const LOW_SUPPORT = 45;
+const PROMISE_DAYS = 120;
 const FRIENDLY = 40;
 const VICTORY_NEAR = 0.75;
 const TRADE_TRIES = 5;
@@ -226,13 +227,28 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
     });
   }
   // Uyarı: seçim
-  if (me.nextElection !== null && me.nextElection >= state.day && me.nextElection - state.day <= ELECTION_DAYS && me.support < LOW_SUPPORT) {
+  const canPromise = promiseBlock(state) === null;
+  const poll = pollOf(me);
+  if (me.nextElection !== null && me.nextElection >= state.day && (canPromise || (me.nextElection - state.day <= ELECTION_DAYS && poll.tone !== 'good'))) {
     out.push({
       id: 'election',
-      severity: 'warning',
+      severity: poll.tone === 'good' ? 'opportunity' : 'warning',
       title: 'Seçim yaklaşıyor',
-      text: `Seçime ${num(me.nextElection - state.day)} gün var, halk desteği ${num(me.support)}. Kazanmak için en az ${me.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid} gerekiyor.`,
-      action: { kind: 'tab', tab: 'economy' },
+      text: `Seçime ${num(me.nextElection - state.day)} gün var, halk desteği ${num(me.support)}. Kazanmak için en az ${poll.needed} gerekiyor.${canPromise ? ' Bir vaat ver: destek hemen artar.' : ''}`,
+      action: canPromise ? { kind: 'elections' } : { kind: 'tab', tab: 'economy' },
+    });
+  }
+  // Uyarı: tutulmayan seçim sözünün süresi daralıyor
+  const promise = state.elections?.promise;
+  const left = promise?.due != null && promise.met === undefined ? promise.due - HELD_DAYS - state.day : null;
+  if (left !== null && left > 0 && left <= PROMISE_DAYS) {
+    const v = promiseView(state)!;
+    out.push({
+      id: 'promise',
+      severity: 'warning',
+      title: 'Seçim sözün bekliyor',
+      text: `“${v.name}” sözünü ${left} gün içinde tutmaya başla: ${v.now} → ${v.goal}.`,
+      action: { kind: 'tab', tab: v.kind === 'peace' ? 'military' : 'economy' },
     });
   }
   // Uyarı: henüz kesilmemiş tedarikin en zayıf yeri. Savaş ve seçim daha acildir; aynı anda en çok biri konuşur.

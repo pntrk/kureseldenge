@@ -36,6 +36,7 @@ export const ICONS: Record<IconId, { label: string; paths: string[] }> = {
   base: { label: 'Askeri üs', paths: ['M6 21V3', 'M6 4h12l-3 4 3 4H6', 'M3 21h18'] },
   intel: { label: 'İstihbarat', paths: ['M4 12a8 8 0 0 1 8-8', 'M4 12a8 8 0 0 0 16 0', 'M8 12a4 4 0 0 0 8 0', 'M12 12l7-7'] },
   council: { label: 'Birleşmiş Milletler', paths: [circle(12, 11, 5.5), 'M6.5 11h11', 'M12 5.5c-2.6 3.4-2.6 7.6 0 11 2.6-3.4 2.6-7.6 0-11z', 'M3.5 7c-1.5 6 1.5 11 8.5 14 7-3 10-8 8.5-14'] },
+  election: { label: 'Seçim', paths: ['M3.5 13h17v7.5h-17z', 'M7.5 13V4h9v9', 'M9.8 8.4l1.7 1.7 3-3.2', 'M7 16.8h10'] },
   envoy: { label: 'Elçi', paths: [circle(12, 7, 3.5), 'M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5z', 'M12 13.5l-1.5 3 1.5 2 1.5-2z'] },
   pressure: { label: 'Baskı elçisi', paths: [circle(9.5, 7, 3.5), 'M3 20c0-4 2.5-6.5 6.5-6.5 2.5 0 4.5 1 5.5 3', 'M18.5 5v7', 'M18.5 15.5h.01'] },
   guarantee: { label: 'Garanti', paths: ['M12 11V20a2 2 0 0 0 4 0', 'M3 12a9 9 0 0 1 18 0c-1.5-1.5-4.5-1.5-6 0-1.5-1.5-4.5-1.5-6 0-1.5-1.5-4.5-1.5-6 0z'] },

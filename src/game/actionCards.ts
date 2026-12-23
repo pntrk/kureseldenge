@@ -4,7 +4,6 @@ import { getRelation, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, liftSanction, proposeTreaty } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { evaluatePeaceOption, PEACE_OPTION_IDS } from '../sim/military/strategy';
-import { ELECTION_WIN } from '../sim/politics';
 import { TECHS, type TechEffects } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tech/engine';
@@ -20,6 +19,7 @@ import { victoryProgress } from '../sim/victory';
 import { formatMoney } from '../ui/format';
 import { AMBITION_ICONS, ambitionLine } from './ambitions';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
+import { pollOf, promiseView } from './elections';
 import { councilCall, UN_ICONS } from './un';
 import type { Chip, IconId } from './indicators';
 import { GOOD_ICONS } from './supply';
@@ -307,8 +307,12 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
         look: action,
       };
     case 'election': {
-      const needed = me.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;
-      return { ...plain, icon: 'people', title: 'Seçim yaklaşıyor', chips: [{ icon: 'people', text: `${Math.round(me.support)}/${needed}`, tone: 'bad' }], note: `${me.nextElection! - state.day} gün`, main: open('Ekonomiyi aç', action) };
+      const poll = pollOf(me);
+      return { ...plain, icon: 'election', title: 'Seçim yaklaşıyor', chips: [{ icon: 'people', text: `${Math.round(me.support)}/${poll.needed}`, tone: poll.tone === 'mid' ? 'cost' : poll.tone }], note: `${me.nextElection! - state.day} gün`, main: open(action.kind === 'elections' ? 'Vaat ver' : 'Ekonomiyi aç', action) };
+    }
+    case 'promise': {
+      const v = promiseView(state)!;
+      return { ...plain, icon: v.icon, title: 'Seçim sözün bekliyor', chips: [{ icon: v.icon, text: `${v.now} → ${v.goal}`, tone: 'cost' }], note: v.status.text, main: open(v.kind === 'peace' ? 'Orduyu aç' : 'Ekonomiyi aç', action) };
     }
     case 'proposals':
       return offersCard(state, action);

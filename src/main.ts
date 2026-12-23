@@ -26,7 +26,7 @@ import { orderModel, orderUnits } from './sim/military/recruit';
 import { setOccupationPolicy } from './sim/military/strategy';
 import { proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
 import { cancelResearch, startResearch } from './sim/tech/engine';
-import type { DifficultyId, GameState, ModelBranch } from './sim/types';
+import type { DifficultyId, ElectionResult, GameState, ModelBranch } from './sim/types';
 import { createArmyHqModal, type HqTab } from './ui/armyHqModal';
 import { createCountryCard } from './ui/countryCard';
 import { createCountryPanel } from './ui/countryPanel';
@@ -65,6 +65,9 @@ import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createYearReport } from './ui/yearReport';
 import { readReport, unreadReport } from './sim/yearbook';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
+import { createElectionNight } from './ui/electionNight';
+import { createElectionsModal } from './ui/electionsModal';
+import { callElection, EARLY_DAYS, endorse, makePromise, PROMISE_SUPPORT, PROMISES } from './sim/elections/player';
 import { createUnModal } from './ui/unModal';
 import { swapPriority } from './sim/priorities/engine';
 import { UN_KINDS, UN_VOTE_DAYS } from './sim/un/agenda';
@@ -84,6 +87,7 @@ import { standoffOf } from './sim/nuclear/standoff';
 import { createStandoffDialog } from './ui/standoffDialog';
 import { opensWindow, type StateTileCommand, type TileCommand } from './game/tiles';
 import type { AdviceAction } from './game/advisor';
+import { freshElection } from './game/elections';
 import { noticesBetween, playerEventNotices, type EventNotice } from './game/notifications';
 import { createToastHost } from './ui/toasts';
 import { VICTORY_NAMES } from './sim/victory';
@@ -386,6 +390,29 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(council.el, () => council.update(state));
   };
 
+  const openElections = (target?: string) => {
+    sound.click();
+    const change = (next: GameState, ok: string) => {
+      const done = next !== state;
+      if (done) sound.treaty();
+      else sound.click();
+      act(() => next);
+      if (done) toasts.push({ tone: 'good', title: 'Seçimler', text: ok });
+    };
+    const elections = createElectionsModal(state, {
+      target,
+      onPromise: (kind) => change(makePromise(state, kind), `“${PROMISES[kind].name}” sözü verildi: destek +${PROMISE_SUPPORT}`),
+      onCall: () => change(callElection(state), `Sandık ${EARLY_DAYS} gün sonra`),
+      onEndorse: (id, side) => change(endorse(state, id, side), `${state.countries[id].name}: ${side === 1 ? 'iktidarı' : 'muhalefeti'} destekledin`),
+      onClose: closeModal,
+      onCountry: (id) => {
+        closeModal();
+        selectAndFocus(id);
+      },
+    });
+    openModal(elections.el, () => elections.update(state));
+  };
+
   /** Ülkeyle ilgili bir karonun işi: durum, ses ve bildirim. */
   const runTileCommand = (c: StateTileCommand) => {
     const done = runTile(state, c);
@@ -647,6 +674,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (action.kind === 'trade') openTrade(action.tab);
     else if (action.kind === 'goals') openGoals();
     else if (action.kind === 'council') openCouncil();
+    else if (action.kind === 'elections') openElections();
     else {
       sound.click();
       if (action.kind === 'tab') openPanel(action.tab);
@@ -716,6 +744,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const diplomacy = createDiplomacyPanel({
     onCouncil: () => openCouncil(),
+    onElections: () => openElections(),
     onRecallEnvoy: (target) => {
       sound.click();
       act((s) => recallEnvoy(s, playerId, target));
@@ -813,7 +842,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       refreshPanels();
     },
     onCommand: (c) => {
-      if (opensWindow(c)) return c.kind === 'council' ? openCouncil(c.target) : c.kind === 'warRoom' ? openWarRoom(c.target) : openPeaceTable(c.target);
+      if (opensWindow(c)) return c.kind === 'council' ? openCouncil(c.target) : c.kind === 'elections' ? openElections(c.target) : c.kind === 'warRoom' ? openWarRoom(c.target) : openPeaceTable(c.target);
       runTileCommand(c);
     },
   });
@@ -907,6 +936,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let victoryShown = Boolean(state.victory?.achieved);
   let dialog: HTMLElement | null = null; // açıkken oyun bekler; aynı anda tek pencere
   let closeNotice: (() => void) | null = null; // açık pencere yalnızca bilgi veriyorsa Esc de kapatır
+  const electionNights: ElectionResult[] = []; // okunmayı bekleyen seçim gecesi
   const eventNotices: EventNotice[] = []; // okunmayı bekleyen seçeneksiz olaylar
   const openDialog = (el: HTMLElement) => {
     dialog = el;
@@ -1051,6 +1081,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const pushNotices = () => {
     if (state === noticeBase) return;
     eventNotices.push(...playerEventNotices(noticeBase, state));
+    const night = freshElection(noticeBase, state);
+    if (night) electionNights.push(night);
     for (const n of noticesBetween(noticeBase, state)) {
       if (n.id.startsWith('war-')) continue;
       if (n.id.startsWith('milestone-')) {
@@ -1136,6 +1168,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             closeDialog();
           }),
         );
+      } else if (electionNights.length > 0) {
+        const night = electionNights.shift()!;
+        if (night.won) sound.treaty();
+        else sound.decision();
+        closeNotice = () => {
+          closeNotice = null;
+          sound.click();
+          closeDialog();
+        };
+        openDialog(createElectionNight(state, night, closeNotice));
+        dialog!.querySelector('button')?.focus({ preventScroll: true });
       } else if (eventNotices.length > 0) {
         sound.decision();
         closeNotice = () => {

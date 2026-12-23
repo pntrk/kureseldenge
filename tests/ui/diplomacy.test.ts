@@ -33,6 +33,7 @@ const setup = (over: Partial<GameState> = {}) => {
     },
     onJumpCountry: (id) => calls.push(`go:${id}`),
     onCouncil: () => calls.push('council'),
+    onElections: () => calls.push('elections'),
   });
   document.body.replaceChildren(panel.el);
   const find = (key: string) => panel.el.querySelector<HTMLButtonElement>(`[data-key="${key}"]`);
@@ -65,6 +66,15 @@ describe('diplomasi paneli', () => {
     panel.update({ ...g, un: { ...createUn(), draft: { kind: 'condemn', target: 'TUR', victim: 'IRQ', by: 'GRC', day: 28, voteDay: 49, lobbied: {} } } });
     expect(find('council')!.textContent).toContain('19 gün');
     expect(find('council')!.classList.contains('is-waiting')).toBe(true);
+  });
+
+  it('Seçimler girişi: yakındaki seçimin ülkesi ve günü; vaat verilebiliyorsa vurgulu', () => {
+    const { calls, g, panel, find, press } = setup();
+    press('elections');
+    expect(calls).toEqual(['elections']);
+    panel.update({ ...g, personalities: g.personalities ?? {}, countries: { ...g.countries, TUR: { ...g.countries.TUR, nextElection: g.day + 45 } } });
+    expect(find('elections')!.textContent).toContain('45 gün');
+    expect(find('elections')!.classList.contains('is-waiting')).toBe(true);
   });
 
   it('güvenli teklif tek tıkla kabul edilir; ittifak teklifi ikinci onay ister', () => {

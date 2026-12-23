@@ -18,10 +18,10 @@ const WAR_WEARINESS = -8;
 const MAX_WAR_PENALTY = -20;
 const STABILITY_WEIGHT = 0.02 * 0.25; // destek 50'den her puan sapma → günlük istikrar etkisi
 const AUTHORITARIAN_LOW_SUPPORT_MULT = 2;
-const WIN_STABILITY = 5;
-const WIN_SUPPORT = 5;
-const LOSS_STABILITY = -8;
-const RESET_SUPPORT = 55;
+export const WIN_STABILITY = 5;
+export const WIN_SUPPORT = 5;
+export const LOSS_STABILITY = -8;
+export const RESET_SUPPORT = 55;
 const FATIGUE_PER_YEAR = -2.5; // seçilmiş hükümetler iktidarda kaldıkça yıpranır
 const MAX_FATIGUE = -20;
 

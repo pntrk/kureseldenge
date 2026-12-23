@@ -5,6 +5,7 @@ import { blocsOf } from '../sim/diplomacy/actions';
 import { analyzeDiplomaticAction, difficultyOf, nationalInterestProfile } from '../sim/diplomacy/geopolitics';
 import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, relationLabel, treatyKey } from '../sim/diplomacy/relations';
 import { ALL_TREATY_TYPES, TREATY_SPECS } from '../sim/diplomacy/treaties';
+import { holdsElections } from '../sim/elections/engine';
 import { quality, strength } from '../sim/military/forces';
 import { topModels } from '../sim/military/models';
 import { coalitionAgainst, TERRAIN_DEFS, threatLevelInfo, truceUntil, vassalsOf } from '../sim/military/strategy';
@@ -154,7 +155,7 @@ export function createCountryPanel(): {
         ...(vassals.length > 0 ? [['Bağlı uydular', `${vassals.length} devlet`, 'pos'] as [string, string, string]] : []),
         ...(coalition ? [['Karşı koalisyon', `${coalition.members.length} ülke`, 'neg'] as [string, string, string]] : []),
         ...(demilUntil > state.day ? [['Silahsızlandırma', `${formatDate(demilUntil)} tarihine dek`, 'neg'] as [string, string, string]] : []),
-        ...(country.nextElection !== null ? [['Sonraki seçim', formatDate(country.nextElection)] as [string, string]] : []),
+        ...(country.nextElection !== null ? [['Sonraki seçim', holdsElections(state, country.id) ? formatDate(country.nextElection) : 'savaş bitince'] as [string, string]] : []),
       ];
 
       const trendsBlock: HTMLElement[] = [];

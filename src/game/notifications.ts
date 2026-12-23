@@ -9,6 +9,7 @@ import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
 import { DEPENDENT_NEED, straitNeed } from '../sim/trade/straits';
 import { ASSEMBLY_CREDIBILITY, ASSEMBLY_THREAT, UN_KINDS } from '../sim/un/agenda';
 import { VICTORY_NAMES } from '../sim/victory';
+import { electionNotices } from './elections';
 import { rewardText } from './priorities';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -303,6 +304,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   out.push(...nuclearNotices(prev, next, player));
   out.push(...councilNotices(prev, next, player));
   out.push(...priorityNotices(prev, next));
+  out.push(...electionNotices(prev, next));
 
   const before = prev.victory?.streaks;
   const after = next.victory?.streaks;
