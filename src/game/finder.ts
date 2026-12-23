@@ -141,9 +141,10 @@ const placeFinding = ({ id, icon, label, sub, goal }: Entry): Finding => ({ id, 
 
 export const QUICK: readonly Finding[] = PLACES.filter((p) => p.quick).map(placeFinding);
 
-const countriesFor = (state: GameState, query: string) =>
+/** `whole`: ad sözcük başından uymalı ("elçi" Belçika değildir). */
+const countriesFor = (state: GameState, query: string, whole = false) =>
   Object.values(state.countries)
-    .filter((c) => countryMatches(c, query))
+    .filter((c) => countryMatches(c, query) && (!whole || !normalizeSearch(c.name).includes(query) || ` ${normalizeSearch(c.name)}`.includes(` ${query}`)))
     .map((c) => ({ c, starts: normalizeSearch(c.name).startsWith(query) }))
     .sort((a, b) => Number(b.starts) - Number(a.starts) || b.c.gdp - a.c.gdp)
     .map((x) => x.c);
@@ -165,24 +166,28 @@ export function find(state: GameState, rawQuery: string, selected: string | null
   if (!query) return [];
   const words = query.split(' ');
   const me = state.playerId;
+  const foreign = selected && selected !== me && state.countries[selected] ? selected : null;
+  // Eylemin kendi adı ülke sanılmasın: "Mali yardım" önce iştir
+  const named = best(ACTS, words);
+  const here = foreign ? actFindings(state, foreign, words) : [];
+  const fills = here.length > 0 ? [] : named.slice(0, 2).map((a): Finding => ({ id: `fill-${a.tile}`, icon: a.icon, label: a.label, sub: 'Ülke adını da yaz', goal: { kind: 'fill', text: `${a.label} ` } }));
   const acts: Finding[] = [];
   // "ülke eylem" ya da "eylem ülke": sözcüklerin bir ucu ülke, öteki ucu iş
   for (let cut = 1; cut < words.length && acts.length === 0; cut++) {
     for (const [name, rest] of [[words.slice(0, cut), words.slice(cut)], [words.slice(cut), words.slice(0, cut)]]) {
       if (name.join(' ').length < 3) continue;
-      const target = countriesFor(state, name.join(' ')).find((c) => c.id !== me);
+      const target = countriesFor(state, name.join(' '), true).find((c) => c.id !== me);
       if (target) acts.push(...actFindings(state, target.id, rest));
     }
   }
-  const foreign = selected && selected !== me && state.countries[selected] ? selected : null;
-  const named = countriesFor(state, query).slice(0, MAX_FOUND);
-  const exact = named.length > 0 && normalizeSearch(named[0].name).startsWith(query);
-  const countries = named.map((c): Finding => ({ id: `country-${c.id}`, icon: null, countryId: c.id, label: c.name, sub: formatMoney(c.gdp), goal: { kind: 'country', id: c.id } }));
+  const matching = countriesFor(state, query).slice(0, MAX_FOUND);
+  const exact = matching.length > 0 && normalizeSearch(matching[0].name).startsWith(query);
+  const countries = matching.map((c): Finding => ({ id: `country-${c.id}`, icon: null, countryId: c.id, label: c.name, sub: formatMoney(c.gdp), goal: { kind: 'country', id: c.id } }));
   const places = best(PLACES, words).map(placeFinding);
-  if (acts.length === 0) {
-    if (foreign) acts.push(...actFindings(state, foreign, words));
-    else acts.push(...best(ACTS, words).slice(0, 2).map((a): Finding => ({ id: `fill-${a.tile}`, icon: a.icon, label: a.label, sub: 'Ülke adını da yaz', goal: { kind: 'fill', text: `${a.label} ` } })));
-  }
-  const rest = exact ? [...countries, ...acts, ...places] : [...acts.filter((a) => a.goal.kind === 'act'), ...places, ...acts.filter((a) => a.goal.kind === 'fill'), ...countries];
+  // Önce yazılanın bütününe uyanlar, sonra "ülke + iş" diye bölünenler
+  // Tam adı yazılan iş, sözcüğü geçen yerden öncedir
+  const actNamed = named.length > 0 && scoreOf(named[0], words) === 3 && !PLACES.some((p) => scoreOf(p, words) === 3);
+  const whole = actNamed ? [...here, ...fills, ...places] : [...here, ...places, ...fills];
+  const rest = exact ? [...countries, ...whole, ...acts] : [...whole, ...acts, ...countries];
   return rest.slice(0, MAX_FOUND);
 }

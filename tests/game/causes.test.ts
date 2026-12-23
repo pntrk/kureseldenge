@@ -7,6 +7,8 @@ import { setTaxRate } from '../../src/sim/actions';
 import { advanceDays } from '../../src/sim/game';
 import { resolveDecision } from '../../src/sim/events/engine';
 import { declareWar } from '../../src/sim/military/war';
+import { bookOf } from '../../src/sim/finance/books';
+import { setMix, setStance } from '../../src/sim/finance/moves';
 import { supportReasons, supportTarget } from '../../src/sim/politics';
 import type { GameState } from '../../src/sim/types';
 import { realStart } from '../realStart';
@@ -24,7 +26,7 @@ describe('göstergenin nedeni ve çaresi', () => {
     for (const s of [start, { ...declareWar(start, 'TUR', 'GRC'), countries: { ...start.countries, TUR: { ...start.countries.TUR, warExhaustion: 20, threat: 30 } } }])
       for (const g of playerGauges(s)) {
         const { remedies } = gaugeStory(s, [], g);
-        if (g.id !== 'exhaustion' || Object.keys(s.wars).some((k) => k.includes('TUR'))) expect(remedies.length, g.id).toBeGreaterThan(0);
+        if ((g.id !== 'exhaustion' && g.id !== 'threat') || Object.keys(s.wars).some((k) => k.includes('TUR'))) expect(remedies.length, g.id).toBeGreaterThan(0);
         expect(remedies.length).toBeLessThanOrEqual(3);
       }
   });
@@ -35,6 +37,20 @@ describe('göstergenin nedeni ve çaresi', () => {
     expect(lines.map((l) => l.label)).toContain('Vergi yükü');
     expect(remedies.map((r) => r.label)).toContain('Vergiyi %30’un altına çek');
     expect(outlook).toContain('iniyor');
+  });
+
+  it('nedenler gerçek etkenlerdir: vergi düzeni ayrı görünür, kilitli para politikası ve etkisiz iş önerilmez', () => {
+    const labels = (s: GameState) => supportReasons(s, 'TUR').map((r) => r.label);
+    expect(labels(setMix(start, 'TUR', 'consumption'))).toContain('Vergi düzeni');
+    expect(labels(start)).not.toContain('Vergi düzeni');
+    const hot: GameState = { ...start, finance: { ...start.finance!, books: { ...start.finance!.books, TUR: { ...bookOf(start, 'TUR')!, inflation: 60, stance: 'neutral' } } } };
+    const offers = (s: GameState) => story(s, 'support').remedies.map((r) => r.label);
+    expect(offers(hot)).toContain('Parayı sıkıp fiyatları indir');
+    expect(offers(setStance(hot, 'TUR', 'loose'))).not.toContain('Parayı sıkıp fiyatları indir'); // yeni değişti: kilitli
+    const war = declareWar(start, 'TUR', 'GRC');
+    expect(story(war, 'credibility').remedies.map((r) => r.label)).not.toContain('Savaşı bitir');
+    const feared: GameState = { ...start, countries: { ...start.countries, TUR: { ...start.countries.TUR, threat: 30 } } };
+    expect(story(feared, 'threat').remedies).toEqual([]); // barışta kendiliğinden düşer
   });
 
   it('sermayenin dolma günü gerçek yenilenmeyle tutar', () => {

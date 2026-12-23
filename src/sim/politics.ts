@@ -1,4 +1,4 @@
-import { financeSupport } from './finance/books';
+import { financeSupport, financeSupportReasons } from './finance/books';
 import { foodSupportDrag } from './trade/effects';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { diplomaticSupportDrag } from './diplomacy/geopolitics';
@@ -57,7 +57,7 @@ export function supportReasons(state: GameState, id: string): Reason[] {
     { label: 'Dış politika', amount: diplomaticSupportDrag(state, id) },
     { label: 'Gıda sıkıntısı', amount: foodSupportDrag(state, id) },
     { label: 'İktidar yıpranması', amount: electionPeriod(c.regime) === null ? 0 : Math.max(MAX_FATIGUE, (FATIGUE_PER_YEAR * Math.max(0, state.day - c.govSince)) / 365) },
-    { label: 'Fiyatlar ve sosyal harcama', amount: financeSupport(state, id) },
+    ...financeSupportReasons(state, id),
   ];
   return all.filter((r) => r.amount !== 0);
 }

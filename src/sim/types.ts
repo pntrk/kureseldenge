@@ -253,6 +253,8 @@ export interface PlayerMove {
   icon: string;
   label: string;
   target?: string;
+  name?: string; // hedefin o günkü adı: ülke silinirse kalır
+  from?: number; // sürgünün ilk yeri
   before: { gdp: number; stability: number; support: number; credibility: number; threat: number; inflation?: number; relation?: number; theirs?: number };
   told?: true; // sonucu bildirildi
 }

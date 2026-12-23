@@ -209,6 +209,19 @@ export function financeSupport(state: GameState, id: string): number {
   return MIXES[book.mix].support + clamp((gap < 0 ? 2.5 : 1) * gap, -15, 6) - (book.program ? 5 : 0) - Math.min(14, 0.5 * felt(book) + 0.12 * Math.max(0, book.inflation - HIGH_INFLATION));
 }
 
+/** `financeSupport`un parçaları (ekran için); toplamları aynıdır. */
+export function financeSupportReasons(state: GameState, id: string): Reason[] {
+  const book = bookOf(state, id);
+  if (!book) return [];
+  const gap = socialGap(book);
+  return [
+    { label: 'Fiyat artışı', amount: -Math.min(14, 0.5 * felt(book) + 0.12 * Math.max(0, book.inflation - HIGH_INFLATION)) },
+    { label: 'Sosyal harcama', amount: clamp((gap < 0 ? 2.5 : 1) * gap, -15, 6) },
+    { label: 'Vergi düzeni', amount: MIXES[book.mix].support },
+    { label: 'IMF programı', amount: book.program ? -5 : 0 },
+  ];
+}
+
 type Mods = { taxBonus: number; interestCut: number; unemploymentPressure?: number; importUnemployment?: number; jobs?: number; social?: number };
 export function withFinance(state: GameState, id: string, mods: Mods): Mods {
   const book = bookOf(state, id);

@@ -10,6 +10,7 @@ export const REVIEW_DAYS = 90;
 const KEPT_MOVES = 24;
 const SAME_MOVE_DAYS = 3;
 const MAX_CHIPS = 5;
+const MAX_DAY = 1_000_000;
 const NOTABLE = 1; // puan
 const NOTABLE_GDP = 0.001;
 
@@ -21,6 +22,9 @@ export interface MoveInfo {
   icon: IconId;
   label: string;
   target?: string;
+  /** Sürgüler: eski ve yeni değer; ilk yerine dönen ayar defterden kalkar. */
+  from?: number;
+  to?: number;
 }
 
 function marks(state: GameState, target?: string): PlayerMove['before'] {
@@ -41,12 +45,21 @@ function marks(state: GameState, target?: string): PlayerMove['before'] {
 /** Hamleyi deftere yazar. `before`: hamleden önceki durum. Sürgü gibi üst üste gelen aynı iş ilk değerleriyle tek satır kalır. */
 export function recordMove(before: GameState, after: GameState, info: MoveInfo): GameState {
   if (after === before || !before.playerId || !before.countries[before.playerId]) return after;
-  const [last, ...rest] = after.moves ?? [];
-  if (last && last.key === info.key && last.target === info.target && after.day - last.day <= SAME_MOVE_DAYS) {
-    return { ...after, moves: [{ ...last, label: info.label, icon: info.icon }, ...rest] };
+  const { to, ...row } = info;
+  if (to !== undefined && to === row.from) return after;
+  const moves = after.moves ?? [];
+  const same = moves.find((m) => m.key === info.key && m.target === info.target && after.day - m.day <= SAME_MOVE_DAYS);
+  if (same) {
+    const back = to !== undefined && to === same.from;
+    return { ...after, moves: back ? moves.filter((m) => m !== same) : moves.map((m) => (m === same ? { ...m, label: info.label, icon: info.icon } : m)) };
   }
-  const move: PlayerMove = { ...info, day: after.day, before: marks(before, info.target) };
-  return { ...after, moves: [move, ...(after.moves ?? [])].slice(0, KEPT_MOVES) };
+  const name = info.target ? before.countries[info.target]?.name : undefined;
+  const next: PlayerMove[] = [{ ...row, ...(name ? { name } : {}), day: after.day, before: marks(before, info.target) }, ...moves];
+  while (next.length > KEPT_MOVES) {
+    const told = next.map((m) => m.told).lastIndexOf(true); // sonucu beklenen hamle en son düşer
+    next.splice(told >= 0 ? told : next.length - 1, 1);
+  }
+  return { ...after, moves: next };
 }
 
 /** Hamlenin o anda değiştirdikleri: sermaye, para, göstergeler, ilişki, borç ve enflasyon. */
@@ -87,7 +100,8 @@ export function sinceChips(state: GameState, move: PlayerMove): Chip[] {
   if (Math.abs(growth) >= NOTABLE_GDP) add('growth', signedPct(growth), growth > 0, Math.abs(growth) * 300);
   if (was.theirs && now.theirs) {
     const theirs = now.theirs / was.theirs - 1;
-    if (Math.abs(theirs) >= NOTABLE_GDP) add('growth', `Onlar ${signedPct(theirs)}`, theirs > 0, Math.abs(theirs) * 300);
+    // Karşı tarafın zararı yaptırımda istenen, yardımda istenmeyen sonuçtur: renksiz
+    if (Math.abs(theirs) >= NOTABLE_GDP) chips.push({ icon: 'growth', text: `Onlar ${signedPct(theirs)}`, tone: 'plain', size: Math.abs(theirs) * 300 });
   }
   // En çok değişenler kalır, sıraları bozulmaz
   const kept = new Set([...chips].sort((a, b) => b.size - a.size).slice(0, MAX_CHIPS));
@@ -99,7 +113,7 @@ export const dueMove = (state: GameState): PlayerMove | null => [...(state.moves
 
 export const markTold = (state: GameState, move: PlayerMove): GameState => ({ ...state, moves: state.moves?.map((m) => (m === move ? { ...m, told: true as const } : m)) });
 
-export const moveTitle = (state: GameState, move: PlayerMove): string => (move.target ? `${move.label} · ${state.countries[move.target]?.name ?? move.target}` : move.label);
+export const moveTitle = (state: GameState, move: PlayerMove): string => (move.target ? `${move.label} · ${state.countries[move.target]?.name ?? move.name ?? move.target}` : move.label);
 
 const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 
@@ -108,9 +122,9 @@ export function restoreMoves(raw: unknown): PlayerMove[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   return raw
     .filter((m): m is PlayerMove => {
-      if (!m || typeof m !== 'object' || !finite(m.day) || typeof m.key !== 'string' || typeof m.icon !== 'string' || typeof m.label !== 'string') return false;
+      if (!m || typeof m !== 'object' || !Number.isInteger(m.day) || m.day < 0 || m.day > MAX_DAY || typeof m.key !== 'string' || typeof m.icon !== 'string' || typeof m.label !== 'string') return false;
       const b = m.before;
-      if (m.target !== undefined && typeof m.target !== 'string') return false;
+      if ([m.target, m.name].some((x) => x !== undefined && typeof x !== 'string') || (m.from !== undefined && !finite(m.from))) return false;
       if (!b || typeof b !== 'object') return false;
       return [b.gdp, b.stability, b.support, b.credibility, b.threat].every(finite) && [b.inflation, b.relation, b.theirs].every((x) => x === undefined || finite(x));
     })

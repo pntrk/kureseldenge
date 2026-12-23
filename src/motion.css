@@ -1,3 +1,7 @@
+/* Ayarlardaki "Canlandırmalar" kapalıyken ya da sistem hareketi azaltmak isterken hiçbir şey dönmez */
+.no-motion *, .no-motion *::before, .no-motion *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-iteration-count: 1 !important; } }
+
 /* Arayüz hareketi: yalnız açılış ve değişim anında oynar, sürekli dönen canlandırma yoktur */
 @property --fill { syntax: '<number>'; inherits: true; initial-value: 0; }
 
@@ -28,7 +32,7 @@
     & :is(.btn-primary, .btn-secondary, .tile, .menu-btn, .mnav-btn, .gauge-remedy, .guide-next, .hud-speed-btn, .map-btn):active:not(:disabled) { transform: scale(0.96); }
     & :is(.btn-primary, .btn-secondary, .tile, .menu-btn, .gauge-remedy) { transition: transform 110ms, background-color 140ms, border-color 140ms; }
     & .is-fresh .gauge-past polyline { stroke-dasharray: 1; animation: draw 700ms ease-out; }
-    & .guide-ring { transition: left 320ms, top 320ms, width 320ms, height 320ms; animation: beacon 1.5s ease-out infinite; }
+    & .guide-ring { transition: left 320ms, top 320ms, width 320ms, height 320ms; animation: beacon 1.5s ease-out 5; }
     & .guide-card { transition: left 320ms cubic-bezier(0.2, 0.9, 0.3, 1), top 320ms cubic-bezier(0.2, 0.9, 0.3, 1); }
     & .ring-float { animation: float-up 1.4s ease-out forwards; }
   }

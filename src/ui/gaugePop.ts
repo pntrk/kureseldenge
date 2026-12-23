@@ -42,9 +42,10 @@ export function createGaugePop(o: { onOpen(id: MenuId): void; onRemedy(action: A
   const reasons = h('ul');
   const outlook = h('p', { className: 'gauge-outlook' });
   const remedies = h('div', { className: 'gauge-remedies' });
+  const waysHeading = h('h4', { text: 'Ne yapabilirsin?' });
   const goLabel = h('span');
   const go = h('button', { className: 'btn-secondary gauge-pop-go', type: 'button' }, [goLabel, createIcon('chevron')]);
-  const el = h('div', { className: 'gauge-pop', role: 'dialog', 'aria-label': 'Gösterge açıklaması' }, [h('header', {}, [icon, label, value]), hint, chart, heading, reasons, outlook, h('h4', { text: 'Ne yapabilirsin?' }), remedies, go]);
+  const el = h('div', { className: 'gauge-pop', role: 'dialog', 'aria-label': 'Gösterge açıklaması' }, [h('header', {}, [icon, label, value]), hint, chart, heading, reasons, outlook, waysHeading, remedies, go]);
   el.hidden = true;
   let shown: Gauge | null = null;
   const keys = { lines: '', remedies: '', past: '' };
@@ -80,6 +81,7 @@ export function createGaugePop(o: { onOpen(id: MenuId): void; onRemedy(action: A
       }
       chart.hidden = story.past.length < 2;
 
+      waysHeading.hidden = story.remedies.length === 0;
       const ways = JSON.stringify(story.remedies);
       if (ways === keys.remedies) return; // düğmeler yerinde kalsın: odak ve basış kaybolmasın
       keys.remedies = ways;

@@ -47,6 +47,8 @@ export class WorldFx {
       this.live.push({ fx, t: -wait });
       if (travels) wait += STAGGER; // tepkiler hep birlikte yanar
     }
+    // Yer kalmayınca önce tepkiler (en zayıfı sonda gelir), sonra en eskiler gider
+    for (let i = this.live.length - 1; i >= 0 && this.live.length > MAX_LIVE; i--) if (this.live[i].fx.kind === 'glow') this.live.splice(i, 1);
     if (this.live.length > MAX_LIVE) this.live = this.live.slice(-MAX_LIVE);
   }
 

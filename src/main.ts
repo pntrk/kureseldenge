@@ -14,9 +14,11 @@ import {
   applyToJoinBloc,
   createBloc,
   leaveBloc,
+  proposalStillValid,
   recallEnvoy,
   respondToProposal,
 } from './sim/diplomacy/actions';
+import { bookOf } from './sim/finance/books';
 import { EVENTS } from './sim/events/catalog';
 import { resolveDecision } from './sim/events/engine';
 import { advanceDays, createGame } from './sim/game';
@@ -140,6 +142,7 @@ const AUTOSAVE_INTERVAL_DAYS = 30;
 /** Karo komutlarından olumlu ses verenler; imzası, bitişi ya da başlangıcı zaten bildirilenler. */
 const PLEASANT: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'envoy', 'guarantee', 'aid', 'techTransfer', 'buyArms', 'sellArms', 'inviteBloc', 'liftSanction']);
 const ANNOUNCED: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'cancelTreaty', 'war']);
+const ANNOUNCEMENTS: ReadonlySet<string> = new Set(['Anlaşma imzalandı', 'Anlaşma sona erdi']); // hamlenin rozetlerini taşıyan bildirimler
 const app = document.getElementById('app')!;
 
 let activeCleanup: (() => void) | null = null;
@@ -346,18 +349,28 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
 
   let moveChips: Chip[] = []; // hamlenin etkisi: aynı anda gelen imza bildirimi de bunu gösterir
-  /** Oyuncunun hamlesi: deftere yazılır, tepki veren ülkeler haritada yanar. Etkisini rozetlerle döndürür; değişiklik yoksa boştur. */
-  const makeMove = (next: GameState, info: MoveInfo): Chip[] => {
+  /**
+   * Oyuncunun hamlesi: deftere yazılır, tepki veren ülkeler haritada yanar. Etkisini rozetlerle döndürür; değişiklik yoksa boştur.
+   * `announced`: oyun kendi bildirimini de atar (imza, bozulan anlaşma); rozetler ona konur, konduysa geriye boş döner.
+   */
+  const makeMove = (next: GameState, info: MoveInfo, announced = false): Chip[] => {
     const before = state;
     if (next === before) {
       render();
       return [];
     }
-    const chips = (moveChips = instantChips(before, next, info.target ?? null));
+    const chips = instantChips(before, next, info.target ?? null);
+    if (announced) moveChips = chips;
     act(() => recordMove(before, next, info));
+    const told = announced && moveChips.length === 0;
     moveChips = [];
     mapView.play(reactionEffects(before, next));
-    return chips;
+    return told ? [] : chips;
+  };
+  /** Kendi bildirimi olmayan hamle: etkisi varsa rozetleriyle söylenir. */
+  const makeQuietMove = (next: GameState, info: MoveInfo, tone: 'good' | 'info' = 'info', announced = false) => {
+    const chips = makeMove(next, info, announced);
+    if (chips.length > 0) toasts.push({ tone, title: moveTitle(state, { ...info, day: state.day, before: { gdp: 0, stability: 0, support: 0, credibility: 0, threat: 0 } }), text: '', chips });
   };
   /** Pencerelerden verilen kararlar: olduysa etkisi, olmadıysa yalnız tıklama sesi. */
   const decide = (title: string) => (next: GameState, ok: string, info: MoveInfo) => {
@@ -487,8 +500,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     else if (c.kind === 'war' || c.kind === 'ultimatum') sound.war();
     else if (PLEASANT.has(c.kind)) sound.treaty();
     else sound.click();
+    if (done.ok && ANNOUNCED.has(c.kind)) return makeQuietMove(done.state, tileMove(c), 'info', c.kind !== 'war'); // bildirimi zaten gelir: rozetleri taşır
     const chips = makeMove(done.state, tileMove(c));
-    if (done.ok && ANNOUNCED.has(c.kind)) return; // imzanın bildirimi zaten gelir
     toasts.push(done.ok ? { tone: 'good', title: done.message, text: '', chips } : { tone: 'alert', title: 'Olmadı', text: done.message });
   };
 
@@ -601,7 +614,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const ctrl = createPeaceModal(() => state, enemyId, {
       onSettle: (target, option) => {
         sound.treaty();
-        act((s) => settlePeace(s, playerId, target, option).state);
+        makeQuietMove(settlePeace(state, playerId, target, option).state, { key: 'peace', icon: 'peace', label: 'Barış', target }, 'good');
       },
       onClose: closeModal,
     });
@@ -622,10 +635,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       },
       onPeace: (target) => {
         const { state: next, result } = proposePeace(state, playerId, target);
-        state = next;
         if (result.accepted) sound.treaty();
         else sound.click();
-        render();
+        if (result.accepted) makeQuietMove(next, { key: 'peace', icon: 'peace', label: 'Barış', target }, 'good');
+        else act(() => next);
         return result;
       },
       onOpenPeaceTable: openPeaceTable,
@@ -767,13 +780,16 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       else if (c.kind === 'research') sound.select();
       else sound.treaty();
       const info = done.ok ? cardMove(state, c) : null;
+      guide.did('card');
+      if (info && c.kind === 'propose') return makeQuietMove(done.state, info, 'good', true);
       const chips = info ? makeMove(done.state, info) : [];
       if (!info) act(() => done.state);
-      guide.did('card');
-      if (done.ok && c.kind === 'propose') return; // imzanın bildirimi zaten gelir
       toasts.push(done.ok ? { tone: 'good', title: done.message, text: '', chips } : { tone: 'alert', title: 'Olmadı', text: done.message });
     },
-    onLook: openAdvice,
+    onLook: (action) => {
+      guide.did('card');
+      openAdvice(action);
+    },
     onSnooze: (id) => {
       sound.click();
       snoozed.set(id, state.day + SNOOZE_DAYS);
@@ -796,6 +812,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
     onRemedy: (action) => openAdvice(action),
     onGauge: () => guide.did('gauge'),
+    onGoal: () => guide.did('find'),
     onRankings: openRankings,
     onSettings: openSettings,
     onOpen: (id) => openPlace(id, openPanel),
@@ -829,34 +846,35 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onElections: () => openElections(),
     onRecallEnvoy: (target) => {
       sound.click();
-      act((s) => recallEnvoy(s, playerId, target));
+      makeMove(recallEnvoy(state, playerId, target), tileMove({ kind: 'recallEnvoy', target }));
     },
     onRespondProposal: (proposalId, accept) => {
-      if (accept) sound.treaty();
-      else sound.click();
       const offer = state.incomingProposals.find((p) => p.id === proposalId);
+      const signed = accept && offer !== undefined && proposalStillValid(state, offer);
+      if (signed) sound.treaty();
+      else sound.click();
       const next = respondToProposal(state, proposalId, accept);
-      if (accept && offer) makeMove(next, { key: `offer-${proposalId}`, icon: 'offer', label: 'Teklif kabul edildi', target: offer.from });
+      if (signed) makeQuietMove(next, { key: `offer-${proposalId}`, icon: 'offer', label: 'Teklif kabul edildi', target: offer.from }, 'good', offer.kind === 'treaty');
       else act(() => next);
     },
     onJoinBloc: (blocId) => {
       const { state: next, result } = applyToJoinBloc(state, playerId, blocId);
-      state = next;
       if (result.accepted) sound.treaty();
       else sound.click();
-      render();
+      if (result.accepted) makeQuietMove(next, { key: `bloc-${blocId}`, icon: 'bloc', label: 'Bloka katılım' }, 'good');
+      else act(() => next);
       return result;
     },
     onLeaveBloc: (blocId) => {
       sound.click();
-      act((s) => leaveBloc(s, playerId, blocId));
+      makeQuietMove(leaveBloc(state, playerId, blocId), { key: `leave-${blocId}`, icon: 'bloc', label: 'Bloktan ayrılış' });
     },
     onCreateBloc: (name, kind) => {
       const res = createBloc(state, playerId, name, kind);
-      state = res.state;
       if (res.ok) sound.treaty();
       else sound.click();
-      render();
+      if (res.ok) makeQuietMove(res.state, { key: 'found', icon: 'bloc', label: 'Blok kuruldu' }, 'good');
+      else act(() => res.state);
       return { ok: res.ok, message: res.message };
     },
     onJumpCountry: selectAndFocus,
@@ -884,11 +902,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     },
     onStartNuclear: () => {
       sound.click();
-      act((s) => startNuclear(s, playerId));
+      makeQuietMove(startNuclear(state, playerId), { key: 'nuclear', icon: 'nuclear', label: 'Nükleer program' });
     },
     onAbandonNuclear: () => {
       sound.click();
-      act((s) => abandonNuclear(s, playerId));
+      makeQuietMove(abandonNuclear(state, playerId), { key: 'nuclear-off', icon: 'nuclear', label: 'Nükleer program bırakıldı' });
     },
     onOpenProgramModal: (branch) => openProgramModal(branch),
     onCancelProgram: (programId) => {
@@ -936,13 +954,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onTrade: () => openTrade(),
     onFinance: () => openFinance(),
     onSocial: (value) => {
-      makeMove(setSocial(state, playerId, value), { key: 'social', icon: 'people', label: `Sosyal harcama: ${formatShare(value)}` });
+      makeMove(setSocial(state, playerId, value), { key: 'social', from: bookOf(state, playerId)?.social ?? value, to: value, icon: 'people', label: `Sosyal harcama: ${formatShare(value)}` });
     },
     onTax: (rate) => {
-      makeMove(setTaxRate(state, playerId, rate), { key: 'tax', icon: 'money', label: `Vergi: ${formatShare(rate)}` });
+      makeMove(setTaxRate(state, playerId, rate), { key: 'tax', from: state.countries[playerId].taxRate, to: rate, icon: 'money', label: `Vergi: ${formatShare(rate)}` });
     },
     onSpending: (key, value) => {
-      makeMove(setSpending(state, playerId, key, value), { key: `spend-${key}`, icon: 'money', label: `${SPENDING_LABELS[key]} harcaması: ${formatShare(value)}` });
+      makeMove(setSpending(state, playerId, key, value), { key: `spend-${key}`, from: state.countries[playerId].spending[key], to: value, icon: 'money', label: `${SPENDING_LABELS[key]} harcaması: ${formatShare(value)}` });
     },
   });
 
@@ -991,6 +1009,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const drawer = createDrawer({
     panels: { economy: economy.el, diplomacy: diplomacy.el, military: military.el, tech: techPanel.el },
     onChange: (id) => {
+      if (id === 'economy') guide.did('economy');
       sideMenu.setActive(id);
       gameEl.classList.toggle('drawer-open', id !== null); // dar pencerede panel açıkken ülke kartı gizlenir
       resetPanels();
@@ -1005,7 +1024,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     else {
       sound.click();
       panel(id);
-      if (id === 'economy') guide.did('economy');
     }
   };
   const sideMenu = createSideMenu({ onSelect: (id) => openPlace(id, togglePanel) });
@@ -1083,7 +1101,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         id: 'country',
         icon: 'world',
         title: 'Bir komşuna dokun',
-        text: 'Haritada yanıp sönen ülkeye dokun. Kartında onunla yapabileceğin her iş durur; onaylamadan önce kazancını ve bedelini görürsün.',
+        text: 'Haritadan bir ülke seç. Kartında onunla yapabileceğin her iş durur; onaylamadan önce kazancını ve bedelini görürsün.',
         onShow: () => {
           mobileShell.close();
           selectedId = playerId;
@@ -1129,6 +1147,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     dialog = null;
     loop.release('dialog');
     render(); // sırada bekleyen pencere varsa açar
+  };
+  /** Pencerede verilen karar: pencere kapanır, etkisi rozetlerle görünür. */
+  const closeDialogWith = (next: GameState, info: MoveInfo) => {
+    dialog?.remove();
+    dialog = null;
+    loop.release('dialog');
+    makeQuietMove(next, info);
   };
   type TrackedWar = { enemyId: string; enemyName: string; kind: 'land' | 'naval'; adv: number; alertedPos: boolean; alertedNeg: boolean; alertedVictory: boolean };
   const trackedWars = new Map<string, TrackedWar>();
@@ -1270,7 +1295,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         shownMilestones.add(n.id);
       }
       const target = n.countryId;
-      toasts.push({ tone: n.tone, title: n.title, text: n.text, ...(moveChips.length > 0 && n.title === 'Anlaşma imzalandı' ? { chips: moveChips } : {}), ...(target ? { onClick: () => selectAndFocus(target) } : {}) });
+      toasts.push({ tone: n.tone, title: n.title, text: n.text, ...(moveChips.length > 0 && ANNOUNCEMENTS.has(n.title) ? { chips: moveChips.splice(0) } : {}), ...(target ? { onClick: () => selectAndFocus(target) } : {}) });
     }
     noticeBase = state;
   };
@@ -1334,8 +1359,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           createWarCallDialog(state, (honor) => {
             if (honor) sound.war();
             else sound.click();
-            state = respondToWarCall(state, honor);
-            closeDialog();
+            const ally = state.pendingWarCall?.allyId;
+            const next = respondToWarCall(state, honor);
+            closeDialogWith(next, { key: 'call', icon: 'alliance', label: honor ? 'Müttefikin savaşına girildi' : 'Müttefik yalnız bırakıldı', ...(ally ? { target: ally } : {}) });
           }),
         );
       } else if (standoffOf(state)) {
@@ -1360,8 +1386,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             const { kind } = state.pendingDecision!;
             const label = EVENTS[kind].options[option]?.label;
             const next = resolveDecision(state, option);
-            state = recordMove(state, next, { key: `event-${kind}`, icon: 'note', label: label ? `${EVENTS[kind].label}: ${label}` : EVENTS[kind].label });
-            closeDialog();
+            closeDialogWith(next, { key: `event-${kind}`, icon: 'note', label: label ? `${EVENTS[kind].label}: ${label}` : EVENTS[kind].label });
           }),
         );
       } else if (electionNights.length > 0) {
@@ -1577,10 +1602,9 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     const briefing = createBriefing(state, () => {
       sound.select();
       closeModal();
-      if (!guideSeen()) startGuide();
     });
     loop.hold('modal'); // pencere kapanınca bırakılır
-    openModal(briefing);
+    openModal(briefing, undefined, () => queueMicrotask(() => !disposed && !guideSeen() && startGuide())); // Esc ile kapansa da tur başlar
     syncClock();
     briefing.querySelector<HTMLElement>('.briefing-start')?.focus();
   }

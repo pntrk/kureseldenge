@@ -65,6 +65,7 @@ export function createGuide(o: { steps: readonly GuideStep[]; onEnd(finished: bo
     dots.setAttribute('aria-label', `Adım ${at + 1} / ${o.steps.length}`);
     skip.textContent = at === o.steps.length - 1 ? 'Bitir' : 'Sonraki';
     el.hidden = false;
+    el.prepend(ring); // halkanın birkaç kezlik nabzı her adımda yeniden atar
     s.onShow?.();
     place();
   }

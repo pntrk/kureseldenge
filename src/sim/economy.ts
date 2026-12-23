@@ -9,6 +9,8 @@ const DEBT_REPAY_SHARE = 0.5; // bütçe fazlasının borca giden payı
 const MAX_INFRA_GROWTH = 0.02;
 const MAX_EDUCATION_GROWTH = 0.015;
 const MAX_HEALTH_STABILITY = 15;
+/** Sağlık payının istikrara katkısının durduğu yer. */
+export const FULL_HEALTH = 0.06 + MAX_HEALTH_STABILITY / 300;
 
 /** Nedenleri toplar, sonucu sınırlara kırpar; kırpma farkını "Sınır" nedeniyle ekler. */
 function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, hi: number): { value: number; change: Change | null } {

@@ -95,6 +95,12 @@ describe('neden kutusu', () => {
     expect(pop.el.querySelector<HTMLElement>('.gauge-chart')!.hidden).toBe(true);
   });
 
+  it('çare yoksa başlığı da görünmez', () => {
+    const pop = createGaugePop({ onOpen: () => {}, onRemedy: () => {} });
+    pop.update(gauge, { ...story, remedies: [] });
+    expect([...pop.el.querySelectorAll('h4')].find((x) => x.textContent === 'Ne yapabilirsin?')!.hidden).toBe(true);
+  });
+
   it('belirgin değişim halkadan yükselir ve sonra kalkar', () => {
     vi.useFakeTimers();
     const ring = createRing('stability', 'İstikrar');
@@ -119,6 +125,25 @@ describe('hamle defteri ekranı', () => {
     expect(panel.el.querySelectorAll('li .chip').length).toBeGreaterThan(0);
     panel.el.querySelector<HTMLButtonElement>('button.journal-name')!.click();
     expect(picked).toEqual(['RUS']);
+  });
+
+  it('gün geçince satır yerinde kalır, yaşı ve rozetleri yenilenir', () => {
+    const panel = createJournalPanel({ onSelectCountry: () => {} });
+    panel.update(moved);
+    const [row, name] = [panel.el.querySelector('li'), panel.el.querySelector('.journal-name')];
+    panel.update({ ...moved, day: moved.day + 12, countries: { ...moved.countries, TUR: { ...moved.countries.TUR, stability: 5 } } });
+    expect(panel.el.querySelector('li')).toBe(row);
+    expect(panel.el.querySelector('.journal-name')).toBe(name);
+    expect(row!.textContent).toContain('12 gün önce');
+    expect(row!.querySelectorAll('.chip').length).toBeGreaterThan(1);
+  });
+
+  it('yeni hamle üste eklenir, tanınmayan simge çökertmez', () => {
+    const panel = createJournalPanel({ onSelectCountry: () => {} });
+    panel.update(moved);
+    const row = panel.el.querySelector('li');
+    panel.update({ ...moved, moves: [{ ...moved.moves![0], key: 'x', label: 'Yeni', icon: 'toString' }, ...moved.moves!] });
+    expect([...panel.el.querySelectorAll('li')].map((l) => l === row)).toEqual([false, true]);
   });
 
   it('haberler ve hamleler arasında geçer', () => {

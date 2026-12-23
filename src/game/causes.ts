@@ -1,10 +1,11 @@
 import { warsOf } from '../sim/military/war';
 import { bookOf, HIGH_INFLATION } from '../sim/finance/books';
-import { bondBlock } from '../sim/finance/moves';
+import { bondBlock, stanceBlock } from '../sim/finance/moves';
 import { supportReasons, supportTarget } from '../sim/politics';
 import { GOODS } from '../sim/trade/goods';
 import { cutGoods, mainCut } from '../sim/trade/view';
 import { difficultyOf } from '../sim/diplomacy/geopolitics';
+import { FULL_HEALTH } from '../sim/economy';
 import type { GameState } from '../sim/types';
 import { formatScore, signedStat } from '../ui/format';
 import type { AdviceAction } from './advisor';
@@ -63,9 +64,10 @@ export function gaugeStory(state: GameState, history: readonly HistorySample[], 
   // Duruma uyan çareler; ilk üçü gösterilir
   const peace: Remedy | false = enemy !== undefined && { icon: 'peace', label: 'Savaşı bitir', action: { kind: 'country', id: enemy } };
   const cut: Remedy | false = cuts.length > 0 && { icon: 'supply', label: 'Kesilen malı başka yerden al', action: supply };
-  const prices: Remedy | false = Boolean(book && book.inflation > HIGH_INFLATION && book.stance !== 'tight') && { icon: 'inflation', label: 'Parayı sıkıp fiyatları indir', action: finance };
+  const steer = stanceBlock(state, me.id) === null; // yeni değişen para politikası bir süre kilitlidir
+  const prices: Remedy | false = steer && Boolean(book && book.inflation > HIGH_INFLATION && book.stance !== 'tight') && { icon: 'inflation', label: 'Parayı sıkıp fiyatları indir', action: finance };
   const lowerTax: Remedy | false = me.taxRate > 0.3 && { icon: 'money', label: 'Vergiyi %30’un altına çek', action: economy };
-  const jobs: Remedy | false = Boolean(book && me.unemployment > 8 && book.inflation <= HIGH_INFLATION && book.stance !== 'loose') && { icon: 'jobs', label: 'Parayı gevşetip iş aç', action: finance };
+  const jobs: Remedy | false = steer && Boolean(book && me.unemployment > 8 && book.inflation <= HIGH_INFLATION && book.stance !== 'loose') && { icon: 'jobs', label: 'Parayı gevşetip iş aç', action: finance };
   const social: Remedy | false = Boolean(book) && { icon: 'people', label: 'Sosyal harcamayı artır', action: economy };
   const reward: Remedy = { icon: 'goal', label: 'Bir önceliği tamamla', action: goals };
   const pick = (...xs: (Remedy | false)[]) => xs.filter((x): x is Remedy => x !== false).slice(0, MAX_REMEDIES);
@@ -76,7 +78,7 @@ export function gaugeStory(state: GameState, history: readonly HistorySample[], 
     case 'treasury': {
       const stat = gauge.id;
       const lines = gauge.reasons.map((r) => ({ label: r.label, text: signedStat(stat, r.amount), good: r.amount > 0 }));
-      if (stat === 'stability') return { ...base, heading: 'Bugün', lines, remedies: pick(peace, cut, prices, lowerTax, social, { icon: 'people', label: 'Sağlık ve eğitime pay ayır', action: economy }) };
+      if (stat === 'stability') return { ...base, heading: 'Bugün', lines, remedies: pick(peace, cut, prices, lowerTax, social, me.spending.health < FULL_HEALTH && { icon: 'people', label: 'Sağlığa pay ayır', action: economy }) };
       const { net } = dailyBudget(state, me.id);
       const days = net < 0 ? Math.floor(me.treasury / -net) : null;
       return {
@@ -118,7 +120,7 @@ export function gaugeStory(state: GameState, history: readonly HistorySample[], 
     }
     case 'credibility': {
       const value = me.credibility ?? 75;
-      return { ...base, lines: value < 70 ? [{ label: 'Zamanla toparlanma', text: 'yavaş', good: true }] : [], outlook: value < 70 ? 'Söz tuttukça 70’e doğru toparlanır.' : 'Anlaşma bozmak, savaş açmak ve para basmak düşürür.', remedies: pick(peace, reward) };
+      return { ...base, lines: value < 70 ? [{ label: 'Zamanla toparlanma', text: 'yavaş', good: true }] : [], outlook: value < 70 ? 'Kendiliğinden yavaşça 70’e toparlanır.' : 'Anlaşma bozmak, savaş açmak ve para basmak düşürür.', remedies: pick(reward) };
     }
     case 'supply':
       return {
@@ -132,7 +134,7 @@ export function gaugeStory(state: GameState, history: readonly HistorySample[], 
         remedies: pick(cut, { icon: 'supply', label: cuts.length > 0 ? 'Stokları gör' : 'Stok yap, kesintiye hazırlan', action: supply }),
       };
     case 'threat':
-      return { ...base, outlook: enemy ? 'Savaş sürerken düşmez.' : 'Barışta her gün biraz düşer.', remedies: pick(peace, { icon: 'relation', label: 'Komşularla arayı düzelt', action: { kind: 'tab', tab: 'diplomacy' } }) };
+      return { ...base, outlook: enemy ? 'Savaş sürerken düşmez.' : 'Barışta her gün biraz düşer.', remedies: pick(peace) };
     case 'exhaustion':
       return { ...base, outlook: enemy ? 'Savaş sürdükçe artar.' : 'Barışta her gün azalır.', remedies: pick(peace) };
   }

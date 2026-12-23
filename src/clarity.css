@@ -78,7 +78,7 @@ button.journal-name:hover { color: var(--accent-bright); background: none; }
   .find-word, .hud-search-btn kbd { display: none; }
   .hud-speed-btn { width: 38px; height: 42px; }
   .hud-search { width: auto; }
-  .hud-search-results { max-height: 60dvh; }
+  .hud-search-results { max-height: min(60dvh, calc(100dvh - var(--hud-h) - 136px)); }
   .hud-search-results li { min-height: 46px; }
   .gauge-pop { max-height: calc(100dvh - var(--hud-h) - 90px); }
   .gauge-remedy, .chron-tab, .guide-next, .journal-name { min-height: 44px; }

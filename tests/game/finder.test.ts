@@ -45,6 +45,16 @@ describe('her şeyi bulan arama', () => {
     expect(find(state, 'elçi', 'TUR').some((f) => f.goal.kind === 'act')).toBe(false);
   });
 
+  it('eylemin kendi adı ülke sanılmaz', () => {
+    for (const a of ACTS) expect(first(a.label).goal, a.label).toEqual({ kind: 'fill', text: `${a.label} ` });
+    expect(first('para bas').id).toBe('finance');
+    expect(first('kredi ver', 'EGY').goal).toMatchObject({ kind: 'act', target: 'EGY' });
+  });
+
+  it('seçili ülkede o iş yoksa ülke adını ister', () => {
+    expect(first('barış', 'EGY').goal).toEqual({ kind: 'fill', text: 'Barış masası ' });
+  });
+
   it('boş ve anlamsız aramada sonuç yok, en çok sekiz sonuç var', () => {
     expect(find(state, '  ')).toEqual([]);
     expect(find(state, 'qwxzy')).toEqual([]);

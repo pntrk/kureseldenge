@@ -36,6 +36,8 @@ export interface HudHandlers {
   onRemedy(action: AdviceAction): void;
   /** Bir halkanın kutusu açıldı. */
   onGauge?(id: GaugeId): void;
+  /** Bul'dan bir halka seçildi (öteki seçimler `onFind`e gider). */
+  onGoal?(): void;
   /** Telefondaki "⋯" düğmesi. */
   onMenu(): void;
 }
@@ -63,7 +65,10 @@ export function createHud(handlers: HudHandlers): {
     return b;
   };
   const search = createFinder((goal) => {
-    if (goal.kind === 'gauge') openPop(goal.id);
+    if (goal.kind === 'gauge') {
+      openPop(goal.id);
+      handlers.onGoal?.();
+    }
     else if (goal.kind !== 'fill') handlers.onFind(goal);
   });
   const gauges = h('div', { className: 'hud-gauges' });

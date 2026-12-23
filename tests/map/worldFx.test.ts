@@ -45,6 +45,19 @@ describe('dünya efektleri', () => {
     expect(calls).not.toContain('yazı:Hayalet');
   });
 
+  it('yer kalmayınca en zayıf tepkiler atılır, savaş oku kalır', () => {
+    const fx = new WorldFx();
+    fx.play([{ ...link, kind: 'strike', label: 'Savaş' }]);
+    fx.play(Array.from({ length: 12 }, (_, i): MapEffect => ({ kind: 'glow', to: `G${i}`, tone: 'bad' })));
+    const asked: string[] = [];
+    fx.step(0.7);
+    const { ctx, calls } = surface();
+    fx.draw(ctx, { ...view, centroid: (id) => view.centroid(id) ?? [200, 200], shapes: (id) => (asked.push(id), []) });
+    expect(calls).toContain('yazı:Savaş');
+    expect(asked).toContain('G0');
+    expect(asked).not.toContain('G11');
+  });
+
   it('temizlenince hemen durur', () => {
     const fx = new WorldFx();
     fx.play([link]);
