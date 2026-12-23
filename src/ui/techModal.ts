@@ -1,4 +1,4 @@
-import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
+import { TECH_BRANCHES, TECH_IDS, TECH_MAX, TECHS } from '../sim/tech/catalog';
 import { chipSpeed } from '../sim/trade/effects';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import type { GameState, TechId } from '../sim/types';
@@ -26,7 +26,7 @@ export function createTechModal(
     const rate = dailyResearchPoints(me) * chipSpeed(state, me.id);
     const slots = maxResearchSlots(me);
     flagSlot.replaceChildren(createCountryFlag(me.id, { size: 'md', name: me.name }));
-    subText.textContent = `${me.name} · +${formatDecimal(rate)} Ar-Ge puanı/gün · ${me.research.length}/${slots} aktif yuva · ${me.techs.length}/${TECH_IDS.length} tamamlandı (%${Math.round(techScore(me))})`;
+    subText.textContent = `${me.name} · +${formatDecimal(rate)} Ar-Ge puanı/gün · ${me.research.length}/${slots} aktif yuva · ${me.techs.length}/${TECH_MAX} tamamlandı (%${Math.round(techScore(me))})`;
 
     columnsWrap.replaceChildren(
       ...TECH_BRANCHES.map((branch) => {
@@ -45,7 +45,7 @@ export function createTechModal(
         const colHead = h('div', { className: 'tech-col-head-wrap' }, [
           h('div', { className: 'tech-col-head' }, [
             h('span', { className: 'tech-col-title' }, [iconWrap, h('strong', { text: branch.label })]),
-            h('span', { className: 'mono hint', text: `${doneInBranch}/${nodes.length}` }),
+            h('span', { className: 'mono hint', text: `${doneInBranch}/${nodes.length - nodes.filter((n) => n.rival).length / 2}` }),
           ]),
           h('div', { className: 'tech-col-bar-track' }, [colProgFill]),
         ]);
@@ -57,7 +57,8 @@ export function createTechModal(
           const blocked = canStartResearch(me, def.id);
           const statusCls = done ? 'is-done' : active ? 'is-active' : !blocked ? 'is-ready' : 'is-locked';
 
-          if (idx > 0) {
+          // Bağ yalnız gerçekten bir öncekinden gelen teknolojide çizilir
+          if (idx > 0 && def.prereq === nodes[idx - 1].id) {
             const prevDone = me.techs.includes(nodes[idx - 1].id);
             const connCls = done || active ? 'is-lit' : prevDone ? 'is-ready' : '';
             const conn = h('div', { className: `tech-connector ${connCls}`, 'aria-hidden': 'true' });
@@ -106,6 +107,7 @@ export function createTechModal(
           const nodeCard = h('div', { className: `tech-node ${statusCls}` }, [
             h('div', { className: 'tech-node-head' }, [
               h('span', { className: 'tech-tier mono', text: `Kademe ${def.tier}` }),
+              ...(def.rival ? [h('span', { className: 'tech-rival', title: 'Yol ayrımı: ikisinden yalnız biri seçilir', text: `Ya bu ya ${TECHS[def.rival].short}` })] : []),
               h('strong', { text: def.name }),
             ]),
             h('p', { className: 'tech-node-summary', text: def.summary }),

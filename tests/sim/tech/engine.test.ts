@@ -18,15 +18,15 @@ import { makeCountry } from '../../helpers';
 const g = (over = {}) => createGame([makeCountry({ id: 'A', ...over })], 'A');
 
 describe('Ar-Ge', () => {
-  it('katalog tutarlı: 16 teknoloji, her önkoşul aynı dalda ve bir alt kademede', () => {
-    expect(TECH_IDS).toHaveLength(16);
+  it('katalog tutarlı: 31 teknoloji, her önkoşul aynı dalda ve bir alt kademede; yol ayrımı karşılıklı', () => {
+    expect(TECH_IDS).toHaveLength(31);
     for (const id of TECH_IDS) {
       const t = TECHS[id];
       expect(t.id).toBe(id);
-      if (t.prereq) {
-        expect(TECHS[t.prereq].branch).toBe(t.branch);
-        expect(TECHS[t.prereq].tier).toBe(t.tier - 1);
-      } else expect(t.tier).toBe(1);
+      const before = [...(t.prereq ? [t.prereq] : []), ...(t.anyOf ?? [])];
+      for (const p of before) expect([TECHS[p].branch, TECHS[p].tier]).toEqual([t.branch, t.tier - 1]);
+      if (before.length === 0) expect(t.tier).toBe(1);
+      if (t.rival) expect(TECHS[t.rival]).toMatchObject({ rival: id, tier: t.tier, branch: t.branch });
     }
   });
 
@@ -35,6 +35,14 @@ describe('Ar-Ge', () => {
     expect(e.infantryBonus).toBeCloseTo(0.18);
     expect(e.extraResearchSlot).toBe(1);
     expect(aggregateTechEffects([]).gdpGrowth).toBe(0);
+  });
+
+  it('yol ayrımında yalnız biri seçilir; sonraki kademeye ikisi de götürür', () => {
+    const base = ['nrg_grid', 'nrg_storage'] as const;
+    expect(canStartResearch(makeCountry({ techs: [...base, 'nrg_nuclear'] }), 'nrg_renewable')).toBe('Yol seçildi: Nükleer Santral');
+    expect(canStartResearch(makeCountry({ techs: [...base, 'ind_automation'], research: [{ techId: 'nrg_nuclear', progress: 0, cost: 340 }] }), 'nrg_renewable')).toBe('Yol seçildi: Nükleer Santral');
+    expect(canStartResearch(makeCountry({ techs: [...base] }), 'nrg_fusion')).toBe('Önkoşul gerekli: Nükleer Santral ya da Güneş ve Rüzgâr');
+    for (const way of ['nrg_nuclear', 'nrg_renewable'] as const) expect(canStartResearch(makeCountry({ techs: [...base, way] }), 'nrg_fusion')).toBeNull();
   });
 
   it('önkoşul, yuva ve tekrar kuralları', () => {

@@ -2,7 +2,7 @@ import { chipSpeed } from '../trade/effects';
 import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } from '../diplomacy/effects';
 import { logForPlayer } from '../log';
 import type { Country, GameState, TechId } from '../types';
-import { TECH_IDS, TECHS, type TechEffects } from './catalog';
+import { TECHS, type TechEffects } from './catalog';
 import { copyTable } from '../table';
 
 export interface AggregatedTechEffects {
@@ -23,6 +23,9 @@ export interface AggregatedTechEffects {
   cyberDefense: number;
   electronicWarfare: number;
   intelBonus: number;
+  jobsBonus: number;
+  inflationCut: number;
+  ventureYield: number;
 }
 
 const ZERO_EFFECTS: AggregatedTechEffects = {
@@ -43,6 +46,9 @@ const ZERO_EFFECTS: AggregatedTechEffects = {
   cyberDefense: 0,
   electronicWarfare: 0,
   intelBonus: 0,
+  jobsBonus: 0,
+  inflationCut: 0,
+  ventureYield: 0,
 };
 
 const FROZEN_ZERO: AggregatedTechEffects = Object.freeze(ZERO_EFFECTS);
@@ -74,6 +80,9 @@ export function aggregateTechEffects(techs: readonly TechId[]): AggregatedTechEf
     if (e.cyberDefense) out.cyberDefense += e.cyberDefense;
     if (e.electronicWarfare) out.electronicWarfare += e.electronicWarfare;
     if (e.intelBonus) out.intelBonus += e.intelBonus;
+    if (e.jobsBonus) out.jobsBonus += e.jobsBonus;
+    if (e.inflationCut) out.inflationCut += e.inflationCut;
+    if (e.ventureYield) out.ventureYield += e.ventureYield;
   }
   techEffectsMemo.set(techs, out);
   return out;
@@ -101,11 +110,14 @@ export function dailyResearchPoints(c: Country, dipBonus = 0): number {
   return eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed + dipBonus);
 }
 
+/** Bu kadar teknolojisi olan ülke öncüdür: ağaç geniştir, kimse hepsine yetişmez. */
+const FULL_SCORE = 20;
+
 /** 0–100 arası teknoloji seviyesi puanı (harita katmanı ve sıralama için). */
 export function techScore(c: Country): number {
   const completed = c.techs.length;
   const partial = c.research.reduce((s, r) => s + Math.min(0.95, r.progress / Math.max(r.cost, 1)), 0);
-  return Math.min(100, ((completed + partial * 0.5) / TECH_IDS.length) * 100);
+  return Math.min(100, ((completed + partial * 0.5) / FULL_SCORE) * 100);
 }
 
 /** Oyunun başında ülkenin ekonomik gelişmişliğine göre gerçekçi başlangıç teknolojileri. */
@@ -124,7 +136,9 @@ export function canStartResearch(c: Country, techId: TechId): string | null {
   if (!def) return 'Bilinmeyen teknoloji';
   if (c.techs.includes(techId)) return 'Zaten tamamlandı';
   if (c.research.some((r) => r.techId === techId)) return 'Zaten araştırılıyor';
+  if (def.rival && (c.techs.includes(def.rival) || c.research.some((r) => r.techId === def.rival))) return `Yol seçildi: ${TECHS[def.rival].short}`;
   if (def.prereq && !c.techs.includes(def.prereq)) return `Önkoşul gerekli: ${TECHS[def.prereq].short}`;
+  if (def.anyOf && !def.anyOf.some((t) => c.techs.includes(t))) return `Önkoşul gerekli: ${def.anyOf.map((t) => TECHS[t].short).join(' ya da ')}`;
   if (c.research.length >= maxResearchSlots(c)) return 'Araştırma yuvası dolu';
   return null;
 }

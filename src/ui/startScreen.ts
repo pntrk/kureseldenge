@@ -5,7 +5,7 @@ import type { MapCountry } from '../map/geo';
 import { DIFFICULTY_IDS, DIFFICULTY_PROFILES } from '../sim/diplomacy/geopolitics';
 import { quality, strength } from '../sim/military/forces';
 import { DOCTRINES, UNITS } from '../sim/military/units';
-import { TECH_IDS } from '../sim/tech/catalog';
+import { TECH_MAX } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import { UNIT_TYPES, type Country, type DifficultyId, type GameState } from '../sim/types';
 import { countryMatches } from './countrySearch';
@@ -273,7 +273,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         h('div', {}, [h('dt', { text: 'Nüfus' }), h('dd', { text: formatInt(c.population) })]),
         h('div', {}, [h('dt', { text: 'Askeri Güç' }), h('dd', { text: formatInt(strength(c)) })]),
         h('div', {}, [h('dt', { text: 'Ordu / Kalite' }), h('dd', { text: `${formatInt(c.troops)} · ×${formatDecimal(quality(c))}` })]),
-        h('div', {}, [h('dt', { text: 'Teknoloji (Ar-Ge)' }), h('dd', { text: `%${Math.round(techScore(c))} (${c.techs.length}/${TECH_IDS.length})` })]),
+        h('div', {}, [h('dt', { text: 'Teknoloji (Ar-Ge)' }), h('dd', { text: `%${Math.round(techScore(c))} (${c.techs.length}/${TECH_MAX})` })]),
         h('div', {}, [h('dt', { text: 'İstikrar' }), h('dd', { text: `${formatDecimal(c.stability)} / 100` })]),
         h('div', {}, [h('dt', { text: 'Kamu Borcu' }), h('dd', { text: `${formatMoney(c.debt)} (%${Math.round(debtRatio)})` })]),
         h('div', {}, [h('dt', { text: 'Coğrafya' }), h('dd', { text: geoSummary })]),

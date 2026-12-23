@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../../src/sim/game';
-import { TECH_IDS, TECHS } from '../../src/sim/tech/catalog';
+import { TECH_IDS, TECH_MAX, TECHS } from '../../src/sim/tech/catalog';
 import { rankResearch } from '../../src/sim/tech/choice';
 import { startResearch, stepResearch } from '../../src/sim/tech/engine';
 import type { Country, GameState } from '../../src/sim/types';
@@ -29,11 +29,11 @@ const best = rankResearch(world(), 'TUR')[0];
 const busy = startResearch(world(), 'TUR', best);
 
 describe('Ar-Ge paneli', () => {
-  it('ilk görünüm: boş yuva, üç öneri, dört dal; en çok 45 kelime', () => {
+  it('ilk görünüm: boş yuva, üç öneri, altı dal; en çok 45 kelime', () => {
     const t = setup(world());
     expect(t.text()).toContain('Boş yuva');
     expect(t.p.el.querySelectorAll('.tile')).toHaveLength(3);
-    expect(t.p.el.querySelectorAll('.steps')).toHaveLength(4);
+    expect(t.p.el.querySelectorAll('.steps')).toHaveLength(6);
     expect((t.text().match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
     t.press('Teknoloji ağacı');
     expect(t.got).toEqual(['tree']);
@@ -105,7 +105,7 @@ describe('Ar-Ge paneli', () => {
     const t = setup(world());
     t.press('Ayrıntı');
     expect(t.text()).toMatch(/[\d,]+ puan\/gün/);
-    expect(t.text()).toContain('0/16');
+    expect(t.text()).toContain(`0/${TECH_MAX}`);
     expect(t.p.el.querySelectorAll('.details-body .tile')).toHaveLength(rankResearch(world(), 'TUR').length);
   });
 

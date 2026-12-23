@@ -50,7 +50,7 @@ describe('laboratuvar', () => {
   });
 
   it('dallar tamamlananı sayar; hepsi bitince boş yuva çağrısı yoktur', () => {
-    expect(labOf(world({ techs: ['ind_ports'] }))!.branches.map((b) => [b.id, b.done, b.total])).toEqual([['military', 0, 4], ['economy', 0, 4], ['industry', 1, 4], ['cyber', 0, 4]]);
+    expect(labOf(world({ techs: ['ind_ports'] }))!.branches.map((b) => [b.id, b.done, b.total])).toEqual([['military', 0, 5], ['economy', 0, 6], ['industry', 1, 5], ['cyber', 0, 4], ['energy', 0, 4], ['society', 0, 4]]);
     const done = labOf(world({ techs: [...TECH_IDS] as TechId[] }))!;
     expect(done).toMatchObject({ allDone: true, suggestions: [], slots: [], score: 100 });
   });

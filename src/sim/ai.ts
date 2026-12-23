@@ -1,3 +1,4 @@
+import { financeAction } from './finance/step';
 import { STRAITS } from '../data/trade';
 import { setSpending, setTaxRate } from './actions';
 import { SELF_RELY_NEED } from './ambition/catalog';
@@ -96,7 +97,7 @@ export function topCountriesByGdp(state: GameState, n = TOP_GDP_CANDIDATES): str
 
 function economyAction(state: GameState, id: string): GameState {
   const c = state.countries[id];
-  if (c.treasury === 0) return c.taxRate < MAX_AI_TAX ? setTaxRate(state, id, Math.min(MAX_AI_TAX, c.taxRate + 0.02)) : state;
+  if (c.treasury === 0 && !state.finance) return c.taxRate < MAX_AI_TAX ? setTaxRate(state, id, Math.min(MAX_AI_TAX, c.taxRate + 0.02)) : state;
   if (c.stability < UNREST && c.taxRate > MIN_AI_TAX_CUT) return setTaxRate(state, id, c.taxRate - 0.02);
   if (c.stability < UNREST && c.spending.health < MAX_AI_HEALTH) return setSpending(state, id, 'health', Math.min(MAX_AI_HEALTH, c.spending.health + 0.01));
   // Seçim yaklaşırken destek düşükse halkı kazanmaya çalışır.
@@ -761,7 +762,7 @@ export function straitAction(state: GameState, id: string): GameState {
 export function runAi(state: GameState, countryId: string, topByGdp?: string[]): GameState {
   if (!state.countries[countryId] || countryId === state.playerId) return state;
   const top = topByGdp ?? topCountriesByGdp(state);
-  const afterEconomy = economyAction(nuclearAction(pursueAmbition(stepAmbition(state, countryId), countryId), countryId), countryId);
+  const afterEconomy = financeAction(economyAction(nuclearAction(pursueAmbition(stepAmbition(state, countryId), countryId), countryId), countryId), countryId, top);
   const afterResearch = researchAction(afterEconomy, countryId);
   const afterDiplomacy = diplomacyAction(supplyAction(afterResearch, countryId), countryId, top);
   return militaryAction(straitAction(afterDiplomacy, countryId), countryId, top);

@@ -1,3 +1,4 @@
+import { financeRows } from '../game/finance';
 import { PERSONALITIES, personalityOf } from '../sim/personality';
 import { RECENT_HISTORY_SAMPLES, computeRankings, type HistorySample } from '../game/history';
 import { countryBars, type PowerBar } from '../game/indicators';
@@ -12,7 +13,7 @@ import { coalitionAgainst, TERRAIN_DEFS, threatLevelInfo, truceUntil, vassalsOf 
 import { REGIME_LABELS, RESOURCE_LABELS } from '../sim/identity';
 import { DOCTRINES, UNITS } from '../sim/military/units';
 import { isAtWar } from '../sim/military/war';
-import { TECH_IDS } from '../sim/tech/catalog';
+import { TECH_MAX } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import { UNIT_TYPES, type GameState, type GoodId, type ModelBranch } from '../sim/types';
 import { mutualDependency, type GoodNeed } from '../sim/trade/view';
@@ -141,9 +142,10 @@ export function createCountryPanel(): {
         ['İstikrar', `${formatDecimal(country.stability)} / 100`, country.stability < 35 ? 'neg' : country.stability >= 70 ? 'pos' : ''],
         ['İşsizlik', `%${formatDecimal(country.unemployment)}`, country.unemployment > 15 ? 'neg' : ''],
         ['Borç', `${formatMoney(country.debt)} (%${debtPct})`, debtPct > 100 ? 'neg' : ''],
+        ...financeRows(state, country.id),
         ['Asker / Güç', `${formatInt(country.troops)} · ${formatInt(strength(country, state.customModels))} (×${formatDecimal(quality(country))})`],
         ...(featured ? [['Öne çıkan silahlar', featured] as [string, string]] : []),
-        ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_IDS.length}`],
+        ['Teknoloji', `%${Math.round(techScore(country))} · ${country.techs.length}/${TECH_MAX}`],
         ['Doktrin / Arazi', `${DOCTRINES[country.doctrine].short} · ${TERRAIN_DEFS[country.terrain ?? 'plains'].label}`],
         ...(!isPlayer && state.personalities ? [['Tutum', PERSONALITIES[personalityOf(state, country.id)].name] as [string, string]] : []),
         ...(!isPlayer && player ? tradeTie(state, player, country.id) : []),

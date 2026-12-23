@@ -5,6 +5,7 @@ const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r
 /** Tek renk çizgi simgeler (24'lük kutu). `label` hem ekran okuyucunun hem simge listesinin adıdır. */
 export const ICONS: Record<IconId, { label: string; paths: string[] }> = {
   stability: { label: 'İstikrar', paths: ['M12 4v16', 'M7 20h10', 'M5 8h14', 'M5 8l-2.5 6h5z', 'M19 8l-2.5 6h5z'] },
+  inflation: { label: 'Enflasyon', paths: ['M4 12.5V4h8.5L21 12.5 12.5 21z', circle(8, 8, 1.2), 'M11 14.5l4-4', 'M12 10.5h3v3'] },
   people: { label: 'Halk desteği', paths: [circle(9, 8, 3), 'M3.5 19c0-3.5 2.5-5.5 5.5-5.5s5.5 2 5.5 5.5', 'M16 6a3 3 0 0 1 0 5.6', 'M17.5 14c2 .7 3 2.5 3 5'] },
   money: { label: 'Para', paths: ['M5 7a7 3 0 1 0 14 0a7 3 0 1 0-14 0z', 'M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7', 'M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5'] },
   supply: { label: 'Tedarik', paths: ['M3 9h8v6h10', 'M3 13h4v6h14'] },

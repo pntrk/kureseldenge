@@ -1,6 +1,6 @@
 import { BRANCH_ICONS, labOf, researchTiles, type Lab, type ResearchCommand } from '../game/research';
 import type { Tile } from '../game/tiles';
-import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
+import { TECH_BRANCHES, TECH_IDS, TECH_MAX, TECHS } from '../sim/tech/catalog';
 import type { GameState, TechId } from '../sim/types';
 import { createDetails } from './details';
 import { h, syncChildren } from './dom';
@@ -76,7 +76,7 @@ export function createTechPanel(handlers: TechPanelHandlers): {
     const count = lab.branches.reduce((n, b) => n + b.done, 0);
     const lines: [string, string][] = [
       ['Hız', `${formatDecimal(lab.rate)} puan/gün`],
-      ['Tamamlanan', `${count}/${TECH_IDS.length} · %${Math.round(lab.score)}`],
+      ['Tamamlanan', `${count}/${TECH_MAX} · %${Math.round(lab.score)}`],
       ['Yuva', `${lab.slots.filter(Boolean).length}/${lab.slots.length}`],
       ...lab.branches.map((b, i): [string, string] => [TECH_BRANCHES[i].label, `${b.done}/${b.total}`]),
     ];

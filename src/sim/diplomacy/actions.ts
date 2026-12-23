@@ -503,8 +503,9 @@ function techTransferTarget(buyer: Country, partner: Country): { techId: TechId;
   const shared = buyer.research.find((r) => partner.techs.includes(r.techId));
   if (shared) return { techId: shared.techId, share: 0.45 };
   const fresh = TECH_IDS.find((id) => {
-    const prereq = TECHS[id].prereq;
-    return partner.techs.includes(id) && !buyer.techs.includes(id) && (!prereq || buyer.techs.includes(prereq));
+    const { prereq, anyOf, rival } = TECHS[id];
+    if (rival && (buyer.techs.includes(rival) || buyer.research.some((r) => r.techId === rival))) return false;
+    return partner.techs.includes(id) && !buyer.techs.includes(id) && (!prereq || buyer.techs.includes(prereq)) && (!anyOf || anyOf.some((t) => buyer.techs.includes(t)));
   });
   if (!fresh) return null;
   return buyer.research.length > 0 ? { techId: buyer.research[0].techId, share: 0.35 } : { techId: fresh, share: 0.45 };

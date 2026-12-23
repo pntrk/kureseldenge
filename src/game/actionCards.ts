@@ -20,6 +20,7 @@ import { formatMoney } from '../ui/format';
 import { AMBITION_ICONS, ambitionLine } from './ambitions';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
 import { pollOf, promiseView } from './elections';
+import { financeGauges } from './finance';
 import { councilCall, UN_ICONS } from './un';
 import type { Chip, IconId } from './indicators';
 import { GOOD_ICONS } from './supply';
@@ -131,6 +132,9 @@ export function techChips(e: TechEffects): Chip[] {
     ['money', share(e.gdpGrowth) || share(e.taxEfficiency) || share(e.debtInterestCut)],
     ['army', share(unit) || share(e.intelBonus) || share(e.cyberDefense) || share(e.electronicWarfare) || share(e.supplyBonus) || share(e.productionCostCut) || share(e.productionTimeCut)],
     ['stability', points(e.stabilityBonus)],
+    ['jobs', points(e.jobsBonus)],
+    ['inflation', e.inflationCut ? `−${decimal(e.inflationCut)}` : ''],
+    ['invest', share(e.ventureYield)],
     ['tech', share(e.researchSpeed) || points(e.extraResearchSlot)],
     ...GOOD_IDS.map((good): [IconId, string] => [GOOD_ICONS[good], points((e.selfSupply?.[good] ?? 0) * 100)]),
   ];
@@ -232,9 +236,17 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
       return { ...plain, icon: 'stability', title: 'İstikrar çöküyor', chips: [{ icon: 'stability', text: `${Math.round(me.stability)}`, tone: 'bad' }], note: worst?.label ?? '', main: open('Ekonomiyi aç', action) };
     }
     case 'debt': {
-      const heavy = action.kind === 'tab' && me.treasury > 0;
+      const heavy = me.treasury > 0;
       const text = heavy ? `%${Math.round((me.debt / me.gdp) * 100)}` : formatMoney(me.debt);
       return { ...plain, icon: 'money', title: heavy ? 'Borç ağır' : 'Hazine boş', chips: [{ icon: 'money', text, tone: 'bad' }], note: heavy ? '' : 'Borç büyüyor', main: open('Bütçeyi aç', action) };
+    }
+    case 'inflation': {
+      const g = financeGauges(state, me.id)!.inflation;
+      return { ...plain, icon: 'inflation', title: 'Enflasyon yükseliyor', chips: [{ icon: 'inflation', text: g.value, tone: 'bad' }], note: g.note, main: open('Maliyeyi aç', action) };
+    }
+    case 'credit': {
+      const g = financeGauges(state, me.id)!.grade;
+      return { ...plain, icon: 'credit', title: 'Kredi notun çöktü', chips: [{ icon: 'credit', text: g.value, tone: 'bad' }], note: g.note, main: open('Maliyeyi aç', action) };
     }
     case 'supply':
       return supplyCard(state, me, action);

@@ -13,7 +13,7 @@ const patch = (s: GameState, c: Partial<Country>, id = 'TUR'): GameState => ({ .
 const g = (s: GameState, id: GaugeId) => playerGauges(s).find((x) => x.id === id);
 const bar = (s: GameState, id: PowerBar['id'], country = 'TUR') => countryBars(s, country).find((b) => b.id === id);
 
-const MONTH = dailyBudget(world().countries.TUR).expense * (365 / 12);
+const MONTH = dailyBudget(world(), 'TUR').expense * (365 / 12);
 const NEED = 0.72; // tradeWorld: Türkiye'nin enerjide dışa bağımlılığı
 /** Türkiye enerjisinin `need` kadarı kesik; stok bugünkü kesintiye `days` gün yeter. */
 const cutEnergy = (need: number, days: number, patchSupply: Partial<GoodSupply> = {}) => {

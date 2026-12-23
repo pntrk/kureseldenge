@@ -67,6 +67,10 @@ import { readReport, unreadReport } from './sim/yearbook';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { createElectionNight } from './ui/electionNight';
 import { createElectionsModal } from './ui/electionsModal';
+import { createFinanceModal, type FinanceTab } from './ui/financeModal';
+import type { MoveId } from './game/finance';
+import { MIXES, STANCES } from './sim/finance/books';
+import { forgive, printMoney, repayDebt, restructure, sellBonds, setMix, setSocial, setStance, settleLoan, startProgram as startImf } from './sim/finance/moves';
 import { callElection, EARLY_DAYS, endorse, makePromise, PROMISE_SUPPORT, PROMISES } from './sim/elections/player';
 import { createUnModal } from './ui/unModal';
 import { swapPriority } from './sim/priorities/engine';
@@ -390,6 +394,38 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(council.el, () => council.update(state));
   };
 
+  const openFinance = (tab?: FinanceTab) => {
+    sound.click();
+    const change = (next: GameState, ok: string) => {
+      const done = next !== state;
+      if (done) sound.treaty();
+      else sound.click();
+      act(() => next);
+      if (done) toasts.push({ tone: 'good', title: 'Maliye', text: ok });
+    };
+    const moves: Record<MoveId, [(s: GameState, id: string) => GameState, string]> = {
+      bonds: [sellBonds, 'Tahvil satıldı'],
+      repay: [repayDebt, 'Borç ödendi'],
+      print: [printMoney, 'Para basıldı: enflasyon sıçradı'],
+      program: [startImf, 'IMF programı başladı'],
+      restructure: [restructure, 'Borç yapılandırıldı'],
+    };
+    const finance = createFinanceModal(state, {
+      ...(tab ? { tab } : {}),
+      onStance: (x) => change(setStance(state, playerId, x), `Para politikası: ${STANCES[x].name}`),
+      onMix: (x) => change(setMix(state, playerId, x), `Vergi düzeni: ${MIXES[x].name}`),
+      onMove: (m) => change(moves[m][0](state, playerId), moves[m][1]),
+      onForgive: (id) => change(forgive(state, id), 'Alacak silindi, ilişki güçlendi'),
+      onSettle: (id) => change(settleLoan(state, id), 'Kredi kapatıldı'),
+      onClose: closeModal,
+      onCountry: (id) => {
+        closeModal();
+        selectAndFocus(id);
+      },
+    });
+    openModal(finance.el, () => finance.update(state), undefined, finance.back);
+  };
+
   const openElections = (target?: string) => {
     sound.click();
     const change = (next: GameState, ok: string) => {
@@ -675,6 +711,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     else if (action.kind === 'goals') openGoals();
     else if (action.kind === 'council') openCouncil();
     else if (action.kind === 'elections') openElections();
+    else if (action.kind === 'finance') openFinance(action.tab);
     else {
       sound.click();
       if (action.kind === 'tab') openPanel(action.tab);
@@ -849,6 +886,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   const economy = createEconomyPanel({
     onTrade: () => openTrade(),
+    onFinance: () => openFinance(),
+    onSocial: (value) => {
+      state = setSocial(state, playerId, value);
+      render();
+    },
     onTax: (rate) => {
       state = setTaxRate(state, playerId, rate);
       render();

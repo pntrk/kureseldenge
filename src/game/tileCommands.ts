@@ -4,6 +4,7 @@ import { evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, guarante
 import { ARMS_PACKAGES, buyArms, evaluateArmsBuy, evaluateArmsExport, exportArms } from '../sim/diplomacy/arms';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, sendAid, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, declareWar } from '../sim/military/war';
+import { askLoan, lend, openVenture } from '../sim/finance/moves';
 import { strikeBlock, strikeSite } from '../sim/nuclear/program';
 import { blockadeBlock, setBlockade } from '../sim/trade/straits';
 import type { GameState } from '../sim/types';
@@ -51,6 +52,12 @@ export function runTile(state: GameState, c: StateTileCommand): CommandResult {
       return done(liftSanction(state, me, target), `${name} yaptırımı kaldırıldı`);
     case 'aid':
       return done(sendAid(state, me, target, aidAmount(state)), `${name} ülkesine yardım gönderildi`);
+    case 'lend':
+      return done(lend(state, target), `${name} ülkesine kredi verildi`);
+    case 'askLoan':
+      return done(askLoan(state, target), `${name} kredi verdi`);
+    case 'venture':
+      return done(openVenture(state, target), `${name} ile ortak tesis kuruldu`);
     case 'techTransfer': {
       const ev = evaluateTechTransfer(state, me, target);
       return judged(ev, () => requestTechTransfer(state, me, target).state, `Teknoloji alındı: ${ev.techName}`);

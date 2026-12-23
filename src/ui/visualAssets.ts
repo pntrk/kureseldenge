@@ -152,6 +152,8 @@ const TECH_BRANCH_PATHS: Record<TechBranch, string[]> = {
     'M12 3a13 13 0 0 1 0 18',
     'M12 3a13 13 0 0 0 0 18',
   ],
+  energy: ['M13 3L5 14h6l-1 7 8-11h-6l1-7z'],
+  society: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3 20c0-3.5 2.6-6 6-6s6 2.5 6 6', 'M16 5a3 3 0 0 1 0 6', 'M17.5 14.5c2.2.7 3.5 2.7 3.5 5.5'],
 };
 
 /** Teknoloji ağacı ve yan panel için dal temalı keskin vektör simgesi üretir. */

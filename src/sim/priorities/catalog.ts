@@ -4,7 +4,7 @@ import { MAX_TRADE_PARTNERS } from '../diplomacy/effects';
 import { getRelation, isSanctioning, pairKey } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { isArmed, shieldOf } from '../nuclear/shield';
-import { TECH_IDS } from '../tech/catalog';
+import { TECH_MAX } from '../tech/catalog';
 import type { Country, GameState, Priority, PriorityKind } from '../types';
 import { NON_MEMBERS } from '../../data/un2025';
 import { hasResource } from '../identity';
@@ -179,7 +179,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     name: 'Bilimde ilerle',
     area: 'economy',
     reward: { capital: 10 },
-    find: (_, me) => one(me.techs.length + 4 > TECH_IDS.length ? null : { from: me.techs.length, goal: me.techs.length + 3, weight: 28 }),
+    find: (_, me) => one(me.techs.length + 4 > TECH_MAX ? null : { from: me.techs.length, goal: me.techs.length + 3, weight: 28 }),
     measure: (_, me) => me.techs.length,
   },
   rank: {

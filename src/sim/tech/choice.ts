@@ -1,5 +1,7 @@
 import { warsOf } from '../military/war';
-import type { GameState, TechId } from '../types';
+import { hash01, personalityOf } from '../personality';
+import { dependency } from '../trade/network';
+import type { GameState, TechBranch, TechId } from '../types';
 import { TECH_IDS, TECHS } from './catalog';
 import { canStartResearch } from './engine';
 
@@ -12,18 +14,29 @@ export function rankResearch(state: GameState, id: string): TechId[] {
 
   const atWar = warsOf(state, id).length > 0;
   const debtRatio = c.debt / Math.max(c.gdp, 1);
-
+  const inflation = state.finance?.books[id]?.inflation ?? 0;
+  const temper = state.personalities && id !== state.playerId ? personalityOf(state, id) : null;
+  const needs = { energy: dependency(state, id, 'energy'), food: dependency(state, id, 'food'), chips: dependency(state, id, 'chips') };
+  const branch: Record<TechBranch, number> = {
+    military: (atWar ? 30 : 0) + (temper === 'expansionist' ? 18 : 0),
+    cyber: atWar ? 18 : 0,
+    economy: (atWar ? 0 : 20) + (debtRatio > 0.8 ? 25 : 0) + (temper === 'mercantile' ? 8 : 0),
+    industry: temper === 'mercantile' ? 6 : 0,
+    energy: 24 * needs.energy,
+    society: Math.max(0, 60 - c.stability) * 0.6 + 16 * needs.food + (temper === 'pacifist' ? 10 : 0),
+  };
   const scoreTech = (tid: TechId): number => {
     const def = TECHS[tid];
-    let score = (5 - def.tier) * 10;
-    if (atWar && def.branch === 'military') score += 30;
-    if (atWar && def.branch === 'cyber') score += 18;
-    if (!atWar && def.branch === 'economy') score += 20;
-    if (debtRatio > 0.8 && def.branch === 'economy') score += 25;
-    if (def.id === 'ind_automation' || def.id === 'ind_modular') score += 22;
-    if (c.coastal && def.id === 'ind_ports') score += 14;
-    return score;
+    let score = (5 - def.tier) * 10 + branch[def.branch];
+    if (tid === 'ind_automation' || tid === 'ind_modular') score += 22;
+    if (c.coastal && tid === 'ind_ports') score += 14;
+    if (tid === 'mil_fleet') score += c.coastal ? 6 : -40;
+    if (tid === 'ind_chips') score += 14 * needs.chips;
+    if (def.effects.inflationCut) score += Math.min(30, 2 * Math.max(0, inflation - 6));
+    if (def.effects.jobsBonus) score += 2 * Math.max(0, c.unemployment - 7);
+    // Tutumlu dünyada benzer ülkeler aynı sırayı izlemesin
+    return state.personalities ? score + 9 * hash01(0, `${id}${tid}`) : score;
   };
-
-  return available.sort((a, b) => scoreTech(b) - scoreTech(a) || a.localeCompare(b));
+  const scores = new Map(available.map((tid) => [tid, scoreTech(tid)]));
+  return available.sort((a, b) => scores.get(b)! - scores.get(a)! || a.localeCompare(b));
 }

@@ -29,6 +29,8 @@ import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
 import { stepUn } from './un/agenda';
+import { createFinance, financeGrowth, financeStability, withFinance } from './finance/books';
+import { stepFinance } from './finance/step';
 import { stepElections } from './elections/player';
 import { stepYearbook } from './yearbook';
 import { createUn } from './un/council';
@@ -108,7 +110,8 @@ export function createGame(
     : state;
   const settled = options.world ? applyWorld(withPersonalities, options.world, seed) : withPersonalities;
   const withNuclear: GameState = options.personalities ? { ...settled, nuclear: createNuclear(settled), un: createUn() } : settled;
-  const withTrade: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
+  const traded: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
+  const withTrade: GameState = options.personalities ? { ...traded, finance: createFinance(traded) } : traded;
   return playerId && byId[playerId] ? stepYearbook(stepPriorities({ ...withTrade, victory: initVictory(withTrade) })) : withTrade;
 }
 
@@ -125,11 +128,13 @@ function playerEvents(day: number, before: Country, after: Country): LogEntry[] 
 }
 
 /** Ticaret adımında ödenen stok bedelini hazinenin günlük değişimine adıyla ekler. */
-function withCost(changes: Change[], label: string, cost: number): Change[] {
-  if (cost <= 0) return changes;
-  const reason = { label, amount: -cost };
-  if (!changes.some((c) => c.stat === 'treasury')) return [...changes, { stat: 'treasury', delta: -cost, reasons: [reason] }];
-  return changes.map((c) => (c.stat === 'treasury' ? { ...c, delta: c.delta - cost, reasons: [...c.reasons, reason] } : c));
+const withCost = (changes: Change[], label: string, cost: number): Change[] => (cost <= 0 ? changes : withFlow(changes, label, -cost));
+
+function withFlow(changes: Change[], label: string, amount: number): Change[] {
+  if (amount === 0) return changes;
+  const reason = { label, amount };
+  if (!changes.some((c) => c.stat === 'treasury')) return [...changes, { stat: 'treasury', delta: amount, reasons: [reason] }];
+  return changes.map((c) => (c.stat === 'treasury' ? { ...c, delta: c.delta + amount, reasons: [...c.reasons, reason] } : c));
 }
 
 export function tick(previous: GameState): GameState {
@@ -151,20 +156,22 @@ export function tick(previous: GameState): GameState {
     const g4 = resourceGrowth(state, id, index);
     const hit = tradeHit(state, id);
     const g5 = hit ? tradeGrowth(state, id, g1.find((r) => r.label === SANCTION_LOSS_LABEL)?.amount) : NO_REASONS;
+    const g6 = financeGrowth(state, id);
     const growth =
-      g2.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0
+      g2.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0 && g6.length === 0
         ? g1
-        : g1.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0
+        : g1.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0 && g6.length === 0
           ? g2
-          : [...g1, ...g2, ...g3, ...g4, ...g5];
+          : [...g1, ...g2, ...g3, ...g4, ...g5, ...g6];
     const s1 = militaryStability(state, id, stratIdx);
     const s2 = eventStability(state, id);
     const s3 = supportStability(country);
     const s4 = hit ? tradeStability(state, id) : NO_REASONS;
-    const stab = s1.length === 0 && s2.length === 0 && s4.length === 0 ? s3 : [...s1, ...s2, ...s3, ...s4];
+    const s5 = financeStability(state, id);
+    const stab = s1.length === 0 && s2.length === 0 && s4.length === 0 && s5.length === 0 ? s3 : [...s1, ...s2, ...s3, ...s4, ...s5];
     const isPlayer = id === state.playerId;
     const importUnemp = hit ? importUnemployment(state, id) : 0;
-    const mods = diplomaticFiscalMods(state, id, index);
+    const mods = withFinance(state, id, diplomaticFiscalMods(state, id, index));
     const fiscal = importUnemp > 0 ? { ...mods, importUnemployment: importUnemp } : mods;
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
@@ -177,6 +184,9 @@ export function tick(previous: GameState): GameState {
   let next = stepNuclear(stepPrograms(planned));
   const me = next.playerId;
   if (me && next.countries[me]) next = { ...next, lastChanges: withCost(lastChanges, 'Silah programları', planned.countries[me].treasury - next.countries[me].treasury) };
+  const lentOut = next;
+  next = stepFinance(next);
+  if (me && next.countries[me] && lentOut.countries[me]) next = { ...next, lastChanges: withFlow(next.lastChanges, 'Dış kredi ve yatırım', next.countries[me].treasury - lentOut.countries[me].treasury) };
   next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepElections(stepPolitics(stepEnergy(resolveCombat(processRecruitment(next))))))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);

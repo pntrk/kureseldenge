@@ -1,5 +1,8 @@
 export type Speed = 0 | 1 | 2 | 4;
 
+/** 1× hızda bir oyun gününün süresi. */
+export const MS_PER_DAY = 1500;
+
 /**
  * Gerçek zamanı oyun günlerine çevirir. Her `frame` çağrısında geçen süre hızla çarpılıp biriktirilir;
  * tam günler `onDays` ile bildirilir. Kare başına gün sayısı sınırlanır, fazlası atılır (sekme arka plandan döndüğünde sıçrama olmaz).
@@ -15,7 +18,7 @@ export class GameLoop {
 
   constructor(opts: { onDays(days: number): void; msPerDay?: number; maxDaysPerFrame?: number }) {
     this.onDays = opts.onDays;
-    this.msPerDay = opts.msPerDay ?? 1000;
+    this.msPerDay = opts.msPerDay ?? MS_PER_DAY;
     this.maxDaysPerFrame = opts.maxDaysPerFrame ?? 10;
   }
 
@@ -64,7 +67,7 @@ export class GameLoop {
   }
 }
 
-/** Saatin yoklama aralığı: en hızlı oyunda bir gün 250 ms sürer. */
+/** Saatin yoklama aralığı: en hızlı oyunda bir gün 375 ms sürer. */
 const CLOCK_MS = 50;
 
 /**

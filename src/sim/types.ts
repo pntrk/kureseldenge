@@ -72,9 +72,24 @@ export interface ArmyGroup {
   stance: FrontStance;
 }
 
-export type TechBranch = 'military' | 'economy' | 'industry' | 'cyber';
+export type TechBranch = 'military' | 'economy' | 'industry' | 'cyber' | 'energy' | 'society';
 
 export type TechId =
+  | 'mil_airdefense'
+  | 'mil_fleet'
+  | 'eco_platform'
+  | 'eco_currency'
+  | 'ind_chips'
+  | 'cyb_space'
+  | 'nrg_grid'
+  | 'nrg_storage'
+  | 'nrg_nuclear'
+  | 'nrg_renewable'
+  | 'nrg_fusion'
+  | 'soc_health'
+  | 'soc_farming'
+  | 'soc_talent'
+  | 'soc_biotech'
   | 'mil_infantry'
   | 'mil_armor'
   | 'mil_air'
@@ -176,6 +191,56 @@ export interface Country {
   diplomaticCapital: number; // harcanabilir diplomatik etki puanı, 0–100
   credibility: number; // uluslararası güvenilirlik / itibar, 0–100
   blocLoyalty: number; // üyesi olunan bloklara sadakat endeksi, 0–100
+}
+
+/** Merkez bankasının tutumu ve vergi yükünün kime bindiği. */
+export type MoneyStance = 'loose' | 'neutral' | 'tight';
+export type TaxMix = 'balanced' | 'consumption' | 'wealth' | 'business';
+
+/** Bir devletin mali defteri. */
+export interface Book {
+  inflation: number; // yıllık, yüzde
+  usual: number; // halkın alıştığı enflasyon
+  social: number; // sosyal harcama ve devletin sabit gideri, GSYİH payı
+  socialUsual: number; // halkın alıştığı pay
+  stance: MoneyStance;
+  stanceDay?: number;
+  mix: TaxMix;
+  mixDay?: number;
+  program?: { since: number; until: number }; // IMF programı
+  defaulted?: number; // borcun yapılandırıldığı gün
+  bondDay?: number;
+  printDay?: number;
+}
+
+export interface Loan {
+  id: number;
+  from: string;
+  to: string;
+  amount: number;
+  left: number; // ödenmemiş anapara
+  rate: number; // yıllık
+  since: number;
+  due: number;
+}
+
+/** Oyuncunun başka ülkedeki ortak tesisi. */
+export interface Venture {
+  to: string;
+  good: GoodId;
+  cost: number;
+  since: number;
+}
+
+export interface FinanceState {
+  books: Record<string, Book>;
+  loans: Loan[];
+  ventures: Venture[];
+  gdp: Record<string, number>; // son ay başındaki GSYİH
+  pulse: Record<string, number>; // son ayın yıllık büyümesi
+  spill: Record<string, number>; // ortaklardan yansıyan yıllık büyüme
+  nextLoan: number;
+  crises: { id: string; day: number; kind: 'default' | 'program' | 'broken' }[]; // yeniden eskiye, en çok 12
 }
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
@@ -608,6 +673,7 @@ export interface GameState {
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   priorities?: PrioritiesState; // oyuncunun ulusal öncelikleri (eski kayıtlarda yok; ilk günde seçilir)
+  finance?: FinanceState; // maliye ve dış alacaklar (tutumsuz dünyada yok)
   elections?: ElectionsState; // oyuncunun seçim hamleleri ve son sonuçlar (ilk seçime dek yok)
   yearbook?: Yearbook; // yılbaşı fotoğrafı ve raporlar (eski kayıtlarda yok; ilk günde başlar)
   un?: UnitedNations; // Güvenlik Konseyi (eski kayıtlarda yok; ilk günde kurulur)

@@ -11,7 +11,7 @@ import { getRelation, hasTreaty, relationLabel } from '../sim/diplomacy/relation
 import { strength } from '../sim/military/forces';
 import { TERRAIN_DEFS } from '../sim/military/strategy';
 import { isAtWar } from '../sim/military/war';
-import { TECH_IDS } from '../sim/tech/catalog';
+import { TECH_MAX } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import type { GameState, RegimeId } from '../sim/types';
 import { h } from './dom';
@@ -345,7 +345,7 @@ export function createMapControls(handlers: {
           h('dt', { text: 'Askeri Güç' }),
           h('dd', { text: formatInt(strength(c, state.customModels)) }),
           h('dt', { text: 'Teknoloji' }),
-          h('dd', { text: `%${Math.round(techScore(c))} (${c.techs.length}/${TECH_IDS.length})` }),
+          h('dd', { text: `%${Math.round(techScore(c))} (${c.techs.length}/${TECH_MAX})` }),
           h('dt', { text: 'Nüfus' }),
           h('dd', { text: formatPopCompact(c.population) }),
         ]),

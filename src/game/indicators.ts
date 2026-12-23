@@ -16,6 +16,7 @@ export type Tone = 'good' | 'mid' | 'bad';
 
 /** Oyunun kavramları; her birinin tek simgesi vardır ve Ayarlar'daki "Göstergeler" listesinde adıyla durur. */
 export type ConceptIcon =
+  | 'inflation'
   | 'stability'
   | 'people'
   | 'money'
@@ -138,8 +139,8 @@ function dailyChange(state: GameState, stat: StatKey, visible: number): Pick<Gau
   return { trend: Math.abs(change.delta) < visible ? 0 : change.delta > 0 ? 1 : -1, reasons: reasons.slice(0, MAX_REASONS) };
 }
 
-function treasuryGauge(c: Country): Pick<Gauge, 'fill' | 'tone'> {
-  const { expense, net } = dailyBudget(c);
+function treasuryGauge(state: GameState, c: Country): Pick<Gauge, 'fill' | 'tone'> {
+  const { expense, net } = dailyBudget(state, c.id);
   const months = c.treasury / ((expense * 365) / 12);
   const bad = c.treasury <= 0 || (net < 0 && months < SHORT_TREASURY_MONTHS);
   return { fill: ratio(months / FULL_TREASURY_MONTHS), tone: bad ? 'bad' : net >= 0 ? 'good' : 'mid' };
@@ -190,7 +191,7 @@ export function playerGauges(state: GameState): Gauge[] {
       icon: 'money',
       label: 'Hazine',
       text: formatMoney(me.treasury),
-      ...treasuryGauge(me),
+      ...treasuryGauge(state, me),
       ...dailyChange(state, 'treasury', 0.5),
       hint: 'Halka, paranın kaç aylık gidere yettiğini gösterir; bir yıl dolu halkadır.',
       panel: 'economy',

@@ -1,4 +1,4 @@
-import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
+import { TECH_BRANCHES, TECH_IDS, TECH_MAX, TECHS } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import { chipSpeed } from '../sim/trade/effects';
@@ -9,7 +9,7 @@ import { ready, type Tile } from './tiles';
 
 export type ResearchCommand = { kind: 'research'; tech: TechId };
 
-export const BRANCH_ICONS: Record<TechBranch, IconId> = { military: 'army', economy: 'growth', industry: 'industry', cyber: 'cyber' };
+export const BRANCH_ICONS: Record<TechBranch, IconId> = { military: 'army', economy: 'growth', industry: 'industry', cyber: 'cyber', energy: 'energy', society: 'people' };
 
 const SUGGESTIONS = 3;
 
@@ -54,10 +54,10 @@ export function labOf(state: GameState): Lab | null {
     suggestions,
     branches: TECH_BRANCHES.map(({ id }) => {
       const all = TECH_IDS.filter((t) => TECHS[t].branch === id);
-      return { id, done: all.filter((t) => me.techs.includes(t)).length, total: all.length };
+      return { id, done: all.filter((t) => me.techs.includes(t)).length, total: all.length - all.filter((t) => TECHS[t].rival).length / 2 };
     }),
     rate,
     score: techScore(me),
-    allDone: me.techs.length >= TECH_IDS.length,
+    allDone: me.techs.length >= TECH_MAX,
   };
 }

@@ -8,6 +8,8 @@ import { hasTreaty, isGuaranteeing, isSanctioning } from '../sim/diplomacy/relat
 import { evaluateProposal, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, isAtWar } from '../sim/military/war';
 import { electionsOf } from '../sim/elections/engine';
+import { askAmount, askBlock, lendBlock, loanAmount, ventureBlock, ventureCost, ventureGood, ventureIncome } from '../sim/finance/moves';
+import { GOODS } from '../sim/trade/goods';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { blockadeKey } from '../sim/trade/goods';
 import { blockadeBlock } from '../sim/trade/straits';
@@ -18,6 +20,7 @@ import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } fro
 import { formatMoneyShort, formatScore } from '../ui/format';
 import { costChip, down, envoyBlock, lackingCapital, TREATY_CHIPS, up } from './actionCards';
 import { nearElection } from './elections';
+import { LOAN_CHIPS } from './finance';
 import type { Chip, IconId } from './indicators';
 import { lockReason, shortReason } from './shortReason';
 
@@ -25,7 +28,7 @@ import { lockReason, shortReason } from './shortReason';
 export type StateTileCommand =
   | { kind: 'treaty' | 'cancelTreaty'; target: string; type: TreatyType }
   | { kind: 'envoy'; target: string; mission: EnvoyMission }
-  | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade' | 'probe' | 'expose' | 'back' | 'strikeSite'; target: string }
+  | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade' | 'probe' | 'expose' | 'back' | 'strikeSite' | 'lend' | 'askLoan' | 'venture'; target: string }
   | { kind: 'buyArms' | 'sellArms'; target: string; unit: TradableUnit }
   | { kind: 'inviteBloc'; target: string; blocId: string }
   | { kind: 'ultimatum'; target: string; demand: UltimatumDemand };
@@ -309,6 +312,18 @@ function aidTile(state: GameState, target: string): Tile {
   });
 }
 
+/** Devletler arası kredi ve ortak tesis; maliyesiz dünyada karo yoktur. */
+function financeTiles(state: GameState, target: string): Tile[] {
+  if (!state.finance) return [];
+  const money = (amount: number, tone: Chip['tone']): Chip => ({ icon: 'money', text: formatMoneyShort(amount), tone });
+  const cost = ventureCost(state);
+  return [
+    unless(lendBlock(state, target), { id: 'lend', icon: 'money', label: 'Kredi ver', cost: costChip(state, 'lend'), effects: [money(loanAmount(state, state.playerId!, target), 'cost'), ...LOAN_CHIPS.lend], hint: 'Beş yılda faiziyle geri gelir; savaşta ya da iflasta yanar', command: { kind: 'lend', target }, confirm: true }),
+    unless(askBlock(state, target), { id: 'askLoan', icon: 'offer', label: 'Kredi iste', cost: costChip(state, 'askLoan'), effects: [money(askAmount(state, target), 'good')], hint: 'Beş yılda faiziyle ödenir', command: { kind: 'askLoan', target }, confirm: true }),
+    unless(ventureBlock(state, target), { id: 'venture', icon: 'industry', label: 'Ortak tesis', cost: costChip(state, 'venture'), effects: [money(cost, 'cost'), { icon: 'money', text: `+${formatMoneyShort(ventureIncome(state, cost, target))}/yıl`, tone: 'good' }, LOAN_CHIPS.venture[1]], hint: `${GOODS[ventureGood(state, target)].label} tesisi: her yıl kazandırır, ortağı büyütür; savaşta ya da yaptırımda yitirilir`, command: { kind: 'venture', target }, confirm: true }),
+  ];
+}
+
 const canDealWith = (state: GameState, target: string): boolean => Boolean(state.playerId && state.countries[state.playerId] && state.countries[target] && target !== state.playerId);
 
 /** Ülke kartının ilk görünümü: o ülkeyle en sık yapılan işler. */
@@ -350,7 +365,7 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
   const vassal = state.countries[target].overlordId === state.playerId;
   const atWar = isAtWar(state, state.playerId!, target);
   return [
-    { id: 'economy', label: 'Ekonomi', sections: [plain(treaties('trade', 'customsUnion', 'energyPact', 'investment', 'creditLine'))] },
+    { id: 'economy', label: 'Ekonomi', sections: [plain([...treaties('trade', 'customsUnion', 'energyPact', 'investment', 'creditLine'), ...financeTiles(state, target)])] },
     {
       id: 'defense',
       label: 'Savunma',

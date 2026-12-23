@@ -47,15 +47,17 @@ export function stepEconomy(
   extraGrowth: Reason[] = [],
   extraStability: Reason[] = [],
   recordChanges = true,
-  fiscalMods?: { taxBonus: number; interestCut: number; unemploymentPressure?: number; importUnemployment?: number },
+  fiscalMods?: { taxBonus: number; interestCut: number; unemploymentPressure?: number; importUnemployment?: number; jobs?: number; social?: number },
 ): { next: Country; changes: Change[] } {
-  const totalSpending = c.spending.health + c.spending.education + c.spending.infrastructure + c.spending.military;
+  const social = fiscalMods?.social ?? 0; // sosyal harcamanın GSYİH payı
+  const totalSpending = c.spending.health + c.spending.education + c.spending.infrastructure + c.spending.military + social;
   const debtRatio = c.debt / c.gdp;
   const tech = aggregateTechEffects(c.techs);
   const taxBonus = fiscalMods?.taxBonus ?? 0;
   const interestCut = fiscalMods?.interestCut ?? 0;
   const unempPressure = fiscalMods?.unemploymentPressure ?? 0;
   const importUnemp = fiscalMods?.importUnemployment ?? 0;
+  const jobs = (fiscalMods?.jobs ?? 0) - tech.jobsBonus; // işsizlik hedefine eklenen puan
 
   if (!recordChanges) {
     let annualGrowth =
@@ -80,7 +82,7 @@ export function stepEconomy(
 
     const k = UNEMPLOYMENT_ADJUST;
     const unempVal = clamp(
-      c.unemployment + k * (5 + unempPressure + importUnemp - c.unemployment) + k * 30 * (c.taxRate - 0.25) + k * -40 * (c.spending.infrastructure - 0.04),
+      c.unemployment + k * (5 + unempPressure + importUnemp + jobs - c.unemployment) + k * 30 * (c.taxRate - 0.25) + k * -40 * (c.spending.infrastructure - 0.04),
       LIMITS.unemployment[0],
       LIMITS.unemployment[1],
     );
@@ -127,7 +129,8 @@ export function stepEconomy(
   const effInterest = Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut);
   const budget: Reason[] = [
     { label: 'Vergi geliri', amount: perDay(c.gdp * c.taxRate * (1 + tech.taxEfficiency + taxBonus)) },
-    { label: 'Kamu harcamaları', amount: -perDay(c.gdp * totalSpending) },
+    { label: 'Kamu harcamaları', amount: -perDay(c.gdp * (totalSpending - social)) },
+    ...(social > 0 ? [{ label: 'Sosyal harcama', amount: -perDay(c.gdp * social) }] : []),
     { label: 'Borç faizi', amount: -perDay(c.debt * effInterest) },
   ];
   const flow = budget.reduce((s, r) => s + r.amount, 0);
@@ -157,6 +160,8 @@ export function stepEconomy(
       { label: 'Doğal eğilim', amount: k * (5 - c.unemployment) },
       { label: 'Vergi yükü', amount: k * 30 * (c.taxRate - 0.25) },
       { label: 'Altyapı yatırımı', amount: k * -40 * (c.spending.infrastructure - 0.04) },
+      { label: 'Para politikası ve vergi düzeni', amount: k * (fiscalMods?.jobs ?? 0) },
+      { label: 'Nitelikli işgücü', amount: -k * tech.jobsBonus },
       ...(unempPressure > 0 ? [{ label: 'Gümrük / sanayi rekabeti', amount: k * unempPressure }] : []),
       ...(importUnemp > 0 ? [{ label: 'Sanayi girdisi eksiği', amount: k * importUnemp }] : []),
     ],

@@ -6,6 +6,8 @@ import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { isArmed } from '../sim/nuclear/shield';
+import { bookOf, creditGrade, creditScore, inflationTarget, interestRate } from '../sim/finance/books';
+import { programBlock, restructureBlock, stanceBlock } from '../sim/finance/moves';
 import { holdsElections } from '../sim/elections/engine';
 import { HELD_DAYS, promiseBlock } from '../sim/elections/player';
 import { isAtWar, warsOf } from '../sim/military/war';
@@ -21,7 +23,7 @@ import { councilCall } from './un';
 export type AdviceSeverity = 'critical' | 'warning' | 'opportunity' | 'info';
 export type AdviceTab = 'economy' | 'diplomacy' | 'military' | 'tech';
 export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string; aim?: true } | // aim: kart niyet görünümüyle açılır
-  { kind: 'goals' } | { kind: 'council' } | { kind: 'elections' } | { kind: 'trade'; tab: 'supply' | 'straits' };
+  { kind: 'goals' } | { kind: 'council' } | { kind: 'elections' } | { kind: 'finance'; tab?: 'links' } | { kind: 'trade'; tab: 'supply' | 'straits' };
 
 export interface Advice {
   id: string; // kart kimliği: aynı kimlik kümesinde kart yeniden kurulmaz
@@ -40,6 +42,8 @@ const WARY = -25;
 const ELECTION_DAYS = 90;
 const PROMISE_DAYS = 120;
 const FRIENDLY = 40;
+const HIGH_INFLATION = 9;
+const BAD_CREDIT = 40;
 const VICTORY_NEAR = 0.75;
 const TRADE_TRIES = 5;
 
@@ -156,7 +160,28 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
         debtShare > DEBT_LIMIT
           ? `Kamu borcu GSYİH'nın %${num(debtShare * 100)}'i. Faiz yükü büyümeyi yiyor.`
           : 'Açıklar borçla kapanıyor. Harcamaları kıs ya da vergiyi artır.',
-      action: { kind: 'tab', tab: 'economy' },
+      action: state.finance ? { kind: 'finance' } : { kind: 'tab', tab: 'economy' },
+    });
+  }
+  // Uyarı: alıp başını giden enflasyon, elde sıkılaştırma varken
+  const book = bookOf(state, player);
+  if (book && book.stance !== 'tight' && stanceBlock(state, player) === null && book.inflation > HIGH_INFLATION && inflationTarget(state, player) > HIGH_INFLATION) {
+    out.push({
+      id: 'inflation',
+      severity: 'warning',
+      title: 'Enflasyon yükseliyor',
+      text: `Enflasyon %${num(book.inflation)}, gidişat %${num(inflationTarget(state, player))}. Sıkı para politikası onu daha hızlı düşürür.`,
+      action: { kind: 'finance' },
+    });
+  }
+  // Uyarı: kimsenin borç vermediği ülkeye çıkış yolu
+  if (book && !book.program && creditScore(state, player) < BAD_CREDIT && (programBlock(state, player) === null || restructureBlock(state, player) === null)) {
+    out.push({
+      id: 'credit',
+      severity: 'warning',
+      title: 'Kredi notun çöktü',
+      text: `Notun ${creditGrade(creditScore(state, player))}, faiz %${num(interestRate(state, player) * 100)}. IMF programı ya da borcu yapılandırmak nefes aldırır.`,
+      action: { kind: 'finance' },
     });
   }
   // Kritik ya da uyarı: tedariki kesik mal (stoku en önce bitecek olan)

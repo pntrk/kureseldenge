@@ -3,7 +3,7 @@ import { GameLoop, runClock } from '../../src/game/loop';
 
 const setup = () => {
   const days: number[] = [];
-  const l = new GameLoop({ onDays: (d) => days.push(d) });
+  const l = new GameLoop({ onDays: (d) => days.push(d), msPerDay: 1000 });
   return { l, days };
 };
 
@@ -108,7 +108,7 @@ describe('oyun saati', () => {
     vi.stubGlobal('document', page);
     vi.stubGlobal('requestAnimationFrame', requestFrame);
     let days = 0;
-    const loop = new GameLoop({ onDays: (n) => (days += n) });
+    const loop = new GameLoop({ onDays: (n) => (days += n), msPerDay: 1000 });
     loop.setSpeed(speed);
     return { page, requestFrame, stop: runClock(loop), days: () => days };
   };

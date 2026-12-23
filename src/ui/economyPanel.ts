@@ -1,4 +1,5 @@
-import { dailyBudget, DEBT_INTEREST } from '../game/budget';
+import { yearlyBudget, type BudgetKey } from '../game/budget';
+import { financeGauges } from '../game/finance';
 import { debtRatio, debtWord, economyGauges, energyEffect, leverChips, NOTABLE_ENERGY, type Lever } from '../game/levers';
 import { isEnergyExporter } from '../sim/identity';
 import { supplyRows, type SupplyRow } from '../sim/trade/view';
@@ -7,10 +8,12 @@ import { createDetails } from './details';
 import { h, syncChildren } from './dom';
 import { formatDecimal, formatInt, formatMoney, formatMoneyShort, formatShare, MONEY_STATS, signedStat } from './format';
 import { createChip, createRing } from './gauges';
+import { createIcon } from './icons';
 import { createRange } from './range';
+import type { Chip } from '../game/indicators';
 
 const SPENDING_LABELS: Record<SpendingKey, string> = { health: 'Sağlık', education: 'Eğitim', infrastructure: 'Altyapı', military: 'Ordu' };
-const COLORS: Record<Lever | 'interest', string> = { tax: 'var(--pos)', health: '#3bb3c4', education: '#4b94d6', infrastructure: '#e5a93c', military: '#df5b4f', interest: '#9b77cf' };
+const COLORS: Record<Lever | 'interest' | 'social', string> = { social: '#e07fb0', tax: 'var(--pos)', health: '#3bb3c4', education: '#4b94d6', infrastructure: '#e5a93c', military: '#df5b4f', interest: '#9b77cf' };
 const STAT_LABELS: Record<StatKey, string> = { gdp: 'GSYİH', unemployment: 'İşsizlik', stability: 'İstikrar', treasury: 'Hazine', debt: 'Borç' };
 const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);
 
@@ -18,14 +21,14 @@ const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);
 const visible = (stat: StatKey, n: number): boolean => Math.abs(n) >= (MONEY_STATS.has(stat) ? 0.5 : 0.005);
 const isGood = (stat: StatKey, delta: number): boolean => (BAD_WHEN_UP.has(stat) ? delta <= 0 : delta >= 0);
 
-const swatch = (lever: Lever | 'interest') => {
+const swatch = (lever: Lever | 'social') => {
   const el = h('span', { className: 'lever-swatch', 'aria-hidden': 'true' });
   el.style.backgroundColor = COLORS[lever];
   return el;
 };
 
 /** Renk, ad, bir puanın etkisi ve yüzde; altında kaydırıcı. */
-function createLever(lever: Lever, label: string, maxPct: number, onChange: (ratio: number) => void) {
+function createLever(lever: Lever | 'social', label: string, maxPct: number, onChange: (ratio: number) => void) {
   const value = h('strong', { className: 'lever-value' });
   const chips = h('span', { className: 'lever-chips' });
   const write = (pct: number) => {
@@ -47,9 +50,9 @@ function createLever(lever: Lever, label: string, maxPct: number, onChange: (rat
   let shown = '';
   return {
     el,
-    update(c: Country) {
-      range.set(Math.round((lever === 'tax' ? c.taxRate : c.spending[lever]) * 100));
-      const next = leverChips(c, lever);
+    update(c: Country, social: number) {
+      range.set(Math.round((lever === 'tax' ? c.taxRate : lever === 'social' ? social : c.spending[lever]) * 100));
+      const next = lever === 'social' ? SOCIAL_CHIPS : leverChips(c, lever);
       const key = JSON.stringify(next);
       if (key === shown) return;
       shown = key;
@@ -58,37 +61,42 @@ function createLever(lever: Lever, label: string, maxPct: number, onChange: (rat
   };
 }
 
+const SOCIAL_CHIPS: Chip[] = [{ icon: 'people', text: '▲', tone: 'good' }, { icon: 'stability', text: '▲', tone: 'good' }];
+const PART_LABELS: Record<BudgetKey, string> = { ...SPENDING_LABELS, social: 'Sosyal', interest: 'Faiz' };
+
 function createBudget() {
   const net = h('strong', { className: 'budget-net' });
   const revenue = h('i', { className: 'budget-revenue' });
-  const keys: readonly (SpendingKey | 'interest')[] = [...SPENDING_KEYS, 'interest'];
+  const keys: readonly BudgetKey[] = ['social', ...SPENDING_KEYS, 'interest'];
   const parts = keys.map((key) => {
     const el = h('i', { className: 'budget-part' });
     el.style.backgroundColor = COLORS[key];
     return { key, el };
   });
+  const costs = h('span', { className: 'budget-side' });
   const income = h('span', { className: 'pos' });
   const outgo = h('span', { className: 'neg' });
   const el = h('div', { className: 'budget' }, [
     h('div', { className: 'budget-head' }, [h('span', {}, ['Gelir ', income]), h('span', {}, ['Gider ', outgo])]),
-    h('div', { className: 'budget-bars' }, [h('span', { className: 'budget-side is-left' }, [revenue]), h('span', { className: 'budget-side' }, parts.map((p) => p.el))]),
+    h('div', { className: 'budget-bars' }, [h('span', { className: 'budget-side is-left' }, [revenue]), costs]),
     net,
   ]);
   return {
     el,
-    update(c: Country) {
-      const day = dailyBudget(c);
-      const top = Math.max(day.revenue, day.expense, 1e-9);
-      revenue.style.width = `${((day.revenue / top) * 100).toFixed(1)}%`;
+    update(state: GameState, id: string) {
+      const year = yearlyBudget(state, id);
+      syncChildren(costs, parts.filter((p) => p.key !== 'social' || state.finance).map((p) => p.el));
+      const top = Math.max(year.revenue, year.expense, 1e-9);
+      revenue.style.width = `${((year.revenue / top) * 100).toFixed(1)}%`;
       for (const p of parts) {
-        const daily = (p.key === 'interest' ? c.debt * DEBT_INTEREST : c.gdp * c.spending[p.key]) / 365;
-        p.el.style.width = `${((daily / top) * 100).toFixed(1)}%`;
-        p.el.title = `${p.key === 'interest' ? 'Faiz' : SPENDING_LABELS[p.key]}: %${Math.round((daily / Math.max(day.expense, 1e-9)) * 100)}`;
+        const part = year.parts[p.key];
+        p.el.style.width = `${((part / top) * 100).toFixed(1)}%`;
+        p.el.title = `${PART_LABELS[p.key]}: %${Math.round((part / Math.max(year.expense, 1e-9)) * 100)}`;
       }
-      income.textContent = formatMoneyShort(day.revenue);
-      outgo.textContent = formatMoneyShort(day.expense);
-      net.textContent = `${day.net >= 0 ? '+' : ''}${formatMoney(day.net)}/gün`;
-      net.className = `budget-net ${day.net >= 0 ? 'pos' : 'neg'}`;
+      income.textContent = formatMoneyShort(year.revenue / 365);
+      outgo.textContent = formatMoneyShort(year.expense / 365);
+      net.textContent = `${year.net >= 0 ? '+' : ''}${formatMoney(year.net / 365)}/gün`;
+      net.className = `budget-net ${year.net >= 0 ? 'pos' : 'neg'}`;
     },
   };
 }
@@ -148,13 +156,20 @@ function createBreakdown(): { el: HTMLElement; update(changes: Change[]): void }
 }
 
 /** Ekonomi paneli: bütçe dengesi, üç halka, vergi ve harcama kaydırıcıları; sayılar "Ayrıntı"dadır. */
-export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpending(key: SpendingKey, value: number): void; onTrade(): void }): {
+export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpending(key: SpendingKey, value: number): void; onSocial?(value: number): void; onFinance?(): void; onTrade(): void }): {
   el: HTMLElement;
   update(state: GameState): void;
 } {
   const budget = createBudget();
   const rings = { debt: createRing('credit', 'Borç'), energy: createRing('energy', 'Enerji'), supply: createRing('supply', 'Tedarik') };
   const levers = [createLever('tax', 'Vergi', 60, handlers.onTax), ...SPENDING_KEYS.map((key) => createLever(key, SPENDING_LABELS[key], 30, (v) => handlers.onSpending(key, v)))];
+  const social = createLever('social', 'Sosyal', 30, (v) => handlers.onSocial?.(v));
+  const [tax, ...rest] = levers;
+  const list = h('div', { className: 'levers' });
+  const sum = h('span', { className: 'fin-sum' });
+  const finance = h('button', { type: 'button', className: 'fin-open' }, [createIcon('credit'), h('strong', { text: 'Maliye' }), sum, createIcon('chevron')]);
+  finance.addEventListener('click', () => handlers.onFinance?.());
+  let shownSum = '';
   let last: GameState | null = null;
 
   // Bölümler kalıcıdır: günlük yenileme açık döküm satırını ve kaydırmayı bozmaz
@@ -166,15 +181,15 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
     const me = last?.countries[last.playerId ?? ''];
     if (!last || !me) return;
     const debt = debtRatio(me);
-    const interest = me.debt * DEBT_INTEREST;
-    const expense = SPENDING_KEYS.reduce((sum, k) => sum + me.spending[k] * me.gdp, interest);
+    const { parts, expense, revenue } = yearlyBudget(last, me.id);
     const spent = (yearly: number) => `${formatMoney(yearly)}/yıl · %${Math.round((yearly / Math.max(expense, 1e-9)) * 100)}`;
     const lines: [string, string][] = [
       ['Hazine', formatMoney(me.treasury)],
       ['Borç', `${formatMoney(me.debt)} · ${debtWord(debt)}`],
-      ['Vergi', `${formatMoney(me.taxRate * me.gdp)}/yıl`],
-      ...SPENDING_KEYS.map((k): [string, string] => [SPENDING_LABELS[k], spent(me.spending[k] * me.gdp)]),
-      ['Borç faizi', spent(interest)],
+      ['Vergi', `${formatMoney(revenue)}/yıl`],
+      ...(last.finance ? [['Sosyal', spent(parts.social)] as [string, string]] : []),
+      ...SPENDING_KEYS.map((k): [string, string] => [SPENDING_LABELS[k], spent(parts[k])]),
+      ['Borç faizi', spent(parts.interest)],
     ];
     amounts.replaceChildren(...lines.flatMap(([name, value]) => [h('dt', { text: name }), h('dd', { className: 'mono', text: value })]));
     energy.replaceChildren(energyLine(me, last.energyPrice ?? 1));
@@ -188,8 +203,9 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
 
   const el = h('section', { className: 'panel economy-panel' }, [
     budget.el,
+    finance,
     h('div', { className: 'panel-rings' }, [rings.debt.el, rings.energy.el, rings.supply.el]),
-    h('div', { className: 'levers' }, levers.map((l) => l.el)),
+    list,
     details.button,
     details.body,
   ]);
@@ -200,11 +216,20 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
       const me = state.countries[state.playerId ?? ''];
       if (!me) return;
       last = state;
-      budget.update(me);
+      budget.update(state, me.id);
+      const books = financeGauges(state, me.id);
+      finance.hidden = !books;
+      const shown = books ? [tax, social, ...rest] : levers;
+      syncChildren(list, shown.map((l) => l.el));
+      const key = books ? JSON.stringify([books.grade.value, books.grade.tone, books.inflation.value, books.inflation.tone]) : '';
+      if (books && key !== shownSum) {
+        shownSum = key;
+        sum.replaceChildren(h('span', { className: `tone-${books.grade.tone}`, text: books.grade.value }), h('span', { className: `tone-${books.inflation.tone}`, title: 'Enflasyon', text: `enf. ${books.inflation.value}` }));
+      }
       const views = economyGauges(state);
       for (const id of ['debt', 'energy', 'supply'] as const) rings[id].update(views[id]);
       rings.supply.el.hidden = !state.trade?.supply[me.id];
-      for (const l of levers) l.update(me);
+      for (const l of shown) l.update(me, state.finance?.books[me.id]?.social ?? 0);
       details.update();
     },
   };
