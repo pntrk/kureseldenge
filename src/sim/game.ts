@@ -28,6 +28,7 @@ import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeSt
 import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
 import { stepUn } from './un/agenda';
+import { createUn } from './un/council';
 import { buildTrade } from './trade/network';
 import { stepStraits } from './trade/straits';
 import type { Change, Country, DifficultyId, GameState, LogEntry, Reason, StartWorld } from './types';
@@ -103,7 +104,7 @@ export function createGame(
     ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }
     : state;
   const settled = options.world ? applyWorld(withPersonalities, options.world, seed) : withPersonalities;
-  const withNuclear: GameState = options.personalities ? { ...settled, nuclear: createNuclear(settled) } : settled;
+  const withNuclear: GameState = options.personalities ? { ...settled, nuclear: createNuclear(settled), un: createUn() } : settled;
   const withTrade: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
   return playerId && byId[playerId] ? { ...withTrade, victory: initVictory(withTrade) } : withTrade;
 }

@@ -37,11 +37,12 @@ export function voteReasons(state: GameState, draft: UnDraft, member: string): R
   return all.filter((r) => Math.abs(r.amount) >= 0.5);
 }
 
-/** Üyenin oyu. Oyuncu yalnız kendi seçtiği oyu kullanır; hedef hayır, mağdur ve getiren evet der. */
+/** Üyenin oyu. Hedef hayır, mağdur ve getiren evet der; oyuncunun seçtiği oy bunların önündedir, seçmediyse çekimserdir. */
 export function voteOf(state: GameState, draft: UnDraft, member: string): UnVote {
-  if (member === state.playerId) return draft.myVote ?? 'abstain';
+  if (member === state.playerId && draft.myVote) return draft.myVote;
   if (member === draft.target) return 'no';
   if (member === draft.by || member === draft.victim) return 'yes';
+  if (member === state.playerId) return 'abstain';
   const score = voteReasons(state, draft, member).reduce((sum, r) => sum + r.amount, 0);
   return score >= YES ? 'yes' : score <= (isPermanent(member) ? VETO : NO) ? 'no' : 'abstain';
 }

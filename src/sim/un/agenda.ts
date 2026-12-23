@@ -26,12 +26,19 @@ const REST_DAYS = 60;
 const AGENDA_STEP = 5;
 const SPONSOR_RELATION = 15; // mağdura en az bu kadar yakın üye onun adına tasarı getirir
 const PAST_LIMIT = 12;
+const VETO_RELATION = -10; // oyuncunun vetosu mağdurla ve tasarıyı getirenle arasını açar
+const VETO_CREDIBILITY = 3;
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
 const keyOf = (w: War) => (w.attacker < w.defender ? `${w.attacker}|${w.defender}` : `${w.defender}|${w.attacker}`);
 /** Ülkenin başlattığı asıl savaşlar (müttefik olarak girilenler sayılmaz). */
 const attacksOf = (state: GameState, id: string) => Object.values(state.wars).filter((w) => w.attacker === id && !w.allyOf);
 const knownProgram = (state: GameState, id: string) => state.nuclear?.programs[id]?.known === true;
+
+/** Ülkenin en son saldırdığı devlet. */
+export function victimOf(state: GameState, target: string): string | null {
+  return attacksOf(state, target).sort((a, b) => b.since - a.since || (a.defender < b.defender ? -1 : 1))[0]?.defender ?? null;
+}
 
 /** Ülke için bu türde bir tasarı getirilemiyorsa nedeni. */
 export function causeOf(state: GameState, target: string, kind: UnKind): string | null {
@@ -43,7 +50,10 @@ export function causeOf(state: GameState, target: string, kind: UnKind): string 
 
 export function openDraft(state: GameState, by: string, kind: UnKind, target: string, victim: string | null): GameState {
   const draft: UnDraft = { kind, target, victim, by, day: state.day, voteDay: state.day + UN_VOTE_DAYS, lobbied: {} };
-  const next: GameState = { ...state, un: { ...unOf(state), draft } };
+  const un = unOf(state);
+  const raised = Object.fromEntries(Object.entries(un.raised).filter(([, d]) => d > state.day - REPEAT_DAYS));
+  for (const t of topics(state)) if (t.kind === kind && t.target === target && t.victim === victim) raised[t.key] = state.day;
+  const next: GameState = { ...state, un: { ...un, draft, raised } };
   return logForPlayer(next, [target, victim ?? ''], `BM Güvenlik Konseyi: ${nameOf(state, by)} bir ${UN_KINDS[kind].toLocaleLowerCase('tr')} tasarısı getirdi (hedef: ${nameOf(state, target)})`);
 }
 
@@ -68,6 +78,11 @@ export function resolveDraft(state: GameState): GameState {
   let next: GameState = { ...state, un: { ...un, draft: null, past: [result, ...un.past].slice(0, PAST_LIMIT), nextDay: state.day + REST_DAYS } };
   if (outcome === 'passed') next = applyPassed(next, draft, t.yes);
   else if (assembly?.passed) next = adjustCredibility(addThreat(next, target, ASSEMBLY_THREAT, false), target, -ASSEMBLY_CREDIBILITY);
+  const me = state.playerId;
+  if (me && t.vetoes.includes(me) && me !== target) {
+    next = adjustCredibility(next, me, -VETO_CREDIBILITY);
+    for (const id of new Set([victim, by])) if (id && next.countries[id]) next = adjustRelation(next, me, id, VETO_RELATION);
+  }
   return announce(next, result);
 }
 
@@ -156,12 +171,10 @@ export function stepUn(state: GameState): GameState {
   for (const topic of topics(next)) {
     if ((un.raised[topic.key] ?? -Infinity) > next.day - REPEAT_DAYS) continue;
     const by = sponsorOf(next, topic);
-    if (by) return openDraft({ ...next, un: { ...un, raised: { ...recent(un, next.day), [topic.key]: next.day } } }, by, topic.kind, topic.target, topic.victim);
+    if (by) return openDraft(next, by, topic.kind, topic.target, topic.victim);
   }
   return next;
 }
-
-const recent = (un: UnitedNations, day: number) => Object.fromEntries(Object.entries(un.raised).filter(([, d]) => d > day - REPEAT_DAYS));
 
 function seatElected(state: GameState): GameState {
   const before = unOf(state);

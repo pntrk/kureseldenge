@@ -1,7 +1,7 @@
 import { ELECTED_2025, groupOf, NON_MEMBERS, PERMANENT } from '../../data/un2025';
 import { pairKey } from '../diplomacy/relations';
 import { hash01 } from '../personality';
-import type { GameState, UnitedNations } from '../types';
+import type { GameState, UnDraft, UnitedNations, UnResult } from '../types';
 
 export const YEAR = 365;
 const TERM = 2 * YEAR;
@@ -10,9 +10,13 @@ const CANDIDATE_BONUS = 0.7;
 export const MONITORED_TRUCE_DAYS = 3 * YEAR; // BM gözetimindeki barış bu süre bozulamaz
 export const CEASEFIRE_PEACE = 25; // çağrı sürerken barış teklifinin puanına eklenen
 
-export const createUn = (): UnitedNations => ({ elected: { ...ELECTED_2025 }, draft: null, past: [], nextDay: 15, raised: {}, calls: {} });
+/** 2025 üyeleriyle kurulan Konsey. Konsey'siz eski kayıtta görev süreleri `day` gününden sonraya kaydırılır. */
+export function createUn(day = 0): UnitedNations {
+  const elected = Object.fromEntries(Object.entries(ELECTED_2025).map(([id, until]) => [id, until + TERM * Math.max(0, Math.ceil((day - until + 1) / TERM))]));
+  return { elected, draft: null, past: [], nextDay: day + 15, raised: {}, calls: {} };
+}
 
-export const unOf = (state: GameState): UnitedNations => state.un ?? createUn();
+export const unOf = (state: GameState): UnitedNations => state.un ?? createUn(state.day);
 
 export const isPermanent = (id: string): boolean => PERMANENT.includes(id);
 
@@ -44,3 +48,30 @@ export function holdElection(state: GameState): UnitedNations {
 
 /** O savaş için yürürlükteki ateşkes çağrısının barış puanına katkısı. */
 export const ceasefireCall = (state: GameState, a: string, b: string): number => ((state.un?.calls[pairKey(a, b)] ?? 0) > state.day ? CEASEFIRE_PEACE : 0);
+
+const KINDS: readonly unknown[] = ['condemn', 'embargo', 'ceasefire'];
+const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const numbers = (x: unknown): Record<string, number> => Object.fromEntries(Object.entries(isRecord(x) ? x : {}).filter((e): e is [string, number] => isNumber(e[1])));
+
+/** Kayıttan Konsey'i geri kurar; bozuk alanları ayıklar, hiç yoksa bugünden başlatır. */
+export function restoreUn(raw: unknown, state: GameState): UnitedNations {
+  const fresh = createUn(state.day);
+  if (!isRecord(raw)) return fresh;
+  const known = (id: unknown): id is string => typeof id === 'string' && state.countries[id] !== undefined;
+  const elected = Object.fromEntries(Object.entries(numbers(raw.elected)).filter(([id]) => known(id) || state.annexed[id] !== undefined));
+  const d = raw.draft;
+  const sound = isRecord(d) && KINDS.includes(d.kind) && known(d.target) && known(d.by) && (d.victim === null || typeof d.victim === 'string') && isNumber(d.day) && isNumber(d.voteDay) && isRecord(d.lobbied);
+  const past = (Array.isArray(raw.past) ? raw.past : []).filter(
+    (r): r is UnResult => isRecord(r) && KINDS.includes(r.kind) && typeof r.target === 'string' && typeof r.by === 'string' && [r.day, r.yes, r.no, r.abstain].every(isNumber) && typeof r.outcome === 'string' && Array.isArray(r.vetoes),
+  );
+  return {
+    elected: Object.keys(elected).length > 0 ? elected : fresh.elected,
+    draft: sound ? (d as unknown as UnDraft) : null,
+    past,
+    nextDay: isNumber(raw.nextDay) ? raw.nextDay : fresh.nextDay,
+    raised: numbers(raw.raised),
+    calls: numbers(raw.calls),
+    ...(raw.candidate === true ? { candidate: true as const } : {}),
+  };
+}
