@@ -12,6 +12,7 @@ import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } fr
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
 import { isEnergyExporter } from './identity';
 import { settlePeace, victoryAim } from './military/combat';
+import { ceasefireCall } from './un/council';
 import { attackOdds, FAR_HELPER } from './military/odds';
 import { nuclearAction } from './nuclear/program';
 import { dares, isArmed } from './nuclear/shield';
@@ -612,7 +613,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       const settled = settlePeace(next, id, enemy, aim === 'annex' ? 'vassal' : aim);
       if (settled.ok) return adjustDeployments(settled.state, id);
     }
-    if (advantage <= LOSING_ADVANTAGE || warDays(state, w) > LONG_WAR_DAYS) {
+    if (advantage <= LOSING_ADVANTAGE || warDays(state, w) > LONG_WAR_DAYS || ceasefireCall(next, id, enemy) > 0) {
       const after = proposePeace(next, id, enemy).state;
       return isAtWar(after, id, enemy) ? after : adjustDeployments(after, id);
     }

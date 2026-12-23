@@ -1,3 +1,4 @@
+import { ceasefireCall } from '../un/council';
 import { warDays } from './forces';
 import { fuelShortfall } from '../trade/effects';
 import { energyPactShield } from '../diplomacy/effects';
@@ -527,6 +528,8 @@ function nuclearBar(state: GameState, war: War, enemy: string, option: PeaceOpti
   return option === 'demilitarize' && (war.redLine ?? 0) < RED_LINES.length ? 'Önce son kırmızı çizgi aşılmalı' : null;
 }
 
+const CALLED_WHITE_PEACE = -50; // BM ateşkes çağrısı varken rakip bu kadar öndeyken bile beyaz barışa razı olur
+
 export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId: string, option: PeaceOptionId): PeaceOptionEval {
   const key = pairKey(winnerId, enemyId);
   const war = state.wars[key];
@@ -548,7 +551,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
   const adv = war.attacker === winnerId ? war.control : -war.control;
   const spec = PEACE_OPTIONS[option];
   if (option === 'whitePeace') {
-    const canWhite = adv >= -15 || warDays(state, war) >= 180;
+    const canWhite = adv >= (ceasefireCall(state, winnerId, enemyId) > 0 ? CALLED_WHITE_PEACE : -15) || warDays(state, war) >= 180;
     return {
       option,
       available: canWhite,

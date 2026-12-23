@@ -1,0 +1,173 @@
+import { adjustCredibility } from '../diplomacy/geopolitics';
+import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
+import { imposeSanction } from '../diplomacy/treaties';
+import { appendLog, logForPlayer } from '../log';
+import { warDays } from '../military/forces';
+import { addThreat } from '../military/strategy';
+import type { GameState, UnDraft, UnitedNations, UnKind, UnResult, War } from '../types';
+import { councilOf, holdElection, unOf, YEAR } from './council';
+import { assemblyTally, tally } from './vote';
+
+export const UN_KINDS: Record<UnKind, string> = { condemn: 'Kınama', embargo: 'Ambargo', ceasefire: 'Ateşkes çağrısı' };
+export const UN_VOTE_DAYS = 21;
+export const CONDEMN_THREAT = 8;
+export const CONDEMN_CREDIBILITY = 10;
+export const CEASEFIRE_DAYS = 180;
+export const DEFIANCE_DAYS = 60; // saldıran oyuncunun çağrıya uyması için süre
+export const DEFIANCE_CREDIBILITY = 10;
+const ASSEMBLY_THREAT = 4;
+const ASSEMBLY_CREDIBILITY = 5;
+const CONDEMN_RELATION = -5;
+const EMBARGO_THREAT = 35;
+const FRESH_WAR_DAYS = 45; // bundan yeni savaş kınanır, altmış günü aşana ateşkes çağrılır
+const LONG_WAR_DAYS = 60;
+const REPEAT_DAYS = 2 * YEAR; // aynı konu bu süre içinde yeniden gündeme gelmez
+const REST_DAYS = 60;
+const AGENDA_STEP = 5;
+const SPONSOR_RELATION = 15; // mağdura en az bu kadar yakın üye onun adına tasarı getirir
+const PAST_LIMIT = 12;
+
+const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
+const keyOf = (w: War) => (w.attacker < w.defender ? `${w.attacker}|${w.defender}` : `${w.defender}|${w.attacker}`);
+/** Ülkenin başlattığı asıl savaşlar (müttefik olarak girilenler sayılmaz). */
+const attacksOf = (state: GameState, id: string) => Object.values(state.wars).filter((w) => w.attacker === id && !w.allyOf);
+const knownProgram = (state: GameState, id: string) => state.nuclear?.programs[id]?.known === true;
+
+/** Ülke için bu türde bir tasarı getirilemiyorsa nedeni. */
+export function causeOf(state: GameState, target: string, kind: UnKind): string | null {
+  const attacks = attacksOf(state, target).length > 0;
+  if (kind === 'ceasefire') return attacks ? null : 'Savaşta değil';
+  if (!attacks && !knownProgram(state, target)) return 'Nedeni yok';
+  return kind === 'embargo' && !knownProgram(state, target) && (state.countries[target]?.threat ?? 0) < EMBARGO_THREAT ? 'Tehdidi düşük' : null;
+}
+
+export function openDraft(state: GameState, by: string, kind: UnKind, target: string, victim: string | null): GameState {
+  const draft: UnDraft = { kind, target, victim, by, day: state.day, voteDay: state.day + UN_VOTE_DAYS, lobbied: {} };
+  const next: GameState = { ...state, un: { ...unOf(state), draft } };
+  return logForPlayer(next, [target, victim ?? ''], `BM Güvenlik Konseyi: ${nameOf(state, by)} bir ${UN_KINDS[kind].toLocaleLowerCase('tr')} tasarısı getirdi (hedef: ${nameOf(state, target)})`);
+}
+
+const VERDICT: Record<UnResult['outcome'], string> = { passed: 'kabul edildi', vetoed: 'veto edildi', failed: 'yeterli oy alamadı' };
+
+function announce(state: GameState, r: UnResult): GameState {
+  const veto = r.vetoes.length > 0 ? ` (${r.vetoes.map((id) => nameOf(state, id)).join(', ')})` : '';
+  const assembly = r.assembly ? ` Genel Kurul: ${r.assembly.yes} evet, ${r.assembly.no} hayır.` : '';
+  return appendLog(state, [{ day: state.day, countryId: r.target, text: `BM ${UN_KINDS[r.kind].toLocaleLowerCase('tr')} tasarısı, ${nameOf(state, r.target)}: ${VERDICT[r.outcome]}${veto}, ${r.yes} evet.${assembly}` }]);
+}
+
+/** Tasarıyı oylar, sonucunu uygular ve kayda geçirir. */
+export function resolveDraft(state: GameState): GameState {
+  const un = unOf(state);
+  const draft = un.draft;
+  if (!draft) return state;
+  const { kind, target, victim, by } = draft;
+  const t = tally(state, draft);
+  const outcome = t.passes ? 'passed' : t.vetoes.length > 0 ? 'vetoed' : 'failed';
+  const assembly = outcome === 'vetoed' ? assemblyTally(state, draft) : undefined;
+  const result: UnResult = { kind, target, victim, by, day: state.day, yes: t.yes.length, no: t.no.length, abstain: t.abstain.length, outcome, vetoes: t.vetoes, ...(assembly ? { assembly } : {}) };
+  let next: GameState = { ...state, un: { ...un, draft: null, past: [result, ...un.past].slice(0, PAST_LIMIT), nextDay: state.day + REST_DAYS } };
+  if (outcome === 'passed') next = applyPassed(next, draft, t.yes);
+  else if (assembly?.passed) next = adjustCredibility(addThreat(next, target, ASSEMBLY_THREAT, false), target, -ASSEMBLY_CREDIBILITY);
+  return announce(next, result);
+}
+
+function applyPassed(state: GameState, draft: UnDraft, yes: readonly string[]): GameState {
+  const { kind, target, victim } = draft;
+  if (kind === 'condemn') {
+    let next = adjustCredibility(addThreat(state, target, CONDEMN_THREAT, false), target, -CONDEMN_CREDIBILITY);
+    for (const id of yes) next = adjustRelation(next, id, target, CONDEMN_RELATION);
+    return next;
+  }
+  if (kind === 'embargo') {
+    // Oyuncu evet dese de yaptırımı kendisi başlatır; hedefin müttefiki yaptırıma girmez
+    return yes.filter((id) => id !== state.playerId && !hasTreaty(state, id, target, 'alliance')).reduce((s, id) => imposeSanction(s, id, target), state);
+  }
+  const calls = { ...unOf(state).calls };
+  for (const w of attacksOf(state, target)) if (!victim || w.defender === victim) calls[keyOf(w)] = state.day + CEASEFIRE_DAYS;
+  return { ...state, un: { ...unOf(state), calls } };
+}
+
+/** Tasarının dayanağı kalmadıysa (hedef ya da getiren silinmiş, ateşkesi istenen savaş bitmiş) masadan kalkar. */
+function stands(state: GameState, draft: UnDraft): boolean {
+  if (!state.countries[draft.target] || !state.countries[draft.by]) return false;
+  return draft.kind !== 'ceasefire' || attacksOf(state, draft.target).some((w) => !draft.victim || w.defender === draft.victim);
+}
+
+/** Süresi dolan ya da savaşı biten çağrılar kalkar; çağrıya uymayan saldıran oyuncu itibar kaybeder. */
+function stepCalls(state: GameState): GameState {
+  const { calls } = unOf(state);
+  const keys = Object.keys(calls);
+  if (keys.length === 0) return state;
+  const live = keys.filter((k) => calls[k] > state.day && k in state.wars);
+  let next = live.length === keys.length ? state : { ...state, un: { ...unOf(state), calls: Object.fromEntries(live.map((k) => [k, calls[k]])) } };
+  for (const k of live) {
+    if (state.wars[k].attacker !== state.playerId || calls[k] - CEASEFIRE_DAYS + DEFIANCE_DAYS !== state.day) continue;
+    next = adjustCredibility(next, state.playerId!, -DEFIANCE_CREDIBILITY);
+    next = logForPlayer(next, [state.playerId!], `BM ateşkes çağrısına uymadın: itibar −${DEFIANCE_CREDIBILITY}`);
+  }
+  return next;
+}
+
+interface Topic {
+  key: string;
+  kind: UnKind;
+  target: string;
+  victim: string | null;
+}
+
+/** Dünyanın Konsey'e taşıyabileceği konular, en ağırından başlayarak. */
+function topics(state: GameState): Topic[] {
+  const found: (Topic & { weight: number })[] = [];
+  const size = (id: string | null) => (id ? Math.log10(Math.max(state.countries[id]?.gdp ?? 1, 1)) : 0);
+  const add = (t: Topic) => found.push({ ...t, weight: size(t.target) + size(t.victim) });
+  for (const key in state.wars) {
+    const w = state.wars[key];
+    if (w.allyOf || !state.countries[w.attacker] || !state.countries[w.defender]) continue;
+    const topic = { target: w.attacker, victim: w.defender };
+    const age = warDays(state, w);
+    if (age <= FRESH_WAR_DAYS) add({ key: `condemn:${key}@${w.since}`, kind: 'condemn', ...topic });
+    else if (age >= LONG_WAR_DAYS) add({ key: `ceasefire:${key}@${w.since}`, kind: 'ceasefire', ...topic });
+  }
+  for (const id in state.nuclear?.programs ?? {}) if (state.countries[id] && knownProgram(state, id)) add({ key: `embargo:${id}`, kind: 'embargo', target: id, victim: null });
+  return found.sort((a, b) => b.weight - a.weight || (a.key < b.key ? -1 : 1));
+}
+
+/** Tasarıyı getirecek ülke: mağdurun Konsey'deki en yakın dostu, yoksa mağdurun kendisi; programda hedefe en soğuk üye. Oyuncu adına getirilmez. */
+function sponsorOf(state: GameState, { target, victim }: Topic): string | null {
+  const members = councilOf(state).filter((id) => id !== state.playerId && id !== target && !hasTreaty(state, id, target, 'alliance'));
+  const warmth = (id: string) => (victim ? getRelation(state, id, victim) : -getRelation(state, id, target));
+  const best = members.filter((id) => id !== victim).sort((a, b) => warmth(b) - warmth(a) || (a < b ? -1 : 1))[0];
+  if (best && warmth(best) >= SPONSOR_RELATION) return best;
+  return victim && victim !== state.playerId ? victim : null;
+}
+
+/** Konsey'in günü: yılbaşı seçimi, çağrılar, oylama ve yeni gündem. Rastgelelik kullanmaz. */
+export function stepUn(state: GameState): GameState {
+  if (!state.personalities) return state;
+  let next = state.un ? state : { ...state, un: unOf(state) };
+  if (state.day > 0 && state.day % YEAR === 0) next = seatElected(next);
+  next = stepCalls(next);
+  const un = unOf(next);
+  if (un.draft) {
+    if (!stands(next, un.draft)) return { ...next, un: { ...un, draft: null, nextDay: next.day + REST_DAYS / 2 } };
+    return next.day >= un.draft.voteDay ? resolveDraft(next) : next;
+  }
+  if (next.day < un.nextDay || next.day % AGENDA_STEP !== 0) return next;
+  for (const topic of topics(next)) {
+    if ((un.raised[topic.key] ?? -Infinity) > next.day - REPEAT_DAYS) continue;
+    const by = sponsorOf(next, topic);
+    if (by) return openDraft({ ...next, un: { ...un, raised: { ...recent(un, next.day), [topic.key]: next.day } } }, by, topic.kind, topic.target, topic.victim);
+  }
+  return next;
+}
+
+const recent = (un: UnitedNations, day: number) => Object.fromEntries(Object.entries(un.raised).filter(([, d]) => d > day - REPEAT_DAYS));
+
+function seatElected(state: GameState): GameState {
+  const before = unOf(state);
+  const un = holdElection(state);
+  const me = state.playerId;
+  const next = { ...state, un };
+  if (!me || me in before.elected === me in un.elected) return before.candidate && me && !(me in un.elected) ? logForPlayer(next, [me], 'BM Güvenlik Konseyi seçimini kazanamadın') : next;
+  return logForPlayer(next, [me], me in un.elected ? 'BM Güvenlik Konseyi’ne iki yıllığına seçildin' : 'BM Güvenlik Konseyi üyeliğin sona erdi');
+}

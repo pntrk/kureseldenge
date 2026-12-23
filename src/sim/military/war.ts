@@ -1,3 +1,4 @@
+import { ceasefireCall } from '../un/council';
 import { BLOC_DEFENDERS, defenseBlocAlliesOf, withoutBlocMember } from '../diplomacy/actions';
 import { adjustBlocLoyalty, adjustCredibility, difficultyOf } from '../diplomacy/geopolitics';
 import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
@@ -395,11 +396,13 @@ export function evaluatePeace(state: GameState, from: string, to: string): Propo
   const war = state.wars[warKey(from, to)];
   if (!war || from === to) return { accepted: false, score: 0, threshold: PEACE_THRESHOLD, reasons: [{ label: 'Savaşta değilsiniz', amount: 0 }] };
   const advantageForTo = to === war.attacker ? war.control : -war.control;
+  const call = ceasefireCall(state, from, to);
   const reasons = [
     { label: 'Cephe durumu', amount: -0.5 * advantageForTo },
     { label: 'Savaş süresi', amount: Math.min(40, warDays(state, war) / 20) },
     { label: 'Savaş yorgunluğu', amount: Math.max(0, (warDays(state, war) - WAR_WEARINESS_START) / 30) },
     { label: 'İlişki', amount: getRelation(state, from, to) / 4 },
+    ...(call > 0 ? [{ label: 'BM ateşkes çağrısı', amount: call }] : []),
   ];
   const score = reasons.reduce((s, r) => s + r.amount, 0);
   return { accepted: score >= PEACE_THRESHOLD, score, threshold: PEACE_THRESHOLD, reasons };

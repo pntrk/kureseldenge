@@ -1,4 +1,5 @@
 import { ELECTED_2025, groupOf, NON_MEMBERS, PERMANENT } from '../../data/un2025';
+import { pairKey } from '../diplomacy/relations';
 import { hash01 } from '../personality';
 import type { GameState, UnitedNations } from '../types';
 
@@ -6,6 +7,7 @@ export const YEAR = 365;
 const TERM = 2 * YEAR;
 const FIT_STABILITY = 30; // bundan istikrarsız ülke Konsey'e seçilmez
 const CANDIDATE_BONUS = 0.7;
+export const CEASEFIRE_PEACE = 25; // çağrı sürerken barış teklifinin puanına eklenen
 
 export const createUn = (): UnitedNations => ({ elected: { ...ELECTED_2025 }, draft: null, past: [], nextDay: 15, raised: {}, calls: {} });
 
@@ -38,3 +40,6 @@ export function holdElection(state: GameState): UnitedNations {
   }
   return { ...un, elected };
 }
+
+/** O savaş için yürürlükteki ateşkes çağrısının barış puanına katkısı. */
+export const ceasefireCall = (state: GameState, a: string, b: string): number => ((state.un?.calls[pairKey(a, b)] ?? 0) > state.day ? CEASEFIRE_PEACE : 0);

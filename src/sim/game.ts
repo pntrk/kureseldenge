@@ -27,6 +27,7 @@ import { noteTradeAlerts } from './trade/alerts';
 import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
+import { stepUn } from './un/agenda';
 import { buildTrade } from './trade/network';
 import { stepStraits } from './trade/straits';
 import type { Change, Country, DifficultyId, GameState, LogEntry, Reason, StartWorld } from './types';
@@ -180,7 +181,7 @@ export function tick(previous: GameState): GameState {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);
   }
-  return stepVictory(dropStaleWarCalls(rollEvents(next)));
+  return stepVictory(dropStaleWarCalls(rollEvents(stepUn(next))));
 }
 
 /** n gün ilerletir; oyuncudan karar veya acil savaş çağrısı yanıtı beklenirse o gün durur. */
