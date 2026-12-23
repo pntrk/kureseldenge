@@ -1028,7 +1028,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       gameEl.classList.toggle('sheet-open', open);
       syncInsets();
     },
-    onShow: () => {
+    onShow: (tab) => {
+      if (tab === 'economy') guide.did('economy');
       resetPanels();
       refreshPanels();
     },
@@ -1089,7 +1090,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           mapView.focusCountry(playerId);
           render();
           const near = [...(state.neighbors[playerId] ?? [])].map((id) => state.countries[ownerOf(state, id)]).filter((c) => c && c.id !== playerId).sort((a, b) => b.gdp - a.gdp)[0];
-          if (near) mapView.play([{ kind: 'ring', to: near.id, tone: 'gold', label: near.name }, { kind: 'glow', to: near.id, tone: 'gold' }]);
+          const point = () => {
+            if (disposed || !near || guide.step !== 'country') return;
+            mapView.play([{ kind: 'ring', to: near.id, tone: 'gold', label: 'Buraya dokun' }, { kind: 'glow', to: near.id, tone: 'gold' }]);
+            setTimeout(point, 3200); // dokunana kadar
+          };
+          point();
         },
       },
       { id: 'economy', icon: 'money', title: 'Para nereden gelir', text: 'Vergi, sağlık, eğitim ve sosyal harcama burada. Bütçe açık verirse borç ve faiz büyür.', target: spot('.side-menu .menu-btn, .mnav-btn') },
@@ -1486,7 +1492,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (dialog || modal || isTextEntry(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (!firstHandled([hud.closePopover, guide.close, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, clearSelection])) openSettings();
+      if (!firstHandled([hud.closePopover, mobileMenu.close, news.close, closeCardView, closePanelView, closeSheet, drawer.close, guide.close, clearSelection])) openSettings();
       return;
     }
 
