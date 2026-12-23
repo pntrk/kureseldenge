@@ -196,6 +196,33 @@ export interface Priority {
   since: number;
 }
 
+/** Oyuncunun seçim vaadi: `measure` değeri `from`dan `goal`a varmış olmalı. */
+export type PromiseKind = 'tax' | 'health' | 'works' | 'debt' | 'peace';
+export interface ElectionPromise {
+  kind: PromiseKind;
+  from: number;
+  goal: number;
+  day: number;
+  due: number | null; // hesabın sorulacağı gün; seçim kazanılınca belli olur
+}
+
+export interface ElectionResult {
+  id: string;
+  day: number;
+  share: number; // iktidarın oyu
+  needed: number;
+  won: boolean; // iktidar kaldı
+  temper?: PersonalityId; // yeni hükümetin tutumu
+  backed?: 1 | -1; // oyuncunun tuttuğu taraf: iktidar ya da muhalefet
+}
+
+export interface ElectionsState {
+  promise?: ElectionPromise;
+  kept?: { kind: PromiseKind; day: number; ok: boolean }; // son vaadin sonucu
+  backed: Record<string, { side: 1 | -1; day: number }>; // seçimi beklenen ülkede tutulan taraf
+  past: ElectionResult[]; // oyuncuyu ilgilendirenler, yeniden eskiye, en çok 12
+}
+
 export interface PrioritiesState {
   active: Priority[]; // en çok üç
   closed: Record<string, number>; // tür|ülke → yeniden seçilebileceği gün
@@ -219,7 +246,8 @@ export type YearEvent =
   | { kind: 'rise'; id: string; by: number } // ekonomide atlanan sıra
   | { kind: 'warBegan' | 'warEnded'; id: string; other: string }
   | { kind: 'annexed'; id: string; other: string; name?: string } // ilhak eden, silinen ve adı
-  | { kind: 'nuclear'; id: string };
+  | { kind: 'nuclear'; id: string }
+  | { kind: 'government'; id: string }; // seçimle iktidar değişti
 
 export interface YearReport {
   year: number;
@@ -504,7 +532,9 @@ export interface StartWorld {
   mobilized: Record<string, number>; // savaş seferberliğindeki asker sayısı (veri kümesi barış mevcudunu verir)
   threats: Record<string, number>;
   stability: Record<string, number>;
+  support: Record<string, number>;
   personalities: Record<string, PersonalityId>;
+  elections: Record<string, number>; // sıradaki seçimin günü
   blocs: InitialBlocSeed[];
 }
 
@@ -563,6 +593,7 @@ export interface GameState {
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   priorities?: PrioritiesState; // oyuncunun ulusal öncelikleri (eski kayıtlarda yok; ilk günde seçilir)
+  elections?: ElectionsState; // oyuncunun seçim hamleleri ve son sonuçlar (ilk seçime dek yok)
   yearbook?: Yearbook; // yılbaşı fotoğrafı ve raporlar (eski kayıtlarda yok; ilk günde başlar)
   un?: UnitedNations; // Güvenlik Konseyi (eski kayıtlarda yok; ilk günde kurulur)
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)

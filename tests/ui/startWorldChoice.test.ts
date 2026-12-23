@@ -6,7 +6,7 @@ import { createStartScreen, type WorldKind } from '../../src/ui/startScreen';
 import { makeCountry } from '../helpers';
 
 const countries = [makeCountry({ id: 'TUR', name: 'Türkiye', gdp: 1e12 }), makeCountry({ id: 'AZE', name: 'Azerbaycan' }), makeCountry({ id: 'ARM', name: 'Ermenistan', troops: 500_000 }), makeCountry({ id: 'CHL', name: 'Şili' })];
-const world: StartWorld = { relations: { 'AZE|TUR': 80, 'ARM|TUR': -60 }, treaties: [['alliance', 'AZE', 'TUR']], sanctions: [], guarantees: [], wars: [], mobilized: { TUR: 900_000 }, threats: {}, stability: { TUR: 37 }, personalities: {}, blocs: [] };
+const world: StartWorld = { relations: { 'AZE|TUR': 80, 'ARM|TUR': -60 }, treaties: [['alliance', 'AZE', 'TUR']], sanctions: [], guarantees: [], wars: [], mobilized: { TUR: 900_000 }, threats: {}, elections: {}, support: {}, stability: { TUR: 37 }, personalities: {}, blocs: [] };
 
 function screen() {
   const started: [string, WorldKind | undefined][] = [];

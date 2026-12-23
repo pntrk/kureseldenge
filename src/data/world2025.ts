@@ -209,6 +209,16 @@ export const MOBILIZED: Record<string, number> = { UKR: 880_000 };
 /** Tehdit algısı yüksek başlayanlar. */
 export const THREATS: Record<string, number> = { RUS: 45, ISR: 28, IRN: 28, RWA: 25, AZE: 18, VEN: 18, ERI: 18, CHN: 22, USA: 15 };
 
+/** Hükümetlerin başlangıçtaki halk desteği: Ocak 2025 anketlerine yakın, yaklaşık (öbür ülkeler 55). */
+export const SUPPORT = `
+28: DEU FRA KOR
+34: CAN JPN CZE ROU NLD CHL PER XKX BOL
+40: GBR NOR POL PRT BGR COL BEL AUT ZAF HUN ECU GHA LKA
+46: AUS USA ISR ESP BRA NGA KEN PAK
+50: TUR ITA ARG IDN SWE
+65: IND MEX SLV
+`;
+
 /** Başlangıç istikrarı (öbür ülkeler 60). */
 export const STABILITY = `
 78: CHE NOR ISL DNK FIN NZL LUX SGP LIE

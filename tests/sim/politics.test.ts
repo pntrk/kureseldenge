@@ -70,8 +70,8 @@ describe('seçimler', () => {
     expect(n.log.at(-1)!.text).toContain('Seçim');
   });
 
-  it('hibrit rejimde eşik 35, otoriterde seçim yok', () => {
-    const hybrid = stepPolitics(solo({ regime: 'hybrid', support: 38, stability: 60, nextElection: 10 }, 10)).countries.A;
+  it('hibrit rejimde eşik 40, otoriterde seçim yok', () => {
+    const hybrid = stepPolitics(solo({ regime: 'hybrid', support: 42, stability: 60, nextElection: 10 }, 10)).countries.A;
     expect(hybrid.stability).toBeCloseTo(65);
     expect(hybrid.nextElection).toBe(10 + 1825);
     const auth = stepPolitics(solo({ regime: 'authoritarian', support: 10, stability: 60 }, 10)).countries.A;

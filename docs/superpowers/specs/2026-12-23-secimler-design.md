@@ -12,7 +12,7 @@ Seçim **görülen, oynanan ve dünyayı değiştiren** bir olay olur: gerçek t
 
 - **Takvim:** gerçek dünya başlangıcında ülkelerin sıradaki seçimi bilinen tarihindedir (ABD 7 Kasım 2028, Almanya 23 Şubat 2025, Fransa Nisan 2027, Türkiye Mayıs 2028…) ve görev süresi ülkeye göredir. Tablo elle derlenmiş, yaklaşıktır. Karışık dünyada bugünkü kural sürer.
 - **Savaşta seçim olmaz:** kendi toprağında savunma savaşı veren ülkenin seçimi 90 gün ertelenir (Ukrayna).
-- **Sonuç:** anket = halk desteği. Oy = destek ± 5; sapma güne ve ülkeye bağlı sabit sayıdır, rastgelelik akışını kullanmaz. Eşik bugünkü gibi: demokraside 45, hibritte 35.
+- **Sonuç:** anket = halk desteği. Oy = destek ± 5; sapma güne ve ülkeye bağlı sabit sayıdır, rastgelelik akışını kullanmaz. Eşik demokraside 45, hibritte 40 (eskiden 35: iktidar hiç değişmiyordu).
 - **Yapay zekâda iktidar değişince** ülke yeni bir tutum alır (şimdikinden başka; demokraside yayılmacı seyrek), süren hedefini bırakır ve oyuncuyla ilişkisi sıfıra doğru %15 yaklaşır: dost hükümetin gitmesi kayıp, düşmanınki fırsattır.
 - **Vaat:** seçime 180 gün kala oyuncu üç vaatten birini verebilir (vergi indirimi, sağlık, yol ve iş, borç, barış; ülkenin durumuna göre). Destek o gün +6. Kazanırsa seçimden bir yıl sonra bakılır: tutulduysa destek +5, istikrar +2; tutulmadıysa destek −10, istikrar −3. Kaybederse vaat düşer.
 - **Erken seçim:** 180 günden çok varken, son seçimden en az bir yıl sonra, istikrar 40 ve üstünde, savunma savaşı yokken; 15 sermaye. Seçim 60 gün sonraya alınır.
@@ -30,6 +30,6 @@ Seçim **görülen, oynanan ve dünyayı değiştiren** bir olay olur: gerçek t
 
 ## Ölçütler
 
-- Gerçek dünyada 10 yılda seçimlerin %30–55'inde iktidar değişir; ilk 25 ekonomide yılda en az 2 değişim.
+- Gerçek dünyada 10 yılda demokrasilerde seçimlerin %35–55'inde, hibrit rejimlerde %10–30'unda iktidar değişir; ilk 25 ekonomide yılda ortalama 2 değişim.
 - Savaş dengesi: 12 tohum × 10 yıl, savaş yılı ortalaması BM ölçümünün (2,50) ±1 içinde; ağır testlerin denge ölçütleri geçer.
 - Günlük süreye etkisi %1'in altında. Sekiz genişlikte taşma yok.

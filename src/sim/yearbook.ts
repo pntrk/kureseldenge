@@ -23,6 +23,8 @@ export const gradeOf = (score: number): YearGrade => (score >= 75 ? 'A' : score 
 
 const debtRatio = (c: Country): number => (c.gdp > 0 ? c.debt / c.gdp : 0);
 const treatiesOf = (state: GameState, id: string): number => Object.values(state.treaties).filter((t) => t.a === id || t.b === id).length;
+const POWERS = 10; // iktidar değişimi haber olan en büyük ekonomiler
+
 const rankIn = (gdp: Record<string, number>, id: string): number => 1 + Object.keys(gdp).filter((other) => gdp[other] > gdp[id]).length;
 const isLoser = (state: GameState, c: Country): boolean => c.overlordId !== null || (state.reparations ?? []).some((r) => r.payer === c.id && r.untilDay > state.day);
 
@@ -58,6 +60,7 @@ function worldEvents(state: GameState, base: YearBase, now: YearBase): YearEvent
     ...warOf('warEnded', base.wars.filter((key) => !now.wars.includes(key) && key.split('|').every((id) => id in now.gdp))),
     ...biggest(gone.map((other) => ({ kind: 'annexed' as const, id: state.annexed[other], other, ...(state.occupations?.[other] ? { name: state.occupations[other].originalName } : {}) })), 2),
     ...biggest(now.armed.filter((id) => !base.armed.includes(id) && id in now.gdp).map((id) => ({ kind: 'nuclear' as const, id })), 1),
+    ...biggest(Object.values(state.countries).filter((c) => c.id !== state.playerId && c.govSince > base.day && rankIn(now.gdp, c.id) <= POWERS).map(({ id }) => ({ kind: 'government' as const, id })), 2),
   ];
   const rises = Object.keys(now.gdp)
     .filter((id) => id in base.gdp)

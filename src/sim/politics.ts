@@ -1,13 +1,14 @@
 import { foodSupportDrag } from './trade/effects';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { diplomaticSupportDrag } from './diplomacy/geopolitics';
+import { ELECTION_WIN, electionShare, holdsElections, POSTPONE_DAYS, settleElections, termOf } from './elections/engine';
 import { electionPeriod } from './identity';
 import { appendLog } from './log';
 import { buildStrategicIndex, overextensionOf, type StrategicIndex } from './military/strategy';
 import { warsOf } from './military/war';
-import { clamp, LIMITS, type Country, type GameState, type LogEntry, type Reason } from './types';
+import { clamp, LIMITS, type Country, type ElectionResult, type GameState, type LogEntry, type Reason } from './types';
 
-export const ELECTION_WIN = { democracy: 45, hybrid: 35 } as const;
+export { ELECTION_WIN } from './elections/engine';
 export const DEFAULT_POLICY = { taxRate: 0.25, health: 0.06, education: 0.05, infrastructure: 0.04, militaryKeep: 0.8 } as const;
 
 const SUPPORT_ADJUST = 0.01; // günlük, hedefe yaklaşma
@@ -70,6 +71,7 @@ function changeGovernment(c: Country, day: number): Country {
 export function stepPolitics(state: GameState): GameState {
   const countries: Record<string, Country> = {};
   const logs: LogEntry[] = [];
+  const results: ElectionResult[] = [];
   const player = state.playerId;
   const watched = new Set(player ? [player, ...(state.neighbors[player] ?? [])] : []);
   const idx = buildStrategicIndex(state);
@@ -77,14 +79,17 @@ export function stepPolitics(state: GameState): GameState {
   for (const [id, c0] of Object.entries(state.countries)) {
     let c: Country = { ...c0, support: clamp(c0.support + SUPPORT_ADJUST * (supportTarget(state, id, idx, dipIdx) - c0.support), ...LIMITS.support) };
     const period = electionPeriod(c.regime);
-    if (period !== null && c.nextElection !== null && c.nextElection <= state.day) {
-      const threshold = c.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;
-      const share = Math.round(c.support);
-      const won = c.support >= threshold;
+    if (period !== null && c.nextElection !== null && c.nextElection <= state.day && !holdsElections(state, id)) c.nextElection = state.day + POSTPONE_DAYS;
+    else if (period !== null && c.nextElection !== null && c.nextElection <= state.day) {
+      const needed = c.regime === 'democracy' ? ELECTION_WIN.democracy : ELECTION_WIN.hybrid;
+      const vote = electionShare(state, id, c.support);
+      const share = Math.round(vote);
+      const won = vote >= needed;
+      results.push({ id, day: state.day, share: vote, needed, won });
       c = won
         ? { ...c, stability: clamp(c.stability + WIN_STABILITY, ...LIMITS.stability), support: clamp(c.support + WIN_SUPPORT, ...LIMITS.support) }
         : changeGovernment(c, state.day);
-      c.nextElection = Math.max(c0.nextElection! + period, state.day + 1);
+      c.nextElection = Math.max(c0.nextElection! + termOf(state, id), state.day + 1);
       if (watched.has(id)) {
         const text = won
           ? `Seçim (${c.name}): iktidar kazandı, halk desteği %${share}`
@@ -94,5 +99,6 @@ export function stepPolitics(state: GameState): GameState {
     }
     countries[id] = c;
   }
-  return appendLog({ ...state, countries }, logs);
+  const next = appendLog({ ...state, countries }, logs);
+  return results.length > 0 ? settleElections(next, results) : next;
 }

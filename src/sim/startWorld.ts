@@ -23,6 +23,8 @@ const FRONT_SHARE = 0.6; // savaşla başlayan ülkenin cephedeki asker payı
 export function applyWorld(state: GameState, world: StartWorld, seed: number): GameState {
   const countries = { ...state.countries };
   for (const [id, stability] of Object.entries(world.stability)) if (countries[id]) countries[id] = { ...countries[id], stability, baseStability: clamp(stability - stabilityOffset(countries[id]), ...LIMITS.stability) };
+  for (const [id, support] of Object.entries(world.support)) if (countries[id]) countries[id] = { ...countries[id], support };
+  for (const [id, day] of Object.entries(world.elections)) if (countries[id]?.nextElection) countries[id] = { ...countries[id], nextElection: day };
   for (const [id, threat] of Object.entries(world.threats)) if (countries[id]) countries[id] = { ...countries[id], threat };
   for (const [id, troops] of Object.entries(world.mobilized)) {
     const c = countries[id];

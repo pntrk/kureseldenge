@@ -56,6 +56,7 @@ function lineOf(state: GameState, e: YearEvent): YearReportView['world'][number]
   const at = (id: string, name?: string) => ({ id, name: state.countries[id]?.name ?? name ?? state.occupations?.[id]?.originalName ?? id });
   const me = at(e.id);
   if (e.kind === 'rise') return { icon: 'growth', flags: [me], text: `${me.name} ekonomide ${e.by} sıra atladı` };
+  if (e.kind === 'government') return { icon: 'people', flags: [me], text: `${me.name} seçiminde iktidar değişti` };
   if (e.kind === 'nuclear') return { icon: 'nuclear', flags: [me], text: `${me.name} nükleer güç oldu` };
   if (e.kind === 'annexed') {
     const lost = at(e.other, e.name);

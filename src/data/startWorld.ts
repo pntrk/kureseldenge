@@ -1,7 +1,8 @@
+import { ELECTIONS_2025 } from './elections2025';
 import { pairKey } from '../sim/diplomacy/relations';
 import type { PersonalityId, StartWorld, TreatyType } from '../sim/types';
 import { hash } from './history';
-import { CAMPS, EXTRA_BLOCS, GUARANTEES, PAIRS, PERSONALITIES_2025, SANCTIONS, STABILITY, MOBILIZED, THREATS, TREATIES, WARS } from './world2025';
+import { CAMPS, EXTRA_BLOCS, GUARANTEES, PAIRS, PERSONALITIES_2025, SANCTIONS, STABILITY, SUPPORT, MOBILIZED, THREATS, TREATIES, WARS } from './world2025';
 
 const NEIGHBOR_RANGE = 20; // tabloda olmayan komşular: −20…20 arası sabit değer
 
@@ -75,7 +76,9 @@ export function realWorld(ids: readonly string[], neighbors: Record<string, stri
     mobilized: Object.fromEntries(Object.entries(MOBILIZED).filter(([id]) => has.has(id))),
     threats: Object.fromEntries(Object.entries(THREATS).filter(([id]) => has.has(id))),
     stability: byMember(STABILITY, Number),
+    support: byMember(SUPPORT, Number),
     personalities: byMember(PERSONALITIES_2025, (head) => head as PersonalityId),
+    elections: Object.fromEntries(Object.entries(ELECTIONS_2025).filter(([id]) => has.has(id)).map(([id, e]) => [id, e.day])),
     blocs: EXTRA_BLOCS.map((b) => ({ ...b, members: b.members.split(' ') })),
   };
 }
