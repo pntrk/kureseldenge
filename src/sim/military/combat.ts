@@ -364,7 +364,7 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
     soilTerrain.advanceResistance;
   // İlerleme güç oranının logaritmasıyla: 1,25:1 yavaş, 2:1 belirgin, 4:1 ve üstü en hızlı.
   const logRatio = sA > 0 && sD > 0 ? clamp(Math.log2(sA / sD), -MAX_LOG_RATIO, MAX_LOG_RATIO) : sA > 0 ? MAX_LOG_RATIO : -MAX_LOG_RATIO;
-  const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult;
+  const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult * (war.trenches ?? 1);
 
   // Kayıplar çatışma genişliğine (küçük tarafın cephesi) ve karşı tarafın güç payına bağlıdır.
   const attAttrition = 1 + (1 - attSupply) * 0.85;

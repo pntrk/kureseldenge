@@ -145,11 +145,11 @@ export function stepNuclear(state: GameState): GameState {
   return next;
 }
 
-/** Program başlatmak için nedeni var mı: silahlı ve düşman komşu ya da uzun süredir bulunamayan koruyucu. */
+/** Program başlatmak için nedeni var mı: silahlı ve düşman komşu ya da düşmanına karşı uzun süredir bulunamayan koruyucu. */
 function fears(state: GameState, id: string): boolean {
   if ((state.neighbors[id] ?? []).some((n) => isArmed(state, n) && getRelation(state, id, n) <= FEAR)) return true;
   const a = state.ambitions?.active[id];
-  return a?.kind === 'shelter' && state.day - a.since > SHELTER_WAIT && !measure(state, id, a).done;
+  return a?.kind === 'shelter' && getRelation(state, id, a.target!) <= FEAR && state.day - a.since > SHELTER_WAIT && !measure(state, id, a).done;
 }
 
 /** Yapay zekânın aylık nükleer kararı: programını bırakmak, başlatmak ya da düşmanının bilinen tesisini vurmak. */

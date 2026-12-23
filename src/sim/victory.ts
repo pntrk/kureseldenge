@@ -8,7 +8,7 @@ export type { VictoryPath, VictoryState } from './types';
 export const VICTORY_HOLD_DAYS = 365;
 /** Hegemonya: oyun içinde ilhak edilen + oyuncuya bağlı (uydu) ülke sayısı. */
 export const HEGEMONY_TARGET = 3;
-/** Barış mimarı: yürürlükte anlaşması olan farklı ülke sayısı. */
+/** Barış mimarı: yürürlükte anlaşması olan yeni ülke sayısı; oyuna hazır gelen ortaklar sayılmaz. */
 export const PEACE_PARTNERS_TARGET = 10;
 const ECONOMIC_MAX_GAIN = 0.05; // büyük ekonomilerde hedef en fazla +5 puan
 
@@ -21,7 +21,7 @@ export const VICTORY_NAMES: Record<VictoryPath, string> = {
 export const VICTORY_RULES: Record<VictoryPath, string> = {
   economic: 'Dünya ekonomisindeki payını hedefe çıkar ve bir yıl boyunca koru.',
   hegemony: `Oyun içinde ilhak ettiğin ve sana bağlı (uydu) ülkelerin toplamı ${HEGEMONY_TARGET} olsun.`,
-  peace: `En az ${PEACE_PARTNERS_TARGET} ülkeyle anlaşman yürürlükteyken bir yıl boyunca hiçbir savaşa girme.`,
+  peace: `Oyunda kazandığın en az ${PEACE_PARTNERS_TARGET} yeni ortakla anlaşman yürürlükteyken bir yıl boyunca hiçbir savaşa girme.`,
 };
 
 /** Hedef pay: küçük ekonomilerde başlangıcın 1,5 katı, büyüklerde en fazla +5 puan (kimse kendiliğinden kazanmasın). */
@@ -36,9 +36,15 @@ function worldShare(state: GameState, id: string): number {
   return me && world > 0 ? me.gdp / world : 0;
 }
 
-function treatyPartners(state: GameState, id: string): number {
+function partnersOf(state: GameState, id: string): Set<string> {
   const partners = new Set<string>();
   for (const list of Object.values(buildDiplomacyIndex(state).partnersByType)) for (const other of list?.[id] ?? []) partners.add(other);
+  return partners;
+}
+
+function newPartners(state: GameState, id: string, v: Pick<VictoryState, 'basePartners'>): number {
+  const partners = partnersOf(state, id);
+  for (const known of v.basePartners ?? []) partners.delete(known);
   return partners.size;
 }
 
@@ -66,12 +72,14 @@ function hegemonyCount(state: GameState, id: string, v: Pick<VictoryState, 'base
  */
 export function initVictory(state: GameState): VictoryState {
   const id = state.playerId ?? '';
+  const base = [...new Set(Object.values(state.treaties).flatMap((t) => (t.since >= 0 ? [] : t.a === id ? [t.b] : t.b === id ? [t.a] : [])))].sort();
   return {
     baseShare: worldShare(state, id),
     baseAnnexed: Object.keys(state.annexed).sort(),
     baseVassals: Object.keys(state.countries)
       .filter((cid) => state.countries[cid].overlordId === id)
       .sort(),
+    ...(base.length > 0 ? { basePartners: base } : {}),
     streaks: { economic: 0, peace: 0 },
     achieved: null,
   };
@@ -84,7 +92,7 @@ export function stepVictory(state: GameState): GameState {
   const v = state.victory ?? initVictory(state);
   if (v.achieved) return state.victory ? state : { ...state, victory: v };
   const economicMet = worldShare(state, id) >= economicTarget(v.baseShare);
-  const peaceMet = treatyPartners(state, id) >= PEACE_PARTNERS_TARGET && !atWar(state, id);
+  const peaceMet = newPartners(state, id, v) >= PEACE_PARTNERS_TARGET && !atWar(state, id);
   const streaks = { economic: economicMet ? v.streaks.economic + 1 : 0, peace: peaceMet ? v.streaks.peace + 1 : 0 };
   const path: VictoryPath | null =
     hegemonyCount(state, id, v) >= HEGEMONY_TARGET
@@ -123,7 +131,7 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
   const economicMet = share >= target;
   const shareGain = target > v.baseShare ? clamp01((share - v.baseShare) / (target - v.baseShare)) : 0;
   const heg = hegemonyCount(state, id, v);
-  const partners = treatyPartners(state, id);
+  const partners = newPartners(state, id, v);
   const war = atWar(state, id);
   const peaceMet = partners >= PEACE_PARTNERS_TARGET && !war;
   return [

@@ -25,10 +25,11 @@ import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
 import { noteTradeAlerts } from './trade/alerts';
 import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
+import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
 import { buildTrade } from './trade/network';
 import { stepStraits } from './trade/straits';
-import type { Change, Country, DifficultyId, GameState, LogEntry, Reason } from './types';
+import type { Change, Country, DifficultyId, GameState, LogEntry, Reason, StartWorld } from './types';
 
 const UNREST_THRESHOLD = 30;
 const NO_REASONS: Reason[] = [];
@@ -47,7 +48,7 @@ export function createGame(
   owners: Record<string, string> = {}, // bağımlı toprak → bağlı ülke (haritada sahibinin renginde)
   seed = 1, // olayların tohumu
   difficulty: DifficultyId = 'standard',
-  options: { personalities?: boolean } = {}, // gerçek oyunda yapay zekâ tutumları açılır
+  options: { personalities?: boolean; world?: StartWorld } = {}, // gerçek oyunda yapay zekâ tutumları açılır; `world` ülkelerin tanıştığı dünyadır
 ): GameState {
   const byId: Record<string, Country> = {};
   const diff = DIFFICULTY_PROFILES[difficulty] ?? DIFFICULTY_PROFILES.standard;
@@ -100,7 +101,8 @@ export function createGame(
   const withPersonalities: GameState = options.personalities
     ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }
     : state;
-  const withNuclear: GameState = options.personalities ? { ...withPersonalities, nuclear: createNuclear(withPersonalities) } : withPersonalities;
+  const settled = options.world ? applyWorld(withPersonalities, options.world, seed) : withPersonalities;
+  const withNuclear: GameState = options.personalities ? { ...settled, nuclear: createNuclear(settled) } : settled;
   const withTrade: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
   return playerId && byId[playerId] ? { ...withTrade, victory: initVictory(withTrade) } : withTrade;
 }

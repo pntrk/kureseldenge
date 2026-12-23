@@ -15,6 +15,7 @@ import {
   type TechId,
   type TreatyType,
   type UltimatumDemand,
+  type InitialBlocSeed,
 } from '../types';
 import { alliesIndex } from './effects';
 import {
@@ -100,15 +101,6 @@ const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id
 // 1. Başlangıç Çok Taraflı Bölgesel Blokları
 // ---------------------------------------------------------------------------
 
-interface InitialBlocSeed {
-  id: string;
-  name: string;
-  short: string;
-  kind: BlocKind;
-  leaderId: string;
-  members: string[];
-}
-
 const INITIAL_BLOC_SEEDS: readonly InitialBlocSeed[] = [
   {
     id: 'bloc_nato',
@@ -161,9 +153,11 @@ const INITIAL_BLOC_SEEDS: readonly InitialBlocSeed[] = [
 ];
 
 /** Gerçek dünya haritasında en az 2 üyesi mevcut olan başlangıç bloklarını kurar. */
-export function buildInitialBlocs(countries: Record<string, Country>): Record<string, DiplomaticBloc> {
+export const buildInitialBlocs = (countries: Record<string, Country>): Record<string, DiplomaticBloc> => buildBlocs(countries, INITIAL_BLOC_SEEDS);
+
+export function buildBlocs(countries: Record<string, Country>, seeds: readonly InitialBlocSeed[]): Record<string, DiplomaticBloc> {
   const blocs: Record<string, DiplomaticBloc> = {};
-  for (const seed of INITIAL_BLOC_SEEDS) {
+  for (const seed of seeds) {
     const present = seed.members.filter((id) => Boolean(countries[id]));
     if (present.length < 3) continue; // Küçük sentetik test dünyalarını etkilemez
     const leaderId = countries[seed.leaderId] ? seed.leaderId : present[0];

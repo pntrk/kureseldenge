@@ -253,7 +253,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
       out.push({ id: 'milestone-economic', tone: 'good', title: `${VICTORY_NAMES.economic}: hedefe ulaştın`, text: 'Dünya ekonomisindeki payın hedefte. Bir yıl koru, zafer senin.' });
     }
     if ((before?.peace ?? 0) === 0 && after.peace > 0) {
-      out.push({ id: 'milestone-peace', tone: 'good', title: `${VICTORY_NAMES.peace}: koşul sağlandı`, text: 'On ülkeyle anlaşman var ve savaşta değilsin. Bir yıl böyle sürdür.' });
+      out.push({ id: 'milestone-peace', tone: 'good', title: `${VICTORY_NAMES.peace}: koşul sağlandı`, text: 'Oyunda on yeni ortak kazandın ve savaşta değilsin. Bir yıl böyle sürdür.' });
     }
   }
   return out;

@@ -311,6 +311,7 @@ export interface War {
   attackerCasualties: number;
   defenderCasualties: number;
   lastBreakdown?: CombatBreakdown;
+  trenches?: number; // oyundan önce kazılmış siperler: cephenin hız çarpanı (0–1); yoksa 1
   redLine?: number; // atlatılan nükleer kriz sayısı (kırmızı çizgi sırası)
 }
 
@@ -378,6 +379,30 @@ export interface NuclearProgram {
 }
 
 /** Oyuncunun yanıtını bekleyen kırmızı çizgi krizi. */
+/** Çok taraflı birliğin başlangıç tohumu. */
+export interface InitialBlocSeed {
+  id: string;
+  name: string;
+  short: string;
+  kind: BlocKind;
+  leaderId: string;
+  members: string[];
+}
+
+/** Yeni oyunun başlangıç dünyası; verilmezse ülkeler birbirini tanımadan başlar. */
+export interface StartWorld {
+  relations: Record<string, number>; // `pairKey` → ilişkinin geri süzüldüğü taban değer
+  treaties: [TreatyType, string, string][];
+  sanctions: [string, string][]; // uygulayan, hedef
+  guarantees: [string, string][]; // koruyan, korunan
+  wars: { attacker: string; defender: string; control: number; since: number; trenches: number }[]; // `since` oyundan önceki gün: eksi
+  mobilized: Record<string, number>; // savaş seferberliğindeki asker sayısı (veri kümesi barış mevcudunu verir)
+  threats: Record<string, number>;
+  stability: Record<string, number>;
+  personalities: Record<string, PersonalityId>;
+  blocs: InitialBlocSeed[];
+}
+
 export interface Standoff {
   enemy: string;
   line: number; // aşılan çizginin sırası (0–2)
@@ -541,6 +566,7 @@ export interface VictoryState {
   baseShare: number; // oyuncunun başlangıçtaki dünya GSYİH payı
   baseAnnexed: string[]; // başlangıçta kime bağlı olursa olsun tüm bağlı topraklar (hegemonyaya sayılmaz)
   baseVassals?: string[]; // başlangıçta oyuncunun uyduları (eski kayıtlar için; hegemonyaya sayılmaz)
+  basePartners?: string[]; // oyuna hazır gelen anlaşma ortakları (karışık dünyada yok)
   streaks: { economic: number; peace: number }; // koşulun kesintisiz sağlandığı gün sayısı
   achieved: { path: VictoryPath; day: number } | null;
 }

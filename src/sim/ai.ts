@@ -12,10 +12,10 @@ import { getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } fr
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
 import { isEnergyExporter } from './identity';
 import { settlePeace, victoryAim } from './military/combat';
-import { attackOdds } from './military/odds';
+import { attackOdds, FAR_HELPER } from './military/odds';
 import { nuclearAction } from './nuclear/program';
 import { dares, isArmed } from './nuclear/shield';
-import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength } from './military/forces';
+import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength, warDays } from './military/forces';
 import { bestBuildableModel, modelUnitCost } from './military/models';
 import { coalitionAgainst, overextensionOf, warScoreFor } from './military/strategy';
 import {
@@ -206,13 +206,16 @@ function otherSellers(state: GameState, id: string): string[] {
 const caution = (state: GameState, id: string, other: string) => (relianceOn(state, id, other) > SUPPLIER_RELIANCE ? SUPPLIER_CAUTION : 0);
 
 /** Kendisine bağımlı bir rakibin tedarikini 180 gün kısıtlar (en kötü ilişkiden başlayarak, turda en çok bir kez). */
+export const treatyCooldownKey = (id: string): string => `aitreaty:${id}`;
+export const restrictKey = (by: string, target: string): string => `restrict:${by}>${target}`;
+
 function restrictRival(state: GameState, id: string, list: readonly string[]): GameState {
   if (!state.trade) return state;
   for (let i = list.length - 1; i >= 0; i--) {
     const rival = list[i];
     if (getRelation(state, id, rival) >= RESTRICT_THRESHOLD) break;
     if (rival === state.playerId && state.day < PLAYER_GRACE_DAYS) continue;
-    const cooldown = `restrict:${id}>${rival}`;
+    const cooldown = restrictKey(id, rival);
     if ((state.cooldowns[cooldown] ?? -1) > state.day) continue;
     const good = bestRestriction(state, id, rival);
     if (!good) continue;
@@ -287,7 +290,7 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
   if (bestSour) return cancelTreaty(state, id, bestSour.other, bestSour.type);
 
   const topFriends = list.slice(0, 6);
-  const treatyCdKey = `aitreaty:${id}`;
+  const treatyCdKey = treatyCooldownKey(id);
   const canSignNewTreaty = (state.cooldowns[treatyCdKey] ?? -1) <= state.day;
   const finishSign = (resState: GameState, accepted: boolean) =>
     accepted ? { ...resState, cooldowns: { ...resState.cooldowns, [treatyCdKey]: state.day + 90 } } : resState;
@@ -609,7 +612,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       const settled = settlePeace(next, id, enemy, aim === 'annex' ? 'vassal' : aim);
       if (settled.ok) return adjustDeployments(settled.state, id);
     }
-    if (advantage <= LOSING_ADVANTAGE || state.day - w.since > LONG_WAR_DAYS) {
+    if (advantage <= LOSING_ADVANTAGE || warDays(state, w) > LONG_WAR_DAYS) {
       const after = proposePeace(next, id, enemy).state;
       return isAtWar(after, id, enemy) ? after : adjustDeployments(after, id);
     }
@@ -691,10 +694,11 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
         .filter((n) => getRelation(next, id, n) < OVERSEAS_HATE - caution(next, id, n) && !hasTreaty(next, id, n, 'nonAggression') && !areBlocPartners(next, id, n))
         .filter((n) => !(n === state.playerId && state.day < PLAYER_GRACE_DAYS))
         .filter((n) => !canDeclareWar(next, id, n));
+      const seaAllies = seaTargets.length > 0 ? alliesIndex(next) : {};
       for (const n of seaTargets) {
         const enemy = next.countries[n];
         if (
-          strength(me, next.customModels) >= 2.3 * dares(next, id, n) * strength(enemy, next.customModels) &&
+          attackOdds(next, id, n, seaAllies, FAR_HELPER) >= 2.3 * dares(next, id, n) &&
           navalPower(me, next.customModels) >= 1.8 * Math.max(navalPower(enemy, next.customModels), 1)
         ) {
           return declareWar(next, id, n);

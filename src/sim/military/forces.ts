@@ -1,5 +1,5 @@
 import { aggregateTechEffects } from '../tech/engine';
-import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType } from '../types';
+import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType, type War } from '../types';
 import { branchProfile, type CustomModels } from './models';
 import { DOCTRINES, UNITS } from './units';
 
@@ -8,6 +8,9 @@ const QUALITY_LIMITS = [0.25, 4] as const;
 
 /** Denizaşırı savaş ilan etmek için gereken minimum savaş gemisi sayısı. */
 export const MIN_NAVY_FOR_OVERSEAS = 5;
+
+/** Oyunda geçen savaş günü; oyundan önce başlamış savaşın yorgunluğu ilk günden sayılır. */
+export const warDays = (state: GameState, war: War): number => state.day - Math.max(war.since, 0);
 
 export function frontKey(from: string, to: string): string {
   return `${from}>${to}`;

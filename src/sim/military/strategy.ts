@@ -1,3 +1,4 @@
+import { warDays } from './forces';
 import { fuelShortfall } from '../trade/effects';
 import { energyPactShield } from '../diplomacy/effects';
 import { isEnergyExporter } from '../identity';
@@ -547,7 +548,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
   const adv = war.attacker === winnerId ? war.control : -war.control;
   const spec = PEACE_OPTIONS[option];
   if (option === 'whitePeace') {
-    const canWhite = adv >= -15 || state.day - war.since >= 180;
+    const canWhite = adv >= -15 || warDays(state, war) >= 180;
     return {
       option,
       available: canWhite,

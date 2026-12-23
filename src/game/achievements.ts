@@ -28,7 +28,7 @@ export function newAchievements(prev: GameState, next: GameState, unlocked: Read
   if (!player || !next.countries[player]) return [];
   const wonNow = (path: VictoryPath) => next.victory?.achieved?.path === path && !prev.victory?.achieved;
   const met: Record<string, boolean> = {
-    FIRST_TREATY: Object.values(next.treaties).some((t) => t.a === player || t.b === player),
+    FIRST_TREATY: Object.values(next.treaties).some((t) => (t.a === player || t.b === player) && t.since >= 0), // oyundan önceki antlaşmalar sayılmaz
     FIRST_ANNEX: Object.entries(next.annexed).some(([victim, owner]) => owner === player && prev.annexed[victim] !== player),
     DEFENSE_INDUSTRY: Object.values(next.customModels ?? {}).some((m) => Array.isArray(m?.origins) && m.origins.includes(player)),
     DECADE: next.day >= 3650,

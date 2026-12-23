@@ -4,7 +4,7 @@ import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, p
 import { ALL_TREATY_TYPES, type ProposalResult } from '../diplomacy/treaties';
 import { logForPlayer } from '../log';
 import { clamp, type DoctrineId, type FrontStance, type GameState, type PendingWarCall, type War } from '../types';
-import { isNeighbor, MIN_NAVY_FOR_OVERSEAS } from './forces';
+import { isNeighbor, MIN_NAVY_FOR_OVERSEAS, warDays } from './forces';
 import { recallInvalidGroups } from './groups';
 import { addThreat, coalitionAgainst, estimateWarThreat, truceUntil } from './strategy';
 import { DOCTRINE_COOLDOWN_DAYS, DOCTRINES } from './units';
@@ -397,8 +397,8 @@ export function evaluatePeace(state: GameState, from: string, to: string): Propo
   const advantageForTo = to === war.attacker ? war.control : -war.control;
   const reasons = [
     { label: 'Cephe durumu', amount: -0.5 * advantageForTo },
-    { label: 'Savaş süresi', amount: Math.min(40, (state.day - war.since) / 20) },
-    { label: 'Savaş yorgunluğu', amount: Math.max(0, (state.day - war.since - WAR_WEARINESS_START) / 30) },
+    { label: 'Savaş süresi', amount: Math.min(40, warDays(state, war) / 20) },
+    { label: 'Savaş yorgunluğu', amount: Math.max(0, (warDays(state, war) - WAR_WEARINESS_START) / 30) },
     { label: 'İlişki', amount: getRelation(state, from, to) / 4 },
   ];
   const score = reasons.reduce((s, r) => s + r.amount, 0);

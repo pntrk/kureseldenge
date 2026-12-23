@@ -3,7 +3,7 @@ import { pairKey } from '../sim/diplomacy/relations';
 const HISTORY_RANGE = 60;
 
 /** FNV-1a: aynı dizgiye her zaman aynı 32 bit sayıyı verir. */
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

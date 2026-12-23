@@ -126,7 +126,7 @@ export function createWarRoomModal(
         h('div', { className: 'war-track' }, [h('div', { className: 'war-zero' }), controlFill, ...redLine]),
         h('span', {
           className: `mono hint`,
-          text: `Günlük ivme: ${dailyDelta >= 0 ? '+' : '−'}%${formatDecimal(Math.abs(dailyDelta))}/gün`,
+          text: `Günlük ivme: ${dailyDelta >= 0 ? '+' : '−'}%${formatDecimal(Math.abs(dailyDelta))}/gün${war.trenches ? ` · siper savaşı, cephe ${formatInt(1 / war.trenches)} kat yavaş` : ''}`,
         }),
       ]),
       h('div', { className: 'war-kpi-card' }, [

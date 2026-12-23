@@ -1,0 +1,242 @@
+/**
+ * Ocak 2025'e yakın diplomatik tablo: elle derlenmiş, yaklaşık.
+ * Değerler resmî ilişkilerin yakınlığını ölçer (−100…100), haklılığı değil. Antlaşma, yaptırım ve savaşların
+ * etkisi oyun içinde bunların üstüne biner; bu yüzden müttefiklerin değeri burada olduğundan düşük görünür.
+ */
+
+/** Ortak tutumlu ülke öbekleri: `value` öbek içindeki varsayılan değer. İki ülkeyi birlikte barındıran ilk öbek geçerlidir. */
+export const CAMPS: Record<string, { value: number; near?: boolean; members: string }> = {
+  turk: { value: 45, members: 'TUR AZE KAZ UZB KGZ TKM' },
+  bati: { value: 35, members: 'USA CAN GBR FRA DEU ITA ESP PRT NLD BEL LUX IRL DNK NOR SWE FIN ISL AUT CHE EST LVA LTU POL CZE SVK SVN HRV ROU BGR GRC HUN ALB MNE MKD CYP MLT AUS NZL JPN KOR LIE MCO AND SMR' },
+  ortaasya: { value: 30, members: 'KAZ UZB KGZ TKM TJK' },
+  arap: { value: 20, members: 'SAU ARE KWT QAT BHR OMN JOR EGY MAR TUN DZA IRQ LBN LBY SDN MRT PSE SOM DJI COM YEM SYR' },
+  asean: { value: 25, members: 'IDN MYS SGP THA VNM PHL KHM LAO MMR BRN TLS' },
+  latin: { value: 15, members: 'ARG BRA CHL URY PRY BOL PER ECU COL PAN CRI GTM HND SLV NIC MEX DOM CUB VEN' },
+  karayip: { value: 30, members: 'ATG BHS BRB DMA GRD GUY JAM KNA LCA SUR TTO VCT HTI BLZ' },
+  pasifik: { value: 35, members: 'FJI FSM KIR MHL NRU PLW PNG SLB TON VUT WSM' },
+  afrika: {
+    value: 12,
+    near: true, // yalnız komşular
+    members: 'AGO BDI BEN BFA BWA CAF CIV CMR COD COG CPV ERI ETH GAB GHA GIN GMB GNB GNQ KEN LBR LSO MDG MLI MOZ MUS MWI NAM NER NGA RWA SEN SLE SSD STP SWZ SYC TCD TGO TZA UGA ZAF ZMB ZWE',
+  },
+};
+
+/** `ÜLKE: değer ülke ülke; değer @öbek` satırları. Ülke–ülke değeri ülke–öbek değerinden, o da öbek içi değerden üstündür. */
+export const PAIRS = `
+USA: 60 GBR CAN AUS JPN ISR; 50 KOR DEU FRA ITA POL NLD NOR DNK; 25 TUR; 40 PHL JOR; 35 SAU ARE KWT BHR QAT MAR SGP IND UKR; 25 EGY COL MEX BRA THA IDN VNM KEN PAN DOM; 40 ARG; 10 PAK IRQ; -40 CHN RUS; -45 IRN CUB; -35 VEN; -25 BLR NIC AFG SYR; -20 MMR; -10 MLI BFA NER ZWE; 5 ZAF BOL; 15 @latin; 20 @karayip; 35 @pasifik; 15 @asean; 5 @arap; 10 @afrika; 15 @turk
+CAN: 45 GBR FRA UKR; -10 IND; -20 CHN; 0 SAU
+GBR: 50 FRA DEU IRL AUS NZL NOR; 45 UKR POL; 30 IND TUR OMN JOR SAU ARE QAT KWT BHR; 40 BRN; -20 CHN; -45 RUS; -25 IRN BLR; -20 ARG; 20 KEN NGA GHA ZAF PAK BGD; 25 @karayip; 20 @pasifik
+FRA: 70 DEU; 55 BEL ITA ESP GRC; 45 UKR ARM MCO; 40 MAR IND ARE EGY; 35 SEN CIV DJI GAB LBN QAT; 25 SAU; 5 TUR CHN; -25 DZA IRN AZE; -40 MLI BFA NER; -45 RUS; -5 CAF
+DEU: 60 AUT NLD; 50 POL CZE DNK; 45 UKR ISR; 30 IND EGY; 20 TUR; -5 CHN; -40 RUS; -20 IRN
+ITA: 50 ESP GRC; 35 TUR ALB EGY; 30 LBY TUN DZA; 40 UKR ISR; 5 CHN; -30 RUS
+ESP: 65 PRT; 40 MAR AND; 25 TUR; 35 UKR; 20 @latin; -15 ISR VEN; -30 RUS
+POL: 60 UKR LTU LVA EST; 45 CZE SVK ROU; 20 HUN; 25 TUR; -50 RUS BLR; -10 CHN
+HUN: 40 SRB TUR; 30 CHN SVK; 15 RUS; 5 ROU; -15 UKR
+SVK: 0 UKR RUS; 60 CZE; 10 CHN
+ROU: 60 MDA; 45 UKR BGR; 25 TUR; -40 RUS
+BGR: -10 MKD; 35 UKR; 25 TUR SRB; -25 RUS
+GRC: 85 CYP; 40 EGY ISR ARE; 25 SAU SRB ARM; -5 TUR; 5 ALB MKD; 40 UKR; -25 RUS
+CYP: -60 TUR; 40 ISR EGY; 20 LBN; -15 RUS; 25 UKR
+FIN: 65 SWE EST NOR; -50 RUS; 45 UKR
+SWE: 60 NOR DNK; 10 TUR; -45 RUS; 45 UKR; -10 CHN
+NOR: 55 DNK ISL; -35 RUS; 45 UKR
+EST: 65 LVA; -55 RUS; 60 UKR; -40 BLR
+LVA: 65 LTU; -55 RUS; 60 UKR; -45 BLR
+LTU: 60 UKR; -55 RUS; -50 BLR; -30 CHN
+CHE: 55 LIE AUT DEU ITA; 15 CHN; -15 RUS; 25 UKR
+IRL: -25 ISR; 25 PSE
+ALB: 80 XKX; 45 TUR; -20 SRB; -20 RUS
+MKD: 40 TUR; 20 SRB XKX
+MNE: 5 SRB; 30 XKX BIH; -20 RUS
+HRV: 5 SRB; 25 BIH; 45 SVN
+SRB: -75 XKX; 40 RUS CHN; 20 TUR BIH BLR; 10 UKR USA; 15 @bati
+XKX: 60 USA DEU GBR; 45 TUR; 40 @bati; -30 RUS; 5 BIH
+BIH: 45 TUR; 30 @bati; -5 RUS
+MDA: 45 UKR; -25 RUS; 35 TUR; 35 @bati
+UKR: 40 @bati; -70 RUS; -40 BLR; 35 TUR AZE; 25 GEO; 0 CHN IND; -30 IRN; 10 @arap; 15 KAZ
+BLR: -35 @bati; 75 RUS; 35 CHN; 30 KAZ AZE; 15 @ortaasya; 25 IRN VEN CUB
+RUS: 50 CHN; 45 KAZ KGZ TJK; 30 IRN; 25 UZB TKM; 20 AZE; 5 ARM; -20 GEO; 35 IND; 20 TUR; 15 SAU ARE QAT; 25 EGY DZA VNM MNG; 35 CUB VEN NIC ERI MLI BFA NER CAF; 10 SYR BRA ZAF; -35 @bati; -25 JPN; -15 KOR; 10 @afrika
+TUR: 85 AZE; 55 QAT PAK; 45 LBY SOM; 35 GEO SYR BGD; 25 SAU ARE KWT IDN MYS; 20 EGY JOR IRQ OMN; 5 IRN; -25 ARM; -60 ISR; 40 PSE; 15 CHN IND; 30 KOR JPN; 25 ETH SDN NER SEN DJI; 20 @afrika; 25 @bati
+GEO: 45 AZE; 30 ARM; 25 @bati; 15 CHN
+ARM: -65 AZE; 35 IRN IND; 25 @bati; 10 KAZ
+AZE: 40 ISR; 45 PAK; -15 IRN; 30 HUN ITA; 5 IND; 10 CHN; 5 @bati
+KAZ: 55 UZB; 45 KGZ; 35 CHN; 25 @bati
+KGZ: 35 UZB; 30 CHN; -10 TJK
+TJK: -25 AFG; 30 CHN; 20 IRN
+UZB: 25 CHN; 20 @bati; 10 AFG
+TKM: 25 CHN IRN; 10 AFG
+CHN: 60 PAK; 40 KHM LAO IRN; 30 MMR ETH ZAF EGY SAU ARE BGD LKA TZA DJI ZWE AGO; 20 MNG NPL BRA CUB VEN IDN MYS; 25 @afrika; 10 THA SGP BRN; 15 @arap @latin; -15 VNM; -35 PHL IND; -40 JPN; -10 KOR; -20 AUS; -15 @bati; -15 BTN; 10 AFG; 10 @pasifik
+JPN: 25 KOR; 45 AUS IND PHL; 35 VNM IDN THA SGP; 45 UKR; 25 @asean
+KOR: 35 VNM IDN UKR ARE; 20 @asean
+AUS: 75 NZL; 55 PNG; 40 IND; 45 SGP; 30 IDN TLS; 35 PHL MYS; 45 FJI; 40 UKR; 40 @pasifik; -25 RUS
+NZL: 45 @pasifik; 0 CHN
+IND: 75 BTN; -75 PAK; 25 NPL LKA; 5 MDV; 0 BGD; 45 ISR ARE; 35 SAU OMN VNM SGP; 30 @bati; 35 MUS; 20 IRN AFG; 15 @afrika; 10 @asean
+PAK: 50 SAU; 35 ARE QAT; -35 AFG; 5 IRN; 15 BGD; 30 MDV LKA; -50 ISR; 15 MYS
+BGD: -35 MMR; 25 NPL BTN; -35 ISR; 20 SAU
+AFG: -10 IRN; 15 QAT
+NPL: 20 BTN
+IRN: 45 IRQ; 40 OMN; 25 QAT; 20 LBN; 5 KWT; -10 SAU ARE; -35 BHR; -75 ISR; 15 YEM; -20 SYR; 30 VEN CUB; -20 @bati
+ISR: 45 CZE HUN AUT; 35 @bati; 35 ARE; 25 BHR MAR; 5 EGY; -5 JOR; -10 SAU; -65 LBN; -60 SYR YEM; -55 IRQ; -70 PSE; -40 ZAF COL; -30 @arap; -30 MYS IDN BOL; 15 ETH KEN UGA RWA SSD; 5 CHN; 10 RUS
+SAU: 60 BHR ARE; 50 KWT; 40 QAT EGY JOR; -15 YEM; 10 LBN; 25 SYR SDN DJI
+ARE: 45 EGY BHR KWT; 15 QAT; -30 SDN; 35 ETH; 25 SOM MAR JOR; 5 DZA
+QAT: 10 BHR; 40 OMN KWT; 35 PSE SYR
+KWT: -5 IRQ; 45 BHR
+JOR: 45 EGY; 25 IRQ PSE; 10 SYR
+EGY: -35 ETH; 35 SDN; 15 LBY; 25 PSE; 30 SOM ERI
+SYR: -5 LBN; -5 IRQ; 10 @bati
+LBN: 15 @bati
+IRQ: 15 @bati
+MAR: -65 DZA; 5 MRT; 35 @bati; 35 SEN CIV GAB
+DZA: 45 TUN; 15 LBY MRT; -30 MLI; -15 NER; 40 CUB; 10 @bati; 45 ZAF
+TUN: 20 LBY; 25 @bati
+LBY: -5 TCD NER; -15 SDN; 10 @bati
+SDN: -45 TCD; -10 SSD; -20 ETH; 20 ERI; -5 CAF; 0 @bati
+ETH: -45 ERI; -30 SOM; 35 KEN; 30 DJI; 10 SSD; 15 @bati
+ERI: -20 DJI; 20 SOM; -15 @bati
+SOM: 0 KEN; 20 DJI; 20 @bati
+DJI: 30 @bati
+KEN: 30 UGA TZA RWA; 15 SSD; 30 @bati
+UGA: 10 RWA; 5 COD; 30 TZA SSD
+RWA: -75 COD; -50 BDI; 15 TZA; 15 @bati
+BDI: 35 COD; 35 TZA
+COD: 35 AGO; 20 COG ZMB TZA; 15 SSD CAF; 15 @bati
+MLI: 75 BFA NER; -15 MRT; 5 SEN; 10 GIN; -15 CIV
+BFA: 75 NER; -20 BEN; -30 CIV; 5 GHA TGO
+NER: -30 BEN; -15 NGA; -5 TCD
+NGA: 30 GHA; 10 CMR BEN; 30 @bati
+GHA: 30 @bati; 20 TGO CIV
+SEN: 35 GMB; 25 GIN GNB; 30 @bati
+CIV: 30 @bati
+GNQ: -15 GAB; 15 CMR
+ZAF: 40 NAM BWA LSO SWZ MOZ; 20 ZWE; 25 BRA IND; 15 @bati; -5 RWA
+MOZ: 25 TZA MWI ZWE ZMB
+ZWE: 25 ZMB BWA; -15 @bati
+NAM: 40 AGO BWA
+MWI: 15 TZA ZMB
+CMR: -5 CAF; 15 TCD
+VEN: -60 GUY; 70 CUB; 55 NIC; 45 BOL; 0 COL BRA TTO; -45 ARG; -35 PRY PER ECU CHL URY; -15 @bati
+CUB: 45 NIC BOL MEX; 5 @bati; -25 ARG
+NIC: -20 CRI; 10 HND; -15 @bati
+BOL: -30 CHL; -20 PER ARG; 15 @bati
+BRA: 10 ARG; 45 URY; 30 PRY CHL COL; 25 GUY SUR; 25 @bati
+ARG: 30 CHL PRY URY; 45 ISR; 30 @bati
+MEX: -45 ECU; 20 GTM; -20 PER; 30 @bati; 25 BLZ
+COL: 20 ECU PER PAN; 30 @bati
+ECU: 25 PER; 30 @bati
+CHL: 35 @bati
+PER: 30 @bati
+URY: 35 @bati
+PAN: 35 CRI; 30 @bati
+CRI: 35 @bati
+SLV: 25 GTM HND; 15 @bati
+GTM: -25 BLZ; 25 HND; 20 @bati
+DOM: -40 HTI; 30 @bati
+HTI: 20 @bati
+GUY: -10 SUR; 30 @bati; 30 TTO
+IDN: 35 MYS SGP; 25 TLS; 10 PNG; 20 @bati
+MYS: 40 SGP BRN; 15 PHL; 20 @bati; 35 PSE
+SGP: 35 @bati
+THA: -5 KHM; 10 MMR; 25 @bati
+VNM: 35 LAO; 10 KHM; 20 @bati
+PHL: 30 VNM; 30 @bati
+MMR: -20 @bati; -5 IND
+KHM: 5 @bati
+MNG: 25 @bati
+LKA: 25 MDV; 20 @bati
+MUS: 20 MDV
+`;
+
+/** `antlaşma: A B, C D` satırları. */
+export const TREATIES = `
+alliance: USA JPN, USA KOR, USA AUS, USA PHL, AUS NZL, RUS BLR, RUS KAZ, RUS KGZ, RUS TJK, TUR AZE, MLI BFA, MLI NER, BFA NER
+intelSharing: USA GBR, USA CAN, USA AUS, USA NZL, DEU UKR, POL UKR, GBR CAN, GBR AUS, GBR NZL, CAN AUS, CAN NZL, AUS NZL
+militaryAccess: POL UKR, USA QAT, USA BHR, USA KWT, USA SGP, TUR QAT, TUR SOM, TUR LBY, FRA DJI, FRA ARE, CHN DJI, RUS ARM
+creditLine: USA UKR, DEU UKR, GBR UKR
+militaryBase: USA QAT, USA BHR, USA KWT, TUR QAT, TUR SOM, FRA DJI, CHN DJI, RUS ARM, RUS KGZ, RUS TJK
+nonAggression: CHN RUS, CHN KAZ, CHN KGZ, CHN TJK, EGY ISR, JOR ISR, ARE ISR, BHR ISR, MAR ISR, IND BGD, IND NPL, VNM LAO, ETH DJI
+trade: USA CAN, USA MEX, CAN MEX, USA KOR, USA ISR, USA AUS, TUR DEU, TUR ITA, TUR AZE, TUR QAT, TUR GEO, RUS BLR, RUS KAZ, RUS CHN, RUS IND, CHN PAK, CHN KHM, CHN BRA, CHN AUS, CHN VNM, JPN AUS, JPN GBR, JPN IND, KOR VNM, IND ARE, IND BTN, IND NPL, GBR AUS, GBR NOR, AUS NZL, ARE ISR, SAU BHR, SAU ARE, ZAF NAM, ZAF BWA, ZAF LSO, EGY JOR, KEN UGA, KEN TZA, IRN IRQ, ITA DZA, NOR DEU, CHL PER, COL PER
+customsUnion: TUR DEU, RUS BLR, RUS KAZ, ZAF NAM, ZAF BWA, ZAF LSO
+energyPact: TUR AZE, TUR RUS, RUS CHN, RUS BLR, NOR DEU, NOR GBR, ITA DZA, CHN TKM, QAT IND, IRN IRQ
+researchPact: USA GBR, USA ISR, GBR AUS, DEU FRA, JPN USA
+investment: CHN PAK, CHN ETH, SAU EGY, ARE EGY, TUR UZB, QAT TUR
+`;
+
+/** `hedef: yaptırımı uygulayanlar`; öbek de yazılabilir. */
+export const SANCTIONS = `
+RUS: USA CAN GBR FRA DEU ITA ESP PRT NLD BEL LUX IRL DNK NOR SWE FIN ISL AUT CHE EST LVA LTU POL CZE SVK SVN HRV ROU BGR GRC HUN ALB MNE MKD CYP MLT AUS NZL JPN KOR UKR
+BLR: USA CAN GBR DEU FRA POL LTU LVA EST CZE UKR
+USA: RUS
+CAN: RUS
+GBR: RUS
+POL: RUS
+UKR: RUS
+IRN: USA CAN GBR AUS ISR
+CUB: USA
+VEN: USA CAN
+SYR: USA CAN GBR DEU FRA
+MMR: USA CAN GBR
+AFG: USA
+NIC: USA
+ISR: TUR LBN SYR IRN
+ARM: TUR AZE
+AZE: ARM
+CYP: TUR
+PAK: IND
+IND: PAK
+MAR: DZA
+XKX: SRB
+MLI: DZA
+`;
+
+/** `koruyan: korunanlar` — antlaşmayla ya da açık taahhütle üstlenilen koruma. */
+export const GUARANTEES = `
+USA: ISR FSM MHL PLW LBR
+FRA: MCO DJI
+IND: BTN MDV
+AUS: PNG NRU VUT
+GRC: CYP
+CHE: LIE
+ITA: SMR
+ESP: AND
+ZAF: LSO
+SEN: GMB
+`;
+
+/** Ocak 2025'te devletler arasında süren savaş; `control` cephenin saldıran lehine yüzdesi, `since` 1 Ocak 2025'e göre gün (24 Şubat 2022). `trenches` siper savaşının cephe hızına çarpanı: 2024'te cephe yıl boyu birkaç yüz km² oynadı. */
+export const WARS = [{ attacker: 'RUS', defender: 'UKR', control: 18, since: -1042, trenches: 0.2 }] as const;
+
+/** Tehdit algısı yüksek başlayanlar. */
+/** Seferberlikteki ordular: Ukrayna devlet başkanının 15 Ocak 2025 açıklaması (880 bin). */
+export const MOBILIZED: Record<string, number> = { UKR: 880_000 };
+
+export const THREATS: Record<string, number> = { RUS: 45, ISR: 28, IRN: 28, RWA: 25, AZE: 18, VEN: 18, ERI: 18, CHN: 22, USA: 15 };
+
+/** Başlangıç istikrarı (öbür ülkeler 60). */
+export const STABILITY = `
+78: CHE NOR ISL DNK FIN NZL LUX SGP LIE
+74: SWE NLD AUT JPN CAN AUS IRL PRT MCO AND SMR BTN
+70: CZE SVN EST URY CRI ARE QAT OMN KWT MLT BWA BRB CHN MUS BRN
+66: DEU GBR BEL ESP POL LVA LTU SVK HRV CYP SAU VNM MYS CPV KAZ BHR CHL
+56: USA FRA KOR TUR BRA ALB BGR RUS KHM GHA SEN
+52: ITA MEX ZAF EGY ARG ROU SRB BIH MNE MKD XKX THA PHL DZA DJI MRT ZMB LAO BLR
+48: GEO MDA ARM COL PER LKA KEN GTM HND SLV TUN UGA PNG SLB LSO SWZ GAB KGZ TJK NPL AGO UKR LBR MWI TGO GMB
+44: IRN ECU BOL CUB NIC ZWE COM COG SLE MDG CIV BEN ERI TLS
+40: PAK BGD IRQ NGA CMR MOZ GIN GNB BDI VEN
+34: ETH TCD NER COD LBN
+28: MLI BFA CAF LBY AFG MMR
+22: SDN SSD SOM YEM SYR HTI PSE
+`;
+
+/** Karakteri belirgin ülkeler; kalanı oyunun tohumu dağıtır. */
+export const PERSONALITIES_2025 = `
+expansionist: RUS VEN RWA ERI
+pacifist: CHE AUT IRL NZL CRI ISL NOR SWE FIN JPN CAN PRT LUX LIE MCO AND SMR MLT SVN BTN URY BWA MUS CPV MNG NPL
+mercantile: SGP NLD DEU BEL ARE QAT CHN KOR PAN CHL VNM MYS BHR OMN KWT KAZ SAU
+balanced: USA GBR FRA ITA ESP POL BRA AUS IND PAK IRN ISR TUR UKR AZE ARM SRB GRC EGY ETH DZA MAR IDN MEX ARG ZAF NGA
+`;
+
+/** Karışık dünyada olmayan, gerçekte var olan birlikler. */
+export const EXTRA_BLOCS = [
+  { id: 'bloc_mercosur', name: 'MERCOSUR', short: 'MERCOSUR', kind: 'economic', leaderId: 'BRA', members: 'BRA ARG URY PRY BOL' },
+  { id: 'bloc_ecowas', name: 'Batı Afrika Ekonomik Topluluğu (ECOWAS)', short: 'ECOWAS', kind: 'economic', leaderId: 'NGA', members: 'NGA GHA CIV SEN BEN TGO GIN SLE LBR GMB GNB CPV' },
+] as const;
