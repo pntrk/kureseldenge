@@ -206,7 +206,7 @@ export interface UnResult {
   abstain: number;
   outcome: 'passed' | 'vetoed' | 'failed';
   vetoes: string[];
-  assembly?: { yes: number; no: number; abstain: number; passed: boolean }; // veto edilen tasarının Genel Kurul oylaması
+  assembly?: { yes: number; no: number; abstain: number; passed: boolean; repeat?: true }; // veto edilen tasarının Genel Kurul oylaması; `repeat`: iki yıl içinde yinelendiği için etkisiz
 }
 
 export interface UnitedNations {

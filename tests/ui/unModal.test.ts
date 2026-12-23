@@ -99,4 +99,31 @@ describe('Konsey penceresi', () => {
     expect(p[4].y).toBeCloseTo(p[5].y, 0);
     expect(arcPlaces(0, { rx: 1, ry: 1 })).toEqual([]);
   });
+
+  it('kulisten ve tasarıdan sonra odak pencerede kalır', () => {
+    const m = open(tabled('TUR'));
+    m.press('seat-USA');
+    m.el.querySelector<HTMLElement>('[data-key="lobby-1"]')!.focus();
+    m.update(lobby(tabled('TUR'), 'USA', 1));
+    expect((document.activeElement as HTMLElement).dataset.key).toBe('seat-USA');
+    const calm = open(war('TUR'));
+    calm.el.querySelector<HTMLElement>('[data-key="raise-ERI-condemn"]')!.focus();
+    calm.update(tabled('TUR'));
+    expect(calm.el.contains(document.activeElement)).toBe(true);
+  });
+
+  it('nedenlerin küçük günlük oynaması düğmeleri yeniden kurmaz', () => {
+    const s = tabled('TUR');
+    const m = open(s);
+    const seat = m.el.querySelector('[data-key="seat-USA"]');
+    m.update({ ...s, day: s.day + 1, countries: { ...s.countries, ERI: { ...s.countries.ERI, threat: s.countries.ERI.threat + 0.01 } } });
+    expect(m.el.querySelector('[data-key="seat-USA"]')).toBe(seat);
+  });
+
+  it('masadaki kararın etkisi ve vetonun bedeli yazılıdır', () => {
+    expect(open(tabled('TUR')).el.querySelector('.un-effects')!.textContent).toContain('−10');
+    const usa = open(tabled('USA'));
+    expect(usa.el.querySelector('.un-veto-cost')!.textContent).toContain('−3');
+    expect(open(war('TUR')).el.querySelectorAll('.un-legend li')).toHaveLength(3);
+  });
 });

@@ -35,7 +35,7 @@ describe('Konsey gündemi', () => {
     expect(unOf(untilDraft(quiet(start))).draft).toBeNull();
     const fresh = untilDraft(war(quiet(start), 'ERI', 'DJI'));
     expect(unOf(fresh).draft).toMatchObject({ kind: 'condemn', target: 'ERI', victim: 'DJI' });
-    const long = untilDraft(at(war(quiet(start), 'ERI', 'DJI'), 90));
+    const long = untilDraft(at(war(quiet(start), 'ERI', 'DJI'), 150));
     expect(unOf(long).draft).toMatchObject({ kind: 'ceasefire', target: 'ERI', victim: 'DJI' });
     const nuke = untilDraft({ ...quiet(start), nuclear: { ...start.nuclear!, programs: { IRN: { since: 0, progress: 0.4, known: true } } } });
     expect(unOf(nuke).draft).toMatchObject({ kind: 'embargo', target: 'IRN', victim: null });
@@ -44,13 +44,13 @@ describe('Konsey gündemi', () => {
   });
 
   it('dünyayı tedirgin eden ülke savaşta olmasa da kınanmak üzere gündeme gelir; oyuncu da', () => {
-    const loud = (player: string) => {
+    const loud = (player: string, id = 'IRN') => {
       const s = quiet(realStart(player));
-      return { ...s, countries: { ...s.countries, TUR: { ...s.countries.TUR, threat: 50 } } };
+      return { ...s, countries: { ...s.countries, [id]: { ...s.countries[id], threat: 50 } } };
     };
-    for (const player of ['USA', 'TUR']) expect(unOf(untilDraft(loud(player))).draft).toMatchObject({ kind: 'condemn', target: 'TUR', victim: null });
-    expect(causeOf(loud('USA'), 'TUR', 'condemn')).toBeNull();
-    expect(causeOf(loud('USA'), 'TUR', 'ceasefire')).toBe('Savaşta değil');
+    for (const player of ['USA', 'IRN']) expect(unOf(untilDraft(loud(player))).draft).toMatchObject({ kind: 'condemn', target: 'IRN', victim: null });
+    expect(causeOf(loud('USA'), 'IRN', 'condemn')).toBeNull();
+    expect(causeOf(loud('USA'), 'IRN', 'ceasefire')).toBe('Savaşta değil');
   });
 
   it('aynı konu iki yıl içinde yeniden gelmez; iki tasarı arasında en az altmış gün geçer', () => {

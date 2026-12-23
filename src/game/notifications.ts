@@ -6,7 +6,7 @@ import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
 import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
 import { DEPENDENT_NEED, straitNeed } from '../sim/trade/straits';
-import { UN_KINDS } from '../sim/un/agenda';
+import { ASSEMBLY_CREDIBILITY, ASSEMBLY_THREAT, UN_KINDS } from '../sim/un/agenda';
 import { VICTORY_NAMES } from '../sim/victory';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -122,16 +122,18 @@ function councilNotices(prev: GameState, next: GameState, player: string): GameN
   const add = (key: string, tone: NoticeTone, title: string, text: string, countryId?: string) => out.push({ id: `council-${key}@${next.day}`, tone, title, text, ...(countryId ? { countryId } : {}) });
   const { draft } = after;
   if (draft && draft.target === player && (before.draft?.target !== player || before.draft.day !== draft.day)) {
-    add('raised', 'alert', 'Konsey’e taşındın', `${nameOf(prev, next, draft.by)} sana karşı ${UN_KINDS[draft.kind].toLocaleLowerCase('tr')} tasarısı getirdi. Üyelere kulis yapabilirsin.`, draft.by);
+    add('raised', 'alert', 'Konsey seni görüşecek', `${nameOf(prev, next, draft.by)} sana karşı ${UN_KINDS[draft.kind].toLocaleLowerCase('tr')} tasarısı getirdi. Üyelere kulis yapabilirsin.`, draft.by);
   }
   const [result] = after.past;
+  if (before.draft?.by === player && !draft && result === before.past[0]) add('dropped', 'info', 'Tasarın düştü', 'Dayanağı kalmadı; diplomatik sermayen geri verildi.', before.draft.target);
   if (result && result !== before.past[0] && [result.target, result.victim, result.by].includes(player)) {
     const passed = result.outcome === 'passed';
     const mine = result.target === player;
-    const title = mine && passed ? `BM seni ${SENTENCE[result.kind]}` : `${UN_KINDS[result.kind]} ${passed ? 'kabul edildi' : result.outcome === 'vetoed' ? 'veto edildi' : 'reddedildi'}`;
+    const blamed = mine && result.assembly?.passed === true; // veto kararı durdurdu, Genel Kurul durmadı
+    const title = blamed ? `Genel Kurul seni ${SENTENCE[result.kind]}` : mine && passed ? `BM seni ${SENTENCE[result.kind]}` : `${UN_KINDS[result.kind]} ${passed ? 'kabul edildi' : result.outcome === 'vetoed' ? 'veto edildi' : 'reddedildi'}`;
     const votes = `${result.yes} evet, ${result.no} hayır, ${result.abstain} çekimser.`;
-    const assembly = result.assembly ? ` Genel Kurul: ${result.assembly.yes} evet, ${result.assembly.no} hayır.` : '';
-    add('result', mine === passed ? 'alert' : 'good', title, votes + assembly, mine ? result.by : result.target);
+    const assembly = result.assembly ? ` Genel Kurul: ${result.assembly.yes} evet, ${result.assembly.no} hayır.${blamed && !result.assembly.repeat ? ` İtibar −${ASSEMBLY_CREDIBILITY}, tehdit +${ASSEMBLY_THREAT}.` : ''}` : '';
+    add('result', blamed || mine === passed ? 'alert' : 'good', title, votes + assembly, mine ? result.by : result.target);
   }
   const [was, is] = [player in before.elected, player in after.elected];
   if (!was && is) add('seat', 'good', 'Güvenlik Konseyi üyesisin', 'İki yıl boyunca her tasarıda oyun var.');

@@ -1,8 +1,9 @@
 import { canAffordCapital, spendCapital, type DiplomaticActionKind } from '../diplomacy/geopolitics';
+import { NON_MEMBERS } from '../../data/un2025';
 import { getRelation } from '../diplomacy/relations';
 import type { GameState, UnKind, UnVote } from '../types';
 import { causeOf, openDraft, victimOf } from './agenda';
-import { councilOf, unOf, YEAR } from './council';
+import { councilOf, draftOf, FIT_STABILITY, nextVacancy, unOf, YEAR } from './council';
 
 const LISTENS = -40; // ilişkisi bundan soğuk olan üyeye kulis yapılamaz
 
@@ -17,7 +18,7 @@ export function raiseBlock(state: GameState, target: string, kind: UnKind): stri
   if (!me || !state.countries[target]) return 'Ülke yok';
   if (me === target) return 'Kendi ülken';
   const un = unOf(state);
-  if (un.draft) return 'Masada tasarı var';
+  if (draftOf(state)) return 'Masada tasarı var';
   const cause = causeOf(state, target, kind);
   if (cause) return cause;
   if (un.past.some((r) => r.target === target && r.kind === kind && r.day > state.day - YEAR)) return 'Yakında oylandı';
@@ -32,7 +33,7 @@ export function raiseDraft(state: GameState, target: string, kind: UnKind): Game
 /** Oyuncu bu üyeye masadaki tasarı için kulis yapamıyorsa nedeni. */
 export function lobbyBlock(state: GameState, member: string): string | null {
   const me = state.playerId;
-  const { draft } = unOf(state);
+  const draft = draftOf(state);
   if (!me || !draft) return 'Tasarı yok';
   if (member === me || !councilOf(state).includes(member)) return 'Üye değil';
   if (member === draft.target || member === draft.by || member === draft.victim) return 'Kararı kesin';
@@ -51,7 +52,7 @@ export function lobby(state: GameState, member: string, side: 1 | -1): GameState
 /** Oyuncunun oyu; oylama gününe kadar değiştirilebilir. */
 export function castVote(state: GameState, vote: UnVote): GameState {
   const un = unOf(state);
-  if (!un.draft || !state.playerId || !councilOf(state).includes(state.playerId) || un.draft.myVote === vote) return state;
+  if (!un.draft || !draftOf(state) || !state.playerId || !councilOf(state).includes(state.playerId) || un.draft.myVote === vote) return state;
   return { ...state, un: { ...un, draft: { ...un.draft, myVote: vote } } };
 }
 
@@ -60,6 +61,10 @@ export function candidacyBlock(state: GameState): string | null {
   if (!me) return 'Ülke yok';
   if (councilOf(state).includes(me)) return 'Zaten üyesin';
   if (unOf(state).candidate) return 'Adaysın';
+  if (NON_MEMBERS.has(me)) return 'BM üyesi değil';
+  if (state.countries[me].overlordId) return 'Bağlı ülke seçilmez';
+  if (state.countries[me].stability < FIT_STABILITY) return `İstikrar ${FIT_STABILITY}’un altında`;
+  if (nextVacancy(state, me) === null) return 'Bölgene koltuk yok';
   return broke(state, me, 'unCandidacy');
 }
 

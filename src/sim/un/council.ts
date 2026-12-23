@@ -5,8 +5,8 @@ import type { GameState, UnDraft, UnitedNations, UnResult } from '../types';
 
 export const YEAR = 365;
 const TERM = 2 * YEAR;
-const FIT_STABILITY = 30; // bundan istikrarsız ülke Konsey'e seçilmez
-const CANDIDATE_BONUS = 0.7;
+export const FIT_STABILITY = 30; // bundan istikrarsız ülke Konsey'e seçilmez
+const CANDIDATE_BONUS = 0.5; // aday olan yaklaşık üç seçimden ikisini kazanır
 export const MONITORED_TRUCE_DAYS = 3 * YEAR; // BM gözetimindeki barış bu süre bozulamaz
 export const CEASEFIRE_PEACE = 25; // çağrı sürerken barış teklifinin puanına eklenen
 
@@ -17,6 +17,19 @@ export function createUn(day = 0): UnitedNations {
 }
 
 export const unOf = (state: GameState): UnitedNations => state.un ?? createUn(state.day);
+
+/** Masadaki tasarı; hedefi ya da getireni haritadan silindiyse yok sayılır (ertesi gün gündemden de düşer). */
+export function draftOf(state: GameState): UnDraft | null {
+  const draft = state.un?.draft ?? null;
+  return draft && state.countries[draft.target] && state.countries[draft.by] ? draft : null;
+}
+
+/** Ülkenin seçim grubundaki ilk koltuğun boşalacağı yılbaşı; grubunda koltuk yoksa null. */
+export function nextVacancy(state: GameState, id: string): number | null {
+  const election = (day: number) => Math.max(Math.floor(state.day / YEAR) + 1, Math.ceil(day / YEAR)) * YEAR;
+  const days = Object.entries(unOf(state).elected).filter(([seat]) => groupOf(seat) === groupOf(id)).map(([seat, until]) => election(state.countries[seat] ? until : 0));
+  return days.length > 0 ? Math.min(...days) : null;
+}
 
 export const isPermanent = (id: string): boolean => PERMANENT.includes(id);
 
@@ -31,9 +44,9 @@ function appeal(state: GameState, id: string, un: UnitedNations): number {
   return Math.log10(Math.max(c.gdp, 1)) / 12 + (c.credibility ?? 75) / 200 + 0.8 * hash01(state.rng, `${id}:${state.day}`) + (id === state.playerId && un.candidate ? CANDIDATE_BONUS : 0);
 }
 
-/** Süresi dolan ya da haritadan silinen üyelerin yerine aynı seçim grubundan yenilerini seçer. */
+/** Süresi dolan ya da haritadan silinen üyelerin yerine aynı seçim grubundan yenilerini seçer. Oyuncunun adaylığı kendi grubunun koltuğu boşalana dek sürer. */
 export function holdElection(state: GameState): UnitedNations {
-  const { candidate: _, ...un } = unOf(state);
+  const { candidate, ...un } = unOf(state);
   const elected = Object.fromEntries(Object.entries(un.elected).filter(([id, until]) => until > state.day && state.countries[id]));
   const leaving = Object.keys(un.elected).filter((id) => !(id in elected));
   for (const seat of leaving) {
@@ -43,7 +56,8 @@ export function holdElection(state: GameState): UnitedNations {
       .sort((a, b) => appeal(state, b, unOf(state)) - appeal(state, a, unOf(state)) || (a < b ? -1 : 1));
     if (best) elected[best] = state.day + TERM;
   }
-  return { ...un, elected };
+  const waiting = candidate && !leaving.some((seat) => groupOf(seat) === groupOf(state.playerId ?? ''));
+  return { ...un, elected, ...(waiting ? { candidate } : {}) };
 }
 
 /** O savaş için yürürlükteki ateşkes çağrısının barış puanına katkısı. */

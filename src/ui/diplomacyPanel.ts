@@ -6,7 +6,7 @@ import { councilCall, UN_ICONS } from '../game/un';
 import { BLOC_KIND_LABELS, BLOC_KIND_SUMMARIES, canCreateBloc, evaluateJoinBloc } from '../sim/diplomacy/actions';
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
-import { unOf } from '../sim/un/council';
+import { draftOf } from '../sim/un/council';
 import type { BlocKind, DiplomaticBloc, GameState, IncomingProposal } from '../sim/types';
 import { h, keepFocus } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
@@ -145,7 +145,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
   const council = button('council', 'dip-council', [createIcon('council'), h('strong', { text: 'Güvenlik Konseyi' }), councilNow, createIcon('chevron')], () => handlers.onCouncil());
   let shownCouncil = '';
   function renderCouncil(state: GameState): void {
-    const { draft } = unOf(state);
+    const draft = draftOf(state);
     const waiting = councilCall(state) !== null;
     const key = draft ? `${draft.kind}:${draft.target}:${draft.voteDay - state.day}:${waiting}` : 'boş';
     if (key === shownCouncil) return;

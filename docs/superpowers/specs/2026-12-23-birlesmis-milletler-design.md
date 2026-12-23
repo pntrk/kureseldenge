@@ -16,7 +16,7 @@
 5. **Gündemi dünya getirir.** Yeni saldırı savaşı → kınama; 60 günü aşan savaş → ateşkes; bilinen nükleer program → ambargo. Getiren, mağdurun Konsey'deki en yakın dostu, yoksa mağdurun kendisi. Aynı olay için iki yılda bir; tasarılar arasında en az 60 gün. Oyuncunun savaşı ve programı da gündeme gelir.
 6. **Oyuncunun hamleleri.**
    - **Tasarı getir** (15 diplomatik sermaye): masada tasarı yokken, geçerli nedeni olan bir ülke için.
-   - **Kulis yap** (6 sermaye): bir üyeyi evete ya da hayıra çeker; üye başına bir kez, ilişkisi −30'un altındaki üye dinlemez; daimî üyede etkisi yarımdır.
+   - **Kulis yap** (6 sermaye): bir üyeyi evete ya da hayıra çeker; üye başına bir kez, ilişkisi −40'ın altındaki üye dinlemez; daimî üyede etkisi yarımdır.
    - **Oy ver:** Konsey'deyse evet, hayır, çekimser; seçmezse çekimser. Daimî üye oyuncunun hayırı vetodur: mağdurla ilişki −10, itibar −3.
    - **Adaylık** (10 sermaye): yılbaşı seçiminde kendi grubunda öne geçme şansı.
 7. **Kayıt.** Durum küçüktür (üyeler, tek tasarı, son 12 karar). Eski kayıtta Konsey ilk gün kurulur. Rastgelelik kullanılmaz; seçim tohumla belirlenir.
@@ -36,8 +36,12 @@
 ## Uygulama kararları
 
 1. **Vetonun eşiği −45.** Daimî üye biraz karşıysa çekimser kalır (gerçekte olduğu gibi); hayırı yalnız müttefikini korurken ya da çok karşıyken gelir.
-2. **Çağrı sürerken barış üç yıl bozulmaz ve kaybeden oyuncu beyaz barış isteyebilir** (rakip %50'ye dek öndeyken). Böylece ateşkes kararı oyuncu için gerçek bir çıkış yolu.
+2. **Çağrı sürerken barış üç yıl bozulmaz ve kaybeden oyuncu beyaz barış isteyebilir** (savunan, rakip %50'ye dek öndeyken; saldıran yalnız %30'a dek). Böylece ateşkes kararı oyuncu için gerçek bir çıkış yolu.
 3. **Ambargoya evet diyen oyuncu kendiliğinden yaptırıma girmez;** yaptırımı kendisi başlatır. Hedefin müttefiki de girmez.
 4. **Yüksek tehdit de gündem konusu.** Tehdidi 40'ı geçen ülke savaşta olmasa da kınanabilir; oyuncu da. Neden: gerçek dünyada savaş az, Konsey boş kalıyordu ve oyuncunun yayılmasına tepki vermiyordu.
 5. **Gerçek dünyada tasarı sayısı on yılda 5–15** (12 tohum); ölçütteki 15–45 karışık dünyada tutuyor (27–39). Kabul oranı gerçek dünyada sekizde bir, karışıkta dörtte bir; kalanın çoğu veto. Yanlışsa bedeli: Konsey gerçek dünyada daha seyrek açılır.
 6. **Eski kayıtta Konsey 2025 üyeleriyle kurulur,** görev süreleri kaydın gününden sonraya kaydırılır.
+7. **Yeni savaş kınanmadan geçmez.** Savaş 120 güne dek kınanabilir ve sırada öne geçer; oyuncunun getirdiği tasarı dünyanın gündemini ertelemez. Neden: incelemede, savaştan önce boş bir tasarı getirerek kınamadan kaçılabildiği görüldü.
+8. **Tasarı getirmenin bedeli ilişkide de var** (hedefle −6) ve Genel Kurul aynı ülkeyi iki yılda bir cezalandırır; barıştaki yapay zekânın itibarı oyuncununki hızda toparlanır. Neden: beş yıllık tasarı yağmuru bir büyük gücü bedelsiz çökertiyordu.
+9. **Adaylık, bölgenin koltuğu boşalana dek sürer** ve kazanma olasılığı üçte iki kadardır; BM üyesi olmayan, bağlı ya da istikrarı 30'un altındaki ülke aday olamaz.
+10. **Savunma bloğu ortaklığı müttefiklik sayılır:** NATO ortağı hedefi korur, ona tasarı getirmez, ambargoya girmez.

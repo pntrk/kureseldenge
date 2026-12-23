@@ -63,7 +63,7 @@ describe('Konsey görünümü', () => {
 
   it('üyelik sözü: aday olunabilir, adaysın, üyesin, daimî üyesin', () => {
     const s = quiet(realStart('TUR'));
-    expect(unView(s).membership).toMatchObject({ text: 'Üye değilsin', canStand: true });
+    expect(unView(s).membership).toMatchObject({ text: 'Üye değilsin · ilk koltuk 1 Ocak 2027', canStand: true });
     expect(unView(standForCouncil(s)).membership).toMatchObject({ text: 'Adaysın: seçim 1 Ocak 2026', canStand: false });
     expect(unView(quiet(realStart('PAK'))).membership).toMatchObject({ text: 'Üyesin: 1 Ocak 2027 gününe dek', canStand: false });
     expect(unView(quiet(realStart('CHN'))).membership).toMatchObject({ text: 'Daimî üyesin: hayır oyun vetodur', canStand: false });
@@ -102,7 +102,7 @@ describe('Konsey işaretleri', () => {
 
   it('oyuncuya karşı tasarı gelince ve üyelik kazanılınca bildirilir', () => {
     const s = war('ERI');
-    expect(noticesBetween(s, table(s)).find((n) => n.id.startsWith('council'))).toMatchObject({ tone: 'alert', title: 'Konsey’e taşındın' });
+    expect(noticesBetween(s, table(s)).find((n) => n.id.startsWith('council'))).toMatchObject({ tone: 'alert', title: 'Konsey seni görüşecek' });
     const tur = quiet(realStart('TUR'));
     const won = { ...tur, un: { ...unOf(tur), elected: { ...unOf(tur).elected, TUR: 1095 } } };
     expect(noticesBetween(tur, won).find((n) => n.id.startsWith('council'))).toMatchObject({ tone: 'good', title: 'Güvenlik Konseyi üyesisin' });
