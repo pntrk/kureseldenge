@@ -4091,6 +4091,8 @@ button.active {
 .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
 .settings-control { display: flex; align-items: center; gap: 8px; }
 .settings-control input[type='range'] { width: 160px; }
+.settings-control select { min-height: 34px; padding: 0 10px; border: 1px solid var(--border, #24405f); border-radius: 8px; background: #0f2036; color: inherit; font: inherit; font-size: 13px; }
+@media (max-width: 1000px), (pointer: coarse) { .settings-control select, .settings-dialog .settings-row button { min-height: 44px; } }
 .settings-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
 
 /* Hedefler penceresi: zafer yolları ve gidişat */

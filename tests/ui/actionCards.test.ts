@@ -25,7 +25,7 @@ const main = (c: Cards, i: number) => c.el.querySelectorAll<HTMLButtonElement>('
 const setup = () => {
   const clock = { t: 1000 };
   const got: unknown[] = [];
-  const c = createActionCards({ now: () => clock.t, onCommand: (x) => got.push(x.kind), onLook: (a) => got.push(a), onSnooze: (id) => got.push(id) });
+  const c = createActionCards({ now: () => clock.t, onCommand: (x) => got.push(x.kind), onLook: (a) => got.push(a), onSnooze: (x) => got.push(x.id) });
   const show = (...cards: ActionCard[]) => {
     c.update(cards);
     clock.t += 1000;

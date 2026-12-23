@@ -1,3 +1,4 @@
+import { canOffer, isWeighty, mayApproach, offerClosed, offerSent } from './offerPace';
 import { logForPlayer } from '../log';
 import { strength } from '../military/forces';
 import { addThreat, coalitionAgainst } from '../military/strategy';
@@ -33,7 +34,7 @@ import { evaluateProposal, grantTreatyDirect, liftSanction, TREATY_NAMES, TREATY
 
 export const MAX_ENVOYS = 3;
 export const MAX_BLOCS_PER_COUNTRY = 2;
-export const MAX_INCOMING_PROPOSALS = 5;
+export const MAX_INCOMING_PROPOSALS = 3;
 export const PROPOSAL_TTL_DAYS = 60;
 const NOTE_COOLDOWN_DAYS = 90;
 const ULTIMATUM_COOLDOWN_DAYS = 180;
@@ -817,7 +818,10 @@ export function expireIncomingProposals(state: GameState): GameState {
   const list = state.incomingProposals;
   if (!list || list.length === 0) return state;
   const kept = list.filter((p) => p.expiresDay > state.day && proposalStillValid(state, p));
-  return kept.length === list.length ? state : { ...state, incomingProposals: kept };
+  if (kept.length === list.length) return state;
+  let next: GameState = { ...state, incomingProposals: kept };
+  for (const p of list) if (p.expiresDay <= state.day) next = offerClosed(next, p, 'lapsed');
+  return next;
 }
 
 export function enqueueIncomingProposal(state: GameState, proposal: IncomingProposal): GameState {
@@ -826,7 +830,7 @@ export function enqueueIncomingProposal(state: GameState, proposal: IncomingProp
   if (cur.some((p) => p.from === proposal.from && p.kind === proposal.kind && p.treatyType === proposal.treatyType && p.blocId === proposal.blocId)) {
     return state;
   }
-  let next: GameState = { ...state, incomingProposals: [...cur, proposal] };
+  let next: GameState = offerSent({ ...state, incomingProposals: [...cur, proposal] }, proposal);
   const aim = state.ambitions?.active[proposal.from];
   if (proposal.against && aim?.target === proposal.against) next = { ...next, ambitions: { ...next.ambitions!, active: { ...next.ambitions!.active, [proposal.from]: { ...aim, known: true } } } }; // nedenini söyleyen niyetini de açar
   next = logForPlayer(next, [state.playerId ?? ''], `Yeni diplomatik teklif: ${nameOf(state, proposal.from)} — ${proposal.summary}`);
@@ -840,11 +844,7 @@ export function respondToProposal(state: GameState, proposalId: string, accept: 
   const prop = list.find((p) => p.id === proposalId);
   if (!prop) return state;
 
-  let next: GameState = {
-    ...state,
-    incomingProposals: list.filter((p) => p.id !== proposalId),
-    cooldowns: { ...state.cooldowns, [`prop:${prop.from}`]: state.day + 180 },
-  };
+  let next = offerClosed({ ...state, incomingProposals: list.filter((p) => p.id !== proposalId) }, prop, accept ? 'accepted' : 'refused');
   if (!state.countries[prop.from]) return next;
 
   if (!accept) {
@@ -928,7 +928,8 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
   if (!player || aiId === player || !state.countries[aiId] || !state.countries[player]) return null;
   if (pairKey(aiId, player) in state.wars) return null;
   if (isSanctioning(state, aiId, player) || isSanctioning(state, player, aiId)) return null;
-  if ((state.cooldowns[`prop:${aiId}`] ?? -1) > state.day) return null;
+  const routine = mayApproach(state, aiId, false) && isWeighty(state, aiId);
+  if (!routine && !mayApproach(state, aiId, true)) return null;
   if ((state.incomingProposals?.length ?? 0) >= MAX_INCOMING_PROPOSALS) return null;
 
   const rel = getRelation(state, aiId, player);
@@ -937,7 +938,7 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
   // 1) Blok lideriyse ve oyuncu uygunsa blok daveti
   for (const bloc of Object.values(state.blocs ?? {})) {
     if (bloc.leaderId !== aiId || bloc.members.includes(player)) continue;
-    if (evaluateJoinBloc(state, player, bloc.id).accepted) {
+    if (canOffer(state, { from: aiId, kind: 'blocInvite', blocId: bloc.id }) && evaluateJoinBloc(state, player, bloc.id).accepted) {
       return {
         id: `prop:${aiId}:bloc:${bloc.id}:${state.day}`,
         from: aiId,
@@ -956,8 +957,10 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
 
   // 3) Uygun ve her iki taraf için kabul eşiğinin üstündeki ilk anlaşma türü
   const usual: TreatyType[] = ['energyPact', 'customsUnion', 'researchPact', 'investment', 'creditLine', 'intelSharing', 'trade', 'alliance', 'militaryAccess'];
-  const priority = common ? ['alliance' as const, ...usual] : usual;
+  const priority = [...(common ? ['alliance' as const] : []), ...(routine ? usual : [])];
   for (const t of priority) {
+    const against = common && t === 'alliance' ? { against: common } : {};
+    if (!canOffer(state, { from: aiId, kind: 'treaty', treatyType: t, ...against })) continue;
     if (hasTreaty(state, aiId, player, t)) continue;
     // Enerji paktı için en az biri enerji ihracatçısı olsun (evaluateProposal zaten denetler)
     const ev = proposeTreatyCheck(state, aiId, player, t);
@@ -969,7 +972,7 @@ export function pickIncomingOfferForPlayer(state: GameState, aiId: string): Inco
         treatyType: t,
         createdDay: state.day,
         expiresDay: state.day + PROPOSAL_TTL_DAYS,
-        ...(common && t === 'alliance' ? { against: common } : {}),
+        ...against,
         summary: common && t === 'alliance' ? `${nameOf(state, common)} tehdidine karşı ittifak teklifi` : `${TREATY_SPECS[t].label} teklifi`,
       };
     }

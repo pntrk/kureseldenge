@@ -64,7 +64,7 @@ import { createSourcesScreen } from './ui/sourcesScreen';
 import { createStartScreen, type WorldKind } from './ui/startScreen';
 import { createTechModal } from './ui/techModal';
 import { createTechPanel } from './ui/techPanel';
-import { createWarBanner } from './ui/warBanner';
+import { createWarBanner, type WarBannerPayload } from './ui/warBanner';
 import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
@@ -89,6 +89,7 @@ import { createGuide, firstVisible } from './ui/guide';
 import { createChronicle, createJournalPanel } from './ui/journalPanel';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createYearReport } from './ui/yearReport';
+import { reportTitle } from './game/yearReport';
 import { readReport, unreadReport } from './sim/yearbook';
 import { GOODS, STRAIT_NAMES } from './sim/trade/goods';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
@@ -107,7 +108,8 @@ import { setStockTarget } from './sim/trade/flow';
 import { setPreferred, startDomestic } from './sim/trade/selfReliance';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { createActionCards } from './ui/actionCards';
-import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
+import { cardsFor, MAX_CARDS, MAX_CHANCES, runCardCommand, snoozeFor } from './game/actionCards';
+import { EVENT_TOAST_MS, eventToast, stopsGame } from './game/interrupts';
 import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
 import { tableTerms } from './game/deterrence';
@@ -467,6 +469,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       },
       onReport: (report) => {
         sound.click();
+        if (report === unreadReport(state)) state = readReport(state);
         const el = createYearReport(state, report, openGoals);
         openModal(el, undefined, undefined, () => {
           openGoals();
@@ -851,10 +854,15 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
   // Savaş afişi okunurken oyun bekler; kapatılınca ya da süresi dolunca kaldığı hızdan sürer.
   const warBanner = createWarBanner((visible) => {
-    if (visible) loop.hold('banner');
-    else loop.release('banner');
+    if (!visible) loop.release('banner');
     if (!disposed) syncClock();
   });
+  /** Savaş afişi oyunu yalnız oyuncuya savaş açılınca (ya da ayar öyleyse) bekletir. */
+  const showBanner = (payload: WarBannerPayload, urgent = false) => {
+    if (urgent || settings.pauses === 'all') loop.hold('banner');
+    warBanner.show(payload);
+    syncClock();
+  };
   /** Afişteki düğmeden açılan pencere kapanana dek de oyun bekler. */
   const openFromBanner = (open: () => void) => () => {
     loop.hold('modal');
@@ -901,9 +909,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       openAdvice(action);
     },
     onAuto: (task) => flipAuto(task),
-    onSnooze: (id) => {
+    onSnooze: (card) => {
       sound.click();
-      snoozed.set(id, state.day + SNOOZE_DAYS);
+      const { key, until } = snoozeFor(card, state.day);
+      snoozed.set(key, until);
       render();
     },
   });
@@ -1329,7 +1338,16 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let dialog: HTMLElement | null = null; // açıkken oyun bekler; aynı anda tek pencere
   let closeNotice: (() => void) | null = null; // açık pencere yalnızca bilgi veriyorsa Esc de kapatır
   const electionNights: ElectionResult[] = []; // okunmayı bekleyen seçim gecesi
-  const eventNotices: EventNotice[] = []; // okunmayı bekleyen seçeneksiz olaylar
+  const eventNotices: EventNotice[] = []; // penceresi açılacak seçeneksiz olaylar
+  let reportTold = 0; // bildirimi gösterilen yıl raporu
+  let reportWanted = false;
+  /** Yıl raporu oyunu durdurmaz: bildirime basınca ya da Hedefler'den açılır. */
+  const tellReport = () => {
+    const report = unreadReport(state);
+    if (!report || settings.pauses === 'all' || report.year === reportTold) return;
+    reportTold = report.year;
+    toasts.push({ tone: 'info', title: `${reportTitle(report)} hazır`, text: 'Bas ve yılı gör; sonra da Hedefler’de durur.', durationMs: EVENT_TOAST_MS, onClick: () => ((reportWanted = unreadReport(state) !== null), render()) });
+  };
   const openDialog = (el: HTMLElement) => {
     dialog = el;
     app.append(el);
@@ -1391,19 +1409,19 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           alertedVictory: adv >= 99.5,
         });
         if (!iAttacked) sound.war();
-        warBanner.show({
+        showBanner({
           tone: 'alert',
           kicker: w.kind === 'naval' ? 'Denizaşırı Savaş Başladı' : 'Kara Cephesi Açıldı',
           title: iAttacked ? `${enemyName} Üzerine Harekât Başlatıldı` : `${enemyName} Savaş İlan Etti`,
           detail: 'Ordu gruplarını cepheye sevk edip Harekât Odası üzerinden çatışmayı yönetebilirsin.',
           actionLabel: 'Harekât Odasını Aç',
           onAction: openFromBanner(() => openWarRoom(enemyId)),
-        });
+        }, !iAttacked);
       } else {
         if (!prev.alertedVictory && adv >= 99.5) {
           prev.alertedVictory = true;
           sound.victory();
-          warBanner.show({
+          showBanner({
             tone: 'victory',
             kicker: 'Kesin Cephe Zaferi',
             title: `${enemyName} Direnişi Kırıldı — Barış Masası Hazır`,
@@ -1414,7 +1432,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         } else if (!prev.alertedPos && adv >= 50) {
           prev.alertedPos = true;
           sound.breakthrough();
-          warBanner.show({
+          showBanner({
             tone: 'breakthrough',
             kicker: 'Cephe Yarıldı',
             title: `${enemyName} Cephesinde Büyük İlerleme (+%${Math.round(adv)})`,
@@ -1425,7 +1443,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         } else if (!prev.alertedNeg && adv <= -50) {
           prev.alertedNeg = true;
           sound.war();
-          warBanner.show({
+          showBanner({
             tone: 'alert',
             kicker: 'Kritik Cephe Uyarısı',
             title: `${enemyName} Cephesinde Savunma Çöküyor (−%${Math.round(Math.abs(adv))})`,
@@ -1444,7 +1462,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         const banner = warEndBanner(warsBefore, state, enemyId, prev.enemyName);
         if (banner.tone === 'victory') sound.victory();
         else sound.war();
-        warBanner.show(banner);
+        showBanner(banner, banner.tone === 'alert');
       }
     }
     warsBefore = state;
@@ -1480,7 +1498,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let armyWarned = -Infinity;
   const pushNotices = () => {
     if (state === noticeBase) return;
-    eventNotices.push(...playerEventNotices(noticeBase, state));
+    for (const n of playerEventNotices(noticeBase, state)) {
+      if (stopsGame(n.kind, settings.pauses)) eventNotices.push(n);
+      else toasts.push({ ...eventToast(n), onClick: () => (eventNotices.push(n), render()) });
+    }
     const night = freshElection(noticeBase, state);
     if (night) electionNights.push(night);
     const scenes = momentsBetween(noticeBase, state).filter((m) => !m.notice || !shownMilestones.has(m.notice));
@@ -1539,6 +1560,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     if (disposed) return;
     checkAchievements();
     pushNotices();
+    tellReport();
     if (selectedId && !state.countries[selectedId]) {
       selectedId = state.countries[ownerOf(state, selectedId)] ? ownerOf(state, selectedId) : null;
     }
@@ -1548,11 +1570,11 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     playEffects();
     warStrip.update(state);
     const badges = menuBadges(state);
-    badges.goals += Math.max(0, (state.priorities?.total ?? 0) - seenPriorities);
+    badges.goals += Math.max(0, (state.priorities?.total ?? 0) - seenPriorities) + (unreadReport(state) ? 1 : 0);
     sideMenu.setBadges(badges);
     mobileShell.setBadges(badges);
     if (lastHover) updateTooltip();
-    actionCards.update(cardsFor(state, snoozed));
+    actionCards.update(cardsFor(state, snoozed, MAX_CARDS, MAX_CHANCES));
     syncAuto();
     checkWheel();
     const me = state.countries[playerId];
@@ -1618,7 +1640,8 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         };
         openDialog(createEventNotice(eventNotices.shift()!, closeNotice));
         dialog!.querySelector('button')?.focus({ preventScroll: true }); // uzun pencere sonundan açılmasın
-      } else if (unreadReport(state)) {
+      } else if (unreadReport(state) && (reportWanted || settings.pauses === 'all')) {
+        reportWanted = false;
         const report = unreadReport(state)!;
         sound.decision();
         closeNotice = () => {

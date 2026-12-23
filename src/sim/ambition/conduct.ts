@@ -1,5 +1,6 @@
 import { setSpending } from '../actions';
 import { enqueueIncomingProposal, guaranteeIndependence, MAX_INCOMING_PROPOSALS, PROPOSAL_TTL_DAYS } from '../diplomacy/actions';
+import { canOffer } from '../diplomacy/offerPace';
 import { adjustRelation, getRelation, hasTreaty, isGuaranteeing } from '../diplomacy/relations';
 import { strength } from '../military/forces';
 import { armyShortfall, coverOf } from '../military/armyBudget';
@@ -50,12 +51,13 @@ function winNeighbor(state: GameState, id: string, rival: string): GameState {
   return getRelation(state, id, best) >= WARM_ENOUGH ? cool(guaranteeIndependence(state, id, best), key) : adjustRelation(state, id, best, COURTING);
 }
 
-/** Tehdide karşı yanında duracak güçlü ülke, en iyi ilişkiden başlayarak. */
+/** Tehdide karşı yanında duracak güçlü ülke, en iyi ilişkiden başlayarak. Şimdi sorulamayan oyuncu beklenmez, başkası aranır. */
 function protectorFor(state: GameState, id: string, threat: string): string | null {
+  const askPlayer = state.day < FIRST_OFFER_DAY || canOffer(state, { from: id, kind: 'protect' });
   const need = powerOf(state, threat) * 0.5;
   let best: string | null = null;
   for (const other in state.countries) {
-    if (other === id || other === threat || state.countries[other].overlordId) continue;
+    if (other === id || other === threat || state.countries[other].overlordId || (other === state.playerId && !askPlayer)) continue;
     const relation = getRelation(state, id, other);
     if (relation < TRUST || (best !== null && relation <= getRelation(state, id, best))) continue;
     if (isGuaranteeing(state, other, id) || hasTreaty(state, other, id, 'alliance')) continue;
@@ -72,7 +74,7 @@ function seekProtector(state: GameState, id: string, threat: string): GameState 
   const protector = protectorFor(state, id, threat);
   if (!protector) return state;
   if (protector !== state.playerId) return cool(guaranteeIndependence(state, protector, id), key);
-  if (state.day < FIRST_OFFER_DAY || !free(state, `prop:${id}`) || (state.incomingProposals?.length ?? 0) >= MAX_INCOMING_PROPOSALS) return state;
+  if (state.day < FIRST_OFFER_DAY || (state.incomingProposals?.length ?? 0) >= MAX_INCOMING_PROPOSALS) return state;
   const asked = enqueueIncomingProposal(state, { id: `prop:${id}:protect:${state.day}`, from: id, kind: 'protect', createdDay: state.day, expiresDay: state.day + PROPOSAL_TTL_DAYS, summary: 'Koruma isteği' });
   return asked === state ? state : cool(asked, key);
 }

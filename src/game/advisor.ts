@@ -320,6 +320,16 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       action: { kind: 'country', id: quiet, aim: true },
     });
   }
+  // Fırsat: boş Ar-Ge yuvası
+  if (TECH_IDS.some((t) => canStartResearch(me, t) === null)) {
+    out.push({
+      id: 'research',
+      severity: 'opportunity',
+      title: 'Boş Ar-Ge yuvası',
+      text: 'Araştırma yuvan boşta. Yeni bir teknoloji başlat.',
+      action: { kind: 'tab', tab: 'tech' },
+    });
+  }
   // Fırsat: bekleyen teklifler
   const pending = state.incomingProposals?.length ?? 0;
   if (pending > 0) {
@@ -329,16 +339,6 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       title: 'Bekleyen teklifler',
       text: `${pending} diplomatik teklif yanıtını bekliyor.`,
       action: { kind: 'tab', tab: 'diplomacy' },
-    });
-  }
-  // Fırsat: boş Ar-Ge yuvası
-  if (TECH_IDS.some((t) => canStartResearch(me, t) === null)) {
-    out.push({
-      id: 'research',
-      severity: 'opportunity',
-      title: 'Boş Ar-Ge yuvası',
-      text: 'Araştırma yuvan boşta. Yeni bir teknoloji başlat.',
-      action: { kind: 'tab', tab: 'tech' },
     });
   }
   // Fırsat: dost ama ticaret anlaşması olmayan, kabul edecek en büyük ekonomi

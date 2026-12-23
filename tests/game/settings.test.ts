@@ -17,7 +17,7 @@ describe('ayarlar', () => {
 
   it('kayıt yoksa ya da bozuksa varsayılanlar', () => {
     const store = memory();
-    expect(loadSettings(store)).toEqual({ fullscreen: false, uiScale: 1, volume: 0.8, muted: false });
+    expect(loadSettings(store)).toEqual({ fullscreen: false, uiScale: 1, volume: 0.8, muted: false, pauses: 'important' });
     store.data.set('kuresel-denge:settings', '{bozuk');
     expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
   });
@@ -25,14 +25,14 @@ describe('ayarlar', () => {
   it('aralık dışı değerler kırpılır, ölçek en yakın seçeneğe yuvarlanır', () => {
     const store = memory();
     store.data.set('kuresel-denge:settings', JSON.stringify({ fullscreen: 'evet', uiScale: 3, volume: -1, muted: true }));
-    expect(loadSettings(store)).toEqual({ fullscreen: false, uiScale: 1.5, volume: 0, muted: true });
+    expect(loadSettings(store)).toEqual({ fullscreen: false, uiScale: 1.5, volume: 0, muted: true, pauses: 'important' });
     store.data.set('kuresel-denge:settings', JSON.stringify({ uiScale: 1.2 }));
     expect(loadSettings(store).uiScale).toBe(1.25);
   });
 
   it('gidiş-dönüş', () => {
     const store = memory();
-    const s = { fullscreen: true, uiScale: 1.1, volume: 0.35, muted: false };
+    const s = { fullscreen: true, uiScale: 1.1, volume: 0.35, muted: false, pauses: 'all' as const };
     saveSettings(s, store);
     expect(loadSettings(store)).toEqual(s);
   });
@@ -51,7 +51,7 @@ describe('ayarlar', () => {
       steam: { available: () => false, unlock: () => {} },
       quit: () => {},
     };
-    applySettings({ fullscreen: true, uiScale: 1.25, volume: 0.3, muted: true }, bridge);
+    applySettings({ fullscreen: true, uiScale: 1.25, volume: 0.3, muted: true, pauses: 'important' }, bridge);
     expect(calls).toEqual(['fs:true', 'zoom:1.25']);
     expect(sound.volume).toBe(0.3);
     expect(sound.isMuted).toBe(true);

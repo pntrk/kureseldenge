@@ -20,11 +20,12 @@ const mine = (s: GameState, me: Partial<Country>): GameState => ({ ...s, countri
 const offer = (from: string, treatyType: TreatyType) => ({ id: `t-${from}`, from, to: 'TUR', kind: 'treaty' as const, treatyType, createdDay: start.day, expiresDay: start.day + 30, summary: 'Teklif' }) as unknown as GameState['incomingProposals'][number];
 
 describe('sıradaki ana sarma', () => {
-  it('sakin günde durmaz; savaş, teklif, biten araştırma ve kesilen anlaşmada durur', () => {
+  it('sakin günde durmaz; savaş, yükümlülük getiren teklif, biten araştırma ve kesilen anlaşmada durur', () => {
     expect(stopReason(start, start)).toBeNull();
     expect(stopReason(start, { ...start, day: start.day + 1 })).toBeNull();
     expect(stopReason(start, declareWar(start, 'GRC', 'TUR'))).toMatchObject({ title: 'Savaş başladı', countryId: 'GRC' });
-    expect(stopReason(start, { ...start, incomingProposals: [...start.incomingProposals, offer('EGY', 'trade')] })).toMatchObject({ title: 'Yeni teklif', countryId: 'EGY' });
+    expect(stopReason(start, { ...start, incomingProposals: [...start.incomingProposals, offer('EGY', 'alliance')] })).toMatchObject({ title: 'Yeni teklif', countryId: 'EGY' });
+    expect(stopReason(start, { ...start, incomingProposals: [...start.incomingProposals, offer('EGY', 'trade')] })).toBeNull();
     const tech = start.countries.TUR.techs;
     expect(stopReason(mine(start, { techs: tech.slice(1) }), start)!.title).toContain('Araştırma bitti');
   });

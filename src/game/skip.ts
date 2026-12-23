@@ -2,6 +2,7 @@ import { EVENTS } from '../sim/events/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { TECHS } from '../sim/tech/catalog';
 import type { GameState, IncomingProposal } from '../sim/types';
+import { isSafeOffer } from './actionCards';
 import { adviseFor } from './advisor';
 import { noticesBetween } from './notifications';
 
@@ -30,9 +31,9 @@ export function stopReason(prev: GameState, next: GameState, after: GameState = 
     if (tech && after.countries[me]?.research.length === 0 && rankResearch(after, me).length > 0) return { title: 'Yeni araştırmayı sen seç' };
   }
   if (prev.incomingProposals !== next.incomingProposals) {
-    // Oyuncu bekleyen teklifi biliyor: aynı türden bir yenisi günü bölmez
+    // Oyuncu bekleyen teklifi biliyor: aynı türden bir yenisi günü bölmez; yükümlülük getirmeyen de rozette bekler
     const kind = (p: IncomingProposal) => `${p.kind}:${p.treatyType ?? ''}`;
-    const offer = after.incomingProposals.find((p) => !prev.incomingProposals.some((q) => q.id === p.id || kind(q) === kind(p)));
+    const offer = after.incomingProposals.find((p) => !prev.incomingProposals.some((q) => q.id === p.id || kind(q) === kind(p)) && !isSafeOffer(after, p));
     if (offer) return { title: 'Yeni teklif', countryId: offer.from };
   }
   if (prev.recentEvents !== next.recentEvents) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardsFor, runCardCommand, safeOffers, SNOOZE_DAYS, type ActionCard, type StateCommand } from '../../src/game/actionCards';
+import { cardsFor, MAX_CARDS, MAX_CHANCES, runCardCommand, snoozeFor, safeOffers, SNOOZE_DAYS, type ActionCard, type StateCommand } from '../../src/game/actionCards';
 import { adviseFor } from '../../src/game/advisor';
 import { adjustRelation, getRelation, hasTreaty, pairKey } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
@@ -27,11 +27,31 @@ describe('eylem kartları', () => {
   it('en önemli üç kart; susturulan kart until gününe kadar görünmez, kritik kart susturulmaz', () => {
     const g = adjustRelation(withOffers(patch(world(), 'TUR', { stability: 30, debt: 0.95e12 }), offer('GRC', 'trade')), 'TUR', 'BGR', 50);
     const ids = (s: GameState, snoozed = none) => cardsFor(s, snoozed).map((c) => c.id);
-    expect(ids(g)).toEqual(['stability', 'debt', 'proposals']);
+    expect(ids(g)).toEqual(['stability', 'debt', 'research']);
     const snoozed = new Map([['stability', 30], ['debt', SNOOZE_DAYS]]);
-    expect(ids(g, snoozed)).toEqual(['stability', 'proposals', 'research']);
+    expect(ids(g, snoozed)).toEqual(['stability', 'research', 'proposals']);
     expect(ids({ ...g, day: 29 }, snoozed)).not.toContain('debt');
     expect(ids({ ...g, day: 30 }, snoozed)).toContain('debt');
+  });
+
+  it('aynı anda en çok bir fırsat kartı; uyarılar ona yer bırakmaz', () => {
+    const g = adjustRelation(withOffers(world(), offer('GRC', 'trade')), 'TUR', 'BGR', 50);
+    const ids = (s: GameState, snoozed = none) => cardsFor(s, snoozed, MAX_CARDS, MAX_CHANCES).map((c) => c.id);
+    expect(ids(g)).toEqual(['research']);
+    expect(ids(g, new Map([['research', 30]]))).toEqual(['proposals']);
+    expect(ids(patch(g, 'TUR', { stability: 30, debt: 0.95e12 }))).toEqual(['stability', 'debt', 'research']);
+  });
+
+  it('"Sonra" denen fırsatın türü uzun süre susar: başka ülkeyle geri gelmez', () => {
+    const g = adjustRelation(adjustRelation(world(), 'TUR', 'BGR', 50), 'TUR', 'GRC', 50);
+    const trade = card(g, 'trade');
+    const { key, until } = snoozeFor(trade, g.day);
+    expect(until - g.day).toBeGreaterThan(SNOOZE_DAYS);
+    const hidden = new Map([[key, until]]);
+    const other = patch(g, trade.id.slice(-3), { gdp: 1 });
+    expect(card(other, 'trade').id).not.toBe(trade.id);
+    expect(cardsFor(other, hidden, Infinity).some((c) => c.id.startsWith('trade'))).toBe(false);
+    expect(snoozeFor(card(patch(g, 'TUR', { debt: 0.95e12 }), 'debt'), 10)).toEqual({ key: 'debt', until: 10 + SNOOZE_DAYS });
   });
 
   it('dört Ar-Ge teklifi tek tıkla kabul edilir', () => {

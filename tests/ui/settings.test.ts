@@ -50,6 +50,15 @@ describe('ayarlar penceresi', () => {
     expect(calls).toEqual(['close', 'quit']);
   });
 
+  it('oyunu durduran olaylar seçilir', () => {
+    const { changes, byName } = open(false);
+    const s = byName<HTMLSelectElement>('pauses');
+    expect(s.value).toBe('important');
+    s.value = 'all';
+    s.dispatchEvent(new Event('change'));
+    expect(changes).toEqual([{ pauses: 'all' }]);
+  });
+
   it('sessiz onay kutusu', () => {
     const { changes, byName } = open(false);
     const m = byName<HTMLInputElement>('muted');

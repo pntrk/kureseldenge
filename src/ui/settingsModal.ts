@@ -1,7 +1,12 @@
 import type { IconId } from '../game/indicators';
-import { UI_SCALES, type Settings } from '../game/settings';
+import { UI_SCALES, type PauseLevel, type Settings } from '../game/settings';
 import { h } from './dom';
 import { ACTIONS, CONCEPTS, createIcon, ICONS } from './icons';
+
+const PAUSES: [PauseLevel, string][] = [
+  ['important', 'Yalnız önemli'],
+  ['all', 'Hepsi'],
+];
 
 const iconKey = (ids: readonly IconId[]) => h('div', { className: 'icon-key' }, ids.map((c) => h('div', {}, [createIcon(c), ICONS[c].label])));
 
@@ -68,6 +73,14 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
   muted.checked = current.muted;
   muted.addEventListener('change', () => emit({ muted: muted.checked }));
 
+  const pauses = h('select', { name: 'pauses' });
+  for (const [value, text] of PAUSES) {
+    const o = h('option', { value, text });
+    o.selected = value === current.pauses;
+    pauses.append(o);
+  }
+  pauses.addEventListener('change', () => emit({ pauses: pauses.value as PauseLevel }));
+
   const row = (label: string, control: HTMLElement, extra?: HTMLElement) =>
     h('label', { className: 'settings-row' }, [h('span', { text: label }), h('span', { className: 'settings-control' }, extra ? [control, extra] : [control])]);
 
@@ -111,7 +124,10 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
   const overlay = h('div', { className: 'overlay settings-overlay' }, [
     h('div', { className: 'dialog settings-dialog', role: 'dialog', 'aria-label': 'Ayarlar' }, [
       h('div', { className: 'dialog-head' }, [h('div', {}, [h('h2', { text: 'Ayarlar' }), h('p', { className: 'hint', text: 'Esc ile açılır ve kapanır' })]), close]),
-      ...(opts.onSaves ? [h('h3', { text: 'Oyun' }), h('div', { className: 'settings-row' }, [h('span', { text: 'Kayıtlar' }), savesBtn])] : []),
+      h('h3', { text: 'Oyun' }),
+      ...(opts.onSaves ? [h('div', { className: 'settings-row' }, [h('span', { text: 'Kayıtlar' }), savesBtn])] : []),
+      row('Oyunu durduran olaylar', pauses),
+      h('p', { className: 'hint', text: 'Kararın gereken olaylar her zaman durdurur. Ötekiler bildirim olarak görünür; basınca ayrıntısı açılır.' }),
       h('h3', { text: 'Görüntü' }),
       row('Tam ekran (F11)', fullscreen),
       row('Arayüz ölçeği', uiScale),

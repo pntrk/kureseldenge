@@ -7,6 +7,7 @@ export interface ToastInput {
   title: string;
   text: string;
   chips?: Chip[]; // hamlenin etkisi: yazı yerine rozetler
+  durationMs?: number; // yoksa sahibinin süresi
   onClick?(): void;
 }
 
@@ -37,7 +38,7 @@ export function createToastHost(opts: { max?: number; durationMs?: number } = {}
     el.append(card);
     timers.set(
       card,
-      setTimeout(() => dismiss(card), duration),
+      setTimeout(() => dismiss(card), input.durationMs ?? duration),
     );
     const cards = el.querySelectorAll<HTMLElement>('.toast');
     for (let i = 0; i < cards.length - max; i++) dismiss(cards[i]);

@@ -1,4 +1,4 @@
-import type { ActionCard, CardCommand } from '../game/actionCards';
+import { snoozeDays, type ActionCard, type CardCommand } from '../game/actionCards';
 import { AUTO_LOOK } from '../game/autopilot';
 import type { AdviceAction } from '../game/advisor';
 import type { AutoTask } from '../sim/types';
@@ -11,7 +11,7 @@ import { createPressGuard } from './pressGuard';
 interface Options {
   onCommand(c: CardCommand): void;
   onLook(a: AdviceAction): void;
-  onSnooze(id: string): void;
+  onSnooze(card: ActionCard): void;
   /** "Hep yap": bu tür işler artık danışmanındır. */
   onAuto?(task: AutoTask): void;
   now?: () => number;
@@ -23,7 +23,7 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
   const icon = h('span', { className: 'action-icon' });
   const title = h('h3');
   const count = h('small', { className: 'action-count' }); // telefonda kartlar yana kayar
-  const later = h('button', { className: 'icon-btn action-later', type: 'button', title: '30 gün sonra hatırlat', 'aria-label': 'Sonra' }, [createIcon('later')]);
+  const later = h('button', { className: 'icon-btn action-later', type: 'button', 'aria-label': 'Sonra' }, [createIcon('later')]);
   const auto = h('button', { className: 'icon-btn action-auto', type: 'button', 'aria-label': 'Hep yap: danışmana bırak' }, [createIcon('auto')]);
   const flags = h('span', { className: 'action-flags' });
   const note = h('span', { className: 'action-note' });
@@ -36,7 +36,7 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
   press(main, () => o.onCommand(card.main.command));
   press(look, () => card.look && o.onLook(card.look));
   press(auto, () => card.auto && o.onAuto?.(card.auto));
-  press(later, () => o.onSnooze(card.id));
+  press(later, () => o.onSnooze(card));
 
   return {
     el,
@@ -55,6 +55,7 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
       auto.hidden = !card.auto;
       auto.title = card.auto ? `Hep yap: ${AUTO_LOOK[card.auto].hint}` : '';
       later.hidden = card.severity === 'critical';
+      later.title = `${snoozeDays(card.severity)} gün gösterme`;
       flags.replaceChildren(...card.flags.map((id) => createCountryFlag(id, { size: 'sm' })));
       note.textContent = card.note;
       chips.replaceChildren(...card.chips.map(createChip));

@@ -25,6 +25,15 @@ describe('bildirim kartları', () => {
     expect(host.el.querySelectorAll('.toast')).toHaveLength(0);
   });
 
+  it('istenirse daha uzun kalır', () => {
+    const host = createToastHost();
+    host.push({ tone: 'info', title: 'Rapor', text: '', durationMs: 12_000 });
+    vi.advanceTimersByTime(11_000);
+    expect(host.el.querySelectorAll('.toast')).toHaveLength(1);
+    vi.advanceTimersByTime(2000);
+    expect(host.el.querySelectorAll('.toast')).toHaveLength(0);
+  });
+
   it('tıklanınca eylemi çağırır ve kapanır; temizle hepsini kaldırır', () => {
     const host = createToastHost();
     let clicked = 0;

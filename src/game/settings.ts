@@ -1,14 +1,18 @@
 import { getDesktop, getStore, type DesktopBridge, type KeyValueStore } from '../platform/desktop';
 import { sound } from './audio';
 
+/** Seçenek sunmayan olaylardan hangileri oyunu durdurur. */
+export type PauseLevel = 'important' | 'all';
+
 export interface Settings {
   fullscreen: boolean;
   uiScale: number; // arayüz ölçeği (sayfa yakınlaştırması)
   volume: number; // 0–1
   muted: boolean;
+  pauses: PauseLevel;
 }
 
-export const DEFAULT_SETTINGS: Settings = { fullscreen: false, uiScale: 1, volume: 0.8, muted: false };
+export const DEFAULT_SETTINGS: Settings = { fullscreen: false, uiScale: 1, volume: 0.8, muted: false, pauses: 'important' };
 export const UI_SCALES: readonly number[] = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 
 const SETTINGS_KEY = 'kuresel-denge:settings';
@@ -32,6 +36,7 @@ export function loadSettings(store: KeyValueStore = getStore()): Settings {
     uiScale: nearestScale(num(raw.uiScale, DEFAULT_SETTINGS.uiScale)),
     volume: Math.min(1, Math.max(0, num(raw.volume, DEFAULT_SETTINGS.volume))),
     muted: raw.muted === true,
+    pauses: raw.pauses === 'all' ? 'all' : 'important',
   };
 }
 
