@@ -15,10 +15,12 @@ import type { Country, GameState, IncomingProposal, TechId, TreatyType } from '.
 import { ambitionOf } from '../sim/ambition/engine';
 import { measure } from '../sim/ambition/measure';
 import { learnAmbition, learnBlock } from '../sim/ambition/player';
+import { UN_KINDS } from '../sim/un/agenda';
 import { victoryProgress } from '../sim/victory';
 import { formatMoney } from '../ui/format';
 import { AMBITION_ICONS, ambitionLine } from './ambitions';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
+import { councilCall, UN_ICONS } from './un';
 import type { Chip, IconId } from './indicators';
 import { GOOD_ICONS } from './supply';
 
@@ -280,6 +282,18 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
         main: open('Ülkeye git', action),
         look: null,
       };
+    case 'council': {
+      const { kind: call, draft } = councilCall(state)!;
+      return {
+        icon: 'council',
+        title: call === 'vote' ? 'Konsey oyunu bekliyor' : call === 'accused' ? 'Konsey seni görüşüyor' : call === 'victim' ? 'Konsey saldırıyı görüşüyor' : 'Müttefikin Konsey’de',
+        flags: [draft.target === me.id ? draft.by : draft.target],
+        chips: [{ icon: UN_ICONS[draft.kind], text: UN_KINDS[draft.kind], tone: call === 'accused' ? 'bad' : 'plain' }],
+        note: `${Math.max(0, draft.voteDay - state.day)} gün`,
+        main: open(call === 'vote' ? 'Oy ver' : 'Kulis yap', action),
+        look: null,
+      };
+    }
     case 'reactor':
       return { ...plain, icon: 'nuclear', title: 'Programın ortaya çıktı', chips: [{ icon: 'nuclear', text: `%${Math.floor(state.nuclear!.programs[me.id].progress * 100)}`, tone: 'plain' }], note: 'Baskın ve yaptırım riski', main: open('Orduyu aç', action) };
     case 'secret':

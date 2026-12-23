@@ -7,8 +7,8 @@ import { councilOf, unOf, YEAR } from './council';
 const LISTENS = -40; // ilişkisi bundan soğuk olan üyeye kulis yapılamaz
 
 const broke = (state: GameState, me: string, action: DiplomaticActionKind): string | null => {
-  const { ok, cost } = canAffordCapital(state, me, action);
-  return ok ? null : `${cost} sermaye gerek`;
+  const { ok, cost, have } = canAffordCapital(state, me, action);
+  return ok ? null : `${cost - have} sermaye eksik`;
 };
 
 /** Oyuncu bu ülkeyi Konsey'e taşıyamıyorsa nedeni. */

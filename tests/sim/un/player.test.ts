@@ -25,7 +25,7 @@ describe('oyuncunun Konsey hamleleri', () => {
     expect(raiseDraft(s, 'ERI', 'ceasefire')).toBe(s);
     expect(raiseBlock(tur, 'DJI', 'condemn')).toBe('Nedeni yok');
     expect(raiseBlock(tur, 'TUR', 'condemn')).toBe('Kendi ülken');
-    expect(raiseBlock(poor(tur), 'ERI', 'condemn')).toBe(`${capitalCostFor(tur, 'unRaise')} sermaye gerek`);
+    expect(raiseBlock(poor(tur), 'ERI', 'condemn')).toBe(`${capitalCostFor(tur, 'unRaise') - 2} sermaye eksik`);
   });
 
   it('oyuncunun getirdiği konuyu dünya yeniden getirmez', () => {
@@ -64,7 +64,7 @@ describe('oyuncunun Konsey hamleleri', () => {
     expect(lobbyBlock(cold, member)).toBe('Seni dinlemez');
     expect(lobbyBlock(s, 'ERI')).toBe('Üye değil');
     expect(lobbyBlock(tur, member)).toBe('Tasarı yok');
-    expect(lobbyBlock(poor(s), member)).toBe(`${capitalCostFor(tur, 'unLobby')} sermaye gerek`);
+    expect(lobbyBlock(poor(s), member)).toBe(`${capitalCostFor(tur, 'unLobby') - 2} sermaye eksik`);
   });
 
   it('getirenin ve hedefin oyu kulisle değişmez', () => {

@@ -12,12 +12,14 @@ import { TECH_IDS } from '../sim/tech/catalog';
 import { canStartResearch } from '../sim/tech/engine';
 import { mainCut, SHORT_SUPPLY_DAYS, supplyAlert, supplyRisks } from '../sim/trade/view';
 import type { GameState } from '../sim/types';
+import { UN_KINDS } from '../sim/un/agenda';
 import { victoryProgress } from '../sim/victory';
+import { councilCall } from './un';
 
 export type AdviceSeverity = 'critical' | 'warning' | 'opportunity' | 'info';
 export type AdviceTab = 'economy' | 'diplomacy' | 'military' | 'tech';
 export type AdviceAction = { kind: 'tab'; tab: AdviceTab } | { kind: 'country'; id: string; aim?: true } | // aim: kart niyet görünümüyle açılır
-  { kind: 'goals' } | { kind: 'trade'; tab: 'supply' | 'straits' };
+  { kind: 'goals' } | { kind: 'council' } | { kind: 'trade'; tab: 'supply' | 'straits' };
 
 export interface Advice {
   id: string; // kart kimliği: aynı kimlik kümesinde kart yeniden kurulmaz
@@ -186,6 +188,18 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       title: 'Tehlikeli komşu',
       text: `${state.countries[rival.id].name} sana düşman (ilişki ${num(rival.rel)}) ve senden güçlü. Sınırı tahkim et ya da ilişkiyi yumuşat.`,
       action: { kind: 'country', id: rival.id },
+    });
+  }
+  // Güvenlik Konseyi: beklenen oy, oyuncuya ya da müttefikine dair tasarı
+  const call = councilCall(state);
+  if (call) {
+    const { draft, kind } = call;
+    out.push({
+      id: `council-${kind}-${draft.target}@${draft.day}`,
+      severity: kind === 'vote' || kind === 'accused' ? 'warning' : 'opportunity',
+      title: kind === 'vote' ? 'Konsey oyunu bekliyor' : kind === 'accused' ? 'Konsey seni görüşüyor' : kind === 'victim' ? 'Konsey saldırıyı görüşüyor' : 'Müttefikin Konsey’de',
+      text: `${UN_KINDS[draft.kind]} tasarısı ${draft.voteDay - state.day} gün sonra oylanacak (hedef: ${state.countries[draft.target].name}).`,
+      action: { kind: 'council' },
     });
   }
   // Uyarı: arası bozuk ülkenin bilinen nükleer programı (en ilerlemişi) ve kendi programının ortaya çıkması

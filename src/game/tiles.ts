@@ -10,6 +10,9 @@ import { canDeclareWar, isAtWar } from '../sim/military/war';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { blockadeKey } from '../sim/trade/goods';
 import { blockadeBlock } from '../sim/trade/straits';
+import { causeOf } from '../sim/un/agenda';
+import { unOf } from '../sim/un/council';
+import { raiseBlock } from '../sim/un/player';
 import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } from '../sim/types';
 import { formatMoneyShort, formatScore } from '../ui/format';
 import { costChip, down, envoyBlock, lackingCapital, TREATY_CHIPS, up } from './actionCards';
@@ -25,9 +28,9 @@ export type StateTileCommand =
   | { kind: 'inviteBloc'; target: string; blocId: string }
   | { kind: 'ultimatum'; target: string; demand: UltimatumDemand };
 /** Yalnız pencere açan komutlar. */
-export type WindowCommand = { kind: 'peaceTable' | 'warRoom'; target: string };
+export type WindowCommand = { kind: 'peaceTable' | 'warRoom' | 'council'; target: string };
 export type TileCommand = StateTileCommand | WindowCommand;
-export const opensWindow = (c: TileCommand): c is WindowCommand => c.kind === 'peaceTable' || c.kind === 'warRoom';
+export const opensWindow = (c: TileCommand): c is WindowCommand => c.kind === 'peaceTable' || c.kind === 'warRoom' || c.kind === 'council';
 
 /** Hazır, karşı taraf reddeder, engel var, zaten yapılmış, yalnız bilgi. */
 export type TileState = 'ready' | 'refused' | 'locked' | 'active' | 'info';
@@ -272,6 +275,18 @@ function nuclearTiles(state: GameState, target: string): Tile[] {
   ];
 }
 
+/** Saldıran ya da bilinen nükleer programı olan ülkeyi Konsey'e taşıma; başka ülkede karo yoktur. */
+function councilTile(state: GameState, target: string): Tile[] {
+  const kinds = (['condemn', 'embargo', 'ceasefire'] as const).filter((k) => causeOf(state, target, k) === null);
+  const { draft } = unOf(state);
+  const tabled = draft?.target === target;
+  if (kinds.length === 0 && !tabled) return [];
+  const look: Look = { id: 'council', icon: 'council', label: 'BM’ye taşı', hint: 'Güvenlik Konseyi’nde kınama, ambargo ya da ateşkes çağrısı iste', command: { kind: 'council', target } };
+  if (tabled) return [ready({ ...look, note: 'Oylamada', hint: 'Bu ülkeye dair tasarı Güvenlik Konseyi’nde' })];
+  const blocks = kinds.map((k) => raiseBlock(state, target, k));
+  return [unless(blocks.includes(null) ? null : blocks[0], { ...look, cost: costChip(state, 'unRaise') })];
+}
+
 function aidTile(state: GameState, target: string): Tile {
   const amount = aidAmount(state);
   return unless(amount > 0 ? null : 'Hazine boş', {
@@ -345,6 +360,7 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
           sanctionTile(state, target),
           envoyTile(state, target, 'undermine'),
           noteTile(state, target),
+          ...councilTile(state, target),
           ...nuclearTiles(state, target),
           ...ULTIMATUM_DEMANDS.map((d) => ultimatumTile(state, target, d)),
           ...(vassal ? [] : [warTile(state, target)]),

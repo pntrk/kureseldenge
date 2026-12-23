@@ -61,7 +61,8 @@ export type ActionIcon =
   | 'blockade'
   | 'peace'
   | 'warRoom'
-  | 'vassal';
+  | 'vassal'
+  | 'council';
 
 export type IconId =
   | ConceptIcon

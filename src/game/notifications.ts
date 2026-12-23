@@ -6,6 +6,7 @@ import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
 import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
 import { DEPENDENT_NEED, straitNeed } from '../sim/trade/straits';
+import { UN_KINDS } from '../sim/un/agenda';
 import { VICTORY_NAMES } from '../sim/victory';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
@@ -108,6 +109,33 @@ function nuclearNotices(prev: GameState, next: GameState, player: string): GameN
     if (id === player) add(id, 'known', 'alert', 'Programın ortaya çıktı', 'Nükleer güçler ve komşuların tepkili; yaptırım ve baskın riski var.');
     else add(id, 'known', 'alert', 'Gizli nükleer program', `${nameOf(prev, next, id)} gizlice nükleer silah geliştiriyor.`);
   }
+  return out;
+}
+
+const SENTENCE = { condemn: 'kınadı', embargo: 'ambargoya aldı', ceasefire: 'ateşkese çağırdı' } as const;
+
+/** Oyuncuyu ilgilendiren tasarılar, sonuçları ve Konsey üyeliği. */
+function councilNotices(prev: GameState, next: GameState, player: string): GameNotice[] {
+  const [before, after] = [prev.un, next.un];
+  if (!before || !after || before === after) return [];
+  const out: GameNotice[] = [];
+  const add = (key: string, tone: NoticeTone, title: string, text: string, countryId?: string) => out.push({ id: `council-${key}@${next.day}`, tone, title, text, ...(countryId ? { countryId } : {}) });
+  const { draft } = after;
+  if (draft && draft.target === player && (before.draft?.target !== player || before.draft.day !== draft.day)) {
+    add('raised', 'alert', 'Konsey’e taşındın', `${nameOf(prev, next, draft.by)} sana karşı ${UN_KINDS[draft.kind].toLocaleLowerCase('tr')} tasarısı getirdi. Üyelere kulis yapabilirsin.`, draft.by);
+  }
+  const [result] = after.past;
+  if (result && result !== before.past[0] && [result.target, result.victim, result.by].includes(player)) {
+    const passed = result.outcome === 'passed';
+    const mine = result.target === player;
+    const title = mine && passed ? `BM seni ${SENTENCE[result.kind]}` : `${UN_KINDS[result.kind]} ${passed ? 'kabul edildi' : result.outcome === 'vetoed' ? 'veto edildi' : 'reddedildi'}`;
+    const votes = `${result.yes} evet, ${result.no} hayır, ${result.abstain} çekimser.`;
+    const assembly = result.assembly ? ` Genel Kurul: ${result.assembly.yes} evet, ${result.assembly.no} hayır.` : '';
+    add('result', mine === passed ? 'alert' : 'good', title, votes + assembly, mine ? result.by : result.target);
+  }
+  const [was, is] = [player in before.elected, player in after.elected];
+  if (!was && is) add('seat', 'good', 'Güvenlik Konseyi üyesisin', 'İki yıl boyunca her tasarıda oyun var.');
+  else if (before.candidate && !after.candidate && !is) add('seat', 'info', 'Konsey seçimi kaybedildi', 'Bölgenden başka bir ülke seçildi. Gelecek yıl yeniden aday olabilirsin.');
   return out;
 }
 
@@ -245,6 +273,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
 
   if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
   out.push(...nuclearNotices(prev, next, player));
+  out.push(...councilNotices(prev, next, player));
 
   const before = prev.victory?.streaks;
   const after = next.victory?.streaks;
