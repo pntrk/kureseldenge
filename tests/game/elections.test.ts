@@ -33,6 +33,7 @@ describe('seçimler görünümü', () => {
     expect(v.promise.block).toBeNull();
     expect(v.promise.options).toHaveLength(3);
     for (const o of v.promise.options) expect(o.from).not.toBe(o.goal);
+    expect(v.promise.options.find((o) => o.kind === 'health')).toMatchObject({ from: '%6', goal: '%7' });
     expect(v.call.block).toBe('Seçim yakın');
     expect(electionsView(soon(400)).promise.block).toBe('220 gün sonra');
   });
@@ -57,7 +58,7 @@ describe('seçimler görünümü', () => {
     expect(electionsView(s, 'ITA').world.map((w) => w.id)).toEqual(['TON', 'GRC', 'USA', 'DEU', 'ITA']);
     const crowded = calendar(tur, Object.fromEntries(Object.keys(tur.countries).map((id) => [id, 50])));
     const ids = electionsView(crowded).world.map((w) => w.id);
-    expect(ids).toHaveLength(10);
+    expect(ids).toHaveLength(8);
     expect(ids).toEqual(expect.arrayContaining(['GRC', 'BGR', 'USA']));
     expect(ids).not.toContain('TON');
     expect(ids).not.toContain('TUR');

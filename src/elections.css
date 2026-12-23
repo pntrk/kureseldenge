@@ -30,6 +30,7 @@
 .vows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .vow { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; min-height: 92px; margin: 0; padding: 11px 6px; border: 1px solid #26476a; border-radius: 12px; background: #0d1c2d; text-align: center; line-height: 1.25; }
 .vow .icon { width: 22px; height: 22px; color: var(--accent); }
+.vow strong, .vow small { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .vow strong { font-size: 13px; }
 .vow small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .vow:hover:not(:disabled) { border-color: var(--accent); background: #142a42; }
@@ -45,9 +46,13 @@
 .vote-early small { font-weight: 500; }
 
 .vote-world { display: grid; gap: 8px; }
-.vote-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 9px 11px; border: 1px solid #1b3550; border-radius: 12px; background: var(--surface-elevated); }
+.vote-row { display: grid; grid-template: 'land land days' auto 'poll sides sides' auto / minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; padding: 9px 11px; border: 1px solid #1b3550; border-radius: 12px; background: var(--surface-elevated); }
 .vote-row.is-aimed { border-color: var(--accent); }
 .vote-row > * { min-width: 0; }
+.vote-row > .vote-land { grid-area: land; }
+.vote-row > .vote-days { grid-area: days; text-align: right; }
+.vote-row > .poll { grid-area: poll; }
+.vote-row > .vote-sides { grid-area: sides; }
 .vote-land { display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; text-align: left; }
 .vote-name { display: grid; min-width: 0; line-height: 1.25; }
 .vote-name strong { font-size: 13.5px; }
@@ -79,6 +84,11 @@
 .night-vow small { color: var(--muted); }
 .night-close { width: 100%; min-height: 46px; margin: 0; }
 
+@media (min-width: 560px) {
+  .vote-row { grid-template: 'land days sides' auto 'land poll sides' auto / minmax(0, 1fr) 104px auto; gap: 5px 14px; }
+  .vote-row > .vote-days { align-self: end; text-align: left; }
+  .vote-row > .poll { align-self: start; }
+}
 @media (max-width: 400px) {
   .vow { padding: 10px 4px; }
   .vow strong { font-size: 12px; }

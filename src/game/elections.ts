@@ -3,12 +3,11 @@ import { BROKEN, CAMPAIGN_DAYS, callBlock, endorseBlock, HELD_DAYS, KEPT, promis
 import { getRelation } from '../sim/diplomacy/relations';
 import { PERSONALITIES, personalityOf } from '../sim/personality';
 import type { Country, ElectionResult, GameState, PromiseKind } from '../sim/types';
-import { formatDecimal } from '../ui/format';
 import { costChip } from './actionCards';
 import type { Chip, IconId, Tone } from './indicators';
 import type { GameNotice } from './notifications';
 
-const MAX_WORLD = 10;
+const MAX_WORLD = 8;
 export const PROMISE_ICONS: Record<PromiseKind, IconId> = { peace: 'peace', debt: 'credit', tax: 'money', works: 'jobs', health: 'aid' };
 
 export interface PollView {
@@ -66,7 +65,7 @@ export function pollOf({ support, regime }: Pick<Country, 'support' | 'regime'>)
   return { share: support, needed, tone, word };
 }
 
-const amount = (kind: PromiseKind, x: number): string => (kind === 'peace' ? (x === 0 ? 'barış' : `${x} savaş`) : `%${formatDecimal(x * 100)}`);
+const amount = (kind: PromiseKind, x: number): string => (kind === 'peace' ? (x === 0 ? 'barış' : `${x} savaş`) : `%${(x * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`);
 const viewOf = ({ kind, from, goal }: PromiseChoice): PromiseView => ({ kind, icon: PROMISE_ICONS[kind], name: PROMISES[kind].name, from: amount(kind, from), goal: amount(kind, goal) });
 
 /** Verilmiş söz: bugünkü değer ve hesap gününe dek durumu. */
