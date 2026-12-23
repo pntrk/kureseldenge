@@ -71,3 +71,7 @@ button.fin-gauge:hover, .fin-gauge.is-open { border-color: var(--tone); }
   .fin-moves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fin-row > .fin-track { width: 40px; }
 }
+@media (max-width: 380px) {
+  .fin-row { gap: 7px; padding: 5px 9px; }
+  .fin-name small { overflow: visible; white-space: normal; }
+}
