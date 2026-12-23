@@ -1,4 +1,4 @@
-import { ceasefireCall } from '../un/council';
+import { ceasefireCall, MONITORED_TRUCE_DAYS } from '../un/council';
 import { BLOC_DEFENDERS, defenseBlocAlliesOf, withoutBlocMember } from '../diplomacy/actions';
 import { adjustBlocLoyalty, adjustCredibility, difficultyOf } from '../diplomacy/geopolitics';
 import { adjustRelation, getRelation, guaranteeKey, hasTreaty, isGuaranteeing, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
@@ -420,7 +420,7 @@ export function proposePeace(state: GameState, from: string, to: string): { stat
     delete deployments[`${to}>${from}`];
   }
   // Barış ertesi gün bozulamaz
-  const truces = { ...(state.truces ?? {}), [warKey(from, to)]: state.day + NEGOTIATED_TRUCE_DAYS };
+  const truces = { ...(state.truces ?? {}), [warKey(from, to)]: state.day + (ceasefireCall(state, from, to) > 0 ? MONITORED_TRUCE_DAYS : NEGOTIATED_TRUCE_DAYS) };
   let next = adjustRelation({ ...state, wars, deployments, truces }, from, to, RELATION_ON_PEACE);
   const ended = state.wars[warKey(from, to)];
   next = endAllyWars(next, ended.attacker, ended.defender);

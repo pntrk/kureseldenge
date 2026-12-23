@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getRelation, isSanctioning } from '../../../src/sim/diplomacy/relations';
 import { tick } from '../../../src/sim/game';
 import { evaluatePeaceOption } from '../../../src/sim/military/strategy';
-import { declareWar, evaluatePeace, warKey } from '../../../src/sim/military/war';
+import { declareWar, evaluatePeace, proposePeace, warKey } from '../../../src/sim/military/war';
 import type { GameState, UnDraft } from '../../../src/sim/types';
 import { causeOf, openDraft, resolveDraft, stepUn, UN_VOTE_DAYS } from '../../../src/sim/un/agenda';
 import { ceasefireCall, createUn, unOf } from '../../../src/sim/un/council';
@@ -93,6 +93,14 @@ describe('kararların etkisi', () => {
     expect(evaluatePeace(next, 'DJI', 'ERI').score - evaluatePeace(s, 'DJI', 'ERI').score).toBe(25);
     expect(ceasefireCall(at(next, next.day + 200), 'DJI', 'ERI')).toBe(0);
     expect(stepUn(at(next, next.day + 200)).un!.calls).toEqual({});
+  });
+
+  it('çağrı sürerken yapılan barış üç yıl bozulmaz', () => {
+    const s = at(war(quiet(start), 'ERI', 'DJI'), 60);
+    const called = resolveDraft(table(s, { kind: 'ceasefire' }));
+    const done = proposePeace({ ...called, relations: { ...called.relations, 'DJI|ERI': 60 } }, 'DJI', 'ERI').state;
+    expect(done.wars).toEqual({});
+    expect(done.truces!['DJI|ERI']).toBe(60 + 1095);
   });
 
   it('çağrı, kaybeden oyuncuya beyaz barış kapısını açar', () => {

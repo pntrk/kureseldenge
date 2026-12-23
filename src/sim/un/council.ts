@@ -7,6 +7,7 @@ export const YEAR = 365;
 const TERM = 2 * YEAR;
 const FIT_STABILITY = 30; // bundan istikrarsız ülke Konsey'e seçilmez
 const CANDIDATE_BONUS = 0.7;
+export const MONITORED_TRUCE_DAYS = 3 * YEAR; // BM gözetimindeki barış bu süre bozulamaz
 export const CEASEFIRE_PEACE = 25; // çağrı sürerken barış teklifinin puanına eklenen
 
 export const createUn = (): UnitedNations => ({ elected: { ...ELECTED_2025 }, draft: null, past: [], nextDay: 15, raised: {}, calls: {} });

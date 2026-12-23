@@ -1,4 +1,4 @@
-import { ceasefireCall } from '../un/council';
+import { ceasefireCall, MONITORED_TRUCE_DAYS } from '../un/council';
 import { warDays } from './forces';
 import { fuelShortfall } from '../trade/effects';
 import { energyPactShield } from '../diplomacy/effects';
@@ -1041,7 +1041,7 @@ export function applyPeaceSettlement(
   const deployments = { ...state.deployments };
   delete deployments[`${winnerId}>${enemyId}`];
   delete deployments[`${enemyId}>${winnerId}`];
-  const truces = { ...(state.truces ?? {}), [key]: state.day + PEACE_OPTIONS[option].truceDays };
+  const truces = { ...(state.truces ?? {}), [key]: state.day + Math.max(PEACE_OPTIONS[option].truceDays, ceasefireCall(state, winnerId, enemyId) > 0 ? MONITORED_TRUCE_DAYS : 0) };
 
   let next: GameState = { ...state, wars, deployments, truces };
   next = endAllyWarsFn(next, war.attacker, war.defender);
