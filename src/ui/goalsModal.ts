@@ -30,7 +30,7 @@ export interface GoalsModal {
 export const VICTORY_SUMMARY: Record<VictoryPath, string> = {
   economic: 'Dünya ekonomisindeki payını hedefe çıkarıp bir yıl boyunca korudun.',
   hegemony: 'Üç ülkeyi topraklarına kattın ya da kendine bağladın; bölgende rakipsizsin.',
-  peace: 'On ülkeyle kurduğun anlaşma ağını bir yıl boyunca savaşsız sürdürdün.',
+  peace: 'On yeni ortakla kurduğun anlaşma ağını bir yıl boyunca savaşsız sürdürdün.',
 };
 
 const PATH_ICONS: Record<VictoryPath, IconId> = { economic: 'growth', hegemony: 'vassal', peace: 'pact' };

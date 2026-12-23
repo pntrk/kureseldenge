@@ -10,6 +10,7 @@ import { newAchievements } from '../../src/game/achievements';
 import { noticesBetween, playerEventNotices } from '../../src/game/notifications';
 import { driftRelations } from '../../src/sim/diplomacy/effects';
 import { getRelation, guaranteeKey, hasTreaty, isGuaranteeing, isSanctioning, treatyKey } from '../../src/sim/diplomacy/relations';
+import { applyEvent } from '../../src/sim/events/apply';
 import { createGame, tick } from '../../src/sim/game';
 import { dropOldSanction } from '../../src/sim/ai';
 import { groupsOnFront } from '../../src/sim/military/groups';
@@ -123,6 +124,13 @@ describe('gerçek dünyayla başlangıç', () => {
     for (const [g, attacker, target, friend] of [[tur, 'RUS', 'POL', 'USA'], [tur, 'RUS', 'LTU', 'USA'], [dza, 'DZA', 'MLI', 'RUS']] as const) {
       expect(attackOdds(ally(g, target, friend), attacker, target), `${attacker}–${target}`).toBeLessThanOrEqual(attackOdds(g, attacker, target));
     }
+  });
+
+  it('sınır olayı bloğun üyesine savaş açtırmaz; yalnız komşuda açar', () => {
+    const free = { ...tur, wars: {}, truces: {} };
+    expect(isAtWar(applyEvent(free, 'border', 'RUS', 'POL', 0), 'RUS', 'POL')).toBe(false);
+    const alone = { ...free, blocs: {}, guarantees: {}, treaties: {} };
+    expect(isAtWar(applyEvent(alone, 'border', 'RUS', 'POL', 0), 'RUS', 'POL')).toBe(true);
   });
 
   it('Rusya yaptırımları savaş sürerken kalkmaz; sonra ülkeden ülkeye ayrı zamanda kalkar', () => {

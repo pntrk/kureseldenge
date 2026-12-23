@@ -8,7 +8,7 @@ import { strength } from '../sim/military/forces';
 import type { BlocKind, DiplomaticBloc, GameState, IncomingProposal } from '../sim/types';
 import { h, keepFocus } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
-import { formatInt, formatMoneyShort, formatShortDate } from './format';
+import { formatInt, formatMoneyShort, formatShortDate, sinceText } from './format';
 import { createChip, createSegmentBar } from './gauges';
 import { createIcon } from './icons';
 import { createPressGuard } from './pressGuard';
@@ -285,7 +285,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
     const me = state.playerId!;
     const other = (a: string, b: string) => (a === me ? b : a);
     const rows: { id: string; text: string; tone?: 'pos' | 'neg' }[] = [
-      ...Object.values(state.treaties).filter((t) => t.a === me || t.b === me).map((t) => ({ id: other(t.a, t.b), text: `${TREATY_TILES[t.type].label} · ${formatShortDate(t.since)}` })),
+      ...Object.values(state.treaties).filter((t) => t.a === me || t.b === me).map((t) => ({ id: other(t.a, t.b), text: `${TREATY_TILES[t.type].label} · ${sinceText(t.since, formatShortDate)}` })),
       ...Object.values(state.guarantees ?? {}).filter((g) => g.guarantor === me || g.target === me).map((g) => ({ id: other(g.guarantor, g.target), text: g.guarantor === me ? 'Koruyorsun' : 'Seni koruyor', tone: 'pos' as const })),
       ...Object.values(state.countries).filter((c) => c.overlordId === me).map((c) => ({ id: c.id, text: 'Uydu · yıllık %5 pay', tone: 'pos' as const })),
       ...(state.reparations ?? []).filter((r) => r.payer === me || r.receiver === me).map((r) => ({ id: other(r.payer, r.receiver), text: `${r.receiver === me ? 'Sana öder' : 'Sen ödersin'} · ${formatShortDate(r.untilDay)}`, tone: r.receiver === me ? ('pos' as const) : ('neg' as const) })),
