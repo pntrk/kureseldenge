@@ -3,6 +3,7 @@ import { restoreAmbitions } from '../sim/ambition/engine';
 import { restoreNuclear } from '../sim/nuclear/catalog';
 import { restorePriorities, stepPriorities } from '../sim/priorities/engine';
 import { restoreUn } from '../sim/un/council';
+import { restoreElections } from '../sim/elections/player';
 import { restoreYearbook } from '../sim/yearbook';
 import { getStore } from '../platform/desktop';
 import { strength } from '../sim/military/forces';
@@ -110,7 +111,7 @@ function migrateState(saved: GameState & { energyLeverage?: unknown }): GameStat
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
   }
-  const restored: GameState = { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated), ambitions: restoreAmbitions(raw.ambitions, migrated), nuclear: restoreNuclear(raw.nuclear, migrated), un: restoreUn(raw.un, migrated), priorities: restorePriorities(raw.priorities, migrated), yearbook: restoreYearbook(raw.yearbook, migrated) };
+  const restored: GameState = { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated), ambitions: restoreAmbitions(raw.ambitions, migrated), nuclear: restoreNuclear(raw.nuclear, migrated), un: restoreUn(raw.un, migrated), priorities: restorePriorities(raw.priorities, migrated), yearbook: restoreYearbook(raw.yearbook, migrated), elections: restoreElections(raw.elections, migrated) };
   return restored.priorities ? restored : stepPriorities(restored); // eski kayıtta öncelikler ilk günü beklemez
 }
 

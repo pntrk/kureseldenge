@@ -63,6 +63,7 @@ import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } fr
 import { createBriefing } from './ui/briefingDialog';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createYearReport } from './ui/yearReport';
+import { readReport, unreadReport } from './sim/yearbook';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { createUnModal } from './ui/unModal';
 import { swapPriority } from './sim/priorities/engine';
@@ -224,7 +225,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let resumeSpeed: Speed = 1;
   let lastAutoSaveDay = state.day;
   let lastHover: HoverInfo | null = null;
-  let seenYear = state.yearbook?.reports[0]?.year ?? 0; // raporu açılmış son yıl; yüklenen kayıtta yeniden açılmaz
   let seenPriorities = state.priorities?.total ?? 0; // Hedefler penceresinde görülen tamamlanmış öncelik sayısı
   let disposed = false;
 
@@ -338,7 +338,12 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       },
       onReport: (report) => {
         sound.click();
-        openModal(createYearReport(state, report, openGoals));
+        const el = createYearReport(state, report, openGoals);
+        openModal(el, undefined, undefined, () => {
+          openGoals();
+          return true;
+        });
+        el.querySelector('button')?.focus({ preventScroll: true });
       },
       onSwap: (kind) => {
         sound.select();
@@ -1139,18 +1144,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           closeDialog();
         };
         openDialog(createEventNotice(eventNotices.shift()!, closeNotice));
-        dialog!.querySelector('button')?.focus();
-      } else if (state.yearbook?.reports[0] && state.yearbook.reports[0].year > seenYear) {
-        const [report] = state.yearbook.reports;
-        seenYear = report.year;
+        dialog!.querySelector('button')?.focus({ preventScroll: true }); // uzun pencere sonundan açılmasın
+      } else if (unreadReport(state)) {
+        const report = unreadReport(state)!;
         sound.decision();
         closeNotice = () => {
           closeNotice = null;
           sound.click();
+          state = readReport(state); // okunmadan kapanan oyunda rapor yüklemeden sonra yeniden açılır
           closeDialog();
         };
         openDialog(createYearReport(state, report, closeNotice));
-        dialog!.querySelector('button')?.focus();
+        dialog!.querySelector('button')?.focus({ preventScroll: true }); // uzun pencere sonundan açılmasın
       }
     }
 

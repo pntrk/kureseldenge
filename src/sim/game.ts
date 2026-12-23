@@ -29,6 +29,7 @@ import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
 import { stepUn } from './un/agenda';
+import { stepElections } from './elections/player';
 import { stepYearbook } from './yearbook';
 import { createUn } from './un/council';
 import { buildTrade } from './trade/network';
@@ -176,7 +177,7 @@ export function tick(previous: GameState): GameState {
   let next = stepNuclear(stepPrograms(planned));
   const me = next.playerId;
   if (me && next.countries[me]) next = { ...next, lastChanges: withCost(lastChanges, 'Silah programları', planned.countries[me].treasury - next.countries[me].treasury) };
-  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepPolitics(stepEnergy(resolveCombat(processRecruitment(next)))))));
+  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepElections(stepPolitics(stepEnergy(resolveCombat(processRecruitment(next))))))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradeOf, isNewYear, restoreYearbook, stepYearbook } from '../../src/sim/yearbook';
+import { gradeOf, isNewYear, readReport, restoreYearbook, stepYearbook, unreadReport } from '../../src/sim/yearbook';
 import { createGame, tick } from '../../src/sim/game';
 import { declareWar } from '../../src/sim/military/war';
 import type { Country, GameState, YearReport } from '../../src/sim/types';
@@ -77,6 +77,92 @@ describe('rapor', () => {
   });
 });
 
+describe('savaşın hesabı', () => {
+  const at = (s: GameState, day: number, change: (g: GameState) => GameState = (g) => g) => stepYearbook(change({ ...s, day }));
+  const fight = (day: number, a = 'TUR', b = 'GRC') => at(tur, day, (g) => declareWar({ ...g, truces: {}, treaties: {}, blocs: {}, guarantees: {} }, a, b));
+  const peace = (key: string, change: (g: GameState) => GameState = (g) => g) => (g: GameState): GameState => {
+    const { [key]: _, ...wars } = g.wars;
+    return change({ ...g, wars });
+  };
+
+  it('silahsızlandırılma da yenilgidir; tazminat öderken ikinci yenilgi de sayılır', () => {
+    const lost = at(fight(60), 200, peace('GRC|TUR', (g) => patch(g, 'TUR', { demilitarizedUntil: 200 + 1825 })));
+    const r = report(at(lost, 365));
+    expect(r.me).toMatchObject({ lost: true, won: 0, atWar: false });
+    const owing = (g: GameState, day: number, to: string) => ({ ...g, reparations: [...g.reparations, { id: `x${day}`, payer: 'TUR', receiver: to, share: 0.05, untilDay: day + 1095 }] });
+    let s = at(fight(60), 200, peace('GRC|TUR', (g) => owing(g, 200, 'GRC')));
+    s = at(s, 365);
+    expect(report(s).me.lost).toBe(true);
+    s = at(s, 400, (g) => declareWar({ ...g, truces: {}, treaties: {} }, 'TUR', 'ARM'));
+    s = at(s, 500, peace('ARM|TUR', (g) => owing(g, 500, 'ARM')));
+    expect(report(at(s, 730)).me.lost).toBe(true);
+    expect(report(at(at(s, 730), 1095)).me.lost).toBe(false);
+  });
+
+  it('kazanılan savaş notu yükseltir; beyaz barış ne kazançtır ne kayıp', () => {
+    const none = report(at(fight(60), 365, peace('GRC|TUR')));
+    expect(none.me).toMatchObject({ lost: false, won: 0 });
+    const wins: ((g: GameState) => GameState)[] = [
+      (g) => ({ ...g, reparations: [{ id: 'x', payer: 'GRC', receiver: 'TUR', share: 0.05, untilDay: 199 + 1095 }] }),
+      (g) => patch(g, 'GRC', { overlordId: 'TUR' }),
+      (g) => patch(g, 'GRC', { demilitarizedUntil: 200 + 1825 }),
+      (g) => {
+        const { GRC: _, ...countries } = g.countries;
+        return { ...g, countries, annexed: { ...g.annexed, GRC: 'TUR' } };
+      },
+    ];
+    for (const win of wins) {
+      const r = report(at(at(fight(60), 200, peace('GRC|TUR', win)), 365));
+      expect(r.me.won).toBe(1);
+      expect(r.score).toBeGreaterThanOrEqual(none.score + 15);
+    }
+  });
+
+  it('oyunu kazandıran yıl en az A alır', () => {
+    const r = report(at(fight(60), 365, (g) => ({ ...patch(g, 'TUR', { stability: 10 }), victory: { ...g.victory!, achieved: { path: 'hegemony', day: 201 } } })));
+    expect(r.me.victory).toBe(true);
+    expect(r.grade).toBe('A');
+    const later = report(at(at(tur, 365), 730, (g) => ({ ...g, victory: { ...g.victory!, achieved: { path: 'hegemony', day: 201 } } })));
+    expect(later.me.victory).toBe(false);
+  });
+
+  it('aynı yıl başlayıp biten savaş da yazılır; oyuncununki önce gelir, taraf sırası değişmez', () => {
+    let s = at(tur, 50, (g) => {
+      let n: GameState = { ...g, truces: {}, treaties: {}, guarantees: {} };
+      for (const [a, b] of [['ISR', 'IRN'], ['CHN', 'IND'], ['BRA', 'ARG'], ['GRC', 'TUR']]) n = declareWar(n, a, b);
+      return n;
+    });
+    s = at(s, 120, peace('CHN|IND'));
+    const { world } = report(at(s, 365));
+    expect(world[0]).toEqual({ kind: 'warBegan', id: 'GRC', other: 'TUR' });
+    expect(world).toContainEqual({ kind: 'warFought', id: 'CHN', other: 'IND' });
+    const next = report(at(at(at(s, 365), 400, peace('GRC|TUR')), 730));
+    expect(next.world[0]).toEqual({ kind: 'warEnded', id: 'GRC', other: 'TUR' });
+  });
+
+  it('müttefik olarak girilen savaşlar satır kaplamaz: asıl savaş yazılır', () => {
+    let s = at(tur, 50, (g) => declareWar({ ...g, truces: {}, treaties: {}, blocs: {}, guarantees: {} }, 'GRC', 'TUR'));
+    s = at(s, 51, (g) => ({ ...g, wars: { ...g.wars, 'TUR|USA': { ...g.wars['GRC|TUR'], attacker: 'USA', defender: 'TUR', allyOf: 'GRC' } } }));
+    expect(report(at(s, 365)).world.filter((e) => e.kind === 'warBegan')).toEqual([{ kind: 'warBegan', id: 'GRC', other: 'TUR' }]);
+  });
+
+  it('ilhaklar silinen ekonominin büyüklüğüne göre sıralanır; ilhak eden dünya büyümesine katılmaz', () => {
+    const s = newYear((g) => {
+      const { GRC, ARM, GEO, ...countries } = g.countries;
+      void ARM, void GEO;
+      return { ...g, countries: { ...countries, TUR: { ...countries.TUR, gdp: countries.TUR.gdp + GRC.gdp } }, annexed: { ...g.annexed, GRC: 'TUR', ARM: 'TUR', GEO: 'TUR' } };
+    });
+    const gone = report(s).world.flatMap((e) => (e.kind === 'annexed' ? [e.other] : []));
+    expect(gone[0]).toBe('GRC');
+    expect(report(s).me.worldGrowth).toBe(0);
+  });
+
+  it('kutudaki sayı ekrandakiyle aynı yuvarlanır', () => {
+    const r = report(newYear((g) => patch(g, 'TUR', { stability: 57.4999, support: 43.4501, debt: g.countries.TUR.gdp * 0.434501 })));
+    expect([r.me.stability[1], r.me.support[1], r.me.debt[1] * 100].map(Math.round)).toEqual([57, 43, 43]);
+  });
+});
+
 describe('kayıt', () => {
   it('en çok on rapor; oyun akışında rastgelelik değişmez; yükleme aynı sonucu verir', () => {
     let s: GameState = tur;
@@ -85,6 +171,18 @@ describe('kayıt', () => {
     expect(s.yearbook!.reports[0].year).toBe(2036);
     expect(s.rng).toBe(tur.rng);
     expect(restoreYearbook(JSON.parse(JSON.stringify(s.yearbook)), s)).toEqual(s.yearbook);
+  });
+
+  it('okunmamış rapor yüklemeden sonra da okunmamıştır; okununca bir daha gelmez', () => {
+    const s = stepYearbook({ ...tur, day: 365 });
+    expect(unreadReport(tur)).toBeNull();
+    const loaded = { ...s, yearbook: restoreYearbook(JSON.parse(JSON.stringify(s.yearbook)), s) };
+    expect(unreadReport(loaded)?.year).toBe(2025);
+    const read = readReport(loaded);
+    expect(unreadReport(read)).toBeNull();
+    expect(readReport(read)).toBe(read);
+    expect(restoreYearbook(JSON.parse(JSON.stringify(read.yearbook)), read)!.read).toBe(2025);
+    expect(unreadReport(stepYearbook({ ...read, day: 730 }))?.year).toBe(2026);
   });
 
   it('eski kayıtta fotoğraf o gün çekilir, ilk rapor kısmidir', () => {
@@ -98,6 +196,6 @@ describe('kayıt', () => {
 
   it('bozuk kayıt atılır', () => {
     expect(restoreYearbook({ base: { day: 'x' }, reports: [] }, tur)).toBeUndefined();
-    expect(restoreYearbook({ base: tur.yearbook!.base, reports: [null, { year: 'a' }] }, tur)!.reports).toEqual([]);
+    expect(restoreYearbook({ base: tur.yearbook!.base, wars: [null], reports: [null, { year: 'a' }] }, tur)!.reports).toEqual([]);
   });
 });

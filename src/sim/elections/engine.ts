@@ -9,6 +9,9 @@ export const ELECTION_WIN = { democracy: 45, hybrid: 40 } as const;
 export const SWING = 5; // anketle sandık arasındaki en büyük fark
 export const POSTPONE_DAYS = 90;
 export const POWERS = 10; // seçimi herkesi ilgilendiren en büyük ekonomiler
+export const YEAR = 365;
+export const GRATITUDE = 15; // oyuncunun tuttuğu taraf kazanınca
+export const GRUDGE = -10; // kaybedince
 const NEW_PAGE = 0.15; // iktidar değişince oyuncuyla ilişkinin sıfıra yaklaşan payı
 const PAST_LIMIT = 12;
 
@@ -82,10 +85,14 @@ export function settleElections(state: GameState, results: ElectionResult[]): Ga
   for (const r of results) {
     const mine = r.id === state.playerId;
     if (!r.won && !mine) next = turnover(next, r.id);
-    if (!concerns(next, r.id)) continue;
-    const list = electionsOf(next);
-    const result: ElectionResult = { ...r, ...(r.won || mine ? {} : { temper: personalityOf(next, r.id) }) };
-    next = { ...next, elections: { ...list, past: [result, ...list.past].slice(0, PAST_LIMIT) } };
+    const { [r.id]: mark, ...backed } = electionsOf(next).backed;
+    if (mark) next = adjustRelation(next, r.id, next.playerId!, (mark.side === 1) === r.won ? GRATITUDE : GRUDGE);
+    if (!mark && !concerns(next, r.id)) continue;
+    const { promise, ...list } = electionsOf(next);
+    const result: ElectionResult = { ...r, ...(r.won || mine ? {} : { temper: personalityOf(next, r.id) }), ...(mark ? { backed: mark.side } : {}) };
+    // Kazanılan seçimin sözü bir yıl sonra sorulur; kaybedeninki düşer.
+    const kept = promise && mine ? (r.won ? { ...promise, due: r.day + YEAR } : undefined) : promise;
+    next = { ...next, elections: { ...list, ...(kept ? { promise: kept } : {}), ...(mine ? { last: r.day } : {}), backed, past: [result, ...list.past].slice(0, PAST_LIMIT) } };
   }
   return next;
 }

@@ -13,7 +13,7 @@ const report: YearReport = {
   partial: false,
   grade: 'B',
   score: 64,
-  me: { growth: 0.052, worldGrowth: 0.041, rank: [9, 8], stability: [56, 53], support: [52, 52.2], debt: [0.21, 0.15], treaties: [12, 14], priorities: 2, atWar: false, lost: false },
+  me: { growth: 0.052, worldGrowth: 0.041, rank: [9, 8], stability: [56, 53], support: [52, 52.2], debt: [0.21, 0.15], treaties: [12, 14], priorities: 2, atWar: false, lost: false, won: 0, victory: false },
   world: [
     { kind: 'warBegan', id: 'ETH', other: 'ERI' },
     { kind: 'warEnded', id: 'RUS', other: 'UKR' },
@@ -47,9 +47,16 @@ describe('rapor görünümü', () => {
     ]);
   });
 
+  it('kazanılan savaş, zafer ve yıl içinde bitip giden savaş yazılır', () => {
+    const v = yearReportView(tur, { ...report, me: { ...report.me, priorities: 0, won: 1, victory: true }, world: [{ kind: 'warFought', id: 'TUR', other: 'GRC' }] });
+    expect(v.note).toBe('Oyun kazanıldı · savaş kazanıldı');
+    expect(v.world[0].text).toBe('Türkiye – Yunanistan savaşı başladı ve bitti');
+    expect(yearReportView(tur, { ...report, me: { ...report.me, priorities: 0, won: 2 } }).note).toBe('2 savaş kazanıldı');
+  });
+
   it('kısmi yıl, süren savaş ve yenilgi tek satırda yazılır', () => {
     expect(yearReportView(tur, { ...report, partial: true, me: { ...report.me, priorities: 0, atWar: true } }).note).toBe('Yılın bir bölümü · savaş sürüyor');
-    expect(yearReportView(tur, { ...report, me: { ...report.me, priorities: 0, lost: true } }).note).toBe('savaş kaybedildi');
+    expect(yearReportView(tur, { ...report, me: { ...report.me, priorities: 0, lost: true } }).note).toBe('Savaş kaybedildi');
     expect(yearReportView(tur, { ...report, me: { ...report.me, priorities: 0 }, world: [] })).toMatchObject({ note: '', world: [] });
   });
 });

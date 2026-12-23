@@ -26,3 +26,12 @@ Her 1 Ocak'ta oyun kısa bir an durur ve **geçen yılın raporu** açılır: b�
 ## Ölçütler
 
 Yirmi ülke hiçbir şey yapmadan beş yıl: notların en az yarısı C, A en çok %5, E en çok %10. Günlük süreye etkisi %1'in altında, kayıt en çok 15 KB büyür. Sekiz genişlikte taşma yok.
+
+## Kararlar (inceleme sonrası)
+
+1. **Yılın savaş defteri:** savaşlar iki fotoğrafın farkından değil, gün gün tutulan küçük bir defterden okunur; aynı yıl başlayıp biten savaş da yazılır. Oyuncunun savaşı önce, sonra büyüklük; müttefik olarak girilen savaş satır kaplamaz.
+2. **Yenilgi** silahsızlandırılmayı da sayar ve yalnız o yılın barışına bakar; tazminat sürerken ikinci yenilgi görünür.
+3. **Kazanılan savaş** (ilhak, uydu, tazminat, silahsızlandırma) +18, her yenisi +6, en çok +30. **Oyunu kazandıran yıl** en az 85 (A) alır. Yanlışsa: savaşçı oyuncunun notu biraz cömert kalır.
+4. **Okundu bilgisi kayıttadır:** okunmadan kapanan oyunda rapor yüklemeden sonra yeniden açılır.
+5. Dünya büyümesine o yıl ülke ilhak eden katılmaz. Göstergeler ekrandakiyle aynı yuvarlanır.
+6. Büyüme farkının ağırlığı 400 yerine 250: boş oyunda notların yarısı C, A ve E seyrek (97 raporda 1 A, 22 B, 52 C, 19 D, 3 E).
