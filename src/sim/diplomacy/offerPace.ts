@@ -21,10 +21,10 @@ export const isUrgentOffer = (p: Offer): boolean => p.kind === 'blocInvite' || p
 /** Ülkenin şu an oyuncuya söyleyebileceği bir şey olabilir mi: aralık dolduysa ve ülke küsmediyse. */
 export const mayApproach = (state: GameState, from: string, urgent: boolean): boolean => free(state, senderKey(from)) && free(state, urgent ? URGENT : ANY);
 
-/** Teklif oyuncuya şimdi gelebilir mi: aralık, gönderen ve konu dinlenmiş olmalı. */
-export const canOffer = (state: GameState, p: Offer): boolean => mayApproach(state, p.from, isUrgentOffer(p)) && free(state, topicKey(p));
+/** Teklif oyuncuya şimdi gelebilir mi: aralık, gönderen ve konu dinlenmiş olmalı; korumayı yalnız yakındaki ya da önemli ülke ister. */
+export const canOffer = (state: GameState, p: Offer): boolean => Boolean(state.playerId && state.countries[state.playerId]) && mayApproach(state, p.from, isUrgentOffer(p)) && free(state, topicKey(p)) && (p.kind !== 'protect' || isWeighty(state, p.from));
 
-/** Olağan anlaşmayı komşular ve oyuncunun yanında ağırlığı olan ekonomiler önerir. */
+/** Olağan anlaşmayı ve korumayı komşular ve oyuncunun yanında ağırlığı olan ekonomiler ister. */
 export function isWeighty(state: GameState, from: string): boolean {
   const player = state.playerId!;
   return (state.neighbors[player] ?? []).includes(from) || state.countries[from].gdp >= state.countries[player].gdp * WEIGHTY_SHARE;

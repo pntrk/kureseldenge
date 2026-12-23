@@ -38,7 +38,7 @@ describe('eylem kartları', () => {
     const g = adjustRelation(withOffers(world(), offer('GRC', 'trade')), 'TUR', 'BGR', 50);
     const ids = (s: GameState, snoozed = none) => cardsFor(s, snoozed, MAX_CARDS, MAX_CHANCES).map((c) => c.id);
     expect(ids(g)).toEqual(['research']);
-    expect(ids(g, new Map([['research', 30]]))).toEqual(['proposals']);
+    expect(ids(g, new Map([['chance:research', 30]]))).toEqual(['proposals']);
     expect(ids(patch(g, 'TUR', { stability: 30, debt: 0.95e12 }))).toEqual(['stability', 'debt', 'research']);
   });
 
@@ -52,6 +52,18 @@ describe('eylem kartları', () => {
     expect(card(other, 'trade').id).not.toBe(trade.id);
     expect(cardsFor(other, hidden, Infinity).some((c) => c.id.startsWith('trade'))).toBe(false);
     expect(snoozeFor(card(patch(g, 'TUR', { debt: 0.95e12 }), 'debt'), 10)).toEqual({ key: 'debt', until: 10 + SNOOZE_DAYS });
+  });
+
+  it('susturulan fırsat ne aynı konunun uyarısını ne başka bir Konsey tasarısını gizler; iş kartı 30 günde döner', () => {
+    const key = (id: string, severity: ActionCard['severity']) => snoozeFor({ id, severity }, 0);
+    expect(key('election', 'opportunity').key).not.toBe(key('election', 'warning').key);
+    expect(key('council-ally-3', 'opportunity').key).not.toBe(key('council-victim-4', 'opportunity').key);
+    for (const id of ['research', 'proposals', 'council-ally-3', 'election']) expect(key(id, 'opportunity').until).toBe(SNOOZE_DAYS);
+  });
+
+  it('acil teklif boş laboratuvarın önüne geçer', () => {
+    const g = withOffers(world(), offer('GRC', undefined, 'protect'));
+    expect(cardsFor(g, none, MAX_CARDS, MAX_CHANCES).map((c) => c.id)).toEqual(['proposals']);
   });
 
   it('dört Ar-Ge teklifi tek tıkla kabul edilir', () => {

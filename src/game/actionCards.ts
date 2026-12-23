@@ -55,7 +55,7 @@ export interface ActionCard {
 type CardBody = Omit<ActionCard, 'id' | 'severity' | 'hint'>;
 
 export const SNOOZE_DAYS = 30;
-export const CHANCE_SNOOZE_DAYS = 120; // fırsat ve bilgi kartı
+export const CHANCE_SNOOZE_DAYS = 120; // hep yeni bir ülkeyle dönen öneriler
 export const MAX_CARDS = 3;
 export const MAX_CHANCES = 1; // aynı anda görünen fırsat ya da bilgi kartı
 const MAX_FLAGS = 5;
@@ -371,12 +371,14 @@ function bodyOf(state: GameState, me: Country, { id, action }: Advice): CardBody
 }
 
 const isChance = (severity: AdviceSeverity) => severity === 'opportunity' || severity === 'info';
-/** Fırsat türüyle susar: "Ticaret fırsatı" başka ülkeyle hemen geri gelmesin. */
-const snoozeKey = (a: Pick<ActionCard, 'id' | 'severity'>) => (isChance(a.severity) ? a.id.split('-')[0] : a.id);
-export const snoozeDays = (severity: AdviceSeverity): number => (isChance(severity) ? CHANCE_SNOOZE_DAYS : SNOOZE_DAYS);
+/** Bunlar türüyle susar: "Ticaret fırsatı" başka ülkeyle hemen geri gelmesin. */
+const familyOf = (id: string): string | null => id.match(/^(trade|secret|victory)-/)?.[1] ?? null;
+/** Susturulan fırsat, aynı kimlikle sonradan gelen uyarıyı gizlemez. */
+const snoozeKey = (a: Pick<ActionCard, 'id' | 'severity'>) => (isChance(a.severity) ? `chance:${familyOf(a.id) ?? a.id}` : a.id);
+export const snoozeDays = (a: Pick<ActionCard, 'id' | 'severity'>): number => (isChance(a.severity) && familyOf(a.id) ? CHANCE_SNOOZE_DAYS : SNOOZE_DAYS);
 
 /** "Sonra": hangi kart hangi güne dek görünmeyecek. */
-export const snoozeFor = (card: Pick<ActionCard, 'id' | 'severity'>, day: number): { key: string; until: number } => ({ key: snoozeKey(card), until: day + snoozeDays(card.severity) });
+export const snoozeFor = (card: Pick<ActionCard, 'id' | 'severity'>, day: number): { key: string; until: number } => ({ key: snoozeKey(card), until: day + snoozeDays(card) });
 
 /** Alttaki eylem kartları: danışmanın önerileri, aynı önem sırasıyla; en çok `max` kart, bunların `chances` kadarı fırsat. Susturulan öneri `until` gününe dek gizlenir; kritik olan susturulamaz. */
 export function cardsFor(state: GameState, snoozed: ReadonlyMap<string, number>, max = MAX_CARDS, chances = max): ActionCard[] {

@@ -9,13 +9,13 @@
 
 ## Kurallar
 1. **Teklif aralığı:** iki teklif arasında en az 60 gün. Blok daveti, koruma isteği ve ortak rakibe karşı ittifak bu sırayı beklemez, ama kendi aralarında yine 60 gün bekler.
-2. **Yalnız anlamlı ortak:** olağan anlaşmayı komşular ve ekonomisi seninkinin en az %10'u olan ülkeler önerir.
+2. **Yalnız anlamlı ortak:** olağan anlaşmayı ve korumayı komşular ve ekonomisi seninkinin en az %10'u olan ülkeler ister. Uzaktaki küçük ülke koruyucuyu başka yerde arar.
 3. **Hayır, hayırdır:** reddedilen konu (ör. kredi hattı) bir yıl kimseden gelmez, reddedilen ülke bir yıl teklif göndermez. Yanıtsız kalan teklifin konusu yarım yıl dinlenir. Oyuncu kendisi her an önerebilir.
 4. **Olaylar:** seçenek sunmayan olay artık tıklanınca açılan bir bildirimdir. Yalnız darbe ve nükleer felaket durdurur. Karar isteyen olaylar durdurur, ama en az 60 gün arayla (önce 30).
 5. **Yıl sonu raporu** bildirim ve Hedefler'de rozet olur; istenince açılır.
 6. **Savaş afişi** oyunu yalnız sana savaş ilan edildiğinde bekletir.
-7. **Eylem kartları:** aynı anda en çok bir fırsat kartı. "Sonra" denen fırsatın türü 4 ay görünmez (önce 30 gün, üstelik hemen başka ülkeyle geri geliyordu). Uyarılar 30 gün.
-8. **Sarma** yükümlülük getirmeyen teklifte durmaz.
+7. **Eylem kartları:** aynı anda en çok bir fırsat kartı. "Sonra" 30 gün gizler; hep başka ülkeyle dönen öneriler (ticaret fırsatı, gizli niyet) türüyle 4 ay susar. Susturulan fırsat uyarıyı gizlemez. Yeni teklif bir kez bildirilir, acil olanın kartı öne geçer.
+8. **Sarma** yükümlülük getirmeyen teklifte durmaz; yeni kesintide ve cephe dönüm noktalarında durur.
 9. **Ayar:** "Oyunu durduran olaylar: Yalnız önemli (varsayılan) / Hepsi". "Hepsi" 4, 5 ve 6'yı eski hâline döndürür.
 
 ## Seçilmeyen yollar

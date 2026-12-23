@@ -36,6 +36,18 @@ describe('sıradaki ana sarma', () => {
     expect(stopReason(waiting, { ...waiting, incomingProposals: [...waiting.incomingProposals, offer('ITA', 'alliance')] })).toMatchObject({ title: 'Yeni teklif', countryId: 'ITA' });
   });
 
+  it('yeni tedarik kesintisinde ve cephe dönüm noktalarında durur', () => {
+    const cut = { ...start, trade: { ...start.trade!, alerts: { ...start.trade!.alerts, 'cut:chips:KOR': { day: start.day, shown: start.day } } } } as GameState;
+    expect(stopReason(start, cut)).toMatchObject({ title: 'Tedarik kesintisi' });
+    const war = declareWar(start, 'GRC', 'TUR');
+    const [key, w] = Object.entries(war.wars).find(([, x]) => x.attacker === 'GRC' && x.defender === 'TUR')!;
+    const at = (control: number): GameState => ({ ...war, wars: { ...war.wars, [key]: { ...w, control } } });
+    expect(stopReason(at(40), at(60))).toMatchObject({ title: 'Cephe çöküyor', countryId: 'GRC' });
+    expect(stopReason(at(-40), at(-60))).toMatchObject({ title: 'Cephe yarıldı', countryId: 'GRC' });
+    expect(stopReason(at(-90), at(-100))).toMatchObject({ title: 'Barış masası hazır' });
+    expect(stopReason(at(10), at(20))).toBeNull();
+  });
+
   it('başkalarının işi durdurmaz', () => {
     expect(stopReason(start, imposeSanction(start, 'FRA', 'RUS'))).toBeNull();
   });

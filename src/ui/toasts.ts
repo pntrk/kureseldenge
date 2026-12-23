@@ -12,11 +12,14 @@ export interface ToastInput {
 }
 
 /** Sağ altta kısa süreli bildirim kartları: en fazla `max` kart, `durationMs` sonra kendiliğinden kapanır. */
-export function createToastHost(opts: { max?: number; durationMs?: number } = {}): { el: HTMLElement; push(t: ToastInput): void; clear(): void } {
+export function createToastHost(opts: { max?: number; durationMs?: number } = {}): { el: HTMLElement; push(t: ToastInput): void; wait(on: boolean): void; clear(): void } {
   const max = opts.max ?? 4;
   const duration = opts.durationMs ?? 6000;
   const el = h('div', { className: 'toast-host', role: 'status', 'aria-live': 'polite' });
-  const timers = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+  const timers = new Map<HTMLElement, ReturnType<typeof setTimeout> | undefined>();
+  const spans = new WeakMap<HTMLElement, number>();
+  let waiting = false;
+  const run = (card: HTMLElement) => timers.set(card, waiting ? undefined : setTimeout(() => dismiss(card), spans.get(card)));
 
   const dismiss = (card: HTMLElement) => {
     const t = timers.get(card);
@@ -36,17 +39,25 @@ export function createToastHost(opts: { max?: number; durationMs?: number } = {}
       dismiss(card);
     });
     el.append(card);
-    timers.set(
-      card,
-      setTimeout(() => dismiss(card), input.durationMs ?? duration),
-    );
+    spans.set(card, input.durationMs ?? duration);
+    run(card);
     const cards = el.querySelectorAll<HTMLElement>('.toast');
     for (let i = 0; i < cards.length - max; i++) dismiss(cards[i]);
+  };
+
+  /** Karar penceresi açıkken bildirimler görülmeden kaybolmasın: süre bekler, pencere kapanınca başlar. */
+  const wait = (on: boolean) => {
+    if (on === waiting) return;
+    waiting = on;
+    for (const [card, t] of [...timers]) {
+      if (t !== undefined) clearTimeout(t);
+      run(card);
+    }
   };
 
   const clear = () => {
     for (const card of [...timers.keys()]) dismiss(card);
   };
 
-  return { el, push, clear };
+  return { el, push, wait, clear };
 }

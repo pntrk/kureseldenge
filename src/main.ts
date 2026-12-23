@@ -109,7 +109,7 @@ import { setPreferred, startDomestic } from './sim/trade/selfReliance';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { createActionCards } from './ui/actionCards';
 import { cardsFor, MAX_CARDS, MAX_CHANCES, runCardCommand, snoozeFor } from './game/actionCards';
-import { EVENT_TOAST_MS, eventToast, stopsGame } from './game/interrupts';
+import { EVENT_TOAST_MS, eventToast, newOffers, stopsGame } from './game/interrupts';
 import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
 import { tableTerms } from './game/deterrence';
@@ -339,8 +339,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     hud.update(state, loop.speed, loop.held, { history, selected: selectedId });
     mapView.setSimRunning(loop.running);
     moments.wait(loop.held || modal !== null);
+    toasts.wait(dialog !== null);
   };
 
+  let dialog: HTMLElement | null = null; // açıkken oyun bekler; aynı anda tek pencere
   let modal: HTMLElement | null = null;
   let activeModalRefresh: (() => void) | null = null;
   let activeModalCleanup: (() => void) | null = null;
@@ -1335,7 +1337,6 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
 
   let gameOver = false;
   let victoryShown = Boolean(state.victory?.achieved);
-  let dialog: HTMLElement | null = null; // açıkken oyun bekler; aynı anda tek pencere
   let closeNotice: (() => void) | null = null; // açık pencere yalnızca bilgi veriyorsa Esc de kapatır
   const electionNights: ElectionResult[] = []; // okunmayı bekleyen seçim gecesi
   const eventNotices: EventNotice[] = []; // penceresi açılacak seçeneksiz olaylar
@@ -1502,6 +1503,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       if (stopsGame(n.kind, settings.pauses)) eventNotices.push(n);
       else toasts.push({ ...eventToast(n), onClick: () => (eventNotices.push(n), render()) });
     }
+    for (const p of newOffers(noticeBase, state)) toasts.push({ tone: 'info', title: `Teklif: ${state.countries[p.from]?.name ?? p.from}`, text: p.summary, onClick: () => openPanel('diplomacy') });
     const night = freshElection(noticeBase, state);
     if (night) electionNights.push(night);
     const scenes = momentsBetween(noticeBase, state).filter((m) => !m.notice || !shownMilestones.has(m.notice));

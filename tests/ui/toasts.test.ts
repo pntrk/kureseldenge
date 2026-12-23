@@ -25,6 +25,20 @@ describe('bildirim kartları', () => {
     expect(host.el.querySelectorAll('.toast')).toHaveLength(0);
   });
 
+  it('pencere açıkken süre işlemez, kapanınca yeniden başlar', () => {
+    const host = createToastHost();
+    host.push({ tone: 'info', title: 'Önce', text: '' });
+    host.wait(true);
+    host.push({ tone: 'info', title: 'Sonra', text: '' });
+    vi.advanceTimersByTime(60_000);
+    expect(host.el.querySelectorAll('.toast')).toHaveLength(2);
+    host.wait(false);
+    vi.advanceTimersByTime(5000);
+    host.wait(false); // her çizimde yinelenir: süre baştan başlamaz
+    vi.advanceTimersByTime(1500);
+    expect(host.el.querySelectorAll('.toast')).toHaveLength(0);
+  });
+
   it('istenirse daha uzun kalır', () => {
     const host = createToastHost();
     host.push({ tone: 'info', title: 'Rapor', text: '', durationMs: 12_000 });

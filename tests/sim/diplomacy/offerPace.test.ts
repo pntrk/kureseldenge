@@ -55,6 +55,19 @@ describe('teklif aralığı', () => {
     expect(pickIncomingOfferForPlayer(world(), 'UFA')).toBeNull();
   });
 
+  it('koruma isteğini de uzaktaki küçük ülke göndermez', () => {
+    expect(canOffer(world(), protect('KOM'))).toBe(true);
+    expect(canOffer(world(), protect('UFA'))).toBe(false);
+  });
+
+  it('oyuncu yokken ya da ilhak edilmişken kimse teklif götürmez, dünya işler', () => {
+    const { BEN: _, ...rest } = world().countries;
+    for (const g of [{ ...world(), playerId: null }, { ...world(), countries: rest }] as GameState[]) for (const p of [protect('KOM'), offer('KOM')]) expect(canOffer(g, p)).toBe(false);
+    let s = realStart(null as unknown as string);
+    for (let d = 0; d < 32; d++) s = tick(s);
+    expect(s.day).toBeGreaterThan(30);
+  }, 20_000);
+
   it('gerçek dünyada her teklifi reddeden oyuncuya yılda bir avuç teklif gelir', () => {
     let s = realStart('TUR');
     let n = 0;

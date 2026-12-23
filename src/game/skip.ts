@@ -4,7 +4,7 @@ import { TECHS } from '../sim/tech/catalog';
 import type { GameState, IncomingProposal } from '../sim/types';
 import { isSafeOffer } from './actionCards';
 import { adviseFor } from './advisor';
-import { noticesBetween } from './notifications';
+import { noticesBetween, playerEventNotices } from './notifications';
 
 /** Sarmanın en uzun süresi. */
 export const SKIP_DAYS = 60;
@@ -16,6 +16,22 @@ export interface StopReason {
 
 const criticals = (state: GameState) => new Set(adviseFor(state).filter((a) => a.severity === 'critical').map((a) => a.id));
 
+/** Oyuncunun cephesi bir dönüm noktasını geçti mi. */
+function frontTurn(prev: GameState, next: GameState, me: string): StopReason | null {
+  if (prev.wars === next.wars) return null;
+  for (const [key, w] of Object.entries(next.wars)) {
+    const old = prev.wars[key];
+    if (!old || old === w || (w.attacker !== me && w.defender !== me)) continue;
+    const side = w.attacker === me ? 1 : -1;
+    const [was, is] = [old.control * side, w.control * side];
+    const countryId = side === 1 ? w.defender : w.attacker;
+    if (was < 99.5 && is >= 99.5) return { title: 'Barış masası hazır', countryId };
+    if (was < 50 && is >= 50) return { title: 'Cephe yarıldı', countryId };
+    if (was > -50 && is <= -50) return { title: 'Cephe çöküyor', countryId };
+  }
+  return null;
+}
+
 /** İki gün arasında oyuncuyu ilgilendiren ilk şey; `null`: sarma sürer. `after`: danışmanın işlerinden sonraki durum; onun hallettiği durdurmaz. */
 export function stopReason(prev: GameState, next: GameState, after: GameState = next): StopReason | null {
   const me = next.playerId;
@@ -24,6 +40,10 @@ export function stopReason(prev: GameState, next: GameState, after: GameState = 
   if (!was || !is) return { title: 'Ülkenin durumu değişti' };
   const [notice] = noticesBetween(prev, next);
   if (notice) return { title: notice.title, ...(notice.countryId ? { countryId: notice.countryId } : {}) };
+  const front = frontTurn(prev, next, me);
+  if (front) return front;
+  const [event] = playerEventNotices(prev, next);
+  if (event) return { title: event.label };
   if (was.techs !== is.techs) {
     const tech = is.techs.find((t) => !was.techs.includes(t));
     if (tech && !next.auto?.research) return { title: `Araştırma bitti: ${TECHS[tech].short}` };

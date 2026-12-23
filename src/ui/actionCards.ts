@@ -55,7 +55,7 @@ function createCard(first: ActionCard, accept: () => boolean, o: Options): { el:
       auto.hidden = !card.auto;
       auto.title = card.auto ? `Hep yap: ${AUTO_LOOK[card.auto].hint}` : '';
       later.hidden = card.severity === 'critical';
-      later.title = `${snoozeDays(card.severity)} gün gösterme`;
+      later.title = `${snoozeDays(card)} gün gösterme`;
       flags.replaceChildren(...card.flags.map((id) => createCountryFlag(id, { size: 'sm' })));
       note.textContent = card.note;
       chips.replaceChildren(...card.chips.map(createChip));

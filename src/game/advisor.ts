@@ -1,3 +1,4 @@
+import { isUrgentOffer } from '../sim/diplomacy/offerPace';
 import { ambitionOf } from '../sim/ambition/engine';
 import { isExposed, measure } from '../sim/ambition/measure';
 import { ambitionKnown } from '../sim/ambition/player';
@@ -252,7 +253,7 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
     const { draft, kind } = call;
     out.push({
       id: `council-${kind}-${draft.target}@${draft.day}`,
-      severity: kind === 'vote' || kind === 'accused' ? 'warning' : 'opportunity',
+      severity: kind !== 'ally' ? 'warning' : 'opportunity',
       title: kind === 'vote' ? 'Konsey oyunu bekliyor' : kind === 'accused' ? 'Konsey seni görüşüyor' : kind === 'victim' ? 'Konsey saldırıyı görüşüyor' : 'Müttefikin Konsey’de',
       text: `${UN_KINDS[draft.kind]} tasarısı ${draft.voteDay - state.day} gün sonra oylanacak (hedef: ${state.countries[draft.target].name}).`,
       action: { kind: 'council' },
@@ -330,14 +331,14 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       action: { kind: 'tab', tab: 'tech' },
     });
   }
-  // Fırsat: bekleyen teklifler
-  const pending = state.incomingProposals?.length ?? 0;
-  if (pending > 0) {
-    out.push({
+  // Fırsat: bekleyen teklifler; bekletilmeyecek olan öteki fırsatların önüne geçer
+  const pending = state.incomingProposals ?? [];
+  if (pending.length > 0) {
+    out[pending.some(isUrgentOffer) ? 'unshift' : 'push']({
       id: 'proposals',
       severity: 'opportunity',
       title: 'Bekleyen teklifler',
-      text: `${pending} diplomatik teklif yanıtını bekliyor.`,
+      text: `${pending.length} diplomatik teklif yanıtını bekliyor.`,
       action: { kind: 'tab', tab: 'diplomacy' },
     });
   }

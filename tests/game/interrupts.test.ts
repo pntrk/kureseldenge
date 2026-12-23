@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { eventToast, stopsGame } from '../../src/game/interrupts';
+import { eventToast, newOffers, stopsGame } from '../../src/game/interrupts';
 import type { EventNotice } from '../../src/game/notifications';
+import type { GameState } from '../../src/sim/types';
+import { realStart } from '../realStart';
 
 const notice = (kind: EventNotice['kind'], effects = 'büyüme +%1'): EventNotice => ({ kind, countryId: 'P', countryName: 'Oyuncu', day: 1, label: 'Başlık', description: 'Açıklama', effects });
+
+describe('yeni teklif', () => {
+  it('gelen teklif bir kez duyurulur', () => {
+    const g = realStart('TUR');
+    const p = { id: 'x', from: 'DEU', kind: 'treaty', treatyType: 'trade', createdDay: 0, expiresDay: 60, summary: 'Ticaret teklifi' } as const;
+    const next: GameState = { ...g, incomingProposals: [p] };
+    expect(newOffers(g, next)).toEqual([p]);
+    expect(newOffers(next, { ...next })).toEqual([]);
+  });
+});
 
 describe('oyunu durduran olaylar', () => {
   it('önemli düzeyde yalnız darbe ve nükleer felaket; hepsi düzeyinde her olay durdurur', () => {

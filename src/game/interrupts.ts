@@ -1,5 +1,5 @@
 import { EVENTS } from '../sim/events/catalog';
-import type { EventKind } from '../sim/types';
+import type { EventKind, GameState, IncomingProposal } from '../sim/types';
 import type { EventNotice } from './notifications';
 import type { PauseLevel } from './settings';
 
@@ -10,6 +10,10 @@ const BAD: ReadonlySet<NoticeKind> = new Set<NoticeKind>([...GRAVE, 'tradeCut', 
 
 /** Seçenek sunmayan olay oyunu durdurup penceresini açsın mı; durdurmayan bildirim olarak görünür. */
 export const stopsGame = (kind: NoticeKind, level: PauseLevel): boolean => level === 'all' || GRAVE.has(kind);
+
+/** Bir önceki durumda olmayan teklifler. */
+export const newOffers = (prev: GameState, next: GameState): IncomingProposal[] =>
+  prev.incomingProposals === next.incomingProposals ? [] : next.incomingProposals.filter((p) => !prev.incomingProposals.some((q) => q.id === p.id));
 
 export const EVENT_TOAST_MS = 10_000;
 
