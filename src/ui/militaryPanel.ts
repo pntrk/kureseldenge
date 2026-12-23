@@ -9,6 +9,8 @@ import { createCountryFlag } from './emblems';
 import { formatInt } from './format';
 import { createChip, createFrontBar, createSegmentBar } from './gauges';
 import { createDeterrenceView } from './deterrenceView';
+import { createArmyCostView } from './armyCostView';
+import type { ArmyItem } from '../sim/military/armyBudget';
 import { createFleetView } from './fleetView';
 import { createMilitaryDetails } from './militaryDetails';
 import { createPressGuard } from './pressGuard';
@@ -23,6 +25,9 @@ export interface MilitaryHandlers {
   onResearch(tech: TechId): void;
   onStock(target: 0 | 90 | 180): void;
   onModernize(model: ModelId): void;
+  onLean(lean: boolean): void;
+  onRaiseArmy(): void;
+  onRetire(item: ArmyItem): void;
   onAssignGroup(groupId: string, targetId: string | null): void;
   onOpenHq(tab?: HqTab): void;
   onOpenWarRoom(enemyId: string): void;
@@ -52,6 +57,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
   /** Üretim görünümünü ilk adımıyla açar. */
   openProduction(): void;
   openFleet(): void;
+  openCost(): void;
 } {
   const now = handlers.now ?? (() => performance.now());
   const guard = createPressGuard(now);
@@ -142,6 +148,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       views.show('deterrence');
     }
     else if (tile.command?.kind === 'fleet') views.show('fleet');
+    else if (tile.command?.kind === 'cost') openCost();
     else if (tile.command?.kind === 'produce') {
       production.open();
       views.show('production');
@@ -186,7 +193,21 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     },
     now,
   });
-  const views = createViews({ main, production: production.el, fleet: fleet.el, deterrence: deterrence.el }, 'main');
+  const cost = createArmyCostView({
+    onLean: handlers.onLean,
+    onRaise: handlers.onRaiseArmy,
+    onRetire: handlers.onRetire,
+    onClose: () => {
+      views.back();
+      since = now();
+    },
+    now,
+  });
+  function openCost(): void {
+    views.show('cost');
+    cost.reset();
+  }
+  const views = createViews({ main, production: production.el, fleet: fleet.el, cost: cost.el, deterrence: deterrence.el }, 'main');
   const el = h('section', { className: 'panel military-panel' }, [views.el]);
 
   /** Uyarılar kalıcıdır: gün sayanı değişince ötekilerin düğmesi yerinde kalır. */
@@ -221,11 +242,12 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     openFleet() {
       views.show('fleet');
     },
+    openCost,
     openProduction() {
       production.open();
       views.show('production');
     },
-    back: () => (views.current === 'production' ? production.back() || views.back() : views.current === 'deterrence' || views.current === 'fleet' ? views.back() : details.open && list.back()),
+    back: () => (views.current === 'production' ? production.back() || views.back() : views.current === 'deterrence' || views.current === 'fleet' || views.current === 'cost' ? views.back() : details.open && list.back()),
     reset() {
       views.show('main');
       list.back();
@@ -238,6 +260,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
       production.update(state);
       deterrence.update(state);
       fleet.update(state);
+      cost.update(state);
       army.update(armyBar(state)!);
       doctrine.textContent = DOCTRINES[me.doctrine].short;
       drawAlerts(state);

@@ -9,6 +9,7 @@ import { FULL_HEALTH } from '../sim/economy';
 import type { GameState } from '../sim/types';
 import { formatScore, signedStat } from '../ui/format';
 import type { AdviceAction } from './advisor';
+import { armyStrain } from './armyCost';
 import { dailyBudget } from './budget';
 import type { HistorySample } from './history';
 import type { Gauge, GaugeId, IconId } from './indicators';
@@ -87,6 +88,7 @@ export function gaugeStory(state: GameState, history: readonly HistorySample[], 
         lines,
         outlook: days === null ? 'Kasa büyüyor.' : days <= 0 ? 'Kasa boş: açık borca yazılıyor.' : days < 3650 ? `Bu gidişle ${days} gün yeter.` : '',
         remedies: pick(
+          armyStrain(state) > 0.05 && { icon: 'army', label: 'Ordu giderini azalt', action: { kind: 'tab', tab: 'military' } },
           net < 0 && { icon: 'money', label: 'Gideri kıs ya da vergiyi artır', action: economy },
           net < 0 && Boolean(book) && bondBlock(state, me.id) === null && { icon: 'credit', label: 'Tahvil sat', action: finance },
           { icon: 'trade', label: 'Ticaret ortağı bul', action: { kind: 'tab', tab: 'diplomacy' } },

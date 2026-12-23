@@ -29,6 +29,11 @@ describe('ordunun yıllık gideri', () => {
     }
   });
 
+  it('küçük ordulu zengin ülkede birim gideri sınırlıdır, artan pay ödeneğe gider', () => {
+    for (const id of Object.keys(start.countries)) expect(booksOf(start.countries[id]).rate).toBeLessThanOrEqual(10);
+    expect(armyGap(start.countries.EST)).toBeLessThanOrEqual(0);
+  });
+
   it('yeni tank gideri artırır, fark hazineden çıkar', () => {
     const big = refresh(more(start, 1000));
     const gap = armyGap(big.countries.TUR);

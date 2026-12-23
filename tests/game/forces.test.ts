@@ -79,9 +79,9 @@ describe('üretim ve program karoları', () => {
   const one = startProgram(rich, 'TUR', { branch: 'armor', generation: 2, trait: 'armored', name: 'Bir' });
 
   it('sipariş sayısı ve program yuvası notta', () => {
-    expect(armyTiles(rich).map((t) => [t.label, t.note, t.state])).toEqual([['Üretim', 'sipariş yok', 'ready'], ['Yerli program', '0/2', 'ready'], ['Filo', expect.stringMatching(/yenilenebilir$/), 'ready']]);
+    expect(armyTiles(rich).map((t) => [t.label, t.note, t.state])).toEqual([['Üretim', 'sipariş yok', 'ready'], ['Yerli program', '0/2', 'ready'], ['Filo', expect.stringMatching(/yenilenebilir$/), 'ready'], ['Gider', 'bütçeye sığıyor', 'ready']]);
     const order = { countryId: 'TUR', unitType: 'infantry' as const, count: 10, arrives: 500 };
-    expect(armyTiles({ ...one, recruitment: [order, { ...order, countryId: 'GRC' }] }).map((t) => t.note)).toEqual(['1 sipariş yolda', '1/2 · %0', expect.stringMatching(/yenilenebilir$/)]);
+    expect(armyTiles({ ...one, recruitment: [order, { ...order, countryId: 'GRC' }] }).map((t) => t.note)).toEqual(['1 sipariş yolda', '1/2 · %0', expect.stringMatching(/yenilenebilir$/), 'bütçeye sığıyor']);
   });
 
   it('yuvalar doluysa program karosu bilgidir; para yetmezse bunu yazar', () => {

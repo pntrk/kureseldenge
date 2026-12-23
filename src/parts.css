@@ -57,3 +57,31 @@
 @media (pointer: coarse) {
   .fleet-act { min-height: 44px; }
 }
+
+/* Ordu gideri */
+.army-cost-view, .army-cost { display: grid; gap: 10px; }
+.army-cost > p { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.cost-bar { position: relative; display: flex; height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.09); }
+.cost-bar i { display: block; height: 100%; }
+.cost-bar i:first-child { border-radius: 7px 0 0 7px; }
+.cost-bar .is-pay { background: #4b94d6; }
+.cost-bar .is-care { background: #e5a93c; }
+.cost-mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -3px; border-radius: 2px; background: #fff; }
+.cost-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cost-key { display: grid; padding-left: 9px; border-left: 3px solid #fff; }
+.cost-key.is-pay { border-color: #4b94d6; }
+.cost-key.is-care { border-color: #e5a93c; }
+.cost-key small, .cost-name small { color: var(--muted); font-size: 11.5px; }
+.cost-text.tone-bad { color: #f08d83; }
+.cost-text.tone-good { color: #6fd3a0; }
+.cost-effects { display: flex; flex-wrap: wrap; gap: 6px; }
+.cost-levers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cost-levers button, .cost-cut { display: grid; width: auto; justify-items: center; align-content: center; min-height: 44px; margin: 0; padding: 4px 8px; line-height: 1.25; white-space: normal; }
+.cost-levers small, .cost-cut small { font-size: 11px; font-weight: 400; opacity: 0.85; }
+.cost-rows { display: grid; gap: 6px; }
+.cost-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 10px; background: #0d1c2d; }
+.cost-row > svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.cost-name { display: grid; flex: 1; min-width: 0; font-size: 13px; }
+.cost-cut { flex: none; min-width: 104px; font-size: 12.5px; }
+.cost-cut.is-asking { border-color: #f08d83; color: #f08d83; }
+.production-upkeep { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }

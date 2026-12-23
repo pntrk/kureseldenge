@@ -14,7 +14,7 @@ import { visibleText } from './visible';
 
 const handlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
   onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
-  onSupplier: () => {}, onResearch: () => {}, onStock: () => {}, onModernize: (m) => calls.push(`yenile:${m}`), onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
+  onSupplier: () => {}, onResearch: () => {}, onStock: () => {}, onModernize: (m) => calls.push(`yenile:${m}`), onLean: (x) => calls.push(`kıs:${x}`), onRaiseArmy: () => calls.push("pay"), onRetire: (i) => calls.push(`azalt:${i}`), onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
   onOpenPeaceTable: (e) => calls.push(`masa:${e}`),
@@ -252,5 +252,15 @@ describe('filo görünümü', () => {
     expect(t.calls).toContain('yenile:f-16-b70');
     t.press('Geri');
     expect(t.panel.el.querySelector('.fleet-view')!.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('Gider karosu maaş ve bakımı açar; geri tuşu ana görünüme döner', () => {
+    const t = setup(realStart('TUR'));
+    t.press('Gider');
+    expect(t.panel.el.querySelector('.army-cost')!.textContent).toContain('Bütçedeki pay');
+    t.press('Bakımı kıs');
+    expect(t.calls).toContain('kıs:true');
+    expect(t.panel.back()).toBe(true);
+    expect(t.panel.el.querySelector('.army-cost-view')!.closest('[hidden]')).not.toBeNull();
   });
 });

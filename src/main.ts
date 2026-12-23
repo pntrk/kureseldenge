@@ -28,6 +28,8 @@ import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military
 import { setDefenseStock } from './sim/military/materials';
 import { switchSupplier } from './sim/military/parts';
 import { modernize } from './sim/military/upkeep';
+import { retire, setLean } from './sim/military/armyBudget';
+import { RAISE } from './game/armyCost';
 import { orderModel, orderUnits } from './sim/military/recruit';
 import { setOccupationPolicy } from './sim/military/strategy';
 import { proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
@@ -1041,6 +1043,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.select();
       act((s) => modernize(s, playerId, model));
     },
+    onLean: (lean) => {
+      sound.select();
+      act((s) => setLean(s, playerId, lean));
+    },
+    onRaiseArmy: () => {
+      sound.select();
+      act((s) => setSpending(s, playerId, 'military', s.countries[playerId].spending.military + RAISE));
+    },
+    onRetire: (item) => {
+      sound.click();
+      act((s) => retire(s, playerId, item));
+    },
     onStock: (target) => {
       sound.select();
       act((s) => setDefenseStock(s, playerId, target));
@@ -1241,6 +1255,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     fleet: () => {
       openAdvice({ kind: 'tab', tab: 'military' });
       military.openFleet();
+    },
+    armyCost: () => {
+      openAdvice({ kind: 'tab', tab: 'military' });
+      military.openCost();
     },
     techTree: openTechTree,
     rankings: openRankings,

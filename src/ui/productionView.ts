@@ -1,4 +1,5 @@
 import { orderTiles, unitTiles, type OrderCommand, type PickUnit } from '../game/production';
+import { upkeepLine } from '../game/armyCost';
 import { speedNote, type StockChoice } from '../game/materials';
 import { waitingLine } from '../game/parts';
 import { modelDef, TRAIT_LABELS } from '../sim/military/models';
@@ -114,9 +115,10 @@ export function createProductionView(o: {
     if (model && guard.accept(since)) inspect(model);
   });
   const slow = h('p', { className: 'production-slow' });
+  const upkeep = h('p', { className: 'production-upkeep' });
   const coming = h('p', { className: 'production-coming' });
 
-  const bodies: Record<Step, HTMLElement> = { unit: units.el, model: list, count: h('div', { className: 'production-count' }, [counts.el, slow, chosenParts.el, picture, coming]), parts: partsPane.el };
+  const bodies: Record<Step, HTMLElement> = { unit: units.el, model: list, count: h('div', { className: 'production-count' }, [counts.el, upkeep, slow, chosenParts.el, picture, coming]), parts: partsPane.el };
   const el = h('div', { className: 'production' }, [
     h('div', { className: 'step-tabs', role: 'group', 'aria-label': 'Üretim adımları' }, track.map((t) => t.el)),
     ...Object.values(bodies),
@@ -190,6 +192,8 @@ export function createProductionView(o: {
     }
     if (step === 'count') {
       counts.update(orderTiles(state, unit, model));
+      const cost = upkeepLine(state, model ?? 'infantry');
+      if (upkeep.textContent !== cost) upkeep.textContent = cost;
       const lag = speedNote(state, unit, model);
       slow.hidden = !lag;
       if (lag && slow.textContent !== lag.text) slow.replaceChildren(createIcon('supply'), lag.text);

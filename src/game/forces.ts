@@ -7,6 +7,7 @@ import { UNIT_TYPES, type Country, type FrontStance, type GameState, type UnitTy
 import { nextRedLine } from '../sim/nuclear/standoff';
 import { deterrenceNote, deterrenceView } from './deterrence';
 import { logShare, makeBar, type Chip, type PowerBar, type Tone } from './indicators';
+import { armyCostNote } from './armyCost';
 import { fleetNote, worstModel } from './fleet';
 import { partWord, stoppedLines } from './parts';
 import { ready, type Tile } from './tiles';
@@ -102,7 +103,7 @@ export function armyAlerts(state: GameState): ArmyAlert[] {
   return out;
 }
 
-export type ArmyCommand = { kind: 'produce' | 'program' | 'fleet' | 'deterrence' };
+export type ArmyCommand = { kind: 'produce' | 'program' | 'fleet' | 'cost' | 'deterrence' };
 
 /** Üretim, yerli program, filo ve caydırıcılık karoları. */
 export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
@@ -128,6 +129,7 @@ export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
     ready({ id: 'produce', icon: 'plus', label: 'Üretim', note: stopped ? `${stopped.model}: ${partWord(stopped.part)} bekliyor` : orders > 0 ? `${orders} sipariş yolda` : 'sipariş yok', hint: 'Beş kuvvet için birlik üret', command: { kind: 'produce' } }),
     programs.length < MAX_ACTIVE_PROGRAMS ? program : { ...program, state: 'info', command: null, hint: 'Program yuvaları dolu' },
     ready({ id: 'fleet', icon: 'forge', label: 'Filo', note: fleetNote(state), hint: 'Eldeki modeller, yedek parça hazırlığı ve modernizasyon', command: { kind: 'fleet' } }),
+    ready({ id: 'cost', icon: 'money', label: 'Gider', note: armyCostNote(state), hint: 'Maaş ve bakım, bütçedeki yeri ve tasarruf yolları', command: { kind: 'cost' } }),
     ...(deterrence ? [ready<ArmyCommand>({ id: 'deterrence', icon: 'nuclear', label: 'Caydırıcılık', note: deterrenceNote(state, deterrence), hint: 'Seni kimin koruduğu ve nükleer program', command: { kind: 'deterrence' } })] : []),
   ];
 }

@@ -28,13 +28,14 @@ export const listNames = (names: string[]): string => (names.length > MAX_NAMES 
 
 /** Hazırlığın düşme ya da düşük kalma nedeni. */
 function whyOf(state: GameState, me: Country, model: ModelId, now: number): string {
-  const { target, seller, part } = readyTarget(state, me.id, model);
+  const { target, seller, part, lean } = readyTarget(state, me.id, model);
   if (target >= 1) return now < 1 ? 'Yedek parça yeniden geliyor, toparlanıyor' : '';
   const end = `%${Math.round(target * 100)}`;
   const tail = now > target ? `, ${end} düzeyine inecek` : '';
-  if (part) return `${PART_NAMES[part]} satan ülke yok${tail}`;
+  if (part) return `${PART_NAMES[part]} satan ülke yok${lean ? ', bakım da kısık' : ''}${tail}`;
+  if (!seller) return `Bakım kısık${tail}`;
   const bond = isAtWar(state, me.id, seller!) ? 'savaş' : isSanctioning(state, me.id, seller!) || isSanctioning(state, seller!, me.id) ? 'yaptırım' : 'soğuk ilişki';
-  return `${state.countries[seller!].name} yedek parça vermiyor (${bond})${tail}`;
+  return `${state.countries[seller!].name} yedek parça vermiyor (${bond})${lean ? ', bakım da kısık' : ''}${tail}`;
 }
 
 function upgradeOf(state: GameState, me: Country, model: ModelId): FleetRow['upgrade'] {
@@ -112,11 +113,12 @@ export function spareNotes(before: GameState, after: GameState): string[] {
 }
 
 /** İki gün arasında hazırlığı eşiğin altına inen ve modernize olan modeller. */
-export function fleetChanges(prev: GameState, next: GameState): { fell: { names: string[]; ready: number; why: string; ownPart: boolean } | null; done: string[] } {
+export function fleetChanges(prev: GameState, next: GameState): { fell: { names: string[]; ready: number; why: string; ownPart: boolean; lean: boolean } | null; done: string[] } {
   const [was, is] = [playerOf(prev), playerOf(next)];
   if (!was || !is || was.id !== is.id) return { fell: null, done: [] };
   const crossed = was.readiness === is.readiness ? [] : Object.entries(is.readiness ?? {}).filter(([m, r]) => (is.inventory[m] ?? 0) >= 1 && [LOW, BAD].some((edge) => r < edge && readinessOf(was, m) >= edge));
   crossed.sort((a, b) => a[1] - b[1]);
   const done = was.modernizing === is.modernizing ? [] : (was.modernizing ?? []).filter((j) => !is.modernizing?.some((x) => x.model === j.model)).map((j) => nameOf(next, j.model));
-  return { fell: crossed.length > 0 ? { names: crossed.map(([m]) => nameOf(next, m)), ready: Math.round(crossed[0][1] * 100), why: whyOf(next, is, crossed[0][0], crossed[0][1]), ownPart: readyTarget(next, is.id, crossed[0][0]).part !== undefined } : null, done };
+  const cause = crossed.length > 0 ? readyTarget(next, is.id, crossed[0][0]) : null;
+  return { fell: crossed.length > 0 ? { names: crossed.map(([m]) => nameOf(next, m)), ready: Math.round(crossed[0][1] * 100), why: whyOf(next, is, crossed[0][0], crossed[0][1]), ownPart: cause!.part !== undefined, lean: Boolean(cause!.lean) && !cause!.part && !cause!.seller } : null, done };
 }

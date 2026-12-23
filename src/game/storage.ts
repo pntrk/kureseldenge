@@ -12,6 +12,7 @@ import { getStore } from '../platform/desktop';
 import { strength } from '../sim/military/forces';
 import { initialPlayerGroups, syncDeploymentsFromGroups } from '../sim/military/groups';
 import { modelDef } from '../sim/military/models';
+import { settleArmy } from '../sim/military/armyBudget';
 import { ensureCountryFields } from '../sim/military/units';
 import { GENERIC_MODEL } from '../data/models';
 import type { ArmyGroup, Country, GameState, ModelDef, ModelId, Recruitment, War } from '../sim/types';
@@ -114,6 +115,7 @@ function migrateState(saved: GameState & { energyLeverage?: unknown }): GameStat
   if (migrated.playerId && armyGroups.some((g) => g.ownerId === migrated.playerId && g.assignedTo)) {
     migrated = syncDeploymentsFromGroups(migrated, migrated.playerId);
   }
+  migrated = settleArmy(migrated);
   const restored: GameState = { ...migrated, trade: restoreTrade(raw.trade, energyLeverage, migrated), ambitions: restoreAmbitions(raw.ambitions, migrated), nuclear: restoreNuclear(raw.nuclear, migrated), un: restoreUn(raw.un, migrated), priorities: restorePriorities(raw.priorities, migrated), yearbook: restoreYearbook(raw.yearbook, migrated), elections: restoreElections(raw.elections, migrated), finance: restoreFinance(raw.finance, migrated), moves: restoreMoves((raw as { moves?: unknown }).moves), auto: restoreAuto((raw as { auto?: unknown }).auto) };
   return restored.priorities ? restored : stepPriorities(restored); // eski kayıtta öncelikler ilk günü beklemez
 }

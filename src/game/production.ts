@@ -3,6 +3,7 @@ import { recruitableCount, unitBuildDays, unitCost } from '../sim/military/recru
 import { UNITS } from '../sim/military/units';
 import { UNIT_TYPES, type Country, type GameState, type ModelId, type UnitType } from '../sim/types';
 import { formatInt, formatMoneyShort } from '../ui/format';
+import { armsMoney } from '../sim/military/fund';
 import { speedNote } from './materials';
 import { partWord } from './parts';
 import { ready, type Look, type Tile } from './tiles';
@@ -46,7 +47,7 @@ export function orderTiles(state: GameState, unit: UnitType, model?: ModelId): T
   return orderSizes.map((count) => {
     const real = recruitableCount(state, me.id, count, model ?? unit);
     const short: Block | null =
-      block ?? (real > 0 ? null : me.treasury < price ? { note: 'hazine yetersiz', hint: `Tek birim ${formatMoneyShort(price)}` } : { note: 'asker yetersiz', hint: 'Ordu nüfusun en çok yüzde 5’i, tek sipariş yüzde 1’i olabilir' });
+      block ?? (real > 0 ? null : armsMoney(me) < price ? { note: 'hazine yetersiz', hint: `Tek birim ${formatMoneyShort(price)}` } : { note: 'asker yetersiz', hint: 'Ordu nüfusun en çok yüzde 5’i, tek sipariş yüzde 1’i olabilir' });
     return lock<OrderCommand>(
       {
         id: `order-${count}`,

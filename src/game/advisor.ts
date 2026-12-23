@@ -18,6 +18,7 @@ import type { GameState } from '../sim/types';
 import { UN_KINDS } from '../sim/un/agenda';
 import { victoryProgress } from '../sim/victory';
 import { pollOf, promiseView } from './elections';
+import { armyStrain } from './armyCost';
 import { partWord, stoppedLines } from './parts';
 import { councilCall } from './un';
 
@@ -46,6 +47,7 @@ const FRIENDLY = 40;
 const HIGH_INFLATION = 9;
 const BAD_CREDIT = 40;
 const MODEST_DEFICIT = 0.03; // ağır borç bile bundan küçük açıkla erir
+const HEAVY_ARMY = 0.15;
 const STRAINED_DEBT = 0.6;
 const STRAINED_DEFICIT = 0.055;
 const VICTORY_NEAR = 0.75;
@@ -168,6 +170,15 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
           ? `Kamu borcu GSYİH'nın %${num(debtShare * 100)}'i. Faiz yükü büyümeyi yiyor.`
           : 'Açıklar borçla kapanıyor. Harcamaları kıs ya da vergiyi artır.',
       action: { kind: 'tab', tab: 'economy' },
+    });
+  }
+  if (armyStrain(state) > HEAVY_ARMY) {
+    out.push({
+      id: 'army-cost',
+      severity: 'warning',
+      title: 'Ordu bütçesini aşıyor',
+      text: 'Maaş ve bakımın bir bölümü her gün hazineden çıkıyor. Ordu panelindeki Gider karosundan payı artır, bakımı kıs ya da eski birlikleri azalt.',
+      action: { kind: 'tab', tab: 'military' },
     });
   }
   // Uyarı: alıp başını giden enflasyon, elde sıkılaştırma varken

@@ -2,6 +2,7 @@ import { PRIORITIES } from '../sim/priorities/catalog';
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
 import { imposedTerms, nuclearRuin } from './warEnd';
+import { armyCostNotices } from './armyCost';
 import { fleetChanges, listNames } from './fleet';
 import type { EventKind, ForcedPassage, GameState, Priority, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
@@ -244,7 +245,7 @@ function lineNotices(prev: GameState, next: GameState): GameNotice[] {
 function fleetNotices(prev: GameState, next: GameState): GameNotice[] {
   const { fell, done } = fleetChanges(prev, next);
   return [
-    ...(fell ? [{ id: `spares@${next.day}`, tone: 'alert' as const, title: `Hazırlık düşüyor: %${fell.ready}`, text: `${listNames(fell.names)}: ${fell.why}. Gücü de aynı oranda düşer; ${fell.ownPart ? 'parçayı yerlileştir ya da yeni satıcı bul' : 'arayı düzelt ya da lisans al'}.` }] : []),
+    ...(fell ? [{ id: `spares@${next.day}`, tone: 'alert' as const, title: `Hazırlık düşüyor: %${fell.ready}`, text: `${listNames(fell.names)}: ${fell.why}. Gücü de aynı oranda düşer; ${fell.lean ? 'Filo toparlansın istersen tam bakıma dön' : fell.ownPart ? 'parçayı yerlileştir ya da yeni satıcı bul' : 'arayı düzelt ya da lisans al'}.` }] : []),
     ...(done.length > 0 ? [{ id: `modern-${done[0]}@${next.day}`, tone: 'good' as const, title: 'Modernizasyon bitti', text: `${listNames(done)}: gücü %15 arttı.` }] : []),
   ];
 }
@@ -327,7 +328,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   }
 
   if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
-  out.push(...lineNotices(prev, next), ...fleetNotices(prev, next));
+  out.push(...lineNotices(prev, next), ...fleetNotices(prev, next), ...armyCostNotices(prev, next));
   out.push(...nuclearNotices(prev, next, player));
   out.push(...councilNotices(prev, next, player));
   out.push(...priorityNotices(prev, next));

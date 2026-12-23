@@ -12,6 +12,7 @@ const CARE = 0.06; // aracın yıllık bakımı, fiyatının payı
 const WAR_CARE = 1.25;
 const LEAN_CARE = 0.6;
 const PLAIN_RATE = 3; // ordusu olmayan ülkenin gider düzeyi
+const MAX_RATE = 10; // küçük ordulu zengin ülkede tek birlik bütçeyi yutmasın
 const NOISE = 1e-4; // yuvarlamadan doğan fark açık sayılmaz
 const YEAR = 365;
 const WORLD_STEP = 30; // öteki ülkelerin defteri ayda bir yenilenir
@@ -43,7 +44,7 @@ function refreshed(c: Country, b: ArmyBooks, war: boolean, custom?: CustomModels
 function opened(c: Country, war: boolean, custom?: CustomModels): ArmyBooks {
   const raw = refreshed(c, { rate: 1, share: c.troops / Math.max(c.population, 1), pay: 0, upkeep: 0, fund: 0, output: 0, lean: false }, war, custom);
   const cost = raw.pay + raw.upkeep;
-  const rate = cost > 0 && budgetOf(c) > 0 ? (COVER * budgetOf(c)) / cost : PLAIN_RATE;
+  const rate = cost > 0 && budgetOf(c) > 0 ? Math.min(MAX_RATE, (COVER * budgetOf(c)) / cost) : PLAIN_RATE;
   return { ...raw, rate, pay: raw.pay * rate, upkeep: raw.upkeep * rate };
 }
 
@@ -67,10 +68,12 @@ export function itemCost(state: GameState, id: string, item: ArmyItem): number {
   return b.rate * modelUnitCost(c, item, state.customModels) * CARE * (warsOf(state, id).length > 0 ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1);
 }
 
-/** Dünya kurulunca her ülkenin defteri açılır. */
+const sound = (b: ArmyBooks | undefined): boolean => Boolean(b) && b!.rate > 0 && [b!.rate, b!.share, b!.pay, b!.upkeep, b!.fund, b!.output].every(Number.isFinite);
+
+/** Dünya kurulunca ve eski kayıt yüklenince defteri olmayan ülkelerinki açılır; bozuk defter yeniden kurulur. */
 export function settleArmy(state: GameState): GameState {
   const countries = { ...state.countries };
-  for (const id in countries) countries[id] = { ...countries[id], army: opened(countries[id], warsOf(state, id).length > 0, state.customModels) };
+  for (const id in countries) if (!sound(countries[id].army)) countries[id] = { ...countries[id], army: opened(countries[id], warsOf(state, id).length > 0, state.customModels) };
   return { ...state, countries };
 }
 
