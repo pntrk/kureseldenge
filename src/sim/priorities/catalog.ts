@@ -1,0 +1,227 @@
+import { needFrom, dependency } from '../trade/network';
+import { GOOD_IDS } from '../trade/goods';
+import { MAX_TRADE_PARTNERS } from '../diplomacy/effects';
+import { getRelation, pairKey } from '../diplomacy/relations';
+import { strength } from '../military/forces';
+import { isArmed, shieldOf } from '../nuclear/shield';
+import { TECH_IDS } from '../tech/catalog';
+import type { Country, GameState, Priority, PriorityKind } from '../types';
+import { councilOf } from '../un/council';
+
+export type PriorityArea = 'foreign' | 'economy' | 'defense' | 'society';
+
+/** Bir önceliğin adayı: ağırlığı ve sabitlenecek hedefi. */
+export type Candidate = Omit<Priority, 'kind' | 'since'> & { weight: number };
+
+export interface PrioritySpec {
+  name: string; // en çok dört kelime
+  area: PriorityArea;
+  reward: { capital?: number; support?: number; credibility?: number };
+  /** Ülkenin bugünkü durumundan çıkan adaylar; koşulu yoksa boş. */
+  find(state: GameState, me: Country): Candidate[];
+  measure(state: GameState, me: Country, p: Priority): number;
+  /** Hâlâ anlamlı mı? Değilse ödülsüz düşer. */
+  valid?(state: GameState, me: Country, p: Priority): boolean;
+}
+
+const HOSTILE = -25; // komşudan tehdit sayılan ilişki
+const COLD = -10;
+const RELIANT = 0.28; // ihtiyacın tek satıcıdan gelen payı
+
+const RESERVE_NEED = 0.4;
+const RESERVE_DAYS = 60;
+
+const one = (c: Candidate | null): Candidate[] => (c ? [c] : []);
+const debtRatio = (c: Country): number => (c.gdp > 0 ? c.debt / c.gdp : 0);
+const atWar = (state: GameState, a: string, b: string): boolean => pairKey(a, b) in state.wars;
+const friendly = (state: GameState, me: Country, p: Priority): boolean => !atWar(state, me.id, p.target!);
+const neighborsOf = (state: GameState, me: Country): Country[] => (state.neighbors[me.id] ?? []).map((id) => state.countries[id]).filter((c): c is Country => c !== undefined);
+const sanctioners = (state: GameState, id: string): number => Object.values(state.sanctions).filter((s) => s.target === id).length;
+const tradePartners = (state: GameState, id: string): number => Object.values(state.treaties).filter((t) => t.type === 'trade' && (t.a === id || t.b === id)).length;
+/** Antlaşmalı ve savunma bloğundan müttefik sayısı. */
+const allies = (state: GameState, id: string): number =>
+  Object.values(state.treaties).filter((t) => t.type === 'alliance' && (t.a === id || t.b === id)).length +
+  Object.values(state.blocs ?? {}).filter((b) => b.kind === 'defense' && b.members.includes(id)).length;
+const ratio = (state: GameState, me: Country, other: Country): number => {
+  const theirs = strength(other, state.customModels);
+  return theirs > 0 ? strength(me, state.customModels) / theirs : 1;
+};
+
+export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
+  endWar: {
+    name: 'Savaşı bitir',
+    area: 'foreign',
+    reward: { capital: 20, support: 6 },
+    find: (state, me) =>
+      Object.values(state.wars)
+        .filter((w) => w.defender === me.id)
+        .map((w) => ({ target: w.attacker, from: 1, goal: 0, weight: 100 })),
+    measure: (state, me, p) => (atWar(state, me.id, p.target!) ? 1 : 0),
+    // Yenilgi barış sayılmaz: tazminat ödeyen ya da bağlanan ödül almaz.
+    valid: (state, me, p) => me.overlordId !== p.target && !state.reparations.some((r) => r.payer === me.id && r.receiver === p.target),
+  },
+  sanctions: {
+    name: 'Yaptırımları azalt',
+    area: 'foreign',
+    reward: { capital: 15 },
+    find: (state, me) => {
+      const n = sanctioners(state, me.id);
+      return one(n < 3 ? null : { from: n, goal: n - Math.max(2, Math.round(n * 0.25)), weight: 60 + Math.min(20, n) });
+    },
+    measure: (state, me) => sanctioners(state, me.id),
+  },
+  mend: {
+    name: 'Komşuyla arayı düzelt',
+    area: 'foreign',
+    reward: { capital: 15 },
+    find: (state, me) =>
+      neighborsOf(state, me)
+        .filter((c) => !atWar(state, me.id, c.id) && getRelation(state, me.id, c.id) < COLD)
+        .map((c) => {
+          const now = Math.round(getRelation(state, me.id, c.id));
+          return { target: c.id, from: now, goal: now + 25, weight: 40 + Math.min(20, -now / 4) + Math.min(10, (10 * c.gdp) / Math.max(1, me.gdp)) };
+        }),
+    measure: (state, me, p) => getRelation(state, me.id, p.target!),
+    valid: friendly,
+  },
+  partners: {
+    name: 'Yeni ticaret ortakları',
+    area: 'foreign',
+    reward: { capital: 10 },
+    find: (state, me) => {
+      const n = tradePartners(state, me.id);
+      return one(n + 2 > MAX_TRADE_PARTNERS ? null : { from: n, goal: Math.min(MAX_TRADE_PARTNERS, n + 3), weight: 34 - n });
+    },
+    measure: (state, me) => tradePartners(state, me.id),
+  },
+  trust: {
+    name: 'Dünyanın güvenini kazan',
+    area: 'foreign',
+    reward: { capital: 15 },
+    find: (_, me) => one(me.credibility >= 60 ? null : { from: Math.round(me.credibility), goal: Math.round(me.credibility) + 15, weight: 45 }),
+    measure: (_, me) => me.credibility,
+  },
+  council: {
+    name: "Güvenlik Konseyi'ne seçil",
+    area: 'foreign',
+    reward: { capital: 10, credibility: 5 },
+    find: (state, me) => one(!state.un || councilOf(state).includes(me.id) ? null : { from: 0, goal: 1, weight: 22 }),
+    measure: (state, me) => (councilOf(state).includes(me.id) ? 1 : 0),
+  },
+  debt: {
+    name: 'Borcu azalt',
+    area: 'economy',
+    reward: { capital: 10, support: 3 },
+    find: (_, me) => {
+      const now = debtRatio(me);
+      return one(now < 0.6 ? null : { from: now, goal: now * 0.85, weight: 40 + Math.min(20, 15 * now) });
+    },
+    measure: (_, me) => debtRatio(me),
+  },
+  jobs: {
+    name: 'İşsizliği düşür',
+    area: 'society',
+    reward: { support: 5 },
+    find: (_, me) => one(me.unemployment < 9 ? null : { from: me.unemployment, goal: me.unemployment - Math.max(2, me.unemployment * 0.2), weight: 38 + Math.min(20, me.unemployment) }),
+    measure: (_, me) => me.unemployment,
+  },
+  diversify: {
+    name: 'Tek satıcıyı azalt',
+    area: 'economy',
+    reward: { capital: 10, support: 3 },
+    find: (state, me) => {
+      let best: Candidate | null = null;
+      for (const good of GOOD_IDS) {
+        if (dependency(state, me.id, good) <= 0) continue;
+        for (const seller of Object.keys(state.trade!.supply[me.id][good].shares)) {
+          const need = needFrom(state, me.id, seller, good);
+          const weight = 36 + 30 * need - getRelation(state, me.id, seller) / 10;
+          if (state.countries[seller] && need >= RELIANT && (!best || weight > best.weight)) best = { target: seller, good, from: need, goal: need * 0.65, weight };
+        }
+      }
+      return one(best);
+    },
+    measure: (state, me, p) => needFrom(state, me.id, p.target!, p.good!),
+    valid: friendly,
+  },
+  science: {
+    name: 'Bilimde ilerle',
+    area: 'economy',
+    reward: { capital: 10 },
+    find: (_, me) => one(me.techs.length + 4 > TECH_IDS.length ? null : { from: me.techs.length, goal: me.techs.length + 3, weight: 28 }),
+    measure: (_, me) => me.techs.length,
+  },
+  rank: {
+    name: 'Ekonomide öne geç',
+    area: 'economy',
+    reward: { capital: 10, support: 4 },
+    find: (state, me) => {
+      let above: Country | null = null;
+      for (const c of Object.values(state.countries)) if (c.gdp > me.gdp && (!above || c.gdp < above.gdp)) above = c;
+      const now = above ? me.gdp / above.gdp : 1;
+      return one(!above || now < 0.8 || now > 0.97 ? null : { target: above.id, from: now, goal: 1, weight: 30 + 10 * now });
+    },
+    measure: (state, me, p) => me.gdp / Math.max(1, state.countries[p.target!].gdp),
+  },
+  army: {
+    name: 'Komşuya denk ordu',
+    area: 'defense',
+    reward: { support: 5, credibility: 5 },
+    find: (state, me) =>
+      neighborsOf(state, me)
+        .filter((c) => getRelation(state, me.id, c.id) < HOSTILE)
+        .map((c) => ({ c, now: ratio(state, me, c) }))
+        .filter(({ now }) => now >= 0.2 && now < 0.9)
+        .map(({ c, now }) => ({ target: c.id, from: now, goal: Math.min(1, now * 1.3), weight: 50 - getRelation(state, me.id, c.id) / 5 })),
+    measure: (state, me, p) => ratio(state, me, state.countries[p.target!]),
+  },
+  shield: {
+    name: 'Nükleer güvence bul',
+    area: 'defense',
+    reward: { capital: 15 },
+    find: (state, me) =>
+      neighborsOf(state, me)
+        .filter((c) => isArmed(state, c.id) && getRelation(state, me.id, c.id) < HOSTILE && !shieldOf(state, me.id, c.id))
+        .map((c) => ({ target: c.id, from: 0, goal: 1, weight: 48 - getRelation(state, me.id, c.id) / 5 })),
+    measure: (state, me, p) => (shieldOf(state, me.id, p.target) ? 1 : 0),
+    valid: (state, _, p) => isArmed(state, p.target!),
+  },
+  ally: {
+    name: 'Bir müttefik kazan',
+    area: 'defense',
+    reward: { support: 4, credibility: 5 },
+    find: (state, me) => one(allies(state, me.id) > 0 ? null : { from: 0, goal: 1, weight: 33 }),
+    measure: (state, me) => Math.min(1, allies(state, me.id)),
+  },
+  reserve: {
+    name: 'Stok kur',
+    area: 'defense',
+    reward: { capital: 10 },
+    find: (state, me) => {
+      let best: Candidate | null = null;
+      for (const good of GOOD_IDS) {
+        const need = dependency(state, me.id, good);
+        const stock = Math.round(state.trade?.supply[me.id]?.[good].stock ?? RESERVE_DAYS);
+        if (need >= RESERVE_NEED && stock + 15 <= RESERVE_DAYS && (!best || 25 + 12 * need > best.weight)) best = { good, from: stock, goal: RESERVE_DAYS, weight: 25 + 12 * need };
+      }
+      return one(best);
+    },
+    measure: (state, me, p) => state.trade?.supply[me.id]?.[p.good!].stock ?? 0,
+  },
+  stability: {
+    name: 'İstikrarı yükselt',
+    area: 'society',
+    reward: { capital: 10, support: 4 },
+    find: (_, me) => one(me.stability >= 50 ? null : { from: me.stability, goal: me.stability + 12, weight: 45 + (50 - me.stability) / 2 }),
+    measure: (_, me) => me.stability,
+  },
+  support: {
+    name: 'Halk desteğini kazan',
+    area: 'society',
+    reward: { capital: 10 },
+    find: (_, me) => one(me.support >= 50 ? null : { from: me.support, goal: me.support + 12, weight: 40 + (50 - me.support) / 2 }),
+    measure: (_, me) => me.support,
+  },
+};
+
+export const PRIORITY_KINDS = Object.keys(PRIORITIES) as PriorityKind[];

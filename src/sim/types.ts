@@ -180,6 +180,30 @@ export interface Country {
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
 
+export type PriorityKind =
+  | 'endWar' | 'sanctions' | 'mend' | 'partners' | 'trust' | 'council'
+  | 'debt' | 'jobs' | 'diversify' | 'science' | 'rank'
+  | 'army' | 'shield' | 'ally' | 'reserve'
+  | 'stability' | 'support';
+
+/** Oyuncunun ulusal önceliği: ölçü `from`dan `goal`a varınca tamamlanır. */
+export interface Priority {
+  kind: PriorityKind;
+  target?: string; // ilgili ülke
+  good?: GoodId; // tek satıcıya bağımlı olunan ya da stoklanacak mal
+  from: number;
+  goal: number;
+  since: number;
+}
+
+export interface PrioritiesState {
+  active: Priority[]; // en çok üç
+  closed: Record<string, number>; // tür|ülke → yeniden seçilebileceği gün
+  won: { kind: PriorityKind; target?: string; day: number }[]; // yeniden eskiye, en çok 8
+  total: number; // şimdiye dek tamamlanan
+  swappedAt?: number;
+}
+
 /** Güvenlik Konseyi karar türleri: kınama, ambargo, ateşkes çağrısı. */
 export type UnKind = 'condemn' | 'embargo' | 'ceasefire';
 export type UnVote = 'yes' | 'no' | 'abstain';
@@ -496,6 +520,7 @@ export interface GameState {
   blocs: Record<string, DiplomaticBloc>; // çok taraflı bölgesel pakt ve birlikler
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
+  priorities?: PrioritiesState; // oyuncunun ulusal öncelikleri (eski kayıtlarda yok; ilk günde seçilir)
   un?: UnitedNations; // Güvenlik Konseyi (eski kayıtlarda yok; ilk günde kurulur)
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)

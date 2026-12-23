@@ -6,11 +6,11 @@ Oyunun derinliği arttı ama oyuncunun önünde iki uç var: bugünün eylem kar
 
 ## Ne
 
-Oyuncunun ülkesinin **üç ulusal önceliği** olur. Hepsi ülkenin o günkü gerçek durumundan çıkar: Ukrayna'da savaşı bitirmek, Japonya'da tek satıcıya bağımlılığı azaltmak, Güney Kore'de kuzeyle arayı düzeltmek, Arjantin'de borcu indirmek gibi. Her öncelik ölçülebilir (nereden nereye), ödüllüdür ve "nasıl yapılır" düğmesi doğru ekranı açar. Biri tamamlanınca yenisi gelir. Yapmamanın cezası yoktur.
+Oyuncunun ülkesinin **üç ulusal önceliği** olur. Hepsi ülkenin o günkü gerçek durumundan çıkar: Ukrayna'da savaşı bitirmek, Japonya'da tek satıcıya bağımlılığı azaltmak, Pakistan'da Hindistan'la arayı düzeltmek, Brezilya'da borcu indirmek gibi. Her öncelik ölçülebilir (nereden nereye), ödüllüdür ve "nasıl yapılır" düğmesi doğru ekranı açar. Biri tamamlanınca yenisi gelir. Yapmamanın cezası yoktur.
 
 ## Kurallar
 
-- **Türler** (yalnız koşulu olan aday olur): savaşı bitir · tek satıcıya bağımlılığı azalt · bir komşuyla arayı düzelt · borcu indir · istikrarı yükselt · işsizliği düşür · halk desteğini kazan · tehlikeli komşuya denk ordu · nükleer komşuya karşı güvence bul · yeni ticaret ortakları · bilimde ilerle · ekonomide bir üst sıraya çık · üzerindeki yaptırımları azalt · dünyanın güvenini kazan · Güvenlik Konseyi'ne seçil.
+- **Türler** (yalnız koşulu olan aday olur): savaşı bitir · tek satıcıya bağımlılığı azalt · bir komşuyla arayı düzelt · borcu indir · istikrarı yükselt · işsizliği düşür · halk desteğini kazan · tehlikeli komşuya denk ordu · nükleer komşuya karşı güvence bul · müttefik kazan · kritik malda stok kur · yeni ticaret ortakları · bilimde ilerle · ekonomide bir üst sıraya çık · üzerindeki yaptırımları azalt · dünyanın güvenini kazan · Güvenlik Konseyi'ne seçil.
 - **Seçim:** her adayın ağırlığı vardır; aynı alandan (dış ilişkiler, ekonomi, savunma, toplum) en çok iki öncelik açık olur. Rastgelelik yoktur; aynı durum aynı öncelikleri verir. Boş yer varsa on günde bir yeniden bakılır.
 - **Hedef sayısı seçildiği gün sabitlenir** ve bir iki yılda ulaşılabilir büyüklüktedir. İlerleme = başlangıçtan hedefe alınan yol.
 - **Ödül:** türüne göre diplomatik sermaye (+10…+20), halk desteği (+3…+6) ya da itibar (+5). Tamamlanan tür aynı hedef için iki yıl yeniden gelmez.

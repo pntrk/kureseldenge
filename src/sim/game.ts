@@ -27,6 +27,7 @@ import { noteTradeAlerts } from './trade/alerts';
 import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
+import { stepPriorities } from './priorities/engine';
 import { stepUn } from './un/agenda';
 import { createUn } from './un/council';
 import { buildTrade } from './trade/network';
@@ -106,7 +107,7 @@ export function createGame(
   const settled = options.world ? applyWorld(withPersonalities, options.world, seed) : withPersonalities;
   const withNuclear: GameState = options.personalities ? { ...settled, nuclear: createNuclear(settled), un: createUn() } : settled;
   const withTrade: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
-  return playerId && byId[playerId] ? { ...withTrade, victory: initVictory(withTrade) } : withTrade;
+  return playerId && byId[playerId] ? stepPriorities({ ...withTrade, victory: initVictory(withTrade) }) : withTrade;
 }
 
 /** Oyuncu ülkesinin önceki ve sonraki hâline bakarak günlük olaylarını üretir. */
@@ -182,7 +183,7 @@ export function tick(previous: GameState): GameState {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);
   }
-  return stepVictory(dropStaleWarCalls(rollEvents(stepUn(next))));
+  return stepVictory(dropStaleWarCalls(rollEvents(stepPriorities(stepUn(next)))));
 }
 
 /** n gün ilerletir; oyuncudan karar veya acil savaş çağrısı yanıtı beklenirse o gün durur. */
