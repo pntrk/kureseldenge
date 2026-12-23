@@ -21,3 +21,15 @@
 ## Seçilmeyen yollar
 - *Teklifleri kendiliğinden kabul etmek:* anlaşma yerleri sınırlı; seçim oyuncunun. İsteyen için "Hep yap" zaten var.
 - *Teklifleri tümüyle kaldırmak:* yılda birkaç anlamlı teklif diplomasiyi canlı tutuyor.
+
+## İkinci tur: teklifler artık sorulmuyor
+**İstek:** "Oyunun yarısı gelen teklifleri onaylama yada reddetme ile geçiyor" (ilk tur canlıya alındıktan sonra)
+
+İlk turdan sonra yılda 6 teklif, 5 kart, 3 karar kalmıştı. 4x hızda bir yıl 2,3 dakika sürer: her 9–10 saniyede bir yanıt demek.
+
+1. **Teklifler varsayılan olarak danışmanda** (eski kayıtlarda da). Yükümlülük getirmeyen imzalanır; ötekiler bildirimsiz, rozetsiz Diplomasi'de bekler ve süresi dolunca düşer. Yalnız blok daveti, koruma isteği ve ortak rakibe karşı ittifak kart olur.
+2. Ayarlar'da "Gelen teklifler: Danışman yürütür / Bana sor".
+3. Ticaret fırsatı, gizli niyet ve müttefikin Konsey tasarısı kart olarak çıkmaz.
+4. Karar penceresi en az 180 gün arayla: yılda en çok iki.
+
+Bedeli: yıllık olay sayısı azalır (iyi de kötü de). "Seçim oyuncunun" gerekçesiyle ilk turda elenen kendiliğinden kabul, oyuncunun isteği üzerine varsayılan oldu.

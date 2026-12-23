@@ -735,7 +735,7 @@ export interface GameState {
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
   priorities?: PrioritiesState; // oyuncunun ulusal öncelikleri (eski kayıtlarda yok; ilk günde seçilir)
-  auto?: Partial<Record<AutoTask, true>>; // danışmana bırakılan işler (yalnız oyuncunun komutlarını verir; simülasyon okumaz)
+  auto?: Partial<Record<AutoTask, boolean>>; // danışmana bırakılan işler (yalnız oyuncunun komutlarını verir; simülasyon okumaz)
   moves?: PlayerMove[]; // oyuncunun son hamleleri ve o günkü değerler (yalnız ekran için; simülasyon okumaz)
   finance?: FinanceState; // maliye ve dış alacaklar (tutumsuz dünyada yok)
   elections?: ElectionsState; // oyuncunun seçim hamleleri ve son sonuçlar (ilk seçime dek yok)

@@ -108,7 +108,8 @@ import { setStockTarget } from './sim/trade/flow';
 import { setPreferred, startDomestic } from './sim/trade/selfReliance';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
 import { createActionCards } from './ui/actionCards';
-import { cardsFor, MAX_CARDS, MAX_CHANCES, runCardCommand, snoozeFor } from './game/actionCards';
+import { runCardCommand, screenCards, snoozeFor } from './game/actionCards';
+import { isDelegated } from './game/delegation';
 import { EVENT_TOAST_MS, eventToast, newOffers, stopsGame } from './game/interrupts';
 import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
@@ -144,7 +145,7 @@ const toggleFullscreen = () => {
   updateSettings({ ...settings, fullscreen: !settings.fullscreen });
   syncSettingsDialog(document, settings);
 };
-const settingsModal = (onClose: () => void, extra: Partial<Pick<SettingsModalOptions, 'confirmQuit' | 'onSources' | 'onSaves' | 'fx'>> = {}) =>
+const settingsModal = (onClose: () => void, extra: Partial<Pick<SettingsModalOptions, 'confirmQuit' | 'onSources' | 'onSaves' | 'offers' | 'fx'>> = {}) =>
   createSettingsModal(settings, {
     desktop: getDesktop() !== null,
     ...extra,
@@ -266,6 +267,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let lastHover: HoverInfo | null = null;
   let seenPriorities = state.priorities?.total ?? 0; // Hedefler penceresinde görülen tamamlanmış öncelik sayısı
   let disposed = false;
+  let quietDeals = false; // bu adımda danışman anlaşma imzaladı
 
   const loop = new GameLoop({
     onDays: (days) => {
@@ -276,6 +278,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         const auto = runAuto(next);
         if (skip) reason = stopReason(before, next, auto.state);
         state = auto.state;
+        if (auto.done.some((x) => x.task === 'offers')) quietDeals = true;
         for (const x of auto.done) if (x.task === 'research') toasts.push({ tone: 'info', title: 'Danışman', text: x.text, onClick: () => openPanel('tech') });
         if (next.day === before.day) break; // yanıt bekleyen karar
       }
@@ -367,6 +370,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         confirmQuit: true,
         onSources: () => openModal(createSourcesScreen(closeModal)),
         onSaves: openSaves,
+        offers: { delegated: isDelegated(state, 'offers'), onChange: () => flipAuto('offers') },
         fx: {
           on: fxEnabled,
           onChange: (on) => {
@@ -932,7 +936,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const autoPills = h('div', { className: 'auto-pills', role: 'group', 'aria-label': 'Danışmana bırakılanlar' });
   let autoShown = '';
   const syncAuto = () => {
-    const on = AUTO_TASKS.filter((t) => state.auto?.[t]);
+    const on = AUTO_TASKS.filter((t) => t !== 'offers' && isDelegated(state, t)); // teklifler olağan olarak danışmanda: rozeti yok, Ayarlar'dan değişir
     if (on.join() === autoShown) return;
     autoShown = on.join();
     autoPills.replaceChildren(
@@ -944,7 +948,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     );
   };
   const flipAuto = (task: AutoTask) => {
-    const on = !state.auto?.[task];
+    const on = !isDelegated(state, task);
     if (on) sound.treaty();
     else sound.click();
     act((s) => runAuto(toggleAuto(s, task)).state);
@@ -1499,11 +1503,13 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let armyWarned = -Infinity;
   const pushNotices = () => {
     if (state === noticeBase) return;
+    const quiet = quietDeals;
+    quietDeals = false;
     for (const n of playerEventNotices(noticeBase, state)) {
       if (stopsGame(n.kind, settings.pauses)) eventNotices.push(n);
       else toasts.push({ ...eventToast(n), onClick: () => (eventNotices.push(n), render()) });
     }
-    for (const p of newOffers(noticeBase, state)) toasts.push({ tone: 'info', title: `Teklif: ${state.countries[p.from]?.name ?? p.from}`, text: p.summary, onClick: () => openPanel('diplomacy') });
+    if (!isDelegated(state, 'offers')) for (const p of newOffers(noticeBase, state)) toasts.push({ tone: 'info', title: `Teklif: ${state.countries[p.from]?.name ?? p.from}`, text: p.summary, onClick: () => openPanel('diplomacy') });
     const night = freshElection(noticeBase, state);
     if (night) electionNights.push(night);
     const scenes = momentsBetween(noticeBase, state).filter((m) => !m.notice || !shownMilestones.has(m.notice));
@@ -1516,6 +1522,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     for (const n of noticesBetween(noticeBase, state)) {
       if (staged.has(n.id)) continue; // sahnesi oynuyor
       if (n.id.startsWith('war-')) continue;
+      if (quiet && n.id.startsWith('treaty-') && !n.id.startsWith('treaty-end')) continue; // danışman imzaladı: haber şeridinde ve Diplomasi'de
       if (n.id.startsWith('milestone-')) {
         if (shownMilestones.has(n.id)) continue; // oturumda bir kez: koşul gidip gelirse kart yağmuru olmasın
         shownMilestones.add(n.id);
@@ -1576,7 +1583,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     sideMenu.setBadges(badges);
     mobileShell.setBadges(badges);
     if (lastHover) updateTooltip();
-    actionCards.update(cardsFor(state, snoozed, MAX_CARDS, MAX_CHANCES));
+    actionCards.update(screenCards(state, snoozed));
     syncAuto();
     checkWheel();
     const me = state.countries[playerId];

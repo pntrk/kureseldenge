@@ -8,7 +8,7 @@ import { EVENTS, eventWeight } from './catalog';
 
 export const WORLD_DAILY_CHANCE = 0.1; // ≈ ayda 3 dünya olayı
 export const PLAYER_DAILY_CHANCE = 6 / 365; // oyuncuya yılda ≈ 6 ek olay
-export const DECISION_SPACING_DAYS = 60; // oyuncuya karar sorusu en fazla 60 günde bir
+export const DECISION_SPACING_DAYS = 180; // oyuncuya karar sorusu en fazla yılda iki
 
 /** Bir ülkede olay oluşturur: uygun türlerden ağırlıkla seçer; oyuncuya karar gerekirse bekletir. */
 function happen(state: GameState, id: string, rng: number): { state: GameState; rng: number } {

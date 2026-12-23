@@ -15,7 +15,7 @@ import { imposeSanction, grantTreatyDirect, TREATY_SPECS } from '../../src/sim/d
 import type { Country, GameState, TreatyType } from '../../src/sim/types';
 import { realStart } from '../realStart';
 
-const start = advanceDays(realStart('TUR'), 3);
+const start: GameState = { ...advanceDays(realStart('TUR'), 3), auto: { offers: false } }; // teklifler oyuncuda
 const mine = (s: GameState, me: Partial<Country>): GameState => ({ ...s, countries: { ...s.countries, TUR: { ...s.countries.TUR, ...me } } });
 const offer = (from: string, treatyType: TreatyType) => ({ id: `t-${from}`, from, to: 'TUR', kind: 'treaty' as const, treatyType, createdDay: start.day, expiresDay: start.day + 30, summary: 'Teklif' }) as unknown as GameState['incomingProposals'][number];
 
@@ -80,7 +80,7 @@ describe('danışmana bırakılan işler', () => {
     expect(state.countries.TUR.research.length).toBeGreaterThan(0);
     expect(done[0]).toMatchObject({ task: 'research' });
     expect(runAuto(state).state).toBe(state);
-    expect(toggleAuto(on, 'research').auto).toEqual({});
+    expect(toggleAuto(on, 'research').auto).toEqual({ offers: false });
   });
 
   it('yalnız yükümlülük getirmeyen teklifi kabul eder', () => {
@@ -112,7 +112,7 @@ describe('danışmana bırakılan işler', () => {
 
   it('kayıtta kalır; bozuk değer atılır; eski kayıtta yoktur', () => {
     saveGame('slot-1', toggleAuto(start, 'research'), []);
-    expect(loadSave('slot-1')!.state.auto).toEqual({ research: true });
+    expect(loadSave('slot-1')!.state.auto).toEqual({ offers: false, research: true });
     expect(restoreAuto({ research: 'evet', offers: true, x: true })).toEqual({ offers: true });
     expect(restoreAuto(null)).toBeUndefined();
     expect(AUTO_TASKS).toEqual(['research', 'offers']);

@@ -139,7 +139,7 @@ describe('menü rozetleri', () => {
 
   it('bekleyen işi sayar', () => {
     expect(menuBadges(world())).toEqual({ economy: 0, diplomacy: 0, military: 0, tech: 1, trade: 0, goals: 0 });
-    expect(menuBadges({ ...world(), incomingProposals: [offer('a'), offer('b')] }).diplomacy).toBe(2);
+    expect(menuBadges({ ...world(), auto: { offers: false }, incomingProposals: [offer('a'), offer('b')] }).diplomacy).toBe(2);
     expect(menuBadges(war(world(), 'GRC', 'TUR')).military).toBe(1);
     expect(menuBadges(patch(world(), { techs: [...TECH_IDS] })).tech).toBe(0);
     expect(menuBadges(patch(world(), { research: [{ techId: 'mil_infantry', progress: 0, cost: 100 }] })).tech).toBe(0);

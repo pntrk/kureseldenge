@@ -59,6 +59,17 @@ describe('ayarlar penceresi', () => {
     expect(changes).toEqual([{ pauses: 'all' }]);
   });
 
+  it('teklifleri kimin yürüteceği oyun içinde seçilir', () => {
+    let n = 0;
+    const el = createSettingsModal(DEFAULT_SETTINGS, { desktop: false, onChange: () => {}, onClose: () => {}, onQuit: () => {}, offers: { delegated: true, onChange: () => n++ } });
+    const s = el.querySelector<HTMLSelectElement>('[name="offers"]')!;
+    expect(s.value).toBe('auto');
+    s.value = 'ask';
+    s.dispatchEvent(new Event('change'));
+    expect(n).toBe(1);
+    expect(open(false).el.querySelector('[name="offers"]')).toBeNull();
+  });
+
   it('sessiz onay kutusu', () => {
     const { changes, byName } = open(false);
     const m = byName<HTMLInputElement>('muted');

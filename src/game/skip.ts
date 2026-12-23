@@ -3,6 +3,8 @@ import { rankResearch } from '../sim/tech/choice';
 import { TECHS } from '../sim/tech/catalog';
 import type { GameState, IncomingProposal } from '../sim/types';
 import { isSafeOffer } from './actionCards';
+import { isDelegated } from './delegation';
+import { isUrgentOffer } from '../sim/diplomacy/offerPace';
 import { adviseFor } from './advisor';
 import { noticesBetween, playerEventNotices } from './notifications';
 
@@ -53,7 +55,7 @@ export function stopReason(prev: GameState, next: GameState, after: GameState = 
   if (prev.incomingProposals !== next.incomingProposals) {
     // Oyuncu bekleyen teklifi biliyor: aynı türden bir yenisi günü bölmez; yükümlülük getirmeyen de rozette bekler
     const kind = (p: IncomingProposal) => `${p.kind}:${p.treatyType ?? ''}`;
-    const offer = after.incomingProposals.find((p) => !prev.incomingProposals.some((q) => q.id === p.id || kind(q) === kind(p)) && !isSafeOffer(after, p));
+    const offer = after.incomingProposals.find((p) => !prev.incomingProposals.some((q) => q.id === p.id || kind(q) === kind(p)) && (isDelegated(next, 'offers') ? isUrgentOffer(p) : !isSafeOffer(after, p)));
     if (offer) return { title: 'Yeni teklif', countryId: offer.from };
   }
   if (prev.recentEvents !== next.recentEvents) {

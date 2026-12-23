@@ -20,6 +20,7 @@ import { victoryProgress } from '../sim/victory';
 import { formatMoney } from '../ui/format';
 import { AMBITION_ICONS, ambitionLine } from './ambitions';
 import { adviseFor, enemiesOf, type Advice, type AdviceAction, type AdviceSeverity } from './advisor';
+import { isDelegated, offersToShow } from './delegation';
 import { pollOf, promiseView } from './elections';
 import { financeGauges } from './finance';
 import { partsStep, stoppedLines } from './parts';
@@ -206,7 +207,7 @@ function offersCard(state: GameState, action: AdviceAction): CardBody {
     chips: uniqueByIcon(shown.flatMap(offerChips)).slice(0, MAX_EFFECTS),
     note: '',
     main: safe.length > 0 ? { label, command: { kind: 'acceptOffers', ids: safe }, blocked: null } : open('İncele', action),
-    ...(safe.length > 0 && !state.auto?.offers ? { auto: 'offers' as const } : {}),
+    ...(safe.length > 0 && !isDelegated(state, 'offers') ? { auto: 'offers' as const } : {}),
     look: safe.length > 0 ? action : null,
   };
 }
@@ -380,15 +381,25 @@ export const snoozeDays = (a: Pick<ActionCard, 'id' | 'severity'>): number => (i
 /** "Sonra": hangi kart hangi güne dek görünmeyecek. */
 export const snoozeFor = (card: Pick<ActionCard, 'id' | 'severity'>, day: number): { key: string; until: number } => ({ key: snoozeKey(card), until: day + snoozeDays(card) });
 
-/** Alttaki eylem kartları: danışmanın önerileri, aynı önem sırasıyla; en çok `max` kart, bunların `chances` kadarı fırsat. Susturulan öneri `until` gününe dek gizlenir; kritik olan susturulamaz. */
-export function cardsFor(state: GameState, snoozed: ReadonlyMap<string, number>, max = MAX_CARDS, chances = max): ActionCard[] {
+/** Alttaki eylem kartları: danışmanın önerileri, aynı önem sırasıyla; en çok `max` kart. Susturulan öneri `until` gününe dek gizlenir; kritik olan susturulamaz. */
+export function cardsFor(state: GameState, snoozed: ReadonlyMap<string, number>, max = MAX_CARDS): ActionCard[] {
   const me = state.playerId ? state.countries[state.playerId] : undefined;
   if (!me) return [];
   return adviseFor(state, Infinity)
     .filter((a) => a.severity === 'critical' || (snoozed.get(snoozeKey(a)) ?? 0) <= state.day)
-    .filter((a) => !isChance(a.severity) || chances-- > 0)
     .slice(0, max)
     .map((a) => ({ id: a.id, severity: a.severity, hint: a.text, ...bodyOf(state, me, a) }));
+}
+
+/** Oyuncunun işi olmayan öneriler: araya girmez, ilgili panelde zaten görünür. */
+const isQuiet = (state: GameState, c: ActionCard) => /^(trade|secret|council-ally)-/.test(c.id) || (c.id === 'proposals' && offersToShow(state) === 0);
+
+/** Oyun sırasında ekranda duran kartlar: uyarılar ve en çok bir fırsat. */
+export function screenCards(state: GameState, snoozed: ReadonlyMap<string, number>): ActionCard[] {
+  let chances = MAX_CHANCES;
+  return cardsFor(state, snoozed, Infinity)
+    .filter((c) => !isQuiet(state, c) && (!isChance(c.severity) || chances-- > 0))
+    .slice(0, MAX_CARDS);
 }
 
 /** Kartın tek tıklık işini yapar; yapılamıyorsa durum aynı nesne kalır ve ileti nedenini söyler. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardsFor, MAX_CARDS, MAX_CHANCES, runCardCommand, snoozeFor, safeOffers, SNOOZE_DAYS, type ActionCard, type StateCommand } from '../../src/game/actionCards';
+import { cardsFor, runCardCommand, screenCards, snoozeFor, safeOffers, SNOOZE_DAYS, type ActionCard, type StateCommand } from '../../src/game/actionCards';
 import { adviseFor } from '../../src/game/advisor';
 import { adjustRelation, getRelation, hasTreaty, pairKey } from '../../src/sim/diplomacy/relations';
 import { createGame } from '../../src/sim/game';
@@ -17,7 +17,7 @@ const world = (): GameState => createGame(IDS.map((id) => makeCountry({ id, name
 const patch = (g: GameState, id: string, c: Partial<Country>): GameState => ({ ...g, countries: { ...g.countries, [id]: { ...g.countries[id], ...c } } });
 const strong = (g: GameState, id: string) => patch(g, id, { troops: 2_000_000, forces: { ...g.countries[id].forces, infantry: 2_000_000 } });
 const offer = (from: string, treatyType?: TreatyType, kind: IncomingProposal['kind'] = 'treaty'): IncomingProposal => ({ id: `${from}-${treatyType ?? kind}`, from, kind, treatyType, createdDay: 0, expiresDay: 60, summary: 'x' });
-const withOffers = (g: GameState, ...list: IncomingProposal[]): GameState => ({ ...g, incomingProposals: list });
+const withOffers = (g: GameState, ...list: IncomingProposal[]): GameState => ({ ...g, incomingProposals: list, auto: { offers: false } });
 const none = new Map<string, number>();
 const card = (g: GameState, id: string): ActionCard => cardsFor(g, none, Infinity).find((c) => c.id.startsWith(id))!;
 const run = (g: GameState, c: ActionCard) => runCardCommand(g, c.main.command as StateCommand);
@@ -36,7 +36,7 @@ describe('eylem kartları', () => {
 
   it('aynı anda en çok bir fırsat kartı; uyarılar ona yer bırakmaz', () => {
     const g = adjustRelation(withOffers(world(), offer('GRC', 'trade')), 'TUR', 'BGR', 50);
-    const ids = (s: GameState, snoozed = none) => cardsFor(s, snoozed, MAX_CARDS, MAX_CHANCES).map((c) => c.id);
+    const ids = (s: GameState, snoozed = none) => screenCards(s, snoozed).map((c) => c.id);
     expect(ids(g)).toEqual(['research']);
     expect(ids(g, new Map([['chance:research', 30]]))).toEqual(['proposals']);
     expect(ids(patch(g, 'TUR', { stability: 30, debt: 0.95e12 }))).toEqual(['stability', 'debt', 'research']);
@@ -63,7 +63,7 @@ describe('eylem kartları', () => {
 
   it('acil teklif boş laboratuvarın önüne geçer', () => {
     const g = withOffers(world(), offer('GRC', undefined, 'protect'));
-    expect(cardsFor(g, none, MAX_CARDS, MAX_CHANCES).map((c) => c.id)).toEqual(['proposals']);
+    expect(screenCards(g, none).map((c) => c.id)).toEqual(['proposals']);
   });
 
   it('dört Ar-Ge teklifi tek tıkla kabul edilir', () => {

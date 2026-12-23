@@ -36,6 +36,7 @@ export interface SettingsModalOptions {
   onQuit(): void;
   onSources?(): void; // verilirse "Veri kaynakları" düğmesi
   onSaves?(): void; // oyun içinde: kayıt penceresini açar
+  offers?: { delegated: boolean; onChange(): void }; // oyun içinde: teklifleri danışman mı yürütür
   fx?: { on: boolean; onChange(on: boolean): void }; // oyun içinde: harita ve arayüz canlandırmaları (oturumluk)
 }
 
@@ -80,6 +81,14 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
     pauses.append(o);
   }
   pauses.addEventListener('change', () => emit({ pauses: pauses.value as PauseLevel }));
+
+  const offers = h('select', { name: 'offers' });
+  for (const [value, text] of [['auto', 'Danışman yürütür'], ['ask', 'Bana sor']]) {
+    const o = h('option', { value, text });
+    o.selected = (value === 'auto') === (opts.offers?.delegated ?? true);
+    offers.append(o);
+  }
+  offers.addEventListener('change', () => opts.offers?.onChange());
 
   const row = (label: string, control: HTMLElement, extra?: HTMLElement) =>
     h('label', { className: 'settings-row' }, [h('span', { text: label }), h('span', { className: 'settings-control' }, extra ? [control, extra] : [control])]);
@@ -126,6 +135,7 @@ export function createSettingsModal(initial: Settings, opts: SettingsModalOption
       h('div', { className: 'dialog-head' }, [h('div', {}, [h('h2', { text: 'Ayarlar' }), h('p', { className: 'hint', text: 'Esc ile açılır ve kapanır' })]), close]),
       h('h3', { text: 'Oyun' }),
       ...(opts.onSaves ? [h('div', { className: 'settings-row' }, [h('span', { text: 'Kayıtlar' }), savesBtn])] : []),
+      ...(opts.offers ? [row('Gelen teklifler', offers)] : []),
       row('Oyunu durduran olaylar', pauses),
       h('p', { className: 'hint', text: 'Kararın gereken olaylar her zaman durdurur. Ötekiler bildirim olarak görünür; basınca ayrıntısı açılır.' }),
       h('h3', { text: 'Görüntü' }),

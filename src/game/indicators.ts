@@ -1,3 +1,4 @@
+import { offersToShow } from './delegation';
 import { coalitionAgainst } from '../sim/military/strategy';
 import { warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
@@ -320,7 +321,7 @@ export function menuBadges(state: GameState): Record<MenuId, number> {
   const me = state.playerId ? state.countries[state.playerId] : undefined;
   if (!me) return badges;
   badges.economy = adviseFor(state, Infinity).filter((a) => ECONOMY_ADVICE.has(a.id)).length;
-  badges.diplomacy = state.incomingProposals?.length ?? 0;
+  badges.diplomacy = offersToShow(state);
   badges.military = warsOf(state, me.id).length;
   badges.tech = Math.max(0, Math.min(maxResearchSlots(me) - me.research.length, TECH_IDS.filter((t) => canStartResearch(me, t) === null).length));
   badges.trade = cutGoods(state, me.id).length;
