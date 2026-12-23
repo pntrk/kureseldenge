@@ -22,3 +22,10 @@ Savunma bütçesi (Ordu kaydırıcısı) ordunun büyüklüğünden bağımsız 
 ## Seçilmeyen yollar
 - *Her ülkeye aynı birim gider:* gerçek veride yük bütçenin %6'sı ile %64'ü arasında değişiyor; kimi ülke ilk gün batar, kimi hiç hissetmez.
 - *Bütün giderin bütçeye ek yazılması:* savunma bütçesi iki kez ödenir, başlangıç açıkları gerçeğinden uzaklaşır.
+
+## Uygulama notları
+- Gider düzeyi 0,5 ile 10 arasında tutulur. Bütçe payı orduya yetmeyen ülkede (Panama, Kosta Rika gibi savunma payı sıfır olanlar) başlangıç gideri karşılanmış sayılır; ordu büyürse fark yazılır.
+- "Ordu payı +%1" açığın çaresi değildir: GSYİH'nin %1'i harcanır, bunun %65'i orduya yer açar. Düğme iki sayıyı da yazar; bildirim ve öneri yalnız bakımı kısmayı ve birlik azaltmayı söyler.
+- Tam bakıma her an dönülür; yeniden kısmak 90 gün bekler. Yoksa hazırlık düşmeden gider kaçırılabilirdi.
+- İlhakta eldeki ordunun gideri aynı kalır; nüfus ve kişi başı gelir değişimi orduyu ucuzlatmaz.
+- Yapay zekâ yoldaki siparişin giderini de hesaba katar ve askerî payını ordusunu açıkta bırakacak kadar altyapıya kaydırmaz.
