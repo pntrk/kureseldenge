@@ -786,6 +786,7 @@ export function sendUltimatum(
     next = logForPlayer(next, [from, target], `${nameOf(state, target)} ültimatomu kabul etti: 2 yıllık ekonomik tazminat ödeyecek`);
   } else if (demand === 'endProgram') {
     next = abandonNuclear(next, target);
+    next = logForPlayer(next, [from, target], `${nameOf(state, target)} ültimatomu kabul etti: nükleer programı bitti`);
   } else {
     const cTo = next.countries[target];
     next = {

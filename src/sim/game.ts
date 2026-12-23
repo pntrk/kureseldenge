@@ -118,9 +118,9 @@ function playerEvents(day: number, before: Country, after: Country): LogEntry[] 
 }
 
 /** Ticaret adımında ödenen stok bedelini hazinenin günlük değişimine adıyla ekler. */
-function withStockCost(changes: Change[], cost: number): Change[] {
+function withCost(changes: Change[], label: string, cost: number): Change[] {
   if (cost <= 0) return changes;
-  const reason = { label: 'Stok doldurma ve tutma', amount: -cost };
+  const reason = { label, amount: -cost };
   if (!changes.some((c) => c.stat === 'treasury')) return [...changes, { stat: 'treasury', delta: -cost, reasons: [reason] }];
   return changes.map((c) => (c.stat === 'treasury' ? { ...c, delta: c.delta - cost, reasons: [...c.reasons, reason] } : c));
 }
@@ -162,17 +162,15 @@ export function tick(previous: GameState): GameState {
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
     if (isPlayer) {
-      lastChanges = withStockCost(changes, previous.countries[id].treasury - country.treasury);
+      lastChanges = withCost(changes, 'Stok doldurma ve tutma', previous.countries[id].treasury - country.treasury);
       events = playerEvents(day, country, next);
     }
   }
-  let next = stepDiplomacyMaintenance(
-    stepCoalitionsAndProxyAid(
-      stepStrategicDynamics(
-        stepPolitics(stepEnergy(resolveCombat(processRecruitment(stepNuclear(stepPrograms(stepResearch(expireEvents(appendLog({ ...state, countries, lastChanges }, events)), index))))))),
-      ),
-    ),
-  );
+  const planned = stepResearch(expireEvents(appendLog({ ...state, countries, lastChanges }, events)), index);
+  let next = stepNuclear(stepPrograms(planned));
+  const me = next.playerId;
+  if (me && next.countries[me]) next = { ...next, lastChanges: withCost(lastChanges, 'Silah programları', planned.countries[me].treasury - next.countries[me].treasury) };
+  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepPolitics(stepEnergy(resolveCombat(processRecruitment(next)))))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);

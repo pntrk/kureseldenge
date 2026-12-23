@@ -18,7 +18,7 @@ const LOSS = { gdp: 0.45, stability: 45, support: 40, forces: 0.5, relation: 40,
 export function standoffOf(state: GameState): Standoff | null {
   const s = state.nuclear?.standoff;
   if (!s || !state.playerId || !isArmed(state, s.enemy)) return null;
-  return state.wars[warKey(state.playerId, s.enemy)] ? s : null;
+  return state.wars[warKey(state.playerId, s.enemy)]?.since === s.since ? s : null;
 }
 
 /** `armed` ülkesinin bu savaştaki bir sonraki kırmızı çizgisi (cephe yüzdesi); hepsi aşıldıysa ya da silahsızsa yok. */
@@ -40,7 +40,7 @@ export function checkRedLine(state: GameState, war: War, peace: (state: GameStat
   if (standoffOf(state)) return state;
   const line = RED_LINES.filter((x) => x <= front).length - 1;
   if (line < (war.redLine ?? 0)) return null;
-  return { ...state, nuclear: { ...state.nuclear!, standoff: { enemy, line, day: state.day } } };
+  return { ...state, nuclear: { ...state.nuclear!, standoff: { enemy, line, day: state.day, since: war.since } } };
 }
 
 /** Riskin nedenleri; toplamı olasılıktır (0–1). */

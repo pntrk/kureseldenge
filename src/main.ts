@@ -69,6 +69,7 @@ import { createActionCards } from './ui/actionCards';
 import { cardsFor, runCardCommand, SNOOZE_DAYS } from './game/actionCards';
 import { runStrait } from './game/straitTiles';
 import { runTile } from './game/tileCommands';
+import { tableTerms } from './game/deterrence';
 import { warEndBanner } from './game/warEnd';
 import { respondToStandoff } from './sim/military/combat';
 import { abandonNuclear, startNuclear } from './sim/nuclear/program';
@@ -916,7 +917,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             tone: 'victory',
             kicker: 'Kesin Cephe Zaferi',
             title: `${enemyName} Direnişi Kırıldı — Barış Masası Hazır`,
-            detail: 'İlhak, uydu devlet, savaş tazminatı veya silahsızlandırma şartlarından birini seçebilirsin.',
+            detail: tableTerms(state, enemyId, true),
             actionLabel: 'Barış Masasını Aç',
             onAction: openFromBanner(() => openPeaceTable(enemyId)),
           });
@@ -927,7 +928,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
             tone: 'breakthrough',
             kicker: 'Cephe Yarıldı',
             title: `${enemyName} Cephesinde Büyük İlerleme (+%${Math.round(adv)})`,
-            detail: 'Taarruz üstünlüğü sende; Barış Masasında tazminat veya silahsızlandırma talep edebilirsin.',
+            detail: `Taarruz üstünlüğü sende. ${tableTerms(state, enemyId, false)}`,
             actionLabel: 'Barış Masası',
             onAction: openFromBanner(() => openPeaceTable(enemyId)),
           });

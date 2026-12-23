@@ -52,9 +52,11 @@ export function createDeterrenceView(o: { onStart(): void; onAbandon(): void; on
     (on ? keep : quit).focus({ preventScroll: true });
   }
   function draw(): void {
+    const focused = document.activeElement;
     start.hidden = running;
     quit.hidden = !running || asking;
     keep.hidden = sure.hidden = !running || !asking;
+    if (focused && el.contains(focused) && focused.closest('[hidden]')) (running ? quit : start).focus({ preventScroll: true }); // basılan düğme kalktı
   }
 
   return {
@@ -77,7 +79,7 @@ export function createDeterrenceView(o: { onStart(): void; onAbandon(): void; on
       shieldText.textContent = shield?.own
         ? 'Yapay zekâ ülkeler sana savaş açmaz. Bir savaşta topraklarının yarısına gelen durur.'
         : shield
-          ? 'Sana saldırmak isteyen yarı yarıya daha büyük güç arar. İttifakın ya da garantin biterse şemsiye kapanır.'
+          ? 'Sana saldırmak isteyen en az bir buçuk kat güç arar. İttifakın ya da garantin biterse şemsiye kapanır.'
           : 'Nükleer bir müttefik, garantör ya da savunma bloğu seni korur. Kendi silahını yapmak uzun ve risklidir.';
       program.hidden = Boolean(shield?.own);
       if (program.hidden) return;

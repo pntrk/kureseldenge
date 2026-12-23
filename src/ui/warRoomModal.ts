@@ -1,3 +1,4 @@
+import { tableTerms } from '../game/deterrence';
 import { nextRedLine } from '../sim/nuclear/standoff';
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { frontKey } from '../sim/military/forces';
@@ -341,9 +342,9 @@ export function createWarRoomModal(
 
     const peaceHint =
       adv >= 99.5
-        ? 'Düşman direnişi kırıldı — Barış Masasını açıp ilhak, uydu devlet veya tazminat şartını belirle.'
+        ? `Düşman direnişi kırıldı. Barış Masasında: ${tableTerms(state, enemyId, true)}`
         : score >= 35
-          ? `Zafer puanın %${score}: Barış Masasında tazminat, silahsızlandırma veya uydu devlet talep edebilirsin.`
+          ? `Zafer puanın %${score}. ${tableTerms(state, enemyId, false)}`
           : peaceEval.accepted
             ? 'Düşman beyaz barışa hazır.'
             : 'Cephede üstünlük kazanarak Barış Masası koşullarını aç.';

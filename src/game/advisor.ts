@@ -4,7 +4,8 @@ import { ambitionKnown } from '../sim/ambition/player';
 import { getRelation, hasTreaty } from '../sim/diplomacy/relations';
 import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
-import { programKnown } from '../sim/nuclear/program';
+import { programKnown, strikeBlock } from '../sim/nuclear/program';
+import { isArmed } from '../sim/nuclear/shield';
 import { ELECTION_WIN } from '../sim/politics';
 import { isAtWar, warsOf } from '../sim/military/war';
 import { TECH_IDS } from '../sim/tech/catalog';
@@ -197,7 +198,7 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       id: `nuclear-${racer}`,
       severity: 'warning',
       title: 'Nükleer silah peşinde',
-      text: `${state.countries[racer].name} ile aranız bozuk ve nükleer programı %${num(programs[racer].progress * 100)} ilerledi. Yaptırım yavaşlatır; "Bütün eylemler"de ültimatom ve baskın da var.`,
+      text: `${state.countries[racer].name} ile aranız bozuk ve nükleer programı %${num(programs[racer].progress * 100)} ilerledi. ${isArmed(state, player) ? 'Yaptırımın programı yavaşlatır' : 'Yalnız nükleer güçlerin yaptırımı yavaşlatır'}; ültimatom${strikeBlock(state, player, racer) ? '' : ' ve baskın'} "Bütün eylemler"de.`,
       action: { kind: 'country', id: racer },
     });
   }

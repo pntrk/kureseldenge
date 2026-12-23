@@ -1,5 +1,7 @@
 import { isSlowed, PROGRAM_SHARE, programBlock, programKnown, programYears, SANCTIONED } from '../sim/nuclear/program';
 import { isArmed, shieldOf, warheadsOf, type Shield } from '../sim/nuclear/shield';
+import { nextRedLine } from '../sim/nuclear/standoff';
+import { warKey } from '../sim/military/war';
 import type { GameState } from '../sim/types';
 import type { Chip } from './indicators';
 
@@ -59,4 +61,11 @@ export function deterrenceNote(state: GameState, v: DeterrenceView): string {
   if (v.shield?.own) return `Nükleer güç · ${count(v.warheads)}`;
   if (v.program) return `Program ${percent(v.program.progress)}`;
   return v.shield ? `${state.countries[v.shield.by].name} şemsiyesi` : 'Kalkanın yok';
+}
+
+/** Barış masasında istenebilecekler; nükleer güce karşı ilhak ve uydu hiç, silahsızlandırma son çizgiye kadar kapalıdır. */
+export function tableTerms(state: GameState, enemy: string, won: boolean): string {
+  if (!isArmed(state, enemy)) return won ? 'İlhak, uydu devlet, tazminat ya da silahsızlandırma isteyebilirsin.' : 'Tazminat ya da silahsızlandırma isteyebilirsin.';
+  const war = state.wars[warKey(state.playerId!, enemy)];
+  return war && nextRedLine(state, war, enemy) === null ? 'Silahsızlandırıp nükleer silahını alabilir ya da tazminat isteyebilirsin.' : 'Tazminat isteyebilirsin; silahsızlandırma son kırmızı çizgiden sonra açılır.';
 }
