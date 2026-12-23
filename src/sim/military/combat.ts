@@ -1,5 +1,6 @@
 import { buildDiplomacyIndex, diplomaticIntelBonus, diplomaticSupplyBonus } from '../diplomacy/effects';
 import { appendLog } from '../log';
+import { isArmed } from '../nuclear/shield';
 import { checkRedLine, resolveStandoff } from '../nuclear/standoff';
 import { aggregateTechEffects } from '../tech/engine';
 import {
@@ -455,7 +456,8 @@ export function victoryAim(state: GameState, winner: string, loser: string): Pea
 
 function concludeVictory(state: GameState, winner: string, loser: string): GameState {
   const settled = settlePeace(state, winner, loser, victoryAim(state, winner, loser));
-  return settled.ok ? settled.state : annex(state, winner, loser);
+  if (settled.ok) return settled.state;
+  return isArmed(state, loser) ? settlePeace(state, winner, loser, 'whitePeace').state : annex(state, winner, loser); // silahlı ülke haritadan silinmez
 }
 
 /** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa yapay zekâ barışı kendi hedefine göre dikte eder. */

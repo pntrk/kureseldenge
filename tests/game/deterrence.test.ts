@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { cardsFor } from '../../src/game/actionCards';
 import { adviseFor } from '../../src/game/advisor';
-import { deterrenceView, shieldBadge } from '../../src/game/deterrence';
+import { deterrenceView, shieldBadge, tableTerms } from '../../src/game/deterrence';
 import { armyTiles, frontRows } from '../../src/game/forces';
 import { noticesBetween, playerEventNotices } from '../../src/game/notifications';
 import { outcomeOf } from '../../src/game/outcome';
 import { runTile } from '../../src/game/tileCommands';
 import { allTiles, findTile } from '../../src/game/tiles';
 import { grantTreatyDirect } from '../../src/sim/diplomacy/treaties';
+import { warKey } from '../../src/sim/military/war';
 import { stepNuclear, strikeSite } from '../../src/sim/nuclear/program';
 import type { GameState } from '../../src/sim/types';
 import { classifyEntry } from '../../src/ui/logPanel';
@@ -57,6 +58,22 @@ describe('karolar', () => {
     expect(out.losses.some((c) => c.icon === 'threat')).toBe(true);
   });
 
+  it('şemsiyeli hedefte koalisyon uyarısı düşmez', () => {
+    const hot = patch(grantTreatyDirect(arm(base, 'GUC'), 'GUC', 'UZK', 'alliance'), 'OYN', { threat: 45 });
+    const { notes } = outcomeOf(hot, { kind: 'war', target: 'UZK' });
+    expect(notes[0]).toBe('GUC ülkesinin nükleer şemsiyesi altında');
+    expect(notes).toContain('Bu tehditle sana karşı koalisyon kurulabilir');
+  });
+
+  it('cephe ilerleyince nükleer güce karşı masada olmayan şart vaat edilmez', () => {
+    const w = (redLine?: number): GameState => ({ ...arm(base, 'UZK'), wars: { [warKey('OYN', 'UZK')]: { attacker: 'OYN', defender: 'UZK', since: 0, control: 60, kind: 'land', attackerStance: 'balanced', defenderStance: 'balanced', attackerCasualties: 0, defenderCasualties: 0, redLine } } });
+    expect(tableTerms(base, 'UZK', true)).toBe('İlhak, uydu devlet, tazminat ya da silahsızlandırma isteyebilirsin.');
+    expect(tableTerms(base, 'UZK', false)).toBe('Tazminat ya da silahsızlandırma isteyebilirsin.');
+    expect(tableTerms(w(), 'UZK', false)).toBe('Tazminat isteyebilirsin; silahsızlandırma son kırmızı çizgiden sonra açılır.');
+    expect(tableTerms(w(2), 'UZK', true)).toBe('Tazminat isteyebilirsin; silahsızlandırma son kırmızı çizgiden sonra açılır.');
+    expect(tableTerms(w(3), 'UZK', true)).toBe('Silahsızlandırıp nükleer silahını alabilir ya da tazminat isteyebilirsin.');
+  });
+
   it('savaş ilanı özeti nükleer gücü ve şemsiyeyi söyler; silahlıdan toprak alınmaz', () => {
     const armed = outcomeOf(arm(base, 'UZK'), { kind: 'war', target: 'UZK' });
     expect(armed.notes[0]).toBe('Nükleer güç: ülkenin yarısına varınca nükleer kriz çıkar, ilhak edilemez');
@@ -100,6 +117,9 @@ describe('danışman ve bildirim', () => {
     const card = cardsFor(known, new Map(), 9).find((c) => c.id === 'nuclear-MER')!;
     expect(card).toMatchObject({ icon: 'nuclear', title: 'Nükleer silah peşinde', flags: ['MER'], chips: [{ icon: 'nuclear', text: '%40', tone: 'bad' }] });
     expect(adviseFor(at(known, 'OYN', 'MER', 10), Infinity).some((a) => a.id === 'nuclear-MER')).toBe(false);
+    const text = (s: GameState) => adviseFor(s, Infinity).find((a) => a.id === 'nuclear-MER')!.text;
+    expect(text(known)).toContain('Yalnız nükleer güçlerin yaptırımı yavaşlatır');
+    expect(text(arm(known, 'OYN'))).toContain('Yaptırımın programı yavaşlatır');
     const mine = cardsFor(withProgram(base, 'OYN', { known: true, progress: 0.4 }), new Map(), 9).find((c) => c.id === 'reactor')!;
     expect(mine).toMatchObject({ icon: 'nuclear', title: 'Programın ortaya çıktı' });
     expect(adviseFor(withProgram(base, 'OYN', { progress: 0.4 }), Infinity).some((a) => a.id === 'reactor')).toBe(false);
@@ -110,10 +130,10 @@ describe('danışman ve bildirim', () => {
     const shown = withProgram(base, 'MER', { known: true, progress: 0.4 });
     expect(noticesBetween(hidden, shown)).toEqual([expect.objectContaining({ tone: 'alert', title: 'Gizli nükleer program', countryId: 'MER' })]);
     expect(noticesBetween(shown, { ...shown, nuclear: { ...shown.nuclear!, programs: {}, arms: { MER: { base: 8, since: 5 } } } })).toEqual([expect.objectContaining({ tone: 'alert', title: 'Yeni nükleer güç', countryId: 'MER' })]);
-    const target = patch(withProgram(base, 'OYN', { known: true, progress: 0.6 }), 'OYN', { forces: { ...base.countries.OYN.forces, air: 0 } });
+    const target = patch(at(withProgram(base, 'OYN', { known: true, progress: 0.6 }), 'GUC', 'OYN', -60), 'OYN', { forces: { ...base.countries.OYN.forces, air: 0 } });
     const hit = strikeSite({ ...target, playerId: 'ZAY' }, 'GUC', 'OYN');
     const before = { ...target, playerId: 'OYN' };
-    expect(noticesBetween(before, { ...hit, playerId: 'OYN' })).toContainEqual(expect.objectContaining({ tone: 'alert', title: 'Nükleer tesisin vuruldu' }));
+    expect(noticesBetween(before, { ...hit, playerId: 'OYN' })).toContainEqual(expect.objectContaining({ tone: 'alert', title: 'Nükleer tesisin vuruldu', text: 'GUC vurdu: programın ilerlemesinin yarısı yok oldu.', countryId: 'GUC' }));
   });
 
   it('felaket okunması gereken pencereyle bildirilir', () => {

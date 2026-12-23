@@ -123,6 +123,25 @@ describe('tesise baskın', () => {
     expect(strikeBlock(air(base, 'MER', 400), 'OYN', 'MER')).toBe('Hava üstünlüğün yok');
     expect(strikeBlock(grantTreatyDirect(base, 'OYN', 'MER', 'alliance'), 'OYN', 'MER')).toBe('Müttefikin');
     expect(strikeSite(air(base, 'MER', 400), 'OYN', 'MER')).toEqual(air(base, 'MER', 400));
+    expect(strikeBlock(at(base, 'OYN', 'MER', -40), 'OYN', 'MER')).toBe('İlişki −50 altında olmalı');
+  });
+
+  it('gideri hazinenin günlük değişiminde görünür', () => {
+    const before = patch(withProgram(nuclearWorld(), 'OYN', { progress: 0.1 }), 'OYN', { treasury: 1e12, gdp: 1e12 });
+    const after = tick(before);
+    const change = after.lastChanges.find((c) => c.stat === 'treasury')!;
+    expect(change.delta).toBeCloseTo(after.countries.OYN.treasury - before.countries.OYN.treasury, 0);
+    expect(change.reasons.some((r) => r.label === 'Silah programları')).toBe(true);
+  });
+
+  it('uydu olan ülkenin programı biter', () => {
+    const s = stepNuclear(patch(withProgram(nuclearWorld(), 'MER', { progress: 0.98, known: true }), 'MER', { overlordId: 'OYN' }));
+    expect(s.nuclear!.programs).toEqual({});
+    expect(s.nuclear!.arms).toEqual({});
+    expect(s.log.at(-1)!.text).toBe('MER nükleer programını bıraktı');
+    const secret = stepNuclear(patch(withProgram(nuclearWorld(), 'MER', { progress: 0.1 }), 'MER', { overlordId: 'GUC' }));
+    expect(secret.nuclear!.programs).toEqual({});
+    expect(secret.log).toEqual(nuclearWorld().log);
   });
 });
 

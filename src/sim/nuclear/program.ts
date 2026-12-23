@@ -85,6 +85,7 @@ export function strikeBlock(state: GameState, by: string, target: string): strin
   const p = state.nuclear?.programs[target];
   if (!p || !(by === state.playerId ? programKnown(state, target) : p.known)) return 'Bilinen bir programı yok';
   if (hasTreaty(state, by, target, 'alliance')) return 'Müttefikin';
+  if (getRelation(state, by, target) > FEAR) return 'İlişki −50 altında olmalı';
   if (state.day - (state.nuclear!.strikes[target] ?? -STRIKE_DAYS) < STRIKE_DAYS) return 'Tesis yeni vuruldu';
   const air = (id: string) => airPower(state.countries[id], state.customModels);
   return air(by) > air(target) ? null : 'Hava üstünlüğün yok';
@@ -127,6 +128,12 @@ export function stepNuclear(state: GameState): GameState {
     const c = next.countries[id];
     const p = next.nuclear!.programs[id];
     if (!c || !p) continue;
+    if (c.overlordId) {
+      const told = programKnown(next, id);
+      next = withoutProgram(next, id); // bağlı olduğu güç izin vermez
+      if (told) next = appendLog(next, [{ day: state.day, countryId: id, text: `${nameOf(state, id)} nükleer programını bıraktı` }]);
+      continue;
+    }
     const cost = (c.gdp * PROGRAM_SHARE) / 365;
     if (c.treasury < cost) continue; // parası yetmeyen program durur
     const speed = isSlowed(next, id) ? SANCTIONED : 1;
@@ -148,12 +155,13 @@ function fears(state: GameState, id: string): boolean {
 /** Yapay zekânın aylık nükleer kararı: programını bırakmak, başlatmak ya da düşmanının bilinen tesisini vurmak. */
 export function nuclearAction(state: GameState, id: string): GameState {
   const n = state.nuclear;
-  if (!n || personalityOf(state, id) === 'pacifist') return state;
+  if (!n) return state;
   if (n.programs[id]) return shieldOf(state, id) ? abandonNuclear(state, id) : state;
+  if (personalityOf(state, id) === 'pacifist') return state;
   for (const target in n.programs) {
     if (!n.programs[target].known || n.programs[target].progress < STRIKE_WORTH || state.day - (n.strikes[target] ?? -Infinity) < 2 * STRIKE_DAYS || (target === state.playerId && state.day < PLAYER_GRACE_DAYS)) continue;
     const near = isArmed(state, id) || (state.neighbors[id] ?? []).includes(target);
-    if (near && getRelation(state, id, target) <= FEAR && !shieldOf(state, target, id) && !strikeBlock(state, id, target)) return strikeSite(state, id, target);
+    if (near && !shieldOf(state, target, id) && !strikeBlock(state, id, target)) return strikeSite(state, id, target);
   }
   const running = Object.keys(n.programs).filter((x) => x !== state.playerId).length;
   if (running >= MAX_AI_PROGRAMS || state.countries[id].population < AI_POPULATION || shieldOf(state, id) || programBlock(state, id) || !fears(state, id)) return state;

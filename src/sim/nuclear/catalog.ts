@@ -43,6 +43,6 @@ export function restoreNuclear(raw: unknown, state: GameState): NuclearState {
   }
   const strikes = Object.fromEntries(entries(raw.strikes).filter((e): e is [string, number] => isNumber(e[1]) && state.countries[e[0]] !== undefined));
   const so = raw.standoff;
-  const standoff = isRecord(so) && typeof so.enemy === 'string' && state.countries[so.enemy] && isNumber(so.day) && [0, 1, 2].includes(so.line as number);
-  return { arms, programs, strikes, ...(standoff ? { standoff: { enemy: so.enemy as string, line: so.line as number, day: so.day as number } } : {}), ...(isNumber(raw.fallout) ? { fallout: raw.fallout } : {}) };
+  const standoff = isRecord(so) && typeof so.enemy === 'string' && state.countries[so.enemy] && isNumber(so.day) && isNumber(so.since) && [0, 1, 2].includes(so.line as number);
+  return { arms, programs, strikes, ...(standoff ? { standoff: { enemy: so.enemy as string, line: so.line as number, day: so.day as number, since: so.since as number } } : {}), ...(isNumber(raw.fallout) ? { fallout: raw.fallout } : {}) };
 }

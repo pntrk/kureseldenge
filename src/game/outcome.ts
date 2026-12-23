@@ -36,6 +36,7 @@ const MIN_CHANGE = 0.5;
 const NOTABLE_NEED = 0.01;
 const NOTABLE_LOSS = 0.0005;
 const COALITION_THREAT = 55; // bu tehditten sonra koalisyon kurulabilir
+const COALITION_NOTE = 'Bu tehditle sana karşı koalisyon kurulabilir';
 
 const signed = (x: number): string => `${x < 0 ? '−' : '+'}${formatScore(Math.abs(x))}`;
 
@@ -132,7 +133,7 @@ function warEffects(state: GameState, target: string): { gains: Chip[]; losses: 
   return {
     gains: weaker ? spoils : [power, ...spoils],
     losses: weaker ? [power] : [],
-    notes: [...nuclear, `${naval ? 'Denizaşırı çıkarma · ' : ''}${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, ...(shield?.own ? [] : [`Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`]), ...(coalition ? ['Bu tehditle sana karşı koalisyon kurulabilir'] : [])],
+    notes: [...nuclear, ...(shield && coalition ? [COALITION_NOTE] : []), `${naval ? 'Denizaşırı çıkarma · ' : ''}${terrain.label} arazi: savunması +%${Math.round(terrain.defenseBonus * 100)}`, ...(shield?.own ? [] : [`Tam ilhak ayrıca +${threat.annexThreat} tehdit getirir`]), ...(!shield && coalition ? [COALITION_NOTE] : [])],
   };
 }
 

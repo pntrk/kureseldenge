@@ -130,8 +130,8 @@ interface Scene {
   energy: string[];
   envoys: NonNullable<GameState['envoys']>;
   supply: TradeLine[];
-  arrows: AmbitionArrow[];
-  nuclear: string[]; // silahlı ülkeler (yalnız Askeri modda) // Niyetler modunda bilinen hedefler
+  arrows: AmbitionArrow[]; // Niyetler modunda bilinen hedefler
+  nuclear: string[]; // silahlı ülkeler (yalnız Askeri modda)
   marks: StraitMark[];
   wars: [string, War][];
 }

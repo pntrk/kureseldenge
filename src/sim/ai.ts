@@ -644,7 +644,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
       if (!Object.values(next.wars).some((w) => w.attacker === targetId)) continue;
       if (canDeclareWar(next, id, targetId)) continue;
       const colStrength = col.members.reduce((s, m) => s + (next.countries[m] ? strength(next.countries[m], next.customModels) : 0), 0);
-      if (colStrength >= strength(target, next.customModels) * (aggro > 1.2 ? 0.78 : 0.9)) {
+      if (colStrength >= strength(target, next.customModels) * (aggro > 1.2 ? 0.78 : 0.9) * dares(next, id, targetId)) {
         let intervened = declareWar(next, id, targetId, true);
         const activeCol = coalitionAgainst(intervened, targetId);
         if (activeCol) {

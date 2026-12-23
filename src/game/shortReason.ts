@@ -30,6 +30,7 @@ const PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/^Zaten .* uydusu$/, 'başkasının uydusu'],
   [/^Hedefin blok kotası dolu$/, 'blok kotası dolu'],
   [/^Donanman yetersiz/, 'donanman yetersiz'],
+  [/^İlişki −50 altında/, 'ilişki −50 altı'],
 ];
 
 const lower = (s: string) => s.charAt(0).toLocaleLowerCase('tr') + s.slice(1);

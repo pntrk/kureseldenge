@@ -45,7 +45,7 @@ export function createStandoffDialog(state: GameState, onChoose: (press: boolean
     h('div', { className: 'dialog warcall-dialog standoff-dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' }, [
       createSceneBanner({ scene: 'crisis', compact: true, className: 'modal-scene-banner', leftNode: createCountryFlag(enemy, { size: 'lg', name }), kicker: `${formatDate(standoff.day)} · Nükleer kriz`, title }),
       front.el,
-      h('p', { text: `Ülkenin ${REACHED[line]} elinde. ${name} nükleer güç: ilerlersen nükleer silah kullanmakla tehdit ediyor. Kullanırsa iki ülke de yıkılır, kazanan olmaz.` }),
+      h('p', { text: `Ülkenin ${REACHED[line]} elinde. ${name} nükleer güç: geri çekilmezsen nükleer silah kullanmakla tehdit ediyor. Kullanırsa iki ülke de yıkılır, kazanan olmaz.` }),
       h('div', { className: 'standoff-risk' }, [ring.el, h('ul', { className: 'clean-list' }, standoffReasons(state, enemy).map((r) => h('li', {}, [h('span', { text: r.label }), h('strong', { text: `${r.amount < 0 ? '−' : '+'}${Math.abs(Math.round(r.amount * 100))}` })])))]),
       h('div', { className: 'warcall-options' }, [
         choice(false, 'btn-primary', 'Dur: barış yap', `Savaş biter · üç yıl tazminat alırsın · Tehdit +${evaluatePeaceOption(state, me, enemy, 'reparations').threatGain}`),

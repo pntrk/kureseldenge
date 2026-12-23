@@ -54,7 +54,7 @@ describe('oyuncu kırmızı çizgide', () => {
   it('%50de kriz açılır ve oyun durur', () => {
     expect(standoffOf(raised(40))).toBeNull();
     const s = raised(52);
-    expect(standoffOf(s)).toEqual({ enemy: 'UZK', line: 0, day: 0 });
+    expect(standoffOf(s)).toEqual({ enemy: 'UZK', line: 0, day: 0, since: 0 });
     expect(s.wars[warKey('OYN', 'UZK')].control).toBe(52);
     expect(advanceDays(s, 5).day).toBe(s.day);
     expect(standoffOf(resolveCombat(war(nuclearWorld(), 'OYN', 'UZK', 52)))).toBeNull();
@@ -127,6 +127,17 @@ describe('oyuncu kırmızı çizgide', () => {
     expect(s.log.at(-1)!.text).toContain('nükleer');
   });
 
+  it('yarıda kalan kriz aynı ülkeyle sonraki savaşta geri gelmez', () => {
+    const s = raised(52);
+    const later = war({ ...s, wars: {}, day: 2000 }, 'OYN', 'UZK', 0, { since: 2000 });
+    expect(standoffOf(later)).toBeNull();
+    expect(respondToStandoff(later, false)).toBe(later);
+    expect(advanceDays(later, 1).day).toBe(2001);
+    const pushed = resolveCombat({ ...later, wars: { [warKey('OYN', 'UZK')]: { ...later.wars[warKey('OYN', 'UZK')], control: 55 } } });
+    expect(standoffOf(pushed)).toMatchObject({ enemy: 'UZK', line: 0, day: 2000 });
+    expect(restoreNuclear(JSON.parse(JSON.stringify(s.nuclear)), s).standoff).toEqual(s.nuclear!.standoff);
+  });
+
   it('kriz yokken yanıt boşa düşer', () => {
     const s = push(40);
     expect(respondToStandoff(s, true)).toBe(s);
@@ -166,7 +177,7 @@ describe('barış masası', () => {
 
 it('kayıtta bekleyen kriz korunur, bozuğu atılır', () => {
   const s = raised(52);
-  expect(restoreNuclear(JSON.parse(JSON.stringify(s.nuclear)), s).standoff).toEqual({ enemy: 'UZK', line: 0, day: 0 });
+  expect(restoreNuclear(JSON.parse(JSON.stringify(s.nuclear)), s).standoff).toEqual({ enemy: 'UZK', line: 0, day: 0, since: 0 });
   expect(restoreNuclear({ ...s.nuclear, standoff: { enemy: 'YOK', line: 0, day: 0 } }, s).standoff).toBeUndefined();
   expect(restoreNuclear({ ...s.nuclear, standoff: { enemy: 'UZK', line: 7, day: 0 } }, s).standoff).toBeUndefined();
 });

@@ -100,7 +100,10 @@ function nuclearNotices(prev: GameState, next: GameState, player: string): GameN
     const [was, now] = [before.programs[id], after.programs[id]];
     if (!was) continue;
     const struck = after.strikes[id] !== before.strikes[id];
-    if (struck && id === player) add(id, 'struck', 'alert', 'Nükleer tesisin vuruldu', 'Programın ilerlemesinin yarısı yok oldu.');
+    if (struck && id === player) {
+      const by = next.log.filter((l) => l.day === after.strikes[id] && l.text.includes('nükleer tesisini vurdu')).at(-1)?.countryId ?? id;
+      out.push({ id: `nuclear-struck@${next.day}`, tone: 'alert', title: 'Nükleer tesisin vuruldu', text: `${nameOf(prev, next, by)} vurdu: programın ilerlemesinin yarısı yok oldu.`, countryId: by });
+    }
     if (!now.known || was.known || struck) continue;
     if (id === player) add(id, 'known', 'alert', 'Programın ortaya çıktı', 'Nükleer güçler ve komşuların tepkili; yaptırım ve baskın riski var.');
     else add(id, 'known', 'alert', 'Gizli nükleer program', `${nameOf(prev, next, id)} gizlice nükleer silah geliştiriyor.`);

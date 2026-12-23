@@ -67,3 +67,15 @@ Kriz kontrolden çıkarsa savaş biter; iki ülkenin GSYİH'si %45, istikrarı 4
 - Yapay zekâlar arasında felaket olmaz.
 - Hız: ms/yıl artışı ≤ %3.
 - Eski kayıtlar açılır; dokuz ülke silahını, İran programını alır.
+
+## Uygulama ve inceleme sırasındaki kararlar
+
+1. **Teknoloji eşiği yok:** program süresi teknolojiye göre uzar; ayrı bir eşik aynı şeyi iki kez sayardı.
+2. **Yapay zekâ için ek sınırlar:** GSYİH 200 milyar dolar ve nüfus 20 milyonun altındaki ülke program başlatmaz; baskın ancak programın yarısı geçilince ve iki yılda bir yapılır. İlk ölçümde Kuveyt ve İsviçre nükleer güç oluyordu.
+3. **Baskın koşulu oyuncuda da aynı:** ilişki −50 ya da altı (inceleme bulgusu; ilk hâlinde Türkiye ilk günden İran'ı vurabiliyordu).
+4. **Kriz savaşa bağlıdır:** kaydı savaşın başlangıç gününü taşır; aynı ülkeyle sonraki savaşa geçmez.
+5. **Uydu olan ülkenin programı biter**, silahı kalır.
+6. **Nükleer felaket barış sayılmaz:** Barışçı başarımı açılmaz, şerit zafer demez.
+7. **Koalisyon da şemsiyeyi hesaba katar** (1,5 kat). Sınır olayından çıkan savaş hesaba katmaz: katınca dünya fazla sakinleşti (1/7/42 toplamı 21 → 20). Ertelendi.
+8. **Programı ve silah programlarının gideri** hazinenin günlük değişiminde "Silah programları" satırıdır.
+9. **Ağır testin süre sınırı** bu makinede tabanda da aşılıyordu; değiştirilmedi. Nükleer kuralların payı %3'ün altında.

@@ -382,6 +382,7 @@ export interface Standoff {
   enemy: string;
   line: number; // aşılan çizginin sırası (0–2)
   day: number;
+  since: number; // krizin çıktığı savaşın başlangıç günü: aynı ülkeyle sonraki savaşa taşınmaz
 }
 
 export interface NuclearState {
@@ -433,8 +434,8 @@ export interface GameState {
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
   trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)
-  ambitions?: AmbitionState;
-  nuclear?: NuclearState; // yapay zekâ ülkelerinin hedefleri (eski kayıtlarda yok; ilk ay içinde kurulur)
+  ambitions?: AmbitionState; // yapay zekâ ülkelerinin hedefleri (eski kayıtlarda yok; ilk ay içinde kurulur)
+  nuclear?: NuclearState; // silahlar, programlar ve bekleyen kriz (küçük test dünyalarında yok)
 }
 
 /** Bir ülkenin peşinde olduğu hedef: boyun eğdirmek, çevrelemek, korunmak, öne geçmek, kendine yetmek, dost çemberi. */
