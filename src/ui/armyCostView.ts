@@ -41,7 +41,7 @@ export function createArmyCostView(o: { onLean(lean: boolean): void; onRaise(): 
     return h('li', { className: 'cost-row' }, [
       createIcon(r.unit),
       h('span', { className: 'cost-name' }, [h('strong', { text: `${formatInt(r.count)} ${r.name}` }), h('small', { text: `${formatMoneyShort(r.total)}/yıl` })]),
-      button(`cut-${r.id}`, `btn-secondary cost-cut${ask ? ' is-asking' : ''}`, r.cut.block ? [createIcon('lock'), r.cut.block] : [ask ? 'Onayla' : '%10 azalt', h('small', { text: `−${formatInt(r.cut.count)} · +${formatMoneyShort(r.cut.saves)}` })], () => {
+      button(`cut-${r.id}`, `btn-secondary cost-cut${ask ? ' is-asking' : ''}`, r.cut.block ? [createIcon('lock'), r.cut.block] : [ask ? `Onayla: −${formatInt(r.cut.count)}` : '%10 azalt', h('small', { text: `yılda ${formatMoneyShort(r.cut.saves)} kalır` })], () => {
         if (armed !== r.id) {
           armed = r.id;
           return draw();
@@ -57,7 +57,7 @@ export function createArmyCostView(o: { onLean(lean: boolean): void; onRaise(): 
     const v = last && armyCostView(last);
     if (!v) return;
     const money = (x: number) => formatMoneyShort(x);
-    const next = JSON.stringify([armed, v.text, v.lean, v.raise.block, money(v.pay), money(v.upkeep), money(v.cover), money(v.fund), money(v.raise.amount), v.effects, v.rows.map((r) => [r.id, r.count, money(r.total), r.cut.block, r.cut.count, money(r.cut.saves)])]);
+    const next = JSON.stringify([armed, v.text, v.lean, v.leanBlock, v.raise.block, money(v.pay), money(v.upkeep), money(v.cover), money(v.fund), money(v.raise.amount), v.effects, v.rows.map((r) => [r.id, r.count, money(r.total), r.cut.block, r.cut.count, money(r.cut.saves)])]);
     if (next === shown) return;
     shown = next;
     const focus = body.contains(document.activeElement) ? document.activeElement!.getAttribute('data-key') : null;
@@ -68,8 +68,8 @@ export function createArmyCostView(o: { onLean(lean: boolean): void; onRaise(): 
       ...(v.fund >= 1e6 ? [h('p', { className: 'hint', text: `Üretim ödeneği ${money(v.fund)}: sipariş ve modernizasyon önce bundan ödenir.` })] : []),
       ...(v.effects.length > 0 ? [h('div', { className: 'cost-effects' }, v.effects.map(createChip))] : []),
       h('div', { className: 'cost-levers' }, [
-        button('lean', `btn-secondary${v.lean ? ' active' : ''}`, [v.lean ? 'Tam bakıma dön' : 'Bakımı kıs', h('small', { text: v.lean ? 'hazırlık toparlanır' : 'bakım −%40, hazırlık −15' })], () => o.onLean(!v.lean), { 'aria-pressed': String(v.lean) }),
-        button('raise', 'btn-secondary', ['Ordu payı +%1', h('small', { text: v.raise.block ?? `yılda ${money(v.raise.amount)} yer açar` })], o.onRaise, v.raise.block ? { disabled: '' } : {}),
+        button('lean', `btn-secondary${v.lean ? ' active' : ''}`, [v.lean ? 'Tam bakıma dön' : 'Bakımı kıs', h('small', { text: v.lean ? 'hazırlık toparlanır' : (v.leanBlock ?? 'bakım −%40, hazırlık −15') })], () => o.onLean(!v.lean), { 'aria-pressed': String(v.lean), ...(v.leanBlock ? { disabled: '' } : {}) }),
+        button('raise', 'btn-secondary', ['Ordu payı +%1', h('small', { text: v.raise.block ?? `${money(v.raise.cost)} gider, ${money(v.raise.amount)} yer` })], o.onRaise, v.raise.block ? { disabled: '' } : {}),
       ]),
       h('ul', { className: 'clean-list cost-rows' }, v.rows.map(row)),
     );

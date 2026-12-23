@@ -172,6 +172,8 @@ export interface ArmyBooks {
   fund: number; // üretim ödeneği, dolar
   output: number; // süren yerli araç üretiminin değeri
   lean: boolean; // kısık bakım
+  fullSince: number; // tam bakıma dönülen gün
+  base: number; // bütçe payı yetmeyen ülkede başlangıçtan beri karşılanmış sayılan gider, GSYİH payı
 }
 
 export interface Country {

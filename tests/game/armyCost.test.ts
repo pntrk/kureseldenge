@@ -46,6 +46,22 @@ describe('ordu gideri görünümü', () => {
     expect(orderTiles(fund(0, 0), 'infantry')[0]).toMatchObject({ state: 'locked', note: 'hazine yetersiz' });
   });
 
+  it('üretim satırı yoldaki siparişi de sayar, kaç adetlik yer kaldığını söyler', () => {
+    const s = fund(0);
+    const room = { ...s, countries: { ...s.countries, TUR: { ...s.countries.TUR, spending: { ...s.countries.TUR.spending, military: s.countries.TUR.spending.military + 0.01 } } } };
+    const count = (x: GameState) => Number(/bütçede ([\d.]+) adetlik yer var/.exec(upkeepLine(x, 'altay'))![1].replaceAll('.', ''));
+    const order = { countryId: 'TUR', unitType: 'armor' as const, modelId: 'altay', count: 500, arrives: 90 };
+    expect(count(room) - count({ ...room, recruitment: [order] })).toBe(500);
+    expect(upkeepLine({ ...room, recruitment: [{ ...order, count: 1e7 }] }, 'altay')).toContain('hazineden çıkar');
+  });
+
+  it('pay düğmesi bedelini de söyler, son yarım puana kadar açıktır', () => {
+    const at = (military: number) => armyCostView({ ...start, countries: { ...start.countries, TUR: { ...start.countries.TUR, spending: { ...start.countries.TUR.spending, military } } } })!.raise;
+    expect(at(0.02).cost / at(0.02).amount).toBeCloseTo(1 / 0.65);
+    expect(at(0.295).block).toBeNull();
+    expect(at(0.3).block).toBe('En üst sınırda');
+  });
+
   it('kısık bakım filo kartında nedeniyle yazar', () => {
     expect(fleetRows(setLean(start, 'TUR', true)).some((r) => r.why.startsWith('Bakım kısık, %85'))).toBe(true);
   });

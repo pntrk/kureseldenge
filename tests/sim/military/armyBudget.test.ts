@@ -3,9 +3,11 @@ import { dailyBudget, yearlyBudget } from '../../../src/game/budget';
 import { deficitShare } from '../../../src/sim/finance/books';
 import { setSpending } from '../../../src/sim/actions';
 import { tick } from '../../../src/sim/game';
-import { armyGap, armyGrowth, armyJobs, booksOf, COVER, FUND_CAP, itemCost, retire, retireBlock, setLean, stepArmyBudget } from '../../../src/sim/military/armyBudget';
+import { armyGap, armyGrowth, armyJobs, armyShortfall, leanBlock, booksOf, COVER, FUND_CAP, itemCost, retire, retireBlock, setLean, stepArmyBudget } from '../../../src/sim/military/armyBudget';
 import { payForArms } from '../../../src/sim/military/fund';
-import { tendArmy } from '../../../src/sim/military/fleetAi';
+import { armyTooDear, tendArmy } from '../../../src/sim/military/fleetAi';
+import { annex } from '../../../src/sim/military/combat';
+import { pursueAmbition } from '../../../src/sim/ambition/conduct';
 import { modelUnitCost } from '../../../src/sim/military/models';
 import { modernize, modernizeCost, readyTarget } from '../../../src/sim/military/upkeep';
 import { addToInventory } from '../../../src/sim/military/inventory';
@@ -158,7 +160,56 @@ describe('tasarruf', () => {
   });
 });
 
+describe('inceleme', () => {
+  it('savunma payı sıfır olan ya da yok sayılacak kadar küçük ülke de ilk gün açık vermez, sonra büyüyen ordu gider yazar', () => {
+    for (const id of Object.keys(start.countries)) expect(armyShortfall(start.countries[id]) / start.countries[id].gdp).toBeCloseTo(0, 6);
+    expect(armyTooDear(start, 'PAN')).toBe(false);
+    const c = start.countries.PAN;
+    const more = refresh(put(start, 'PAN', { forces: { ...c.forces, infantry: c.forces.infantry * 2 } }));
+    expect(armyShortfall(more.countries.PAN)).toBeGreaterThan(0);
+  });
+
+  it('bakım art arda kısılıp açılamaz: tam bakıma her an dönülür, yeniden kısmak 90 gün bekler', () => {
+    const lean = setLean(start, 'TUR', true);
+    const full = setLean({ ...lean, day: 5 }, 'TUR', false);
+    expect(booksOf(full.countries.TUR).lean).toBe(false);
+    expect(leanBlock({ ...full, day: 50 }, 'TUR')).toBe('45 gün sonra');
+    expect(setLean({ ...full, day: 50 }, 'TUR', true).countries.TUR).toBe(full.countries.TUR);
+    expect(booksOf(setLean({ ...full, day: 95 }, 'TUR', true).countries.TUR).lean).toBe(true);
+    expect(leanBlock(start, 'TUR')).toBeNull();
+  });
+
+  it('ilhak var olan orduyu ucuzlatmaz', () => {
+    const b = refresh(start).countries.DEU.army!;
+    const after = refresh(annex(start, 'DEU', 'EGY')).countries.DEU;
+    expect(after.army!.pay / b.pay).toBeCloseTo(1, 2);
+    expect(after.army!.upkeep / b.upkeep).toBeGreaterThan(0.98);
+    expect(armyGrowth(after)).toEqual([]);
+  });
+
+  it('büyümeye yatıran ülke ordusunu açıkta bırakacak kadar kesmez', () => {
+    let s: GameState = { ...start, ambitions: { ...start.ambitions!, active: { KOR: { kind: 'surpass', target: 'JPN', since: 0, until: 9999 } as never } } };
+    for (let i = 0; i < 20; i++) s = stepArmyBudget({ ...pursueAmbition(s, 'KOR'), day: 30 });
+    expect(armyShortfall(s.countries.KOR) / (booksOf(s.countries.KOR).pay + booksOf(s.countries.KOR).upkeep)).toBeLessThan(0.1);
+  });
+
+  it('parası bol yapay zekâ kısık bakımda kalmaz, sınırda gidip gelmez', () => {
+    const c = start.countries.DEU;
+    const over = refresh(put(setLean(start, 'DEU', true), 'DEU', { forces: { ...c.forces, infantry: c.forces.infantry * 2 } }));
+    const full = armyShortfall(setLean(over, 'DEU', false).countries.DEU);
+    expect(booksOf(tendArmy(put(over, 'DEU', { treasury: 3 * full }), 'DEU').countries.DEU).lean).toBe(false);
+    expect(booksOf(tendArmy(put(over, 'DEU', { treasury: 1.2 * full }), 'DEU').countries.DEU).lean).toBe(true);
+  });
+});
+
 describe('yapay zekâ', () => {
+  it('yoldaki siparişin giderini de sayar: küçük ülke bütçesini aşacak ordu kurmaz', () => {
+    expect(armyTooDear(start, 'EST')).toBe(false);
+    const order = { countryId: 'EST', unitType: 'air' as const, modelId: 'generic-air', count: 200, arrives: 120, startedDay: 0, source: 'domestic' as const };
+    expect(armyTooDear({ ...start, recruitment: [order] }, 'EST')).toBe(true);
+    expect(armyTooDear({ ...start, recruitment: [{ ...order, countryId: 'LVA' }] }, 'EST')).toBe(false);
+  });
+
   it('parası yetmeyen bakımı kısar, hazinesi boşalan piyade azaltır, düzelince eskiye döner', () => {
     const c = start.countries.DEU;
     const over = refresh(put(start, 'DEU', { treasury: 0, forces: { ...c.forces, infantry: c.forces.infantry * 6 } }));

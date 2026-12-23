@@ -1,3 +1,4 @@
+import { mergedBooks } from './armyBudget';
 import { buildDiplomacyIndex, diplomaticIntelBonus, diplomaticSupplyBonus } from '../diplomacy/effects';
 import { appendLog } from '../log';
 import { isArmed } from '../nuclear/shield';
@@ -501,6 +502,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
     coastal: gainedCoastal,
     techs: mergedTechs,
     partBase: mergedParts(winner, loser),
+    army: mergedBooks(winner, winner.population + loser.population, winner.gdp + ANNEX_INITIAL_GDP_SHARE * loser.gdp),
   };
   const without = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([k]) => !involves(k, victim)));
 

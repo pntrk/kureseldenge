@@ -1,5 +1,5 @@
 import { logForPlayer } from '../log';
-import type { ArmyBooks, Country, GameState, ModelId, Reason } from '../types';
+import { clamp, type ArmyBooks, type Country, type GameState, type ModelId, type Reason } from '../types';
 import { applyCasualtiesToGroups, zeroForces } from './groups';
 import { modelDef, modelUnitCost, type CustomModels } from './models';
 import { manpowerTotal } from './units';
@@ -11,6 +11,8 @@ export const FUND_CAP = 0.25; // ödeneğin üst sınırı, savunma bütçesinin
 const CARE = 0.06; // aracın yıllık bakımı, fiyatının payı
 const WAR_CARE = 1.25;
 const LEAN_CARE = 0.6;
+const MIN_RATE = 0.5;
+export const LEAN_WAIT = 90; // tam bakıma dönen ülke bu süre dolmadan yeniden kısamaz
 const PLAIN_RATE = 3; // ordusu olmayan ülkenin gider düzeyi
 const MAX_RATE = 10; // küçük ordulu zengin ülkede tek birlik bütçeyi yutmasın
 const NOISE = 1e-4; // yuvarlamadan doğan fark açık sayılmaz
@@ -28,6 +30,8 @@ const SCRAP = 0.05;
 export type ArmyItem = 'infantry' | ModelId;
 
 const budgetOf = (c: Country): number => c.gdp * c.spending.military;
+/** Maaş ve bakımın hazineye ek yük olmadan karşılanan bölümü. */
+export const coverOf = (c: Country): number => COVER * budgetOf(c) + (c.army?.base ?? 0) * c.gdp;
 const wage = (c: Country): number => c.gdp / Math.max(c.population, 1);
 
 function rawUpkeep(c: Country, custom?: CustomModels): number {
@@ -42,10 +46,11 @@ function refreshed(c: Country, b: ArmyBooks, war: boolean, custom?: CustomModels
 
 /** Bugünkü orduyu bütçenin payına denk sayan defter. */
 function opened(c: Country, war: boolean, custom?: CustomModels): ArmyBooks {
-  const raw = refreshed(c, { rate: 1, share: c.troops / Math.max(c.population, 1), pay: 0, upkeep: 0, fund: 0, output: 0, lean: false }, war, custom);
+  const raw = refreshed(c, { rate: 1, share: c.troops / Math.max(c.population, 1), pay: 0, upkeep: 0, fund: 0, output: 0, lean: false, fullSince: -LEAN_WAIT, base: 0 }, war, custom);
   const cost = raw.pay + raw.upkeep;
-  const rate = cost > 0 && budgetOf(c) > 0 ? Math.min(MAX_RATE, (COVER * budgetOf(c)) / cost) : PLAIN_RATE;
-  return { ...raw, rate, pay: raw.pay * rate, upkeep: raw.upkeep * rate };
+  const rate = cost > 0 ? clamp((COVER * budgetOf(c)) / cost, MIN_RATE, MAX_RATE) : PLAIN_RATE;
+  const base = Math.max(0, cost * rate - COVER * budgetOf(c)) / Math.max(c.gdp, 1);
+  return { ...raw, rate, base, pay: raw.pay * rate, upkeep: raw.upkeep * rate };
 }
 
 export const booksOf = (c: Country): ArmyBooks => c.army ?? opened(c, false);
@@ -54,8 +59,8 @@ export const booksOf = (c: Country): ArmyBooks => c.army ?? opened(c, false);
 export function armyGap(c: Country): number {
   const b = c.army;
   if (!b) return 0;
-  const gap = b.pay + b.upkeep - COVER * budgetOf(c);
-  return Math.abs(gap) < NOISE * budgetOf(c) ? 0 : gap;
+  const gap = b.pay + b.upkeep - coverOf(c);
+  return Math.abs(gap) < NOISE * coverOf(c) ? 0 : gap;
 }
 /** Her gün hazineden çıkan paranın yıllığı. */
 export const armyShortfall = (c: Country): number => Math.max(0, armyGap(c));
@@ -68,7 +73,7 @@ export function itemCost(state: GameState, id: string, item: ArmyItem): number {
   return b.rate * modelUnitCost(c, item, state.customModels) * CARE * (warsOf(state, id).length > 0 ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1);
 }
 
-const sound = (b: ArmyBooks | undefined): boolean => Boolean(b) && b!.rate > 0 && [b!.rate, b!.share, b!.pay, b!.upkeep, b!.fund, b!.output].every(Number.isFinite);
+const sound = (b: ArmyBooks | undefined): boolean => Boolean(b) && b!.rate > 0 && [b!.rate, b!.share, b!.pay, b!.upkeep, b!.fund, b!.output, b!.fullSince, b!.base].every(Number.isFinite);
 
 /** Dünya kurulunca ve eski kayıt yüklenince defteri olmayan ülkelerinki açılır; bozuk defter yeniden kurulur. */
 export function settleArmy(state: GameState): GameState {
@@ -131,10 +136,23 @@ const putCountry = (state: GameState, c: Country): GameState => ({ ...state, cou
 /** Karardan hemen sonra gider yeniden hesaplanır; gün işlemez. */
 const recount = (state: GameState, c: Country): GameState => putCountry(state, { ...c, army: refreshed(c, booksOf(c), warsOf(state, c.id).length > 0, state.customModels) });
 
+/** Bakımı kısmanın engeli; tam bakıma dönmek her zaman serbesttir. */
+export function leanBlock(state: GameState, id: string): string | null {
+  const b = booksOf(state.countries[id]);
+  const left = b.fullSince + LEAN_WAIT - state.day;
+  return !b.lean && left > 0 ? `${left} gün sonra` : null;
+}
+
 export function setLean(state: GameState, id: string, lean: boolean): GameState {
   const c = state.countries[id];
-  if (!c || Boolean(booksOf(c).lean) === lean) return state;
-  return recount(state, { ...c, army: { ...booksOf(c), lean } });
+  if (!c || booksOf(c).lean === lean || (lean && leanBlock(state, id) !== null)) return state;
+  return recount(state, { ...c, army: { ...booksOf(c), lean, ...(lean ? {} : { fullSince: state.day }) } });
+}
+
+/** İlhakla nüfus ve kişi başı gelir değişir; eldeki ordunun gideri aynı kalır. */
+export function mergedBooks(winner: Country, population: number, gdp: number): ArmyBooks {
+  const b = booksOf(winner);
+  return { ...b, rate: b.rate * (wage(winner) / (gdp / Math.max(population, 1))), share: (b.share * winner.population) / Math.max(population, 1), base: (b.base * winner.gdp) / gdp };
 }
 
 const heldOf = (c: Country, item: ArmyItem): number => (item === 'infantry' ? c.forces.infantry : (c.inventory[item] ?? 0));

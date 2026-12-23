@@ -145,7 +145,11 @@ describe('korunmak', () => {
 
 describe('ekonomik hedefler', () => {
   it('öne geçmek isteyen askerî harcamayı altyapıya kaydırır; savaşta kaydırmaz', () => {
-    const [driven, idle] = twins(ambitionWorld(), 'MER', { kind: 'surpass', target: 'OYN', base: 0.5 });
+    const world = ambitionWorld();
+    const small = patch(world, 'MER', { army: { ...world.countries.MER.army!, pay: 0 } }); // gideri payının altında kalan ordu
+    const [tight] = twins(world, 'MER', { kind: 'surpass', target: 'OYN', base: 0.5 });
+    expect(run(tight).countries.MER.spending.military).toBe(0.02); // ordusunu parasız bırakmaz
+    const [driven, idle] = twins(small, 'MER', { kind: 'surpass', target: 'OYN', base: 0.5 });
     expect(run(driven).countries.MER.spending).toMatchObject({ military: 0.015, infrastructure: 0.045 });
     expect(run(idle).countries.MER.spending).toMatchObject({ military: 0.02, infrastructure: 0.04 });
     expect(run(patch(driven, 'MER', { spending: { ...driven.countries.MER.spending, military: 0.01 } })).countries.MER.spending.military).toBe(0.01);

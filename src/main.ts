@@ -130,6 +130,7 @@ type GameData = Awaited<ReturnType<typeof loadGameData>>;
 
 // Ayarlar oturumlar arasında ortak: açılışta okunur, her değişiklikte kaydedilip uygulanır.
 let settings: Settings = loadSettings();
+const ARMY_WARN_DAYS = 180;
 const unlockedAchievements = loadUnlocked();
 const updateSettings = (next: Settings) => {
   settings = next;
@@ -1476,6 +1477,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   // Bildirim kartları: anlaşmalar ve zafer kilometre taşları. Savaş başlangıç ve bitişini büyük savaş afişi zaten duyurur.
   let noticeBase = state;
   const shownMilestones = new Set<string>();
+  let armyWarned = -Infinity;
   const pushNotices = () => {
     if (state === noticeBase) return;
     eventNotices.push(...playerEventNotices(noticeBase, state));
@@ -1494,6 +1496,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       if (n.id.startsWith('milestone-')) {
         if (shownMilestones.has(n.id)) continue; // oturumda bir kez: koşul gidip gelirse kart yağmuru olmasın
         shownMilestones.add(n.id);
+      }
+      if (n.id.startsWith('army-cost')) {
+        if (Math.abs(state.day - armyWarned) < ARMY_WARN_DAYS) continue; // kaydırıcı ileri geri oynarken yinelenmesin
+        armyWarned = state.day;
       }
       const target = n.countryId;
       toasts.push({ tone: n.tone, title: n.title, text: n.text, ...(moveChips.length > 0 && ANNOUNCEMENTS.has(n.title) ? { chips: moveChips.splice(0) } : {}), ...(target ? { onClick: () => selectAndFocus(target) } : {}) });

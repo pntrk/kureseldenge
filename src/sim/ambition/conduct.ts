@@ -2,6 +2,7 @@ import { setSpending } from '../actions';
 import { enqueueIncomingProposal, guaranteeIndependence, MAX_INCOMING_PROPOSALS, PROPOSAL_TTL_DAYS } from '../diplomacy/actions';
 import { adjustRelation, getRelation, hasTreaty, isGuaranteeing } from '../diplomacy/relations';
 import { strength } from '../military/forces';
+import { armyShortfall, coverOf } from '../military/armyBudget';
 import { isAtWar, PLAYER_GRACE_DAYS, warsOf } from '../military/war';
 import type { Ambition, GameState } from '../types';
 import { ambitionOf } from './engine';
@@ -17,6 +18,7 @@ const TRUST = 20; // koruyucu olacak ülkeyle ilişki
 const THREATS_FRIEND = 30;
 const MAX_WARDS = 3; // bir yapay zekâ ülkesinin garanti verdiği en çok ülke
 const GUARANTEE_COOLDOWN = 180;
+const MAX_STRAIN = 0.1;
 const SHIFT = 0.005; // askerîden altyapıya tur başına kaydırılan pay
 const MIN_MILITARY = 0.015;
 const MAX_INFRASTRUCTURE = 0.05;
@@ -80,7 +82,9 @@ function investInGrowth(state: GameState, id: string): GameState {
   const { military, infrastructure } = state.countries[id].spending;
   const shift = Math.min(SHIFT, military - MIN_MILITARY, MAX_INFRASTRUCTURE - infrastructure);
   if (shift <= 1e-6 || warsOf(state, id).length > 0) return state;
-  return setSpending(setSpending(state, id, 'military', round(military - shift)), id, 'infrastructure', round(infrastructure + shift));
+  const cut = setSpending(state, id, 'military', round(military - shift));
+  if (armyShortfall(cut.countries[id]) > MAX_STRAIN * coverOf(cut.countries[id])) return state; // ordusunu parasız bırakmaz
+  return setSpending(cut, id, 'infrastructure', round(infrastructure + shift));
 }
 
 /** Hedefin bu turdaki kendi hamlesi. Savaş, anlaşma ve yerli üretim eşikleri ise ilgili kararların içinde değişir. */

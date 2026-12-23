@@ -177,7 +177,7 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
       id: 'army-cost',
       severity: 'warning',
       title: 'Ordu bütçesini aşıyor',
-      text: 'Maaş ve bakımın bir bölümü her gün hazineden çıkıyor. Ordu panelindeki Gider karosundan payı artır, bakımı kıs ya da eski birlikleri azalt.',
+      text: 'Maaş ve bakımın bir bölümü her gün hazineden çıkıyor. Ordu panelindeki Gider karosundan bakımı kıs ya da eski birlikleri azalt.',
       action: { kind: 'tab', tab: 'military' },
     });
   }

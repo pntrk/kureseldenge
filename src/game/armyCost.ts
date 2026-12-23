@@ -1,8 +1,8 @@
-import { armyGap, armyGrowth, armyJobs, booksOf, COVER, FUND_CAP, itemCost, retireBlock, retireCount, type ArmyItem } from '../sim/military/armyBudget';
+import { armyGap, armyGrowth, armyJobs, booksOf, COVER, coverOf, FUND_CAP, itemCost, leanBlock, retireBlock, retireCount, type ArmyItem } from '../sim/military/armyBudget';
 import { modelDef } from '../sim/military/models';
 import { UNITS } from '../sim/military/units';
 import type { Country, GameState, UnitType } from '../sim/types';
-import { formatDecimal, formatMoneyShort } from '../ui/format';
+import { formatDecimal, formatInt, formatMoneyShort } from '../ui/format';
 import type { Chip } from './indicators';
 import type { GameNotice } from './notifications';
 
@@ -12,7 +12,6 @@ export const RAISE = 0.01; // "Ordu payı" düğmesinin adımı
 const MAX_SHARE = 0.3;
 
 const playerOf = (state: GameState): Country | undefined => state.countries[state.playerId ?? ''];
-const coverOf = (c: Country): number => COVER * c.gdp * c.spending.military;
 const yearly = (x: number): string => `${formatMoneyShort(x)}/yıl`;
 
 export interface ArmyCostRow {
@@ -34,7 +33,8 @@ export interface ArmyCostView {
   tone: 'good' | 'bad' | 'plain';
   text: string;
   lean: boolean;
-  raise: { amount: number; block: string | null };
+  leanBlock: string | null;
+  raise: { amount: number; cost: number; block: string | null };
   effects: Chip[];
   rows: ArmyCostRow[];
 }
@@ -75,7 +75,8 @@ export function armyCostView(state: GameState): ArmyCostView | null {
     tone: gap > 0 ? 'bad' : gap < 0 ? 'good' : 'plain',
     text,
     lean,
-    raise: { amount: RAISE * me.gdp * COVER, block: me.spending.military + RAISE > MAX_SHARE + 1e-9 ? 'En üst sınırda' : null },
+    leanBlock: leanBlock(state, me.id),
+    raise: { amount: RAISE * me.gdp * COVER, cost: RAISE * me.gdp, block: me.spending.military >= MAX_SHARE - 1e-9 ? 'En üst sınırda' : null },
     effects: [
       ...armyGrowth(me).filter((r) => Math.abs(r.amount) >= 0.00005).map((r): Chip => ({ icon: r.amount > 0 ? 'industry' : 'people', text: `${r.label}: büyüme ${r.amount > 0 ? '+' : '−'}${percent(r.amount)}`, tone: r.amount > 0 ? 'good' : 'bad' })),
       ...(jobs <= -0.05 ? [{ icon: 'jobs', text: `işsizlik −${formatDecimal(-jobs)} puan`, tone: 'good' } as Chip] : []),
@@ -100,8 +101,10 @@ export function upkeepLine(state: GameState, item: ArmyItem): string {
   if (!me) return '';
   const { fund } = booksOf(me);
   const each = `Yıllık gideri ${item === 'infantry' ? 'asker' : 'adet'} başına ${formatMoneyShort(itemCost(state, me.id, item))}`;
-  const gap = armyGap(me);
-  return `${each}${gap < 0 ? ` · bütçede ${yearly(-gap)} yer var` : ' · hazineden çıkar'}${fund >= 1e6 ? ` · ödenek ${formatMoneyShort(fund)}, önce o harcanır` : ''}`;
+  let room = -armyGap(me);
+  for (const r of state.recruitment) if (r.countryId === me.id) room -= r.count * itemCost(state, me.id, r.modelId ?? 'infantry');
+  const fits = Math.floor(room / itemCost(state, me.id, item));
+  return `${each}${fits >= 1 ? ` · bütçede ${formatInt(fits)} ${item === 'infantry' ? 'askerlik' : 'adetlik'} yer var` : ' · hazineden çıkar'}${fund >= 1e6 ? ` · ödenek ${formatMoneyShort(fund)}, önce o harcanır` : ''}`;
 }
 
 /** Açığın karşılanan gidere oranı. */
@@ -115,5 +118,5 @@ export function armyCostNotices(prev: GameState, next: GameState): GameNotice[] 
   if (prev.playerId !== next.playerId || !prev.countries[prev.playerId ?? '']?.army) return [];
   const [was, is] = [armyStrain(prev), armyStrain(next)];
   if (!EDGES.some((e) => was < e && is >= e)) return [];
-  return [{ id: `army-cost@${next.day}`, tone: 'alert', title: 'Ordu bütçesini aştı', text: `Maaş ve bakım yılda ${formatMoneyShort(armyGap(playerOf(next)!))} hazineden çıkıyor. Ordu payını artır, bakımı kıs ya da eski birlikleri azalt: Ordu, Gider.` }];
+  return [{ id: `army-cost@${next.day}`, tone: 'alert', title: 'Ordu bütçesini aştı', text: `Maaş ve bakım yılda ${formatMoneyShort(armyGap(playerOf(next)!))} hazineden çıkıyor. Ordu panelindeki Gider karosundan bakımı kıs ya da eski birlikleri azalt.` }];
 }

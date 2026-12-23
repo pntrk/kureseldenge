@@ -1,7 +1,7 @@
 import { hash } from '../../data/history';
 import { buyLicense, evaluateLicense, licensePrice, sellableModels } from '../diplomacy/arms';
 import type { GameState, ModelBranch } from '../types';
-import { armyGap, armyShortfall, booksOf, COVER, retire, setLean } from './armyBudget';
+import { armyShortfall, booksOf, COVER, coverOf, itemCost, retire, setLean } from './armyBudget';
 import { buildableModels, modelDef } from './models';
 import { modernize, modernizeBlock, modernizeCost } from './upkeep';
 import { warsOf } from './war';
@@ -12,21 +12,32 @@ const LICENSE_BRANCHES: readonly ModelBranch[] = ['armor', 'air'];
 const LICENSE_GDP = 5e11; // bölge gücü olmayan ülke hat kurmaz
 const MAX_SELLERS = 12;
 
+const RICH = 2; // hazinesi tam bakımın açığını bu kadar yıl karşılayan ülke kısık bakımdan çıkar
 const STRAIN = 0.1; // karşılanan giderin payı; bundan küçük açık sineye çekilir
 
 const strainOf = (state: GameState, id: string): number => {
   const c = state.countries[id];
-  return armyShortfall(c) / Math.max(COVER * c.gdp * c.spending.military, 1);
+  return armyShortfall(c) / Math.max(coverOf(c), 1);
 };
-/** Ordusunun gideri savunma bütçesinin tamamını aşan ülke barışta yeni birlik kurmaz. */
-export const armyTooDear = (state: GameState, id: string): boolean => strainOf(state, id) > 1 / COVER - 1;
+/** Ordusunun gideri, yoldaki siparişlerle birlikte, savunma bütçesinin tamamını aşan ülke barışta yeni birlik kurmaz. */
+export function armyTooDear(state: GameState, id: string): boolean {
+  const c = state.countries[id];
+  const { pay, upkeep } = booksOf(c);
+  let cost = pay + upkeep;
+  for (const r of state.recruitment) if (r.countryId === id) cost += r.count * itemCost(state, id, r.modelId ?? 'infantry');
+  return cost > coverOf(c) / COVER;
+}
 
 /** Barıştaki yapay zekâ: parası yetmiyorsa bakımı kısar, hazinesi boşsa asker azaltır; düzelince tam bakıma döner. */
 export function tendArmy(state: GameState, id: string): GameState {
   const c = state.countries[id];
   const lean = booksOf(c).lean;
   if (warsOf(state, id).length > 0) return lean ? setLean(state, id, false) : state;
-  if (strainOf(state, id) <= STRAIN) return lean && armyGap(setLean(state, id, false).countries[id]) <= c.treasury ? setLean(state, id, false) : state;
+  if (lean) {
+    const full = setLean(state, id, false);
+    if (RICH * armyShortfall(full.countries[id]) <= c.treasury) return full;
+  }
+  if (strainOf(state, id) <= STRAIN) return state;
   if (c.treasury >= armyShortfall(c)) return state;
   const saved = lean ? state : setLean(state, id, true);
   return c.treasury <= 0 && strainOf(saved, id) > STRAIN ? retire(saved, id, 'infantry') : saved;

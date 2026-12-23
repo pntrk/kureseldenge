@@ -82,6 +82,6 @@
 .cost-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 10px; background: #0d1c2d; }
 .cost-row > svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
 .cost-name { display: grid; flex: 1; min-width: 0; font-size: 13px; }
-.cost-cut { flex: none; min-width: 104px; font-size: 12.5px; }
+.cost-cut { flex: none; min-width: 122px; font-size: 12.5px; }
 .cost-cut.is-asking { border-color: #f08d83; color: #f08d83; }
 .production-upkeep { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
