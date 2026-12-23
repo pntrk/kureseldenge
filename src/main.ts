@@ -25,6 +25,7 @@ import { advanceDays, createGame } from './sim/game';
 import { settlePeace } from './sim/military/combat';
 import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } from './sim/military/groups';
 import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military/programs';
+import { setDefenseStock } from './sim/military/materials';
 import { switchSupplier } from './sim/military/parts';
 import { orderModel, orderUnits } from './sim/military/recruit';
 import { setOccupationPolicy } from './sim/military/strategy';
@@ -1034,6 +1035,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     onResearch: (techId) => {
       sound.select();
       act((s) => startResearch(s, playerId, techId));
+    },
+    onStock: (target) => {
+      sound.select();
+      act((s) => setDefenseStock(s, playerId, target));
     },
     onAssignGroup: (groupId, targetId) => {
       sound.click();

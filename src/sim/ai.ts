@@ -19,6 +19,7 @@ import { attackOdds, FAR_HELPER } from './military/odds';
 import { nuclearAction } from './nuclear/program';
 import { dares, isArmed } from './nuclear/shield';
 import { branchPower, canDeployTo, MIN_NAVY_FOR_OVERSEAS, navalPower, strength, warDays } from './military/forces';
+import { setDefenseStock, wantsStock } from './military/materials';
 import { bestProducible, productionCost } from './military/parts';
 import { coalitionAgainst, overextensionOf, warScoreFor } from './military/strategy';
 import {
@@ -597,7 +598,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
   const enemyOf = (w: War) => (w.attacker === id ? w.defender : w.attacker);
   const wars = warsOf(state, id);
 
-  let next = maybeAdoptDoctrine(state, id);
+  let next = maybeAdoptDoctrine(setDefenseStock(state, id, wantsStock(state, id)), id);
   next = adjustDeployments(next, id);
 
   // Aktif savaşlarda cephe duruşunu dinamik ayarla

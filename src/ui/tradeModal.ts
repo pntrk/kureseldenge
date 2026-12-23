@@ -1,3 +1,4 @@
+import { holdsMinerals } from '../game/materials';
 import { costChip } from '../game/actionCards';
 import { batteryOf, GOOD_ICONS, type SupplierFlag } from '../game/supply';
 import { GOOD_IDS, STOCK_MAX } from '../sim/trade/goods';
@@ -243,10 +244,10 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
     const el = h('li', { className: 'dependent' }, [name, bar.el, action, small]);
     return {
       el,
-      update(next: DependentRow) {
+      update(next: DependentRow, minerals: boolean) {
         row = next;
         bar.update({ segments: Math.min(10, Math.max(next.need > 0 ? 1 : 0, Math.round(next.need * 10))), word: formatShare(next.need), tone: next.need >= STRONG_HOLD ? 'good' : 'mid' });
-        const text = [`satışında ${formatShare(next.exportShare)}`, ...(next.block ? [next.block] : [])].join(' · ');
+        const text = [`satışında ${formatShare(next.exportShare)}`, ...(minerals && (next.good === 'industry' || next.good === 'chips') ? ['kritik mineralini de keser'] : []), ...(next.block ? [next.block] : [])].join(' · ');
         if (small.textContent !== text) small.textContent = text;
         const label = next.restricted ? 'Kaldır' : 'Kısıtla';
         if (action.textContent !== label) action.textContent = label;
@@ -262,11 +263,12 @@ export function createTradeModal(state: GameState, handlers: TradeHandlers, tab:
   let items = new Map<string, ReturnType<typeof createDependent>>();
   const updateDependents = (s: GameState) => {
     const found = dependentRows(s, s.playerId!);
+    const minerals = holdsMinerals(s.playerId!);
     const next: typeof items = new Map();
     for (const row of found) {
       const key = `${row.id}:${row.good}`;
       const item = items.get(key) ?? createDependent(row);
-      item.update(row);
+      item.update(row, minerals);
       next.set(key, item);
     }
     items = next;

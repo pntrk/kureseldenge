@@ -15,6 +15,7 @@ import { appendLog } from './log';
 import { resolveCombat } from './military/combat';
 import { militaryGrowth, militaryStability } from './military/effects';
 import { initialPlayerGroups } from './military/groups';
+import { stepMaterials } from './military/materials';
 import { stepPartOrders } from './military/parts';
 import { stepPrograms } from './military/programs';
 import { processRecruitment } from './military/recruit';
@@ -25,7 +26,7 @@ import { ensureCountryFields } from './military/units';
 import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
 import { noteTradeAlerts } from './trade/alerts';
-import { delayAdvancedOrders, importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
+import { importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { applyWorld } from './startWorld';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
@@ -141,7 +142,7 @@ function withFlow(changes: Change[], label: string, amount: number): Change[] {
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
-  const state = stepPartOrders(delayAdvancedOrders(noteTradeAlerts(today, stepTrade(stepStraits(today)))));
+  const state = stepPartOrders(stepMaterials(noteTradeAlerts(today, stepTrade(stepStraits(today)))));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];

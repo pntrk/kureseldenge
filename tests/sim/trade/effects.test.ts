@@ -6,7 +6,8 @@ import { fuelSupplyFactor } from '../../../src/sim/military/strategy';
 import { stepPrograms } from '../../../src/sim/military/programs';
 import { supportTarget } from '../../../src/sim/politics';
 import { stepResearch } from '../../../src/sim/tech/engine';
-import { chipSpeed, delayAdvancedOrders, foodSupportDrag, importUnemployment, tradeGrowth, tradeStability } from '../../../src/sim/trade/effects';
+import { stepMaterials } from '../../../src/sim/military/materials';
+import { chipSpeed, foodSupportDrag, importUnemployment, tradeGrowth, tradeStability } from '../../../src/sim/trade/effects';
 import type { DefenseProgram, GameState, GoodId, Reason } from '../../../src/sim/types';
 import { makeCountry } from '../../helpers';
 import { sanction, setSupply, tradeWorld } from './world';
@@ -55,7 +56,7 @@ describe('kesintinin etkileri', () => {
       expect(tradeGrowth(s, 'TUR')).toEqual([]);
       expect(tradeStability(s, 'TUR')).toEqual([]);
       expect([foodSupportDrag(s, 'TUR'), importUnemployment(s, 'TUR'), chipSpeed(s, 'TUR')]).toEqual([0, 0, 1]);
-      expect(delayAdvancedOrders(s)).toBe(s);
+      expect(stepMaterials(s)).toBe(s);
     }
   });
 });
@@ -118,7 +119,7 @@ describe('çip eksikliği', () => {
       customModels: { NEW: custom('NEW', 3) as never, OLD: custom('OLD', 1) as never },
       recruitment: [order('armor', 'domestic', 'NEW'), order('armor', 'domestic', 'OLD'), order('infantry', 'domestic'), order('armor', 'import', 'NEW')],
     };
-    for (let i = 0; i < 10; i++) g = delayAdvancedOrders(g);
+    for (let i = 0; i < 10; i++) g = stepMaterials(g);
     expect(g.recruitment.map((r) => Math.round(r.arrives * 100) / 100)).toEqual([53, 50, 50, 50]);
   });
 });

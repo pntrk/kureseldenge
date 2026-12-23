@@ -3,6 +3,7 @@ import { recruitableCount, unitBuildDays, unitCost } from '../sim/military/recru
 import { UNITS } from '../sim/military/units';
 import { UNIT_TYPES, type Country, type GameState, type ModelId, type UnitType } from '../sim/types';
 import { formatInt, formatMoneyShort } from '../ui/format';
+import { speedNote } from './materials';
 import { partWord } from './parts';
 import { ready, type Look, type Tile } from './tiles';
 
@@ -40,6 +41,7 @@ export function orderTiles(state: GameState, unit: UnitType, model?: ModelId): T
   const price = model ? productionCost(state, me.id, model) : unitCost(me, unit);
   const days = model ? productionDays(state, me.id, model) : unitBuildDays(me, unit);
   const missing = model ? canProduce(state, me.id, model).missing : undefined;
+  const slow = speedNote(state, unit, model);
   const block = unitBlock(state, me, unit) ?? (missing ? { note: `${partWord(missing)} yok`, hint: 'Parçayı satan ülke yok: model satırına bas, çaresini gör' } : null);
   return orderSizes.map((count) => {
     const real = recruitableCount(state, me.id, count, model ?? unit);
@@ -51,7 +53,7 @@ export function orderTiles(state: GameState, unit: UnitType, model?: ModelId): T
         icon: unit,
         label: `+${formatInt(count)} ${unitLabel}`,
         cost: { icon: 'money', text: formatMoneyShort((real || count) * price), tone: 'cost' },
-        effects: [{ icon: 'later', text: `${days} gün`, tone: 'plain' }],
+        effects: [{ icon: 'later', text: `${slow ? Math.ceil(days / slow.speed) : days} gün`, tone: slow ? 'bad' : 'plain' }],
         note: real < count ? `en çok ${formatInt(real)}` : '',
         hint: real < count ? 'Hazine ya da asker sınırı' : 'Sipariş ver',
         command: { kind: 'order', unit, count, ...(model ? { model } : {}) },

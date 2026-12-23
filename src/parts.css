@@ -30,3 +30,12 @@
 @media (pointer: coarse) {
   .part-strip, .part-seller, .part-research { min-height: 44px; }
 }
+
+/* Malzeme ve savunma stoku */
+.material-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 600; }
+.material-row .part-dot { padding: 4px 9px; }
+.stock-card { --part: var(--muted); }
+.stock-card[hidden], .production-slow[hidden] { display: none; }
+.stock-choice { display: grid; flex: 1 1 0; justify-items: center; gap: 1px; white-space: normal; line-height: 1.2; }
+.stock-choice small { font-size: 11px; font-weight: 400; opacity: 0.85; }
+.production-slow { display: flex; align-items: center; gap: 7px; margin: 0; color: #f08d83; font-size: 12.5px; }

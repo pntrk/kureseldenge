@@ -11,6 +11,7 @@ import { ASSEMBLY_CREDIBILITY, ASSEMBLY_THREAT, UN_KINDS } from '../sim/un/agend
 import { VICTORY_NAMES } from '../sim/victory';
 import { electionNotices } from './elections';
 import { financeNotices } from './finance';
+import { mineralCause, mineralsSlow } from './materials';
 import { partWord, stoppedLines } from './parts';
 import { rewardText } from './priorities';
 
@@ -228,10 +229,14 @@ function straitNotices(prev: GameState, next: GameState, player: string): GameNo
 /** Parçası kesilen üretim hatları. */
 function lineNotices(prev: GameState, next: GameState): GameNotice[] {
   if (prev.recruitment === next.recruitment) return [];
+  const slowed = mineralsSlow(next) && !mineralsSlow(prev);
+  const by = slowed ? mineralCause(next) : '';
+  const slow: GameNotice[] = slowed ? [{ id: `minerals@${next.day}`, tone: 'alert', title: 'İleri üretim yavaşladı', text: `${nameOf(prev, next, by)} kritik mineral göndermiyor: 3. ve 4. nesil siparişler gecikiyor. Savunma stoku tut ya da arayı düzelt.`, countryId: by }] : [];
   const before = stoppedLines(prev);
-  return stoppedLines(next)
+  const stopped = stoppedLines(next)
     .filter((x) => !before.some((y) => y.model === x.model && y.part === x.part))
     .map((x) => ({ id: `line-${x.model}-${x.part}@${next.day}`, tone: 'alert' as const, title: `${x.model} üretimi durdu`, text: `${nameOf(prev, next, x.seller)} ${partWord(x.part)} göndermiyor. Sipariş bekler; yeni tedarikçi seç ya da parçayı yerlileştir.`, ...(next.countries[x.seller] ? { countryId: x.seller } : {}) }));
+  return [...stopped, ...slow];
 }
 
 export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {

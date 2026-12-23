@@ -94,6 +94,7 @@ export type IconId =
   | 'engine'
   | 'electronics'
   | 'munitions'
+  | 'minerals'
   | 'auto';
 
 export interface Chip {

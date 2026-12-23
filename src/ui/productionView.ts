@@ -1,4 +1,5 @@
 import { orderTiles, unitTiles, type OrderCommand, type PickUnit } from '../game/production';
+import { speedNote, type StockChoice } from '../game/materials';
 import { waitingLine } from '../game/parts';
 import { modelDef, TRAIT_LABELS } from '../sim/military/models';
 import { bestProducible, modelParts, productionCost, productionDays } from '../sim/military/parts';
@@ -23,6 +24,7 @@ export function createProductionView(o: {
   onOrder(c: OrderCommand): void;
   onSupplier(part: PartId, seller: string): void;
   onResearch(tech: TechId): void;
+  onStock(target: StockChoice['target']): void;
   onHq(): void;
   /** İlk adımda "Geri"ye basıldı. */
   onClose(): void;
@@ -65,7 +67,7 @@ export function createProductionView(o: {
     inspected = id;
     go('parts');
   };
-  const partsPane = createPartsPane({ press: () => guard.accept(since), onSupplier: o.onSupplier, onResearch: o.onResearch });
+  const partsPane = createPartsPane({ press: () => guard.accept(since), onSupplier: o.onSupplier, onResearch: o.onResearch, onStock: o.onStock });
 
   const list = h('div', { className: 'model-list' });
   let rows = new Map<ModelId, ReturnType<typeof createRow>>();
@@ -111,9 +113,10 @@ export function createProductionView(o: {
     const model = last && me ? modelOf(last, me) : undefined;
     if (model && guard.accept(since)) inspect(model);
   });
+  const slow = h('p', { className: 'production-slow' });
   const coming = h('p', { className: 'production-coming' });
 
-  const bodies: Record<Step, HTMLElement> = { unit: units.el, model: list, count: h('div', { className: 'production-count' }, [counts.el, chosenParts.el, picture, coming]), parts: partsPane.el };
+  const bodies: Record<Step, HTMLElement> = { unit: units.el, model: list, count: h('div', { className: 'production-count' }, [counts.el, slow, chosenParts.el, picture, coming]), parts: partsPane.el };
   const el = h('div', { className: 'production' }, [
     h('div', { className: 'step-tabs', role: 'group', 'aria-label': 'Üretim adımları' }, track.map((t) => t.el)),
     ...Object.values(bodies),
@@ -187,6 +190,9 @@ export function createProductionView(o: {
     }
     if (step === 'count') {
       counts.update(orderTiles(state, unit, model));
+      const lag = speedNote(state, unit, model);
+      slow.hidden = !lag;
+      if (lag && slow.textContent !== lag.text) slow.replaceChildren(createIcon('supply'), lag.text);
       chosenParts.update(state, model ? modelParts(state, me.id, model) : []);
       const key = `${unit}:${model ?? ''}`;
       if (key !== shownPicture) {

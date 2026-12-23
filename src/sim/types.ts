@@ -184,6 +184,7 @@ export interface Country {
   techs: TechId[];
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
   programs: DefenseProgram[];
+  defenseStock?: DefenseStock; // ileri üretimin çip ve mineral stoku
   partSuppliers?: Partial<Record<PartId, string>>; // oyuncunun seçtiği tedarikçiler // yürüyen yerli savunma sanayii programları (en fazla 2)
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
@@ -504,6 +505,12 @@ export interface IncomingProposal {
   createdDay: number;
   expiresDay: number;
   summary: string;
+}
+
+/** Kaç günlük çip ve mineral stoku var, hedefi kaç gün. */
+export interface DefenseStock {
+  days: number;
+  target: 90 | 180;
 }
 
 /** Üretimin kritik parçaları. */

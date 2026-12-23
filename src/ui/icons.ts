@@ -80,6 +80,7 @@ export const ICONS: Record<IconId, { label: string; paths: string[] }> = {
   hull: { label: 'Gövde', paths: ['M12 3.5l7.5 3v5.2c0 4.4-3.1 7.3-7.5 8.8-4.4-1.5-7.5-4.4-7.5-8.8V6.500z', 'M12 3.500v17', 'M4.5 11.500h15'] },
   engine: { label: 'Motor', paths: [circle(12, 12, 3), 'M12 3.500v3M12 17.500v3M3.5 12h3M17.5 12h3M6 6l2.1 2.100M15.9 15.900L18 18M18 6l-2.1 2.100M8.1 15.900L6 18', circle(12, 12, 6)] },
   electronics: { label: 'Elektronik', paths: ['M7 7h10v10H7z', 'M10 10h4v4h-4z', 'M10 3.500V7M14 3.500V7M10 17v3.500M14 17v3.500M3.5 10H7M3.5 14H7M17 10h3.500M17 14h3.5'] },
+  minerals: { label: 'Kritik mineral', paths: ['M12 3.5l6 5-6 12-6-12z', 'M6 8.5h12', 'M12 3.5v17'] },
   munitions: { label: 'Mühimmat', paths: ['M9 20.500V9.500C9 6.5 10.5 4.5 12 3.500c1.5 1 3 3 3 6v11z', 'M9 16h6', 'M9 13l-3 3v4.500h3M15 13l3 3v4.500h-3'] },
   skip: { label: 'Sıradaki ana sar', paths: ['M5 6.5l6.5 5.5L5 17.5z', 'M12 6.5l6.5 5.5-6.5 5.5z', 'M20 6.5v11'] },
   auto: { label: 'Danışmana bırak', paths: ['M19.5 9A8 8 0 0 0 5.2 7.6', 'M4.5 4v4h4', 'M4.5 15a8 8 0 0 0 14.3 1.4', 'M19.5 20v-4h-4'] },

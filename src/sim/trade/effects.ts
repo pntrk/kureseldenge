@@ -1,4 +1,3 @@
-import { modelDef } from '../military/models';
 import type { Country, GameState, GoodId, Reason } from '../types';
 import { barriersOf } from './barriers';
 import { closedOnWay, cutNote } from './cuts';
@@ -16,7 +15,7 @@ const FUEL_LOSS = 0.5; // cephe yakıtı
 export const ADVANCED_GENERATION = 3; // çip gerektiren ilk nesil
 
 /** Çoğu ülkede kesinti yoktur; günlük adımın elindeki kümeden tek bakışta elenir. */
-function shortageOf(state: GameState, id: string, good: GoodId): number {
+export function shortageOf(state: GameState, id: string, good: GoodId): number {
   return state.trade && unsettledCountries(state.trade.supply).has(id) ? shortage(state, id, good) : 0;
 }
 
@@ -123,18 +122,4 @@ export function chipSpeed(state: GameState, id: string): number {
 /** Enerji eksiğinin cephe yakıtından götürdüğü pay. */
 export function fuelShortfall(state: GameState, id: string): number {
   return FUEL_LOSS * shortageOf(state, id, 'energy');
-}
-
-/** Çip eksiği olan ülkelerin 3–4. nesil yerli siparişleri her gün yavaşladıkları kadar ertelenir. */
-export function delayAdvancedOrders(state: GameState): GameState {
-  if (!state.trade || state.recruitment.length === 0) return state;
-  let changed = false;
-  const recruitment = state.recruitment.map((r) => {
-    if (r.source === 'import' || !r.modelId || r.waiting) return r; // bekleyen sipariş zaten ilerlemiyor
-    const speed = chipSpeed(state, r.countryId);
-    if (speed >= 1 || (modelDef(r.modelId, state.customModels)?.generation ?? 1) < ADVANCED_GENERATION) return r;
-    changed = true;
-    return { ...r, arrives: r.arrives + 1 - speed };
-  });
-  return changed ? { ...state, recruitment } : state;
 }

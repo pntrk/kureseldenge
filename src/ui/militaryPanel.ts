@@ -20,6 +20,7 @@ export interface MilitaryHandlers {
   onOrderUnits(unitType: UnitType, count: number, modelId?: ModelId): void;
   onSupplier(part: PartId, seller: string): void;
   onResearch(tech: TechId): void;
+  onStock(target: 0 | 90 | 180): void;
   onAssignGroup(groupId: string, targetId: string | null): void;
   onOpenHq(tab?: HqTab): void;
   onOpenWarRoom(enemyId: string): void;
@@ -156,6 +157,7 @@ export function createMilitaryPanel(handlers: MilitaryHandlers): {
     onOrder: (c) => handlers.onOrderUnits(c.unit, c.count, c.model),
     onSupplier: handlers.onSupplier,
     onResearch: handlers.onResearch,
+    onStock: handlers.onStock,
     onHq: () => handlers.onOpenHq('production'),
     onClose: () => {
       views.back();

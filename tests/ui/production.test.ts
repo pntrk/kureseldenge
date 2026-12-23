@@ -7,6 +7,7 @@ import { startProgram, stepPrograms } from '../../src/sim/military/programs';
 import { orderModel } from '../../src/sim/military/recruit';
 import type { Country, GameState } from '../../src/sim/types';
 import { createProductionView } from '../../src/ui/productionView';
+import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { adjustRelation } from '../../src/sim/diplomacy/relations';
 import { realStart } from '../realStart';
 import { makeCountry } from '../helpers';
@@ -17,7 +18,7 @@ const setup = (state: GameState) => {
   const orders: OrderCommand[] = [];
   const got: string[] = [];
   const clock = { t: 1000 };
-  const view = createProductionView({ onOrder: (c) => orders.push(c), onSupplier: (part, id) => got.push(`${part}:${id}`), onResearch: (tech) => got.push(tech), onHq: () => got.push('hq'), onClose: () => got.push('close'), now: () => clock.t });
+  const view = createProductionView({ onOrder: (c) => orders.push(c), onSupplier: (part, id) => got.push(`${part}:${id}`), onResearch: (tech) => got.push(tech), onStock: (days) => got.push(`stok ${days}`), onHq: () => got.push('hq'), onClose: () => got.push('close'), now: () => clock.t });
   document.body.replaceChildren(view.el);
   view.update(state);
   const shown = () => [...view.el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
@@ -165,7 +166,7 @@ describe('üç adımda üretim', () => {
       t.clock.t += 1000;
       strip(t, 'Altay').click();
       expect(t.text()).toContain('Altay parçaları');
-      const cards = [...t.view.el.querySelectorAll('.part-card')];
+      const cards = [...t.view.el.querySelectorAll('.part-cards .part-card')];
       expect(cards.map((c) => c.className)).toEqual(['part-card is-own', 'part-card is-foreign', 'part-card is-own', 'part-card is-own']);
       const sellers = [...cards[1].querySelectorAll<HTMLButtonElement>('.part-seller')];
       expect(sellers.filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
@@ -185,6 +186,19 @@ describe('üç adımda üretim', () => {
       t.press('Altay');
       expect(t.text()).toContain('Satan yok');
       expect(t.orders).toEqual([]);
+    });
+
+    it('malzeme satırı ve savunma stoku', () => {
+      const t = setup(imposeSanction(kore, 'CHN', 'TUR'));
+      t.press('Zırhlı');
+      t.clock.t += 1000;
+      strip(t, 'Altay').click();
+      expect(t.text()).toContain('Kritik mineral −%45 (Çin)');
+      t.press('90 gün');
+      expect(t.got).toEqual(['stok 90']);
+      t.view.back();
+      t.press('Altay');
+      expect(t.text()).toContain('hız %73');
     });
 
     it('duran sipariş yolda değil, durdu diye yazılır', () => {
