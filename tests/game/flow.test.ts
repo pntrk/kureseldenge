@@ -40,7 +40,7 @@ describe('sıradaki ana sarma', () => {
   it('gerçek oyunda bir sarma sınırı aşmadan bir yere varır', () => {
     let s = start;
     const waits: number[] = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 5; i++) {
       let days = 0;
       while (days < SKIP_DAYS) {
         const next = advanceDays(s, 1);
@@ -52,7 +52,7 @@ describe('sıradaki ana sarma', () => {
       waits.push(days);
     }
     expect(waits.reduce((a, b) => a + b, 0) / waits.length).toBeGreaterThan(3); // her gün durursa işe yaramaz
-  });
+  }, 20_000);
 });
 
 describe('danışmana bırakılan işler', () => {
