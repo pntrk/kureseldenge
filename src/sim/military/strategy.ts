@@ -508,6 +508,9 @@ export const PEACE_OPTIONS: Record<PeaceOptionId, PeaceOptionSpec> = {
   },
 };
 
+export const REPARATION_DAYS = 1095;
+export const DEMILITARIZED_DAYS = 1825;
+
 export const PEACE_OPTION_IDS: readonly PeaceOptionId[] = ['whitePeace', 'reparations', 'demilitarize', 'vassal', 'annex'];
 
 export interface PeaceOptionEval {
@@ -1074,7 +1077,7 @@ export function applyPeaceSettlement(
           payer: enemyId,
           receiver: winnerId,
           share: 0.08,
-          untilDay: next.day + 1095,
+          untilDay: next.day + REPARATION_DAYS,
         },
       ],
     };
@@ -1100,7 +1103,7 @@ export function applyPeaceSettlement(
         ...curEnemy,
         forces: reducedForces,
         troops: manpowerTotal(reducedForces),
-        demilitarizedUntil: next.day + 1825,
+        demilitarizedUntil: next.day + DEMILITARIZED_DAYS,
       },
       next.customModels,
     );

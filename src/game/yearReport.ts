@@ -62,12 +62,14 @@ function lineOf(state: GameState, e: YearEvent): YearReportView['world'][number]
     return { icon: 'vassal', flags: [lost, me], text: `${lost.name} ilhak edildi: ${me.name}` };
   }
   const other = at(e.other);
-  const began = e.kind === 'warBegan';
-  return { icon: began ? 'war' : 'peace', flags: [me, other], text: `${me.name} – ${other.name} savaşı ${began ? 'başladı' : 'bitti'}` };
+  const [icon, how]: [IconId, string] = e.kind === 'warBegan' ? ['war', 'başladı'] : e.kind === 'warEnded' ? ['peace', 'bitti'] : ['peace', 'başladı ve bitti'];
+  return { icon, flags: [me, other], text: `${me.name} – ${other.name} savaşı ${how}` };
 }
+
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
 
 /** Yıl raporunun ekrandaki hâli. */
 export function yearReportView(state: GameState, r: YearReport): YearReportView {
-  const notes = [r.partial && 'Yılın bir bölümü', r.me.priorities > 0 && `${r.me.priorities} öncelik tamamlandı`, r.me.lost && 'savaş kaybedildi', r.me.atWar && 'savaş sürüyor'];
-  return { title: reportTitle(r), grade: r.grade, ...GRADES[r.grade], note: notes.filter(Boolean).join(' · '), tiles: tilesOf(r), world: r.world.map((e) => lineOf(state, e)) };
+  const notes = [r.partial && 'Yılın bir bölümü', r.me.priorities > 0 && `${r.me.priorities} öncelik tamamlandı`, r.me.victory && 'oyun kazanıldı', r.me.won > 0 && (r.me.won > 1 ? `${r.me.won} savaş kazanıldı` : 'savaş kazanıldı'), r.me.lost && 'savaş kaybedildi', r.me.atWar && 'savaş sürüyor'];
+  return { title: reportTitle(r), grade: r.grade, ...GRADES[r.grade], note: capital(notes.filter(Boolean).join(' · ')), tiles: tilesOf(r), world: r.world.map((e) => lineOf(state, e)) };
 }

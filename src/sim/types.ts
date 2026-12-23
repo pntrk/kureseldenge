@@ -210,14 +210,13 @@ export type YearGrade = 'A' | 'B' | 'C' | 'D' | 'E';
 export interface YearBase {
   day: number;
   gdp: Record<string, number>;
-  wars: string[];
   armed: string[];
-  me: { stability: number; support: number; debt: number; treaties: number; priorities: number; lost: boolean } | null;
+  me: { stability: number; support: number; debt: number; treaties: number; priorities: number; overlord: string | null } | null;
 }
 
 export type YearEvent =
   | { kind: 'rise'; id: string; by: number } // ekonomide atlanan sıra
-  | { kind: 'warBegan' | 'warEnded'; id: string; other: string }
+  | { kind: 'warBegan' | 'warEnded' | 'warFought'; id: string; other: string } // saldıran ve savunan; `warFought` aynı yıl başlayıp bitti
   | { kind: 'annexed'; id: string; other: string; name?: string } // ilhak eden, silinen ve adı
   | { kind: 'nuclear'; id: string };
 
@@ -236,13 +235,27 @@ export interface YearReport {
     treaties: [number, number];
     priorities: number; // yıl içinde tamamlanan
     atWar: boolean;
-    lost: boolean; // yıl içinde bağlandı ya da tazminata mahkûm oldu
+    lost: boolean; // yıl içinde savaş kaybetti ya da bağlandı
+    won: number; // yıl içinde kazandığı savaşlar
+    victory: boolean; // oyunu bu yıl kazandı
   };
   world: YearEvent[];
 }
 
+/** Yıl içinde görülen savaş. */
+export interface YearWar {
+  id: string; // saldıran
+  other: string;
+  before: boolean; // yılbaşında sürüyordu
+  ended: boolean;
+  side?: true; // müttefikin savaşına girildi: raporda satır kaplamaz
+  result?: 'won' | 'lost'; // oyuncunun savaşında
+}
+
 export interface Yearbook {
   base: YearBase;
+  wars: YearWar[];
+  read?: number; // oyuncunun okuduğu son raporun yılı
   reports: YearReport[]; // yeniden eskiye, en çok 10
 }
 
