@@ -1,3 +1,4 @@
+import { PRIORITIES } from '../sim/priorities/catalog';
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
 import { imposedTerms, nuclearRuin } from './warEnd';
@@ -8,6 +9,7 @@ import { GOODS, STRAIT_NAMES } from '../sim/trade/goods';
 import { DEPENDENT_NEED, straitNeed } from '../sim/trade/straits';
 import { UN_KINDS } from '../sim/un/agenda';
 import { VICTORY_NAMES } from '../sim/victory';
+import { rewardText } from './priorities';
 
 export type NoticeTone = 'alert' | 'good' | 'info';
 
@@ -113,6 +115,19 @@ function nuclearNotices(prev: GameState, next: GameState, player: string): GameN
 }
 
 const SENTENCE = { condemn: 'kınadı', embargo: 'ambargoya aldı', ceasefire: 'ateşkese çağırdı' } as const;
+
+/** Tamamlanan ulusal öncelikler: ödülü ve yerine gelen. */
+function priorityNotices(prev: GameState, next: GameState): GameNotice[] {
+  const [before, after] = [prev.priorities, next.priorities];
+  if (!before || !after || before === after) return [];
+  const fresh = after.active.find((p) => !before.active.some((q) => q.kind === p.kind && q.target === p.target));
+  return after.won.slice(0, after.total - before.total).map((w, i) => ({
+    id: `priority-${w.kind}-${w.target ?? ''}@${w.day}`,
+    tone: 'good' as const,
+    title: `Öncelik tamamlandı: ${PRIORITIES[w.kind].name}`,
+    text: `${rewardText(w.kind)}.${i === 0 && fresh ? ` Yeni öncelik: ${PRIORITIES[fresh.kind].name}.` : ''}`,
+  }));
+}
 
 /** Oyuncuyu ilgilendiren tasarılar, sonuçları ve Konsey üyeliği. */
 function councilNotices(prev: GameState, next: GameState, player: string): GameNotice[] {
@@ -274,6 +289,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
   out.push(...nuclearNotices(prev, next, player));
   out.push(...councilNotices(prev, next, player));
+  out.push(...priorityNotices(prev, next));
 
   const before = prev.victory?.streaks;
   const after = next.victory?.streaks;

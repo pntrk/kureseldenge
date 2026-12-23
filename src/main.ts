@@ -60,9 +60,11 @@ import { createWarCallDialog } from './ui/warCallDialog';
 import { createWarRoomModal } from './ui/warRoomModal';
 import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } from './ui/settingsModal';
+import { createBriefing } from './ui/briefingDialog';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { createUnModal } from './ui/unModal';
+import { swapPriority } from './sim/priorities/engine';
 import { UN_KINDS, UN_VOTE_DAYS } from './sim/un/agenda';
 import { castVote, lobby, raiseDraft, standForCouncil } from './sim/un/player';
 import { setStockTarget } from './sim/trade/flow';
@@ -221,6 +223,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let resumeSpeed: Speed = 1;
   let lastAutoSaveDay = state.day;
   let lastHover: HoverInfo | null = null;
+  let seenPriorities = state.priorities?.total ?? 0; // Hedefler penceresinde görülen tamamlanmış öncelik sayısı
   let disposed = false;
 
   const loop = new GameLoop({
@@ -327,8 +330,18 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
         closeModal();
         selectAndFocus(id);
       },
+      onHow: (action) => {
+        closeModal();
+        openAdvice(action);
+      },
+      onSwap: (index) => {
+        sound.select();
+        act((s) => swapPriority(s, index));
+      },
     });
     openModal(goals.el, () => goals.update(state, history));
+    seenPriorities = state.priorities?.total ?? 0;
+    render();
   };
 
   const openCouncil = (target?: string) => {
@@ -1064,6 +1077,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     mapView.render(state, selectedId, mapMode);
     warStrip.update(state);
     const badges = menuBadges(state);
+    badges.goals += Math.max(0, (state.priorities?.total ?? 0) - seenPriorities);
     sideMenu.setBadges(badges);
     mobileShell.setBadges(badges);
     if (lastHover) updateTooltip();
@@ -1297,6 +1311,16 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   };
 
   render();
+  if (!loaded && state.priorities?.active.length) {
+    const briefing = createBriefing(state, () => {
+      sound.select();
+      closeModal();
+    });
+    loop.hold('modal'); // pencere kapanınca bırakılır
+    openModal(briefing);
+    syncClock();
+    briefing.querySelector<HTMLElement>('.briefing-start')?.focus();
+  }
   // İlk açılışta oyuncunun ülkesine akıcı biçimde odaklan
   requestAnimationFrame(() => {
     if (!disposed && state.playerId) mapView.focusCountry(state.playerId);

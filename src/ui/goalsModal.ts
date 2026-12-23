@@ -8,6 +8,7 @@ import { h, syncChildren } from './dom';
 import { formatDate, formatInt, formatMoney } from './format';
 import { createIcon } from './icons';
 import { createLineChart, type ChartPoint } from './lineChart';
+import { createPriorityCards, type PriorityActions } from './priorityCards';
 
 type Metric = { title: string; pick(s: HistorySample): number | undefined; format(v: number): string; color: string };
 const pctText = (v: number) => `%${(v * 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
@@ -74,13 +75,15 @@ function createGoal(path: VictoryPath): { el: HTMLElement; update(p: VictoryProg
   };
 }
 
-/** Zafer yolları penceresi; açıkken her gün `update` ile yenilenir. */
-export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void; onCountry?(id: string): void }): GoalsModal {
+/** Öncelikler ve zafer yolları penceresi; açıkken her gün `update` ile yenilenir. */
+export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void; onCountry?(id: string): void } & Partial<PriorityActions>): GoalsModal {
   const banner = h('div', { className: 'goals-victory-banner' });
   const goals = new Map<VictoryPath, ReturnType<typeof createGoal>>();
   const rings = h('div', { className: 'goals' });
   const close = h('button', { className: 'btn-subtle', text: 'Kapat' });
   close.addEventListener('click', () => opts.onClose());
+  const cards = createPriorityCards(opts.onHow && opts.onSwap ? { onHow: opts.onHow, onSwap: opts.onSwap } : null);
+  const priorities = h('section', { className: 'priorities' }, [h('h3', { text: 'Ulusal öncelikler' }), cards.el]);
   const wants = createWants((id) => opts.onCountry?.(id));
   let last = { state, history };
   let trendSig = '';
@@ -110,8 +113,10 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
     );
   });
   const dialog = h('div', { className: 'dialog goals-dialog', role: 'dialog', 'aria-label': 'Hedefler' }, [
-    h('div', { className: 'dialog-head' }, [h('div', {}, [h('h2', { text: 'Hedefler' }), h('p', { className: 'hint', text: 'Birini tamamlayan kazanır.' })]), close]),
+    h('div', { className: 'dialog-head' }, [h('h2', { text: 'Hedefler' }), close]),
     banner,
+    priorities,
+    h('div', { className: 'goals-head' }, [h('h3', { text: 'Zafer yolları' }), h('p', { className: 'hint', text: 'Birini tamamlayan kazanır.' })]),
     rings,
     wants.el,
     more.button,
@@ -137,6 +142,8 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
     const focused = document.activeElement;
     syncChildren(rings, nodes);
     if (focused instanceof HTMLElement && rings.contains(focused)) focused.focus(); // yer değiştiren halka odağını yitirmesin
+    priorities.hidden = !s.priorities?.active.length;
+    cards.update(s);
     wants.update(s);
     more.update();
   };

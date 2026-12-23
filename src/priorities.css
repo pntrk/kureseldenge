@@ -1,0 +1,41 @@
+/* Ulusal öncelikler: Hedefler penceresinin başındaki kartlar ve yeni oyunun karşılama penceresi */
+.priorities > h3 { margin: 6px 0 10px; font-size: 14px; }
+.priority-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.priority { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 9px; min-width: 0; padding: 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: #0d1c2d; }
+.priority-head { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.priority-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(229, 169, 60, 0.14); color: var(--accent); font-size: 18px; }
+.priority-title { display: grid; gap: 3px; min-width: 0; }
+.priority-title strong { font-size: 13.5px; line-height: 1.25; }
+.priority-about { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; }
+.priority-values { display: flex; align-self: end; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.priority-values strong { color: var(--text); font-size: 15px; }
+.priority-values .icon { width: 13px; height: 13px; }
+.priority-bar { height: 7px; border-radius: 4px; background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 / calc(var(--fill, 0) * 100%) 100%, var(--track); }
+.priority-reward { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.priority-label { margin-right: 2px; color: var(--muted); font-size: 11.5px; }
+.priority-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.priority-actions button { width: auto; min-width: 0; min-height: 36px; margin: 0; padding: 0 6px; font-size: 12.5px; white-space: nowrap; }
+.priority-swap { border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.priority-swap:not([aria-disabled='true']):hover { background: #142a42; color: var(--text); }
+.priority-swap[aria-disabled='true'] { cursor: default; opacity: 0.65; }
+.goals-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 18px; }
+.goals-head h3, .goals-head .hint { margin: 0; }
+.goals-head h3 { font-size: 14px; }
+
+.briefing { width: min(720px, 94vw); max-width: 720px; max-height: 92vh; overflow-y: auto; }
+.briefing-head { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; }
+.briefing-head h2, .briefing-head p { margin: 0; }
+.briefing-head .country-flag { flex: none; }
+.briefing .priority { grid-template-rows: auto 1fr auto auto; }
+.briefing-start { width: 100%; min-height: 46px; margin: 16px 0 0; }
+
+@media (max-width: 640px) {
+  .priority-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .priority, .briefing .priority { grid-template: auto auto / minmax(0, 1fr) auto; gap: 8px 10px; padding: 10px 11px; }
+  .priority-values { align-self: center; }
+  .priority-bar, .priority-reward, .priority-actions { grid-column: 1 / -1; }
+  .briefing .priority-reward { grid-column: 1 / -1; }
+}
+@media (pointer: coarse) {
+  .priority-actions button { min-height: 44px; }
+}
