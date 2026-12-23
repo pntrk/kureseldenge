@@ -6,7 +6,7 @@ import { pursueAmbition } from './ambition/conduct';
 import { ambitionOf, stepAmbition } from './ambition/engine';
 import { regionOf, warTemper } from './ambition/measure';
 import { areBlocPartners, enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer } from './diplomacy/actions';
-import { improveFleet, reviewsFleet } from './military/fleetAi';
+import { armyTooDear, improveFleet, reviewsFleet, tendArmy } from './military/fleetAi';
 import { armsDeliveryModel, armsPackagePrice, buyArms, evaluateArmsBuy, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
 import { alliesIndex, buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { difficultyOf } from './diplomacy/geopolitics';
@@ -631,12 +631,13 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
     }
   }
 
+  next = tendArmy(next, id);
   const me = next.countries[id];
   const threats = neighbors.filter((n) => isAtWar(next, id, n) || getRelation(next, id, n) < RIVAL_THRESHOLD);
   const maxThreat = Math.max(0, ...threats.map((n) => strength(next.countries[n], next.customModels)));
   const underThreat = wars.length > 0 || (threats.length > 0 && strength(me, next.customModels) < RECRUIT_TRIGGER * maxThreat);
 
-  if (underThreat || isArming(next, id)) {
+  if ((underThreat || isArming(next, id)) && (wars.length > 0 || !armyTooDear(next, id))) {
     // Önce uygun silah ithalatı, yoksa yerli üretim
     const afterArms = maybeBuyArms(next, id, topByGdp);
     if (afterArms !== next) return afterArms;

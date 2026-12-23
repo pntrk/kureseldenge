@@ -1,9 +1,10 @@
 import { diplomaticFiscalMods } from '../sim/diplomacy/effects';
 import { bookOf, paidRate, withFinance } from '../sim/finance/books';
+import { armyShortfall } from '../sim/military/armyBudget';
 import { aggregateTechEffects } from '../sim/tech/engine';
 import { SPENDING_KEYS, type GameState, type SpendingKey } from '../sim/types';
 
-export type BudgetKey = SpendingKey | 'social' | 'interest';
+export type BudgetKey = SpendingKey | 'social' | 'army' | 'interest';
 
 /** Yıllık kamu bütçesi, dolar. Ekonomi adımıyla aynı oranlar kullanılır. */
 export function yearlyBudget(state: GameState, id: string): { revenue: number; parts: Record<BudgetKey, number>; expense: number; net: number } {
@@ -15,6 +16,7 @@ export function yearlyBudget(state: GameState, id: string): { revenue: number; p
   const parts = {
     ...(Object.fromEntries(SPENDING_KEYS.map((k) => [k, c.gdp * c.spending[k]])) as Record<SpendingKey, number>),
     social: c.gdp * (bookOf(state, id)?.social ?? 0),
+    army: armyShortfall(c),
     interest: c.debt * rate,
   };
   const expense = Object.values(parts).reduce((a, b) => a + b, 0);

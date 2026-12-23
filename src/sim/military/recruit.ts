@@ -4,6 +4,7 @@ import { aggregateTechEffects } from '../tech/engine';
 import type { Country, GameState, ModelBranch, ModelId, UnitType } from '../types';
 import { addToInventory, modelDef } from './models';
 import { bestProducible, buyParts, canProduce, productionCost, productionDays } from './parts';
+import { armsMoney, payForArms } from './fund';
 import { manpowerTotal, UNITS } from './units';
 import { copyTable } from '../table';
 
@@ -57,7 +58,7 @@ export function recruitableCount(state: GameState, id: string, count: number, un
   const roomManpower = c.population * MAX_ARMY_SHARE - c.troops - pendingTroops(state, id);
   const maxOrderManpower = c.population * MAX_ORDER_SHARE;
   const maxByManpower = Math.max(0, Math.min(roomManpower, maxOrderManpower) / spec.manpowerPerUnit);
-  const affordable = cost > 0 ? c.treasury / cost : 0;
+  const affordable = cost > 0 ? armsMoney(c) / cost : 0;
   return Math.max(0, Math.floor(Math.min(count, maxByManpower, affordable)));
 }
 
@@ -74,7 +75,7 @@ export function orderModel(state: GameState, id: string, modelId: ModelId, count
   const { state: paid, parts } = buyParts(state, id, modelId, actual);
   return {
     ...paid,
-    countries: { ...paid.countries, [id]: { ...c, treasury: Math.max(0, c.treasury - actual * cost) } },
+    countries: { ...paid.countries, [id]: payForArms(c, actual * cost) },
     recruitment: [
       ...state.recruitment,
       { countryId: id, unitType: def.branch, modelId, count: actual, arrives: state.day + days, startedDay: state.day, source: 'domestic', ...(parts ? { parts } : {}) },
@@ -92,7 +93,7 @@ export function orderUnits(state: GameState, id: string, unitType: UnitType, cou
   const days = unitBuildDays(c, unitType);
   return {
     ...state,
-    countries: { ...state.countries, [id]: { ...c, treasury: Math.max(0, c.treasury - actual * cost) } },
+    countries: { ...state.countries, [id]: payForArms(c, actual * cost) },
     recruitment: [
       ...state.recruitment,
       { countryId: id, unitType, count: actual, arrives: state.day + days, startedDay: state.day, source: 'domestic' },

@@ -1,6 +1,7 @@
 import { getRelation, isSanctioning } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
 import type { Country, GameState, ModelDef, ModelId, PartId } from '../types';
+import { armsMoney, payForArms } from './fund';
 import { modelDef, modelUnitCost } from './models';
 import { hasSupplier, lackingPart, partLevel, PART_COST, PART_IDS, PART_NAMES, PART_SHARE, partsAt } from './parts';
 import { isAtWar } from './war';
@@ -11,6 +12,7 @@ export const READY_SANCTION = 0.7;
 export const READY_COLD = 0.85;
 const COLD_RELATION = -25;
 const READY_PART = 0.85; // kendi üretimin ama dış parçasını satan yok
+const LEAN_READY = 0.15; // kısık bakımın hazırlıktan aldığı
 const SPAN = 1 - READY_WAR;
 export const UPKEEP_STEP = 10; // oyuncunun hazırlığı on günde, öteki ülkelerinki ayda bir yürür
 const WORLD_STEP = 30;
@@ -30,6 +32,7 @@ const makerNow = (state: GameState, id: string): string | null => (state.countri
 export interface ReadyTarget {
   target: number;
   seller: string | null; // bağı kopuk satıcı
+  lean?: boolean; // kısık bakım
   part?: PartId; // kendi modelinde bulunamayan dış parça
 }
 const FULL: ReadyTarget = { target: 1, seller: null };
@@ -42,6 +45,11 @@ function bondWith(state: GameState, id: string, seller: string): number {
 
 /** Modelin bugünkü ilişkilerle varacağı hazırlık. Parça düzeyi yeten ülke yedek parçanın yarısını kendisi yapar. */
 export function readyTarget(state: GameState, id: string, model: ModelId, bonds: Record<string, number> = {}): ReadyTarget {
+  const plain = spareTarget(state, id, model, bonds);
+  return state.countries[id]?.army?.lean ? { ...plain, target: plain.target - LEAN_READY, lean: true } : plain;
+}
+
+function spareTarget(state: GameState, id: string, model: ModelId, bonds: Record<string, number>): ReadyTarget {
   const c = state.countries[id];
   const def = modelDef(model, state.customModels);
   if (!c || !def || def.generic || c.licenses?.includes(model)) return FULL;
@@ -147,7 +155,7 @@ export function modernizeBlock(state: GameState, id: string, model: ModelId): st
   const need = def.generation + 1;
   const missing = MODERN_PARTS.find((p) => partLevel(c, p) < need && !hasSupplier(state, id, p, need));
   if (missing) return `${need}. düzey ${PART_NAMES[missing].toLocaleLowerCase('tr')} yok`;
-  return c.treasury < modernizeCost(state, id, model) ? 'Hazine yetersiz' : null;
+  return armsMoney(c) < modernizeCost(state, id, model) ? 'Hazine yetersiz' : null;
 }
 
 /** Eldeki bütün eski birimleri yeni elektronik ve mühimmatla yeniler. Dış parçanın payı satıcısına gider. */
@@ -157,7 +165,7 @@ export function modernize(state: GameState, id: string, model: ModelId): GameSta
   const def = modelDef(model, state.customModels)!;
   const cost = modernizeCost(state, id, model);
   const job = { model, count: plainCount(c, model), until: state.day + MODERNIZE_DAYS };
-  const countries = { ...state.countries, [id]: { ...c, treasury: c.treasury - cost, modernizing: [...(c.modernizing ?? []), job] } };
+  const countries = { ...state.countries, [id]: { ...payForArms(c, cost), modernizing: [...(c.modernizing ?? []), job] } };
   for (const { supplier } of modernParts(state, id, def)) if (supplier) countries[supplier] = { ...countries[supplier], treasury: countries[supplier].treasury + cost * PART_SHARE };
   return logForPlayer({ ...state, countries }, [id], `${def.name} modernizasyonu başladı (${MODERNIZE_DAYS} gün)`);
 }

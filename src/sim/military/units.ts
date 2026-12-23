@@ -288,6 +288,7 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     licenses: raw.licenses,
     modernized: raw.modernized,
     modernizing: raw.modernizing,
+    army: raw.army,
   };
   if (!raw.inventory) return { ...base, inventory: initialInventory(base) };
   return syncInventory(base, customModels);

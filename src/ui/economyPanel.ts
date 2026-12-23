@@ -13,7 +13,7 @@ import { createRange } from './range';
 import type { Chip } from '../game/indicators';
 
 export const SPENDING_LABELS: Record<SpendingKey, string> = { health: 'Sağlık', education: 'Eğitim', infrastructure: 'Altyapı', military: 'Ordu' };
-const COLORS: Record<Lever | 'interest' | 'social', string> = { social: '#e07fb0', tax: 'var(--pos)', health: '#3bb3c4', education: '#4b94d6', infrastructure: '#e5a93c', military: '#df5b4f', interest: '#9b77cf' };
+const COLORS: Record<Lever | 'interest' | 'social' | 'army', string> = { social: '#e07fb0', tax: 'var(--pos)', health: '#3bb3c4', education: '#4b94d6', infrastructure: '#e5a93c', military: '#df5b4f', army: '#ff9a3d', interest: '#9b77cf' };
 const STAT_LABELS: Record<StatKey, string> = { gdp: 'GSYİH', unemployment: 'İşsizlik', stability: 'İstikrar', treasury: 'Hazine', debt: 'Borç' };
 const BAD_WHEN_UP = new Set<StatKey>(['unemployment', 'debt']);
 
@@ -62,12 +62,12 @@ function createLever(lever: Lever | 'social', label: string, maxPct: number, onC
 }
 
 const SOCIAL_CHIPS: Chip[] = [{ icon: 'people', text: '▲', tone: 'good' }, { icon: 'stability', text: '▲', tone: 'good' }];
-const PART_LABELS: Record<BudgetKey, string> = { ...SPENDING_LABELS, social: 'Sosyal', interest: 'Faiz' };
+const PART_LABELS: Record<BudgetKey, string> = { ...SPENDING_LABELS, social: 'Sosyal', army: 'Ordu açığı', interest: 'Faiz' };
 
 function createBudget() {
   const net = h('strong', { className: 'budget-net' });
   const revenue = h('i', { className: 'budget-revenue' });
-  const keys: readonly BudgetKey[] = ['social', ...SPENDING_KEYS, 'interest'];
+  const keys: readonly BudgetKey[] = ['social', ...SPENDING_KEYS, 'army', 'interest'];
   const parts = keys.map((key) => {
     const el = h('i', { className: 'budget-part' });
     el.style.backgroundColor = COLORS[key];
@@ -85,7 +85,7 @@ function createBudget() {
     el,
     update(state: GameState, id: string) {
       const year = yearlyBudget(state, id);
-      syncChildren(costs, parts.filter((p) => p.key !== 'social' || state.finance).map((p) => p.el));
+      syncChildren(costs, parts.filter((p) => (p.key !== 'social' || state.finance) && (p.key !== 'army' || year.parts.army > 0)).map((p) => p.el));
       const top = Math.max(year.revenue, year.expense, 1e-9);
       revenue.style.width = `${((year.revenue / top) * 100).toFixed(1)}%`;
       for (const p of parts) {
@@ -189,6 +189,7 @@ export function createEconomyPanel(handlers: { onTax(rate: number): void; onSpen
       ['Vergi', `${formatMoney(revenue)}/yıl`],
       ...(last.finance ? [['Sosyal', spent(parts.social)] as [string, string]] : []),
       ...SPENDING_KEYS.map((k): [string, string] => [SPENDING_LABELS[k], spent(parts[k])]),
+      ...(parts.army > 0 ? [['Ordu açığı', spent(parts.army)] as [string, string]] : []),
       ['Borç faizi', spent(parts.interest)],
     ];
     amounts.replaceChildren(...lines.flatMap(([name, value]) => [h('dt', { text: name }), h('dd', { className: 'mono', text: value })]));

@@ -29,6 +29,7 @@ import { noteTradeAlerts } from './trade/alerts';
 import { importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { applyWorld } from './startWorld';
 import { stepUpkeep } from './military/upkeep';
+import { armyGrowth, armyJobs, armyShortfall, settleArmy, stepArmyBudget } from './military/armyBudget';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
 import { stepUn } from './un/agenda';
@@ -111,7 +112,7 @@ export function createGame(
   const withPersonalities: GameState = options.personalities
     ? { ...state, personalities: assignPersonalities(Object.keys(byId).filter((id) => id !== playerId), seed) }
     : state;
-  const settled = options.world ? applyWorld(withPersonalities, options.world, seed) : withPersonalities;
+  const settled = settleArmy(options.world ? applyWorld(withPersonalities, options.world, seed) : withPersonalities);
   const withNuclear: GameState = options.personalities ? { ...settled, nuclear: createNuclear(settled), un: createUn() } : settled;
   const traded: GameState = { ...withNuclear, trade: buildTrade(withNuclear) };
   const withTrade: GameState = options.personalities ? { ...traded, finance: createFinance(traded) } : traded;
@@ -143,7 +144,7 @@ function withFlow(changes: Change[], label: string, amount: number): Change[] {
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
-  const state = stepUpkeep(stepPartOrders(stepMaterials(noteTradeAlerts(today, stepTrade(stepStraits(today))))));
+  const state = stepArmyBudget(stepUpkeep(stepPartOrders(stepMaterials(noteTradeAlerts(today, stepTrade(stepStraits(today)))))));
   const countries: Record<string, Country> = {};
   let lastChanges: Change[] = [];
   let events: LogEntry[] = [];
@@ -160,12 +161,13 @@ export function tick(previous: GameState): GameState {
     const hit = tradeHit(state, id);
     const g5 = hit ? tradeGrowth(state, id, g1.find((r) => r.label === SANCTION_LOSS_LABEL)?.amount) : NO_REASONS;
     const g6 = financeGrowth(state, id);
+    const g7 = armyGrowth(country);
     const growth =
-      g2.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0 && g6.length === 0
+      g2.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0 && g6.length === 0 && g7.length === 0
         ? g1
-        : g1.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0 && g6.length === 0
+        : g1.length === 0 && g3.length === 0 && g4.length === 0 && g5.length === 0 && g6.length === 0 && g7.length === 0
           ? g2
-          : [...g1, ...g2, ...g3, ...g4, ...g5, ...g6];
+          : [...g1, ...g2, ...g3, ...g4, ...g5, ...g6, ...g7];
     const s1 = militaryStability(state, id, stratIdx);
     const s2 = eventStability(state, id);
     const s3 = supportStability(country);
@@ -175,7 +177,9 @@ export function tick(previous: GameState): GameState {
     const isPlayer = id === state.playerId;
     const importUnemp = hit ? importUnemployment(state, id) : 0;
     const mods = withFinance(state, id, diplomaticFiscalMods(state, id, index));
-    const fiscal = importUnemp > 0 ? { ...mods, importUnemployment: importUnemp } : mods;
+    const army = armyShortfall(country);
+    const industry = armyJobs(country);
+    const fiscal = importUnemp > 0 || army > 0 || industry < 0 ? { ...mods, importUnemployment: importUnemp, army, industryJobs: industry } : mods;
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
     if (isPlayer) {

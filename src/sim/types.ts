@@ -163,6 +163,17 @@ export interface ActiveResearch {
   cost: number;
 }
 
+/** Ordunun gider defteri; para birimi yıllık dolardır. */
+export interface ArmyBooks {
+  rate: number; // ülkenin gider düzeyi; başlangıç ordusu savunma bütçesinin payına denk gelecek biçimde ayarlanır
+  share: number; // başlangıçta silah altındaki nüfus payı
+  pay: number; // maaş
+  upkeep: number; // araç bakımı
+  fund: number; // üretim ödeneği, dolar
+  output: number; // süren yerli araç üretiminin değeri
+  lean: boolean; // kısık bakım
+}
+
 export interface Country {
   id: string; // ISO3, ör. 'TUR'
   name: string; // Türkçe ad
@@ -191,6 +202,7 @@ export interface Country {
   licenses?: ModelId[]; // lisansla üretilen yabancı modeller
   modernized?: Record<ModelId, number>; // modernize edilmiş adet
   modernizing?: Modernization[];
+  army?: ArmyBooks;
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
   support: number; // halk desteği, 0–100

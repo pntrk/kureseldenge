@@ -1,5 +1,6 @@
 import { diplomaticFiscalMods } from '../diplomacy/effects';
 import { shortage } from '../trade/flow';
+import { armyShortfall } from '../military/armyBudget';
 import { tradeHit } from '../trade/effects';
 import { isEnergyExporter } from '../identity';
 import { aggregateTechEffects } from '../tech/engine';
@@ -52,7 +53,7 @@ export const MAX_SOCIAL = 0.3;
 
 /** Bütçenin sosyal harcama dışındaki açığı, GSYİH payı. */
 const plainDeficit = (state: GameState, c: Country, book: Pick<Book, 'mix'>, rate: number): number =>
-  SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0) + (c.debt / Math.max(c.gdp, 1)) * rate - c.taxRate * (1 + aggregateTechEffects(c.techs).taxEfficiency + MIXES[book.mix].revenue + diplomaticFiscalMods(state, c.id).taxBonus);
+  SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0) + (armyShortfall(c) + c.debt * rate) / Math.max(c.gdp, 1) - c.taxRate * (1 + aggregateTechEffects(c.techs).taxEfficiency + MIXES[book.mix].revenue + diplomaticFiscalMods(state, c.id).taxBonus);
 
 /** `old`: maliyesiz kayıttan geçiş; oyuncunun alıştığı fazla bir anda açığa dönmez, geçmişte kalmış enflasyon hortlamaz. */
 export function createFinance(state: GameState, old = false): FinanceState {
