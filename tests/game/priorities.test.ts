@@ -19,7 +19,7 @@ describe('öncelik görünümü', () => {
     expect(priorityHow(ukr, 'army')).toEqual({ kind: 'tab', tab: 'military' });
     const start = realStart('USA');
     const usa = priorityViews(start);
-    expect(usa.find((v) => v.kind === 'debt')).toMatchObject({ now: 'Borç %118', goal: '%104' });
+    expect(usa.find((v) => v.kind === 'debt')).toMatchObject({ now: 'Borç %118', goal: '%113' });
     expect(priorityHow(start, 'debt')).toEqual({ kind: 'tab', tab: 'economy' });
     expect(priorityHow(start, 'reserve')).toEqual({ kind: 'trade', tab: 'supply' });
     expect(priorityViews(realStart(null))).toEqual([]);

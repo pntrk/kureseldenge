@@ -201,6 +201,7 @@ export type TaxMix = 'balanced' | 'consumption' | 'wealth' | 'business';
 export interface Book {
   inflation: number; // yıllık, yüzde
   usual: number; // halkın alıştığı enflasyon
+  rate?: number; // son hesaplanan faiz
   social: number; // sosyal harcama ve devletin sabit gideri, GSYİH payı
   socialUsual: number; // halkın alıştığı pay
   stance: MoneyStance;

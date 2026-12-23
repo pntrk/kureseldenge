@@ -3,12 +3,12 @@ import { adjustRelation, getRelation, isSanctioning } from '../diplomacy/relatio
 import { logForPlayer } from '../log';
 import { isAtWar } from '../military/war';
 import { GOOD_IDS, GOODS } from '../trade/goods';
-import { needFrom } from '../trade/network';
 import { clamp, type Book, type Country, type FinanceState, type GameState, type Loan, type Venture } from '../types';
 import { bookOf, createFinance, creditScore, deficitShare, MAX_SOCIAL, MIXES, nextBook, STANCES, YEAR } from './books';
 import { auditProgram, loanAmount, mixBlock, openLoan, pay, PROGRAM, programBlock, putFinance, restructure, restructureBlock, sellBonds, setMix, setSocial, setStance, stanceBlock, startProgram, ventureIncome } from './moves';
 
 const MONTH = 30;
+const REFRESH_DAYS = 5; // yabancı ülkenin defteri bu sıklıkta işlenir
 const SPILL = 0.3; // ortağın dünyadan farklı büyümesinin bulaşan payı
 const RESERVE = 0.01; // yapay zekânın tutmak istediği en az kasa, GSYİH payı
 const MAX_SPILL = 0.006;
@@ -27,12 +27,14 @@ export function linkWeights(state: GameState): Record<string, Record<string, num
     const c = state.countries[buyer];
     if (!c) continue;
     for (const good of GOOD_IDS) {
-      for (const seller in state.trade!.supply[buyer][good].shares) {
+      const { self, shares } = state.trade!.supply[buyer][good];
+      const imports = Math.max(0, 1 - self) * GOODS[good].importShare;
+      for (const seller in shares) {
         const s = state.countries[seller];
-        const value = s ? needFrom(state, buyer, seller, good) * GOODS[good].importShare * c.gdp : 0;
-        if (value <= 0) continue;
-        add(buyer, seller, value / c.gdp);
-        add(seller, buyer, value / s.gdp);
+        const part = imports * shares[seller];
+        if (!s || part <= 0) continue;
+        add(buyer, seller, part);
+        add(seller, buyer, (part * c.gdp) / s.gdp);
       }
     }
   }
@@ -110,7 +112,11 @@ function flows(state: GameState): GameState {
 export function stepFinance(state: GameState): GameState {
   if (!state.finance) return state;
   const books: Record<string, Book> = {};
-  for (const id in state.countries) if (state.finance.books[id]) books[id] = nextBook(state, id);
+  let i = 0;
+  for (const id in state.countries) if (state.finance.books[id]) {
+    const due = (state.day + i++) % REFRESH_DAYS === 0;
+    books[id] = id === state.playerId ? nextBook(state, id) : due ? nextBook(state, id, REFRESH_DAYS) : state.finance.books[id];
+  }
   let next = flows(putFinance(state, { books }));
   if (state.day % MONTH === 0) next = takePulse(next);
   const me = next.playerId;
@@ -196,7 +202,7 @@ export function restoreFinance(raw: unknown, state: GameState): FinanceState | u
       stance: Object.hasOwn(STANCES, String(b.stance)) ? (b.stance as Book['stance']) : 'neutral',
       mix: Object.hasOwn(MIXES, String(b.mix)) ? (b.mix as Book['mix']) : 'balanced',
     };
-    for (const key of ['stanceDay', 'mixDay', 'defaulted', 'bondDay', 'printDay'] as const) if (day(b[key]) !== undefined) book[key] = day(b[key]);
+    for (const key of ['stanceDay', 'mixDay', 'defaulted', 'bondDay', 'printDay', 'rate'] as const) if (day(b[key]) !== undefined) book[key] = day(b[key]);
     if (isRecord(p) && isNumber(p.since) && isNumber(p.until)) book.program = { since: p.since, until: p.until };
     books[id] = book;
   }

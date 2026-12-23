@@ -146,12 +146,18 @@ export function inflationReasons(state: GameState, id: string): Reason[] {
 
 export const inflationTarget = (state: GameState, id: string): number => Math.max(0.5, inflationReasons(state, id).reduce((s, r) => s + r.amount, 0));
 
-/** Defterin bir günü: enflasyon hedefine, alışkanlık enflasyona yaklaşır. */
-export function nextBook(state: GameState, id: string): Book {
+/** Defterin `days` günü: enflasyon hedefine, alışkanlık enflasyona yaklaşır; ekonomi adımı bu günün faizini kullanır. */
+export function nextBook(state: GameState, id: string, days = 1): Book {
   const book = state.finance!.books[id];
   const gap = inflationTarget(state, id) - book.inflation;
   const speed = gap < 0 && book.stance === 'tight' ? TIGHT_SPEED : INFLATION_SPEED;
-  return { ...book, inflation: book.inflation + speed * gap, usual: book.usual + USUAL_SPEED * (book.inflation - book.usual), socialUsual: book.socialUsual + SOCIAL_SPEED * (book.social - book.socialUsual) };
+  return {
+    ...book,
+    rate: interestRate(state, id),
+    inflation: book.inflation + days * speed * gap,
+    usual: book.usual + days * USUAL_SPEED * (book.inflation - book.usual),
+    socialUsual: book.socialUsual + days * SOCIAL_SPEED * (book.social - book.socialUsual),
+  };
 }
 
 const felt = (b: Book): number => Math.max(0, b.inflation - Math.max(b.usual, HIGH_INFLATION));
@@ -159,17 +165,20 @@ const felt = (b: Book): number => Math.max(0, b.inflation - Math.max(b.usual, HI
 /** Enflasyonun, para politikasının ve bağların yıllık büyüme etkisi. */
 export function financeGrowth(state: GameState, id: string): Reason[] {
   const book = bookOf(state, id);
-  if (!book) return [];
-  const own = state.finance!.ventures.reduce((s, v) => (v.to === id ? s + VENTURE_GROWTH : s), 0);
-  return [
-    { label: 'Para politikası', amount: STANCES[book.stance].growth },
-    { label: 'Vergi düzeni', amount: MIXES[book.mix].growth },
-    { label: 'Enflasyon', amount: -Math.min(0.02, 0.0005 * Math.max(0, book.inflation - HIGH_INFLATION)) },
-    { label: 'IMF programı', amount: book.program ? -0.003 : 0 },
-    { label: 'Ortakların ekonomisi', amount: state.finance!.spill[id] ?? 0 },
-    { label: 'Yabancı yatırım', amount: Math.min(0.006, own) },
-  ].filter((r) => r.amount !== 0);
+  if (!book) return NONE;
+  const out: Reason[] = []; // her ülke için her gün: yalnız sıfır olmayan neden kurulur
+  const add = (label: string, amount: number) => amount !== 0 && out.push({ label, amount });
+  let ventures = 0;
+  for (const v of state.finance!.ventures) if (v.to === id) ventures += VENTURE_GROWTH;
+  add('Para politikası', STANCES[book.stance].growth);
+  add('Vergi düzeni', MIXES[book.mix].growth);
+  add('Enflasyon', book.inflation > HIGH_INFLATION ? -Math.min(0.02, 0.0005 * (book.inflation - HIGH_INFLATION)) : 0);
+  add('IMF programı', book.program ? -0.003 : 0);
+  add('Ortakların ekonomisi', state.finance!.spill[id] ?? 0);
+  add('Yabancı yatırım', ventures);
+  return out;
 }
+const NONE: Reason[] = [];
 export const VENTURE_GROWTH = 0.002;
 
 /** Sosyal harcamanın alışılandan farkı, GSYİH puanı. */
@@ -178,10 +187,12 @@ const socialGap = (b: Book): number => 100 * (b.social - b.socialUsual);
 /** Alışılandan yüksek enflasyonun ve sosyal kesintinin günlük istikrar etkisi. */
 export function financeStability(state: GameState, id: string): Reason[] {
   const book = bookOf(state, id);
-  if (!book) return [];
+  if (!book) return NONE;
+  const [anger, gap] = [felt(book), socialGap(book)];
+  if (anger === 0 && gap === 0) return NONE;
   return [
-    { label: 'Enflasyon', amount: -0.02 * Math.min(12, 0.5 * felt(book)) },
-    { label: 'Sosyal harcama', amount: 0.02 * clamp((socialGap(book) < 0 ? 1.5 : 0.5) * socialGap(book), -12, 3) },
+    { label: 'Enflasyon', amount: -0.02 * Math.min(12, 0.5 * anger) },
+    { label: 'Sosyal harcama', amount: 0.02 * clamp((gap < 0 ? 1.5 : 0.5) * gap, -12, 3) },
   ].filter((r) => r.amount !== 0);
 }
 
@@ -197,5 +208,5 @@ type Mods = { taxBonus: number; interestCut: number; unemploymentPressure?: numb
 export function withFinance(state: GameState, id: string, mods: Mods): Mods {
   const book = bookOf(state, id);
   if (!book) return mods;
-  return { ...mods, taxBonus: mods.taxBonus + MIXES[book.mix].revenue, interestCut: mods.interestCut + BASE_INTEREST - interestRate(state, id), jobs: STANCES[book.stance].jobs + MIXES[book.mix].jobs, social: book.social };
+  return { ...mods, taxBonus: mods.taxBonus + MIXES[book.mix].revenue, interestCut: mods.interestCut + BASE_INTEREST - (book.rate ?? interestRate(state, id)), jobs: STANCES[book.stance].jobs + MIXES[book.mix].jobs, social: book.social };
 }

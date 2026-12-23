@@ -42,9 +42,9 @@ export const PROMISES: Record<PromiseKind, PromiseSpec> = {
   },
   debt: {
     name: 'Borcu azalt',
-    find: (_, me) => {
+    find: (state, me) => {
       const now = debtRatio(me);
-      return now < 0.6 ? null : { from: now, goal: Math.min(now, debtRatio(drift(me))) - 0.02, weight: 40 + 20 * now };
+      return now < 0.6 ? null : { from: now, goal: Math.min(now, debtRatio(drift(me, state))) - 0.02, weight: 40 + 20 * now };
     },
     measure: (_, me) => debtRatio(me),
   },

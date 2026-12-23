@@ -1,4 +1,4 @@
-import { financeView, signedPercent, type Choice, type FinanceView, type Gauge, type LoanView, type Move, type MoveId } from '../game/finance';
+import { financeView, plainPercent, signedPercent, type Choice, type FinanceView, type Gauge, type LoanView, type Move, type MoveId } from '../game/finance';
 import { GOOD_ICONS } from '../game/supply';
 import { GOODS } from '../sim/trade/goods';
 import type { GameState, MoneyStance, Reason, TaxMix } from '../sim/types';
@@ -126,13 +126,13 @@ export function createFinanceModal(state: GameState, o: FinanceModalOptions): Fi
       bar.style.width = `${((p.share / top) * 100).toFixed(0)}%`;
       const pulse = Math.round(p.pulse * 1000) / 1000;
       return h('li', { className: 'fin-row' }, [
-        land(p.id, p.defaulted ? 'iflas etti' : `ticaretin ${formatDecimal(p.share * 100)} puanı`),
+        land(p.id, p.defaulted ? 'iflas etti' : `ekonomindeki payı ${plainPercent(p.share)}`),
         h('span', { className: 'fin-track', 'aria-hidden': 'true' }, [bar]),
         h('strong', { className: p.defaulted || pulse < 0 ? 'neg' : 'pos', title: 'Son ayın yıllık büyümesi', text: signedPercent(pulse) }),
       ]);
     };
     return [
-      h('h3', {}, ['Ortaklarının ekonomisi', createChip({ icon: 'growth', text: signedPercent(v.spill), tone: v.spill < 0 ? 'bad' : v.spill > 0 ? 'good' : 'plain' })]),
+      h('h3', {}, ['Ortaklarının ekonomisi', createChip({ icon: 'growth', text: signedPercent(v.spill), tone: v.spill <= -0.0005 ? 'bad' : v.spill >= 0.0005 ? 'good' : 'plain' })]),
       v.partners.length ? h('ul', { className: 'clean-list fin-list' }, v.partners.map(partner)) : h('p', { className: 'hint', text: 'Dış ticaretin yok.' }),
       h('h3', { text: 'Krediler' }),
       v.loans.length ? h('ul', { className: 'clean-list fin-list' }, v.loans.map(loan)) : h('p', { className: 'hint', text: 'Yok. Ülke kartında Ekonomi’den kredi ver ya da iste.' }),

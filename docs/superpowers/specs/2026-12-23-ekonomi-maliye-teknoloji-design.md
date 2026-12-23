@@ -11,6 +11,7 @@ Bir gün 1× hızda 1 yerine 1,5 saniye; 4× hızda 375 ms.
 - **Para politikası:** gevşek (büyüme, iş; enflasyon) / nötr / sıkı. 90 günde bir değişir.
 - **Vergi düzeni:** dengeli, tüketim, servet, yatırım dostu. 180 günde bir.
 - **Hamleler:** tahvil sat, borç öde, para bas, IMF programı (bütçe açığı sınırıyla), borcu yapılandır.
+- **Sosyal harcama:** vergi ile sayılan harcamaların arasındaki emekli, yardım ve memur gideri. Eskiden herkes yılda GSYİH'nin %8'i kadar bedava fazla veriyordu, borçlar on yılda sıfırlanıyordu. Artık açılışta bütçe açığı gerçekteki kadardır. Kesinti desteği ve istikrarı düşürür, zamanla alışılır.
 - Bütün devletler aynı kurallarla yönetilir; yapay zekâ ayda bir karar verir.
 
 ## 3. Bağlar
@@ -19,7 +20,7 @@ Bir gün 1× hızda 1 yerine 1,5 saniye; 4× hızda 375 ms.
 - **Ortak yatırım:** dost ülkede enerji, tarım, sanayi ya da çip tesisi; yıllık getiri, ortağa büyüme; savaş ve yaptırımda yitirilir.
 
 ## 4. Teknoloji
-Dört daldan altıya (Enerji, Toplum), 16'dan 31'e. Üç yol ayrımında iki teknolojiden yalnız biri seçilir. Yapay zekâ ülkenin açığına ve tutumuna göre dal seçer.
+Dört daldan altıya (Enerji, Toplum), 16'dan 31'e. Üst kademeler pahalandı: ağacın tamamı on yılı aşar, öncelik seçmek gerekir. Üç yol ayrımında iki teknolojiden yalnız biri seçilir. Yapay zekâ ülkenin açığına ve tutumuna göre dal seçer.
 
 ## Sınırlar
-Tutumsuz dünyada hiçbiri yoktur; `state.rng` kullanılmaz; eski kayıt açılınca kurulur. Savaş yılı ortalaması gerçek dünyada 2,5 ±1. Günlük süreye etki %3'ün altında.
+Tutumsuz dünyada hiçbiri yoktur; `state.rng` kullanılmaz; eski kayıt açılınca kurulur. Savaş yılı ortalaması gerçek dünyada 2,5 ±1. Günlük hesap yaklaşık dörtte bir uzar (6 → 7,5 ms); gün de bir buçuk kat uzadığından saniyedeki yük eskisinden azdır. Yabancı defterler bu yüzden beş günde bir işlenir.

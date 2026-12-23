@@ -61,7 +61,8 @@ export interface FinanceView {
 
 const chip = (icon: IconId, text: string, good: boolean): Chip => ({ icon, text, tone: good ? 'good' : 'bad' });
 const percent = (x: number, digits = 1): string => `%${digits ? formatDecimal(Math.round(x * 1000) / 10).replace(/,00$/, '').replace(/(,\d)0$/, '$1') : Math.round(x * 100)}`;
-export const signedPercent = (x: number): string => `${x < 0 ? '−' : '+'}${percent(Math.abs(x))}`;
+export const signedPercent = (x: number): string => (Math.abs(x) < 0.0005 ? '%0' : `${x < 0 ? '−' : '+'}${percent(Math.abs(x))}`);
+export const plainPercent = (x: number): string => percent(x);
 
 export const inflationTone = (x: number): Tone => (x > 15 ? 'bad' : x > 7 || x < 1 ? 'mid' : 'good');
 export const gradeTone = (score: number): Tone => (score >= 65 ? 'good' : score >= 45 ? 'mid' : 'bad');

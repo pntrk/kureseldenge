@@ -30,10 +30,10 @@ describe('kendiliğinden tamamlanmayan hedefler', () => {
     let seen = 0;
     for (const id of Object.keys(world.countries)) {
       const me = world.countries[id];
-      for (const c of PRIORITIES.stability.find(world, me)) expect(c.goal, id).toBeGreaterThan(drift(me).stability + 5);
+      for (const c of PRIORITIES.stability.find(world, me)) expect(c.goal, id).toBeGreaterThan(drift(me, world).stability + 5);
       for (const c of PRIORITIES.debt.find(world, me)) {
         seen++;
-        expect(c.goal, id).toBeLessThan(drift(me).debt / drift(me).gdp);
+        expect(c.goal, id).toBeLessThan(drift(me, world).debt / drift(me, world).gdp);
         expect(c.goal, id).toBeLessThan(c.from);
       }
     }

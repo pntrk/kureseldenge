@@ -4,6 +4,8 @@ import { dailyBudget } from '../../src/game/budget';
 import { creditGrade, creditScore, deficitShare, financeStability, financeSupport, inflationTarget, interestRate, nextBook, rateFor } from '../../src/sim/finance/books';
 import * as M from '../../src/sim/finance/moves';
 import { financeAction, linkWeights, restoreFinance, stepFinance } from '../../src/sim/finance/step';
+import { PROMISES } from '../../src/sim/elections/player';
+import { drift } from '../../src/sim/priorities/catalog';
 import { createGame, tick } from '../../src/sim/game';
 import { declareWar } from '../../src/sim/military/war';
 import type { Book, Country, GameState } from '../../src/sim/types';
@@ -167,6 +169,21 @@ describe('bağlar', () => {
     expect(financeAction(s, 'GRC', []).finance!.books.GRC.stance).toBe('tight');
     const doomed = B(C(tur, 'GRC', { debt: 3 * tur.countries.GRC.gdp, stability: 15, treasury: 0 }), 'GRC', { inflation: 60 });
     expect(financeAction(doomed, 'GRC', []).finance!.crises[0]).toMatchObject({ id: 'GRC', kind: 'default' });
+  });
+});
+
+describe('borç hedefi ve vaadi', () => {
+  it('sosyal harcamalı bütçeyle hesaplanır: istenen düşüş yapılabilir düzeydedir', () => {
+    const usa = quiet(realStart('USA'));
+    const now = usa.countries.USA.debt / usa.countries.USA.gdp;
+    const ahead = drift(usa.countries.USA, usa);
+    expect(ahead.debt / ahead.gdp).toBeGreaterThan(now - 0.03); // açık veren bütçe borcu kendiliğinden eritmez
+    const vow = PROMISES.debt.find(usa, usa.countries.USA)!;
+    expect(vow.from - vow.goal).toBeLessThan(0.06);
+  });
+  it('ortak tesis, ülkenin en çok para ödediği malda kurulur', () => {
+    expect(M.ventureGood(tur, 'DEU')).not.toBe('chips');
+    expect(new Set(Object.keys(tur.countries).map((id) => M.ventureGood(tur, id))).size).toBeGreaterThan(1);
   });
 });
 

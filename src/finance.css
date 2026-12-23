@@ -58,6 +58,9 @@ button.fin-gauge:hover, .fin-gauge.is-open { border-color: var(--tone); }
 .fin-sum > span { color: var(--tone); }
 .fin-open .icon:last-child { width: 14px; height: 14px; color: var(--muted); }
 
+.tech-node + .tech-node { margin-top: 12px; }
+.tech-node .btn-xs { min-height: 36px; }
+.tech-tree-grid { row-gap: 26px; }
 .tech-rival { padding: 1px 7px; border: 1px dashed var(--branch-color); border-radius: 999px; color: var(--muted); font-size: 11px; }
 
 @media (max-width: 420px) {

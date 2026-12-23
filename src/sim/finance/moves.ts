@@ -3,7 +3,7 @@ import { adjustRelation, getRelation, isSanctioning } from '../diplomacy/relatio
 import { logForPlayer } from '../log';
 import { isAtWar } from '../military/war';
 import { aggregateTechEffects } from '../tech/engine';
-import { dependency } from '../trade/network';
+import { importValue } from '../trade/network';
 import { GOOD_IDS } from '../trade/goods';
 import { clamp, LIMITS, type Book, type Country, type FinanceState, type GameState, type GoodId, type Loan, type MoneyStance, type TaxMix } from '../types';
 import { bookOf, creditScore, deficitShare, MAX_SOCIAL, MIXES, rateFor, STANCES, YEAR } from './books';
@@ -198,8 +198,8 @@ export function settleLoan(state: GameState, loanId: number): GameState {
   return putFinance({ ...state, countries: { ...state.countries, [loan.to]: { ...b, treasury: b.treasury - loan.left }, ...(a ? { [loan.from]: { ...a, treasury: a.treasury + loan.left } } : {}) } }, { loans: state.finance!.loans.filter((l) => l !== loan) });
 }
 
-/** Ortak tesisin malı: karşı ülkenin en çok dışarıdan aldığı. */
-export const ventureGood = (state: GameState, to: string): GoodId => [...GOOD_IDS].sort((a, b) => dependency(state, to, b) - dependency(state, to, a))[0];
+/** Ortak tesisin malı: karşı ülkenin dışarıya en çok para ödediği. */
+export const ventureGood = (state: GameState, to: string): GoodId => [...GOOD_IDS].sort((a, b) => importValue(state, to, b) - importValue(state, to, a))[0];
 export const ventureCost = (state: GameState): number => state.countries[state.playerId!].gdp * VENTURE.share;
 export const ventureYield = (c: Country): number => VENTURE.yield + aggregateTechEffects(c.techs).ventureYield;
 export function ventureBlock(state: GameState, to: string): string | null {

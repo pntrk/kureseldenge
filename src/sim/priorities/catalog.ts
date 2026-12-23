@@ -1,3 +1,6 @@
+import { diplomaticFiscalMods } from '../diplomacy/effects';
+import { bookOf, withFinance } from '../finance/books';
+import type { Book } from '../types';
 import { needFrom, dependency } from '../trade/network';
 import { GOOD_IDS } from '../trade/goods';
 import { MAX_TRADE_PARTNERS } from '../diplomacy/effects';
@@ -46,16 +49,17 @@ const atWar = (state: GameState, a: string, b: string): boolean => pairKey(a, b)
 const apart = (state: GameState, me: Country, p: Priority): boolean => me.overlordId !== p.target && state.countries[p.target!].overlordId !== me.id;
 const friendly = (state: GameState, me: Country, p: Priority): boolean => !atWar(state, me.id, p.target!) && apart(state, me, p);
 
-const drifts = new WeakMap<Country, Country>();
+const drifts = new WeakMap<Country, { book: Book | undefined; end: Country }>();
 /** Ülkenin, bütçesine dokunulmazsa iki yıl sonraki hâli: hedef bunun ötesinde olmalı ki kendiliğinden dolmasın. */
-export function drift(me: Country): Country {
-  let c = drifts.get(me);
-  if (!c) {
-    c = me;
-    for (let i = 0; i < HORIZON; i++) c = stepEconomy(c, [], [], false).next;
-    drifts.set(me, c);
-  }
-  return c;
+export function drift(me: Country, state: GameState): Country {
+  const book = bookOf(state, me.id);
+  const known = drifts.get(me);
+  if (known && known.book === book) return known.end;
+  const mods = book ? withFinance(state, me.id, diplomaticFiscalMods(state, me.id)) : undefined;
+  let end = me;
+  for (let i = 0; i < HORIZON; i++) end = stepEconomy(end, [], [], false, mods).next;
+  drifts.set(me, { book, end });
+  return end;
 }
 const neighborsOf = (state: GameState, me: Country): Country[] => (state.neighbors[me.id] ?? []).map((id) => state.countries[id]).filter((c): c is Country => c !== undefined);
 const sanctioners = (state: GameState, id: string): number => Object.values(state.sanctions).filter((s) => s.target === id).length;
@@ -148,10 +152,10 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     name: 'Borcu azalt',
     area: 'economy',
     reward: { capital: 10, support: 3 },
-    find: (_, me) => {
+    find: (state, me) => {
       const now = debtRatio(me);
       if (now < 0.6) return [];
-      const goal = Math.min(now, debtRatio(drift(me))) - 0.05;
+      const goal = Math.min(now, debtRatio(drift(me, state))) - 0.05;
       return one(goal < now * 0.7 ? null : { from: now, goal, weight: 40 + Math.min(20, 15 * now) });
     },
     measure: (_, me) => debtRatio(me),
@@ -245,8 +249,8 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     name: 'İstikrarı yükselt',
     area: 'society',
     reward: { capital: 10, support: 4 },
-    find: (_, me) => {
-      const natural = drift(me).stability; // işsizlik düştükçe kendiliğinden varacağı yer
+    find: (state, me) => {
+      const natural = drift(me, state).stability; // işsizlik düştükçe kendiliğinden varacağı yer
       return one(me.stability >= 50 || natural >= 58 ? null : { from: me.stability, goal: Math.max(me.stability + 12, natural + 6), weight: 45 + (50 - me.stability) / 2 });
     },
     measure: (_, me) => me.stability,
