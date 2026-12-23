@@ -179,6 +179,45 @@ export interface Country {
 
 export type StatKey = 'gdp' | 'unemployment' | 'stability' | 'treasury' | 'debt';
 
+/** Güvenlik Konseyi karar türleri: kınama, ambargo, ateşkes çağrısı. */
+export type UnKind = 'condemn' | 'embargo' | 'ceasefire';
+export type UnVote = 'yes' | 'no' | 'abstain';
+
+export interface UnDraft {
+  kind: UnKind;
+  target: string;
+  victim: string | null; // saldırıya uğrayan ülke; nükleer programda yok
+  by: string;
+  day: number;
+  voteDay: number;
+  lobbied: Record<string, 1 | -1>; // oyuncunun kulis yaptığı üyeler
+  myVote?: UnVote;
+}
+
+export interface UnResult {
+  kind: UnKind;
+  target: string;
+  victim: string | null;
+  by: string;
+  day: number;
+  yes: number;
+  no: number;
+  abstain: number;
+  outcome: 'passed' | 'vetoed' | 'failed';
+  vetoes: string[];
+  assembly?: { yes: number; no: number; abstain: number; passed: boolean }; // veto edilen tasarının Genel Kurul oylaması
+}
+
+export interface UnitedNations {
+  elected: Record<string, number>; // seçilmiş üye → görevinin bittiği yılbaşı
+  draft: UnDraft | null;
+  past: UnResult[]; // yeniden eskiye, en çok 12
+  nextDay: number; // dünyanın yeni tasarı getirebileceği en erken gün
+  raised: Record<string, number>; // konu → gündeme geldiği gün
+  calls: Record<string, number>; // savaş → ateşkes çağrısının bittiği gün
+  candidate?: true; // oyuncu bir sonraki seçime aday
+}
+
 export interface Reason {
   label: string;
   amount: number;
@@ -456,6 +495,7 @@ export interface GameState {
   blocs: Record<string, DiplomaticBloc>; // çok taraflı bölgesel pakt ve birlikler
   incomingProposals: IncomingProposal[]; // YZ ülkelerinden oyuncuya gelen canlı teklifler
   secondarySanctions: Record<string, SecondarySanction>; // anahtar: `${by}>${target}`
+  un?: UnitedNations; // Güvenlik Konseyi (eski kayıtlarda yok; ilk günde kurulur)
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
   trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)
