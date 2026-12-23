@@ -1,6 +1,6 @@
 import { isAtWar } from '../sim/military/war';
-import { bookOf, creditGrade, creditReasons, creditScore, deficitShare, inflationReasons, inflationTarget, interestRate, MIXES, paidRate, STANCES } from '../sim/finance/books';
-import { BOND, bondBlock, LEND, mixBlock, PRINT, printBlock, PROGRAM, programBlock, repayAmount, repayBlock, RESTRUCTURE, restructureBlock, stanceBlock, VENTURE, ventureIncome } from '../sim/finance/moves';
+import { bookOf, creditGrade, creditReasons, creditScore, deficitShare, inflationReasons, inflationTarget, MIXES, paidRate, STANCES } from '../sim/finance/books';
+import { BOND, bondBlock, forgiveBlock, mixBlock, PRINT, printBlock, printJump, PROGRAM, programBlock, repayAmount, repayBlock, RESTRUCTURE, restructureBlock, stanceBlock, VENTURE, ventureIncome } from '../sim/finance/moves';
 import { linkWeights } from '../sim/finance/step';
 import type { GameState, GoodId, MoneyStance, Reason, TaxMix } from '../sim/types';
 import { formatDecimal, formatMoneyShort } from '../ui/format';
@@ -43,6 +43,7 @@ export interface LoanView {
   rate: string;
   years: string;
   payable: boolean;
+  block: string | null; // alacağı silmenin engeli
 }
 export interface FinanceView {
   grade: Gauge;
@@ -112,8 +113,8 @@ export function financeView(state: GameState): FinanceView | null {
     moves: [
       move('bonds', 'money', 'Tahvil sat', c.gdp * BOND.share, [chip('credit', '+%2', false)], bondBlock(state, id), 'Peşin para gelir, aynı tutar borca yazılır'),
       move('repay', 'credit', 'Borç öde', repayAmount(c), [chip('credit', '▼', true)], repayBlock(state, id), 'Hazineden öder, faiz yükü iner'),
-      move('print', 'inflation', 'Para bas', c.gdp * PRINT.share, [chip('inflation', `+${PRINT.inflation}`, false), chip('credibility', `−${PRINT.credibility}`, false)], printBlock(state, id), 'Borçsuz para; enflasyon hemen sıçrar', true),
-      move('program', 'council', 'IMF programı', c.gdp * PROGRAM.share, [chip('credit', 'faiz ≤%4', true), chip('people', '−5', false)], programBlock(state, id), `İki yıl ucuz para; ${PROGRAM.grace} gün sonra bütçe açığı %${PROGRAM.deficit * 100} sınırını aşamaz`, true),
+      move('print', 'inflation', 'Para bas', c.gdp * PRINT.share, [chip('inflation', `+${printJump(state, id)}`, false), chip('credibility', `−${PRINT.credibility}`, false)], printBlock(state, id), 'Borçsuz para; enflasyon hemen sıçrar, her tekrarda daha çok', true),
+      move('program', 'council', 'IMF programı', c.gdp * PROGRAM.share, [chip('credit', 'faiz ≤%4', true), chip('people', '−5', false)], programBlock(state, id), `İki yıl ucuz para; ${PROGRAM.grace} gün sonra bütçe açığı %${PROGRAM.deficit * 100} sınırını aşarsa bozulur, üç yıl yenilenmez`, true),
       move('restructure', 'sanction', 'Yapılandır', c.debt * RESTRUCTURE.cut, [chip('credit', `−%${RESTRUCTURE.cut * 100}`, true), chip('stability', `−${RESTRUCTURE.stability}`, false), chip('credibility', `−${RESTRUCTURE.credibility}`, false)], restructureBlock(state, id), 'Borcun bir bölümü silinir; beş yıl notun düşük kalır', true),
     ],
     program: book.program ? { left: book.program.until - state.day, limit: percent(PROGRAM.deficit), now: signedPercent(-deficit), ok: deficit <= PROGRAM.deficit } : null,
@@ -125,7 +126,7 @@ export function financeView(state: GameState): FinanceView | null {
       .map((x) => ({ id: x, share: weights[x], pulse: f.pulse[x] ?? 0, defaulted: recentDefault(state, x) })),
     loans: f.loans
       .filter((l) => l.from === id || l.to === id)
-      .map((l) => ({ id: l.id, other: l.from === id ? l.to : l.from, mine: l.from === id, left: formatMoneyShort(l.left), rate: percent(l.rate), years: `${Math.max(1, Math.ceil((l.due - state.day) / 365))} yıl`, payable: l.to === id && c.treasury >= l.left })),
+      .map((l) => ({ id: l.id, other: l.from === id ? l.to : l.from, mine: l.from === id, left: formatMoneyShort(l.left), rate: percent(l.rate), years: `${Math.max(1, Math.ceil((l.due - state.day) / 365))} yıl`, payable: l.to === id && c.treasury >= l.left, block: l.from === id ? forgiveBlock(state, l.id) : null })),
     ventures: f.ventures.map((v) => ({ to: v.to, good: v.good, income: `+${formatMoneyShort(ventureIncome(state, v.cost, v.to))}/yıl` })),
   };
 }
@@ -140,12 +141,12 @@ export function financeRows(state: GameState, id: string): [string, string][] {
   const book = bookOf(state, id);
   if (!book) return [];
   return [
-    ['Kredi notu', `${creditGrade(creditScore(state, id))} · faiz ${percent(interestRate(state, id))}${book.program ? ' · IMF' : recentDefault(state, id) ? ' · temerrüt' : ''}`],
+    ['Kredi notu', `${creditGrade(creditScore(state, id))} · faiz ${percent(paidRate(state, id))}${book.program ? ' · IMF' : recentDefault(state, id) ? ' · temerrüt' : ''}`],
     ['Enflasyon', `%${Math.round(book.inflation)}`],
   ];
 }
 
-export const LOAN_CHIPS = { lend: [chip('relation', `+${LEND.relation}`, true), chip('money', 'faiz', true)], ask: [chip('money', '▲', true)], venture: [chip('money', `%${VENTURE.yield * 100}/yıl`, true), chip('relation', `+${VENTURE.relation}`, true)] };
+export const LOAN_CHIPS = { lend: [chip('money', 'faiz', true)], ask: [chip('money', '▲', true)], venture: [chip('money', `%${VENTURE.yield * 100}/yıl`, true), chip('relation', `+${VENTURE.relation}`, true)] };
 
 /** Seni ilgilendiren mali haberler: ortağının ya da büyük bir ekonominin temerrüdü, yanan alacak, bozulan program. */
 export function financeNotices(prev: GameState, next: GameState): GameNotice[] {
@@ -172,7 +173,7 @@ export function financeNotices(prev: GameState, next: GameState): GameNotice[] {
   }
   for (const v of prev.finance.ventures) {
     if (next.finance.ventures.some((x) => x.to === v.to)) continue;
-    out.push({ id: `venture-${v.to}@${next.day}`, tone: 'alert', title: 'Ortak tesisin yitirildi', text: `${prev.countries[v.to]?.name ?? v.to}: savaş ya da yaptırım.`, ...(next.countries[v.to] ? { countryId: v.to } : {}) });
+    out.push({ id: `venture-${v.to}@${next.day}`, tone: 'alert', title: 'Ortak tesisin yitirildi', text: `${prev.countries[v.to]?.name ?? v.to}: ${!next.countries[v.to] ? 'ülke artık yok' : isAtWar(next, me, v.to) ? 'savaş' : 'yaptırım'}.`, ...(next.countries[v.to] ? { countryId: v.to } : {}) });
   }
   return out;
 }

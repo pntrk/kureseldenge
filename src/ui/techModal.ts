@@ -1,4 +1,4 @@
-import { TECH_BRANCHES, TECH_IDS, TECH_MAX, TECHS } from '../sim/tech/catalog';
+import { TECH_BRANCHES, TECH_IDS, TECH_MAX, techCost, TECHS } from '../sim/tech/catalog';
 import { chipSpeed } from '../sim/trade/effects';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import type { GameState, TechId } from '../sim/types';
@@ -92,14 +92,14 @@ export function createTechModal(
               ]),
             );
           } else if (!blocked) {
-            const est = Math.max(1, Math.ceil(def.cost / Math.max(rate / Math.max(1, me.research.length + 1), 0.05)));
+            const est = Math.max(1, Math.ceil(techCost(me, def.id) / Math.max(rate / Math.max(1, me.research.length + 1), 0.05)));
             const startBtn = h('button', { className: 'btn-xs btn-primary', text: `Araştır (~${est}g)` });
             startBtn.addEventListener('click', (e) => {
               e.stopPropagation();
               handlers.onStartResearch(def.id);
               render();
             });
-            footerNodes.push(h('span', { className: 'mono hint', text: `${def.cost} puan` }), startBtn);
+            footerNodes.push(h('span', { className: 'mono hint', text: `${techCost(me, def.id)} puan` }), startBtn);
           } else {
             footerNodes.push(h('span', { className: 'hint', text: blocked }));
           }

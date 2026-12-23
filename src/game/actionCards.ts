@@ -4,7 +4,7 @@ import { getRelation, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, liftSanction, proposeTreaty } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { evaluatePeaceOption, PEACE_OPTION_IDS } from '../sim/military/strategy';
-import { TECHS, type TechEffects } from '../sim/tech/catalog';
+import { TECHS, type TechEffects, techCost } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { canStartResearch, dailyResearchPoints, startResearch } from '../sim/tech/engine';
 import { chipSpeed } from '../sim/trade/effects';
@@ -196,7 +196,7 @@ const SLOWEST = 0.05; // sıfır hızda gün sonsuza gitmesin
 /** Şimdi başlarsa araştırmanın süresi: günlük puan süren projelerle bölüşülür. */
 export function researchDays(state: GameState, me: Country, tech: TechId): number {
   const rate = (dailyResearchPoints(me) * chipSpeed(state, me.id)) / (me.research.length + 1);
-  return Math.ceil(TECHS[tech].cost / Math.max(rate, SLOWEST));
+  return Math.ceil(techCost(me, tech) / Math.max(rate, SLOWEST));
 }
 
 function researchCard(state: GameState, me: Country, action: AdviceAction): CardBody {

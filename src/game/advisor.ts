@@ -6,7 +6,7 @@ import { evaluateProposal } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { isArmed } from '../sim/nuclear/shield';
-import { bookOf, creditGrade, creditScore, inflationTarget, interestRate } from '../sim/finance/books';
+import { bookOf, creditGrade, creditScore, deficitShare, inflationTarget, interestRate } from '../sim/finance/books';
 import { programBlock, restructureBlock, stanceBlock } from '../sim/finance/moves';
 import { holdsElections } from '../sim/elections/engine';
 import { HELD_DAYS, promiseBlock } from '../sim/elections/player';
@@ -44,6 +44,9 @@ const PROMISE_DAYS = 120;
 const FRIENDLY = 40;
 const HIGH_INFLATION = 9;
 const BAD_CREDIT = 40;
+const MODEST_DEFICIT = 0.03; // ağır borç bile bundan küçük açıkla erir
+const STRAINED_DEBT = 0.6;
+const STRAINED_DEFICIT = 0.055;
 const VICTORY_NEAR = 0.75;
 const TRADE_TRIES = 5;
 
@@ -151,7 +154,10 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
   }
   // Uyarı: borç
   const debtShare = me.gdp > 0 ? me.debt / me.gdp : 0;
-  if (debtShare > DEBT_LIMIT || (me.treasury <= 0 && me.debt > 0)) {
+  // Maliyeli dünyada olağan açık borçla döner; boş hazine ancak açık büyükken ya da borç birikmişken uyarıdır
+  const heavy = debtShare > DEBT_LIMIT && (!state.finance || deficitShare(state, player) > MODEST_DEFICIT);
+  const strained = !state.finance || (debtShare > STRAINED_DEBT && deficitShare(state, player) > MODEST_DEFICIT) || deficitShare(state, player) > STRAINED_DEFICIT;
+  if (heavy || (me.treasury <= 0 && me.debt > 0 && strained)) {
     out.push({
       id: 'debt',
       severity: 'warning',
@@ -160,7 +166,7 @@ export function adviseFor(state: GameState, max = 3): Advice[] {
         debtShare > DEBT_LIMIT
           ? `Kamu borcu GSYİH'nın %${num(debtShare * 100)}'i. Faiz yükü büyümeyi yiyor.`
           : 'Açıklar borçla kapanıyor. Harcamaları kıs ya da vergiyi artır.',
-      action: state.finance ? { kind: 'finance' } : { kind: 'tab', tab: 'economy' },
+      action: { kind: 'tab', tab: 'economy' },
     });
   }
   // Uyarı: alıp başını giden enflasyon, elde sıkılaştırma varken

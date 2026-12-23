@@ -113,7 +113,7 @@ export function createFinanceModal(state: GameState, o: FinanceModalOptions): Fi
   function loan(l: LoanView): HTMLElement {
     const key = `loan-${l.id}`;
     const act = l.mine
-      ? button(key, 'btn-secondary fin-act', [armed === key ? 'Onayla' : 'Sil'], confirmable(key, () => o.onForgive(l.id)), { title: 'Alacağından vazgeç, ilişki artsın', 'aria-label': `${nameOf(l.other)}: alacağı sil` })
+      ? button(key, 'btn-secondary fin-act', l.block ? [createIcon('lock'), l.block.replace(' sonra', '')] : [armed === key ? 'Onayla' : 'Sil'], confirmable(key, () => o.onForgive(l.id)), { ...(l.block ? { disabled: '' } : {}), title: l.block ?? 'Alacağından vazgeç, ilişki artsın', 'aria-label': `${nameOf(l.other)}: alacağı sil` })
       : button(key, 'btn-secondary fin-act', ['Kapat'], () => o.onSettle(l.id), { 'aria-label': `${nameOf(l.other)}: krediyi kapat`, ...(l.payable ? {} : { disabled: '', title: 'Hazine yetmiyor' }) });
     return h('li', { className: 'fin-row' }, [land(l.other, `${l.mine ? 'alacağın' : 'borcun'} · ${l.rate} · ${l.years}`), h('strong', { className: l.mine ? 'pos' : 'neg', text: l.left }), act]);
   }

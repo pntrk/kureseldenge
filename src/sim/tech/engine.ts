@@ -2,7 +2,7 @@ import { chipSpeed } from '../trade/effects';
 import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } from '../diplomacy/effects';
 import { logForPlayer } from '../log';
 import type { Country, GameState, TechId } from '../types';
-import { TECHS, type TechEffects } from './catalog';
+import { techCost, TECHS, type TechEffects } from './catalog';
 import { copyTable } from '../table';
 
 export interface AggregatedTechEffects {
@@ -143,13 +143,19 @@ export function canStartResearch(c: Country, techId: TechId): string | null {
   return null;
 }
 
+/** İlhakta yitiren ülkeden geçen tek teknoloji; kazananın seçtiği yolun karşıtı geçmez. */
+export function mergeTechs(winner: readonly TechId[], loser: readonly TechId[]): TechId[] {
+  const gain = loser.find((t) => !winner.includes(t) && !(TECHS[t]?.rival && winner.includes(TECHS[t].rival!)));
+  return gain ? [...winner, gain] : [...winner];
+}
+
 export function startResearch(state: GameState, countryId: string, techId: TechId): GameState {
   const c = state.countries[countryId];
   if (!c || canStartResearch(c, techId)) return state;
   const def = TECHS[techId];
   const next: Country = {
     ...c,
-    research: [...c.research, { techId, progress: 0, cost: def.cost }],
+    research: [...c.research, { techId, progress: 0, cost: techCost(c, techId) }],
   };
   const updated = { ...state, countries: { ...state.countries, [countryId]: next } };
   return logForPlayer(updated, [countryId], `Ar-Ge başlatıldı: ${def.name}`);

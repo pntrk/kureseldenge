@@ -134,7 +134,7 @@ describe('krediler ve tesisler', () => {
     const s = M.lend(rich, 'AZE');
     const war = declareWar({ ...s, truces: {}, treaties: {}, blocs: {}, guarantees: {} }, 'TUR', 'AZE');
     expect(stepFinance(war).finance!.loans).toEqual([]);
-    const kind = M.forgive(s, s.finance!.loans[0].id);
+    const kind = M.forgive({ ...s, day: 365 }, s.finance!.loans[0].id);
     expect(kind.finance!.loans).toEqual([]);
     expect(getRelation(kind, 'TUR', 'AZE')).toBeGreaterThan(getRelation(s, 'TUR', 'AZE') + 10);
   });

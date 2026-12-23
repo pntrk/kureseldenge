@@ -1,3 +1,4 @@
+import { diplomaticFiscalMods } from '../diplomacy/effects';
 import { shortage } from '../trade/flow';
 import { tradeHit } from '../trade/effects';
 import { isEnergyExporter } from '../identity';
@@ -46,23 +47,27 @@ const START_DEFICIT: Record<string, number> = {
   USA: 0.06, CHN: 0.05, IND: 0.05, FRA: 0.055, GBR: 0.048, ITA: 0.035, JPN: 0.04, BRA: 0.05, TUR: 0.045, POL: 0.055, EGY: 0.06, ZAF: 0.05, UKR: 0.06, ISR: 0.06, ROU: 0.06, HUN: 0.05, BOL: 0.06, PAK: 0.06, DZA: 0.05, COL: 0.05, MEX: 0.04, IDN: 0.025, ESP: 0.03, DEU: 0.027, CAN: 0.02, AUS: 0.015, KOR: 0.015, RUS: 0.02, SAU: 0.025, ARG: 0, GRC: 0, CHE: 0, SWE: 0.01, DNK: -0.02, NOR: -0.06, QAT: -0.03, KWT: -0.02, ARE: -0.03, SGP: -0.02,
 };
 const NORMAL_DEFICIT = 0.02;
+const OLD_SURPLUS = -0.01;
 export const MAX_SOCIAL = 0.3;
 
 /** Bütçenin sosyal harcama dışındaki açığı, GSYİH payı. */
-const plainDeficit = (c: Country, book: Pick<Book, 'mix'>, rate: number): number =>
-  SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0) + (c.debt / Math.max(c.gdp, 1)) * rate - c.taxRate * (1 + aggregateTechEffects(c.techs).taxEfficiency + MIXES[book.mix].revenue);
+const plainDeficit = (state: GameState, c: Country, book: Pick<Book, 'mix'>, rate: number): number =>
+  SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0) + (c.debt / Math.max(c.gdp, 1)) * rate - c.taxRate * (1 + aggregateTechEffects(c.techs).taxEfficiency + MIXES[book.mix].revenue + diplomaticFiscalMods(state, c.id).taxBonus);
 
-export function createFinance(state: GameState): FinanceState {
+/** `old`: maliyesiz kayıttan geçiş; oyuncunun alıştığı fazla bir anda açığa dönmez, geçmişte kalmış enflasyon hortlamaz. */
+export function createFinance(state: GameState, old = false): FinanceState {
   const books: Record<string, Book> = {};
   const gdp: Record<string, number> = {};
   const finance: FinanceState = { books, loans: [], ventures: [], gdp, pulse: {}, spill: {}, nextLoan: 1, crises: [] };
   const seen = { ...state, finance };
   for (const id in state.countries) {
-    const inflation = START_INFLATION[id] ?? NORMAL_INFLATION;
+    const known = START_INFLATION[id] ?? NORMAL_INFLATION;
+    const inflation = old && state.day > YEAR ? Math.min(known, 10) : known;
+    const deficit = old && id === state.playerId ? OLD_SURPLUS : (START_DEFICIT[id] ?? NORMAL_DEFICIT);
     books[id] = { inflation, usual: inflation, social: 0, socialUsual: 0, stance: inflation > 10 ? 'tight' : 'neutral', mix: 'balanced', ...(id in START_DEFAULTS ? { defaulted: -START_DEFAULTS[id] } : {}) };
     gdp[id] = state.countries[id].gdp;
     // Vergi ile sayılan harcamaların arası emekli, yardım ve memur gideridir: açık gerçekteki kadar çıkar
-    const social = clamp((START_DEFICIT[id] ?? NORMAL_DEFICIT) - plainDeficit(state.countries[id], books[id], paidRate(seen, id)), 0, MAX_SOCIAL);
+    const social = clamp(deficit - plainDeficit(state, state.countries[id], books[id], paidRate(seen, id)), 0, MAX_SOCIAL);
     books[id] = { ...books[id], social, socialUsual: social };
   }
   return finance;
@@ -112,14 +117,14 @@ export function interestRate(state: GameState, id: string): number {
   return bookOf(state, id)?.program ? Math.min(rate, PROGRAM_RATE) : rate;
 }
 
-/** Teknolojiyle inen, gerçekte ödenen faiz. */
-export const paidRate = (state: GameState, id: string): number => Math.max(0.008, interestRate(state, id) - aggregateTechEffects(state.countries[id].techs).debtInterestCut);
+/** Teknoloji ve kredi hattıyla inen, gerçekte ödenen faiz. */
+export const paidRate = (state: GameState, id: string): number => Math.max(0.008, interestRate(state, id) - aggregateTechEffects(state.countries[id].techs).debtInterestCut - diplomaticFiscalMods(state, id).interestCut);
 
 /** Bütçe açığının GSYİH'ye oranı; fazlada eksi. */
 export function deficitShare(state: GameState, id: string): number {
   const c = state.countries[id];
   const book = bookOf(state, id);
-  return plainDeficit(c, book ?? { mix: 'balanced' }, paidRate(state, id)) + (book?.social ?? 0);
+  return plainDeficit(state, c, book ?? { mix: 'balanced' }, paidRate(state, id)) + (book?.social ?? 0);
 }
 
 /** Enflasyonun gideceği düzey ve nedenleri. */

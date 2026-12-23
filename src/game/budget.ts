@@ -11,7 +11,7 @@ export function yearlyBudget(state: GameState, id: string): { revenue: number; p
   const mods = withFinance(state, id, diplomaticFiscalMods(state, id));
   const tech = aggregateTechEffects(c.techs);
   const revenue = c.gdp * c.taxRate * (1 + tech.taxEfficiency + mods.taxBonus);
-  const rate = state.finance ? Math.max(0.008, paidRate(state, id) - diplomaticFiscalMods(state, id).interestCut) : Math.max(0.008, 0.03 - tech.debtInterestCut - mods.interestCut);
+  const rate = state.finance ? paidRate(state, id) : Math.max(0.008, 0.03 - tech.debtInterestCut - mods.interestCut);
   const parts = {
     ...(Object.fromEntries(SPENDING_KEYS.map((k) => [k, c.gdp * c.spending[k]])) as Record<SpendingKey, number>),
     social: c.gdp * (bookOf(state, id)?.social ?? 0),

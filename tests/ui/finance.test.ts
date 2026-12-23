@@ -58,7 +58,8 @@ describe('Maliye penceresi', () => {
   });
   it('Bağlar: ortaklar, kredi ve tesis; alacak iki dokunuşla silinir', () => {
     const s = M.openVenture(M.lend(rich, 'AZE'), 'AZE');
-    const { m, got, press, text } = open(s, 'links');
+    expect(open(s, 'links').text()).toContain('365 gün');
+    const { m, got, press, text } = open({ ...s, day: 365 }, 'links');
     expect(m.el.querySelectorAll('.fin-list')).toHaveLength(3);
     expect(text()).toContain('Azerbaycan');
     press('loan-1');
@@ -107,7 +108,7 @@ describe('karolar, öneri ve haber', () => {
     const s = M.openVenture(M.lend(rich, 'AZE'), 'AZE');
     const war = { ...s, wars: { [warKey('TUR', 'AZE')]: { attacker: 'AZE', defender: 'TUR', since: 0, control: 0, trenches: 0 } } } as unknown as GameState;
     expect(financeNotices(s, stepFinance(war)).map((n) => n.title)).toEqual(['Alacağın yandı', 'Ortak tesisin yitirildi']);
-    expect(financeNotices(s, M.forgive(s, 1))).toEqual([]);
+    expect(financeNotices({ ...s, day: 365 }, M.forgive({ ...s, day: 365 }, 1))).toEqual([]);
     const deu = { ...s, finance: { ...s.finance!, crises: [{ id: 'DEU', day: 1, kind: 'default' as const }] } };
     expect(financeNotices(s, deu)[0].title).toBe('Almanya iflas etti');
   });

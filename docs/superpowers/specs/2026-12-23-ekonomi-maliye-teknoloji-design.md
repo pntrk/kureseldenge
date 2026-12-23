@@ -19,8 +19,10 @@ Bir gün 1× hızda 1 yerine 1,5 saniye; 4× hızda 375 ms.
 - **Devletler arası kredi:** ver, iste, sil. Faiz her gün akar; temerrütte alacak silinir. Yapay zekâ devletleri de birbirine borç verir.
 - **Ortak yatırım:** dost ülkede enerji, tarım, sanayi ya da çip tesisi; yıllık getiri, ortağa büyüme; savaş ve yaptırımda yitirilir.
 
+Suiistimale karşı: kredinin minneti büyüklüğüyle orantılıdır ve alacak bir yıl silinemez; bozulan IMF programı üç yıl yenilenmez; art arda para basmak her seferinde daha çok yakar; borç hedefi dış kredileri de sayar.
+
 ## 4. Teknoloji
-Dört daldan altıya (Enerji, Toplum), 16'dan 31'e. Üst kademeler pahalandı: ağacın tamamı on yılı aşar, öncelik seçmek gerekir. Üç yol ayrımında iki teknolojiden yalnız biri seçilir. Yapay zekâ ülkenin açığına ve tutumuna göre dal seçer.
+Dört daldan altıya (Enerji, Toplum), 16'dan 31'e. Üst kademeler pahalandı: beşinci teknolojiden sonra her yenisi %7 pahalıdır. ABD bile ağacı sekiz yıldan önce bitiremez, orta ülke on yılda 19'a varır, öncelik seçmek gerekir. Üç yol ayrımında iki teknolojiden yalnız biri seçilir. Yapay zekâ ülkenin açığına ve tutumuna göre dal seçer.
 
 ## Sınırlar
 Tutumsuz dünyada hiçbiri yoktur; `state.rng` kullanılmaz; eski kayıt açılınca kurulur. Savaş yılı ortalaması gerçek dünyada 2,5 ±1. Günlük hesap yaklaşık dörtte bir uzar (6 → 7,5 ms); gün de bir buçuk kat uzadığından saniyedeki yük eskisinden azdır. Yabancı defterler bu yüzden beş günde bir işlenir.

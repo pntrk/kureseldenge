@@ -1,4 +1,4 @@
-import type { GoodId, TechBranch, TechId } from '../types';
+import type { Country, GoodId, TechBranch, TechId } from '../types';
 
 export interface TechEffects {
   infantryBonus?: number; // ör. +0.15 = %15
@@ -447,3 +447,9 @@ export const TECH_IDS = Object.keys(TECHS) as TechId[];
 
 /** Bir ülkenin varabileceği en çok teknoloji: her yol ayrımında biri seçilir. */
 export const TECH_MAX = TECH_IDS.length - TECH_IDS.filter((id) => TECHS[id].rival).length / 2;
+
+const COMMON_TECHS = 5; // buraya dek herkes aynı bedeli öder
+const BREADTH_COST = 0.07;
+
+/** Bugün başlarsa gereken Ar-Ge puanı: birikim genişledikçe yeni alan açmak pahalanır, seçim önemini korur. */
+export const techCost = (c: Pick<Country, 'techs'>, id: TechId): number => Math.round(TECHS[id].cost * (1 + BREADTH_COST * Math.max(0, c.techs.length - COMMON_TECHS)));

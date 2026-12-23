@@ -15,6 +15,7 @@ const MAX_SPILL = 0.006;
 const MAX_PULSE = 0.1; // ilhak gibi sıçramalar konjonktür sayılmaz
 const DEFAULT_SHOCK = -0.04; // iflas eden ortağın bir yıl süren etkisi
 export const MAX_LOANS = 60;
+const MAX_INFLATION = 1000;
 
 /** Bir ülkenin ticaretinin ortaklara dağılımı: aldıkları ve sattıkları, ihtiyacın değeriyle. */
 export function linkWeights(state: GameState): Record<string, Record<string, number>> {
@@ -186,7 +187,7 @@ const numbers = (raw: unknown, state: GameState): Record<string, number> => Obje
 /** Kayıttan maliye; eski kayıtta bugünden kurulur, bozuk satır atılır. */
 export function restoreFinance(raw: unknown, state: GameState): FinanceState | undefined {
   if (!state.personalities) return undefined;
-  const fresh = createFinance(state);
+  const fresh = createFinance(state, true);
   if (!isRecord(raw)) return fresh;
   const books = { ...fresh.books };
   const day = (v: unknown) => (isNumber(v) ? v : undefined);
@@ -195,27 +196,36 @@ export function restoreFinance(raw: unknown, state: GameState): FinanceState | u
     const social = isNumber(b.social) ? clamp(b.social, 0, MAX_SOCIAL) : books[id].social;
     const p = b.program;
     const book: Book = {
-      inflation: b.inflation,
-      usual: b.usual,
+      inflation: clamp(b.inflation, 0, MAX_INFLATION),
+      usual: clamp(b.usual, 0, MAX_INFLATION),
       social,
       socialUsual: isNumber(b.socialUsual) ? b.socialUsual : social,
       stance: Object.hasOwn(STANCES, String(b.stance)) ? (b.stance as Book['stance']) : 'neutral',
       mix: Object.hasOwn(MIXES, String(b.mix)) ? (b.mix as Book['mix']) : 'balanced',
     };
-    for (const key of ['stanceDay', 'mixDay', 'defaulted', 'bondDay', 'printDay', 'rate'] as const) if (day(b[key]) !== undefined) book[key] = day(b[key]);
+    for (const key of ['stanceDay', 'mixDay', 'defaulted', 'bondDay', 'printDay', 'prints', 'programWait', 'rate'] as const) if (day(b[key]) !== undefined) book[key] = day(b[key]);
     if (isRecord(p) && isNumber(p.since) && isNumber(p.until)) book.program = { since: p.since, until: p.until };
     books[id] = book;
   }
   const live = (id: unknown): id is string => typeof id === 'string' && Object.hasOwn(state.countries, id);
   const list = (v: unknown) => (Array.isArray(v) ? v : []).filter(isRecord);
+  const seen = new Set<unknown>();
+  const sane = (l: Record<string, unknown>) => {
+    if (!live(l.from) || !live(l.to) || l.from === l.to || ![l.id, l.amount, l.left, l.rate, l.since, l.due].every(isNumber) || seen.has(l.id)) return false;
+    const { amount, left, rate } = l as unknown as Loan;
+    if (left <= 0 || left > amount || amount > state.countries[l.from].gdp || rate < 0 || rate > 0.5) return false;
+    seen.add(l.id);
+    return true;
+  };
+  const loans = list(raw.loans).filter(sane) as unknown as Loan[];
   return {
     books,
-    loans: list(raw.loans).filter((l) => live(l.from) && live(l.to) && [l.id, l.amount, l.left, l.rate, l.since, l.due].every(isNumber)) as unknown as Loan[],
-    ventures: list(raw.ventures).filter((v) => live(v.to) && GOOD_IDS.includes(v.good as never) && isNumber(v.cost) && isNumber(v.since)) as unknown as Venture[],
+    loans,
+    ventures: list(raw.ventures).filter((v) => live(v.to) && GOOD_IDS.includes(v.good as never) && isNumber(v.cost) && v.cost >= 0 && isNumber(v.since)) as unknown as Venture[],
     gdp: { ...fresh.gdp, ...numbers(raw.gdp, state) },
     pulse: numbers(raw.pulse, state),
     spill: numbers(raw.spill, state),
-    nextLoan: isNumber(raw.nextLoan) ? raw.nextLoan : 1,
+    nextLoan: Math.max(isNumber(raw.nextLoan) ? raw.nextLoan : 1, ...loans.map((l) => l.id + 1)),
     crises: list(raw.crises).filter((x) => typeof x.id === 'string' && isNumber(x.day) && ['default', 'program', 'broken'].includes(String(x.kind))) as unknown as FinanceState['crises'],
   };
 }

@@ -1,5 +1,5 @@
 import { diplomaticFiscalMods } from '../diplomacy/effects';
-import { bookOf, withFinance } from '../finance/books';
+import { bookOf, owedAbroad, withFinance } from '../finance/books';
 import type { Book } from '../types';
 import { needFrom, dependency } from '../trade/network';
 import { GOOD_IDS } from '../trade/goods';
@@ -43,7 +43,8 @@ const RESERVE_NEED = 0.4;
 const RESERVE_DAYS = 60;
 
 const one = (c: Candidate | null): Candidate[] => (c ? [c] : []);
-const debtRatio = (c: Country): number => (c.gdp > 0 ? c.debt / c.gdp : 0);
+/** Yabancı devletlere borç dahil, GSYİH'ye oranı: krediyle borç kapatmak borcu azaltmaz. */
+export const totalDebt = (state: GameState, c: Country): number => (c.gdp > 0 ? (c.debt + owedAbroad(state, c.id)) / c.gdp : 0);
 const atWar = (state: GameState, a: string, b: string): boolean => pairKey(a, b) in state.wars;
 /** Biri ötekine bağlı değil. */
 const apart = (state: GameState, me: Country, p: Priority): boolean => me.overlordId !== p.target && state.countries[p.target!].overlordId !== me.id;
@@ -153,12 +154,12 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     area: 'economy',
     reward: { capital: 10, support: 3 },
     find: (state, me) => {
-      const now = debtRatio(me);
+      const now = totalDebt(state, me);
       if (now < 0.6) return [];
-      const goal = Math.min(now, debtRatio(drift(me, state))) - 0.05;
+      const goal = Math.min(now, totalDebt(state, drift(me, state))) - 0.05;
       return one(goal < now * 0.7 ? null : { from: now, goal, weight: 40 + Math.min(20, 15 * now) });
     },
-    measure: (_, me) => debtRatio(me),
+    measure: totalDebt,
   },
   diversify: {
     name: 'Tek satıcıya bağımlılığı azalt',

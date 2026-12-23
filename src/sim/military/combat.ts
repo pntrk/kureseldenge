@@ -2,7 +2,7 @@ import { buildDiplomacyIndex, diplomaticIntelBonus, diplomaticSupplyBonus } from
 import { appendLog } from '../log';
 import { isArmed } from '../nuclear/shield';
 import { checkRedLine, resolveStandoff } from '../nuclear/standoff';
-import { aggregateTechEffects } from '../tech/engine';
+import { aggregateTechEffects, mergeTechs } from '../tech/engine';
 import {
   clamp,
   UNIT_TYPES,
@@ -488,7 +488,7 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   }
 
   const gainedCoastal = winner.coastal || loser.coastal;
-  const mergedTechs = [...new Set([...winner.techs, ...loser.techs.filter((t) => !winner.techs.includes(t)).slice(0, 1)])];
+  const mergedTechs = mergeTechs(winner.techs, loser.techs);
   // İlhakta GSYİH'nin hemen yalnızca %25'i gelir; kalan %55 işgal uyumuyla kademeli açılır
   countries[conqueror] = {
     ...winner,

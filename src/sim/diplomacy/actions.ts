@@ -1,7 +1,7 @@
 import { logForPlayer } from '../log';
 import { strength } from '../military/forces';
 import { addThreat, coalitionAgainst } from '../military/strategy';
-import { TECH_IDS, TECHS } from '../tech/catalog';
+import { TECH_IDS, TECHS, techCost } from '../tech/catalog';
 import {
   clamp,
   type BlocKind,
@@ -586,7 +586,7 @@ export function requestTechTransfer(state: GameState, buyerId: string, partnerId
   const buyer = state.countries[buyerId];
   const partner = state.countries[partnerId];
   const gain = techTransferTarget(buyer, partner)!; // değerlendirme hedefsiz isteği zaten engeller
-  const cost = TECHS[gain.techId].cost;
+  const cost = techCost(buyer, gain.techId);
   const project = buyer.research.find((r) => r.techId === gain.techId) ?? { techId: gain.techId, progress: 0, cost };
   const boosted = { ...project, progress: project.progress + project.cost * gain.share };
   const done = boosted.progress >= boosted.cost;

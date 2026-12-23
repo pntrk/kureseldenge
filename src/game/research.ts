@@ -1,4 +1,4 @@
-import { TECH_BRANCHES, TECH_IDS, TECH_MAX, TECHS } from '../sim/tech/catalog';
+import { TECH_BRANCHES, TECH_IDS, TECHS } from '../sim/tech/catalog';
 import { rankResearch } from '../sim/tech/choice';
 import { dailyResearchPoints, maxResearchSlots, techScore } from '../sim/tech/engine';
 import { chipSpeed } from '../sim/trade/effects';
@@ -58,6 +58,6 @@ export function labOf(state: GameState): Lab | null {
     }),
     rate,
     score: techScore(me),
-    allDone: me.techs.length >= TECH_MAX,
+    allDone: TECH_IDS.every((t) => me.techs.includes(t) || (TECHS[t].rival && me.techs.includes(TECHS[t].rival!))),
   };
 }

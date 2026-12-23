@@ -212,6 +212,8 @@ export interface Book {
   defaulted?: number; // borcun yapılandırıldığı gün
   bondDay?: number;
   printDay?: number;
+  prints?: number; // art arda para basma sayısı
+  programWait?: number; // yeni IMF programına dek beklenecek gün
 }
 
 export interface Loan {

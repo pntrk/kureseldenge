@@ -1,7 +1,7 @@
 import { canAffordCapital, spendCapital, type DiplomaticActionKind } from '../diplomacy/geopolitics';
 import { adjustRelation, getRelation } from '../diplomacy/relations';
 import { appendLog } from '../log';
-import { drift } from '../priorities/catalog';
+import { drift, totalDebt } from '../priorities/catalog';
 import { clamp, LIMITS, type Country, type ElectionPromise, type ElectionsState, type GameState, type PromiseKind } from '../types';
 import { isAtWar } from '../military/war';
 import { PERSONALITIES } from '../personality';
@@ -26,7 +26,6 @@ export interface PromiseSpec {
   measure(state: GameState, me: Country): number;
 }
 
-const debtRatio = (c: Country): number => (c.gdp > 0 ? c.debt / c.gdp : 0);
 const warsOf = (state: GameState, id: string): number => Object.values(state.wars).filter((w) => w.attacker === id || w.defender === id).length;
 const spend = (key: 'health' | 'infrastructure', name: string, weight: (me: Country) => number): PromiseSpec => ({
   name,
@@ -43,10 +42,10 @@ export const PROMISES: Record<PromiseKind, PromiseSpec> = {
   debt: {
     name: 'Borcu azalt',
     find: (state, me) => {
-      const now = debtRatio(me);
-      return now < 0.6 ? null : { from: now, goal: Math.min(now, debtRatio(drift(me, state))) - 0.02, weight: 40 + 20 * now };
+      const now = totalDebt(state, me);
+      return now < 0.6 ? null : { from: now, goal: Math.min(now, totalDebt(state, drift(me, state))) - 0.02, weight: 40 + 20 * now };
     },
-    measure: (_, me) => debtRatio(me),
+    measure: totalDebt,
   },
   tax: {
     name: 'Vergiyi indir',

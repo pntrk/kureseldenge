@@ -8,7 +8,7 @@ import { hasTreaty, isGuaranteeing, isSanctioning } from '../sim/diplomacy/relat
 import { evaluateProposal, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, isAtWar } from '../sim/military/war';
 import { electionsOf } from '../sim/elections/engine';
-import { askAmount, askBlock, lendBlock, loanAmount, ventureBlock, ventureCost, ventureGood, ventureIncome } from '../sim/finance/moves';
+import { askAmount, askBlock, lendBlock, lendRelation, loanAmount, ventureBlock, ventureCost, ventureGood, ventureIncome } from '../sim/finance/moves';
 import { GOODS } from '../sim/trade/goods';
 import { programKnown, strikeBlock } from '../sim/nuclear/program';
 import { blockadeKey } from '../sim/trade/goods';
@@ -318,7 +318,7 @@ function financeTiles(state: GameState, target: string): Tile[] {
   const money = (amount: number, tone: Chip['tone']): Chip => ({ icon: 'money', text: formatMoneyShort(amount), tone });
   const cost = ventureCost(state);
   return [
-    unless(lendBlock(state, target), { id: 'lend', icon: 'money', label: 'Kredi ver', cost: costChip(state, 'lend'), effects: [money(loanAmount(state, state.playerId!, target), 'cost'), ...LOAN_CHIPS.lend], hint: 'Beş yılda faiziyle geri gelir; savaşta ya da iflasta yanar', command: { kind: 'lend', target }, confirm: true }),
+    unless(lendBlock(state, target), { id: 'lend', icon: 'money', label: 'Kredi ver', cost: costChip(state, 'lend'), effects: [money(loanAmount(state, state.playerId!, target), 'cost'), { icon: 'relation', text: `+${Math.max(1, Math.round(lendRelation(state, target)))}`, tone: 'good' }, ...LOAN_CHIPS.lend], hint: 'Beş yılda faiziyle geri gelir; savaşta ya da iflasta yanar', command: { kind: 'lend', target }, confirm: true }),
     unless(askBlock(state, target), { id: 'askLoan', icon: 'offer', label: 'Kredi iste', cost: costChip(state, 'askLoan'), effects: [money(askAmount(state, target), 'good')], hint: 'Beş yılda faiziyle ödenir', command: { kind: 'askLoan', target }, confirm: true }),
     unless(ventureBlock(state, target), { id: 'venture', icon: 'industry', label: 'Ortak tesis', cost: costChip(state, 'venture'), effects: [money(cost, 'cost'), { icon: 'money', text: `+${formatMoneyShort(ventureIncome(state, cost, target))}/yıl`, tone: 'good' }, LOAN_CHIPS.venture[1]], hint: `${GOODS[ventureGood(state, target)].label} tesisi: her yıl kazandırır, ortağı büyütür; savaşta ya da yaptırımda yitirilir`, command: { kind: 'venture', target }, confirm: true }),
   ];
