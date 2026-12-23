@@ -39,3 +39,21 @@
 .stock-choice { display: grid; flex: 1 1 0; justify-items: center; gap: 1px; white-space: normal; line-height: 1.2; }
 .stock-choice small { font-size: 11px; font-weight: 400; opacity: 0.85; }
 .production-slow { display: flex; align-items: center; gap: 7px; margin: 0; color: #f08d83; font-size: 12.5px; }
+
+/* Filo: hazırlık ve modernizasyon */
+.fleet-view, .fleet-list { display: grid; gap: 8px; }
+.fleet-view > .hint { margin: 0; font-size: 12px; line-height: 1.4; }
+.fleet-branch { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.fleet-card { display: grid; gap: 6px; padding: 9px 11px; border-radius: 10px; background: #0d1c2d; --part: #6fd3a0; }
+.fleet-card.is-warn { --part: #f3c46b; }
+.fleet-card.is-bad { --part: #f08d83; }
+.fleet-head, .fleet-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fleet-head .hint, .fleet-foot .hint { margin: 0; font-size: 12px; }
+.fleet-ready { display: flex; align-items: center; gap: 8px; color: var(--part); font-size: 12px; font-weight: 700; }
+.fleet-track { flex: 1; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
+.fleet-track i { display: block; height: 100%; border-radius: inherit; background: var(--part); }
+.fleet-act { display: grid; width: auto; justify-items: center; flex: none; min-height: 38px; margin: 0; padding: 3px 12px; line-height: 1.2; white-space: normal; }
+.fleet-act small { font-size: 11px; font-weight: 400; opacity: 0.85; }
+@media (pointer: coarse) {
+  .fleet-act { min-height: 44px; }
+}

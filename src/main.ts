@@ -27,6 +27,7 @@ import { assignArmyGroup, createArmyGroup, dissolveArmyGroup, updateArmyGroup } 
 import { cancelProgram, startProgram, startUpgradeProgram } from './sim/military/programs';
 import { setDefenseStock } from './sim/military/materials';
 import { switchSupplier } from './sim/military/parts';
+import { modernize } from './sim/military/upkeep';
 import { orderModel, orderUnits } from './sim/military/recruit';
 import { setOccupationPolicy } from './sim/military/strategy';
 import { proposePeace, respondToWarCall, setDoctrine, setWarStance, warsOf } from './sim/military/war';
@@ -151,7 +152,7 @@ const settingsModal = (onClose: () => void, extra: Partial<Pick<SettingsModalOpt
 const MAP_COLUMN = 54;
 const AUTOSAVE_INTERVAL_DAYS = 30;
 /** Karo komutlarından olumlu ses verenler; imzası, bitişi ya da başlangıcı zaten bildirilenler. */
-const PLEASANT: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'envoy', 'guarantee', 'aid', 'techTransfer', 'buyArms', 'sellArms', 'inviteBloc', 'liftSanction']);
+const PLEASANT: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'envoy', 'guarantee', 'aid', 'techTransfer', 'buyArms', 'sellArms', 'license', 'inviteBloc', 'liftSanction']);
 const ANNOUNCED: ReadonlySet<TileCommand['kind']> = new Set(['treaty', 'cancelTreaty', 'war']);
 const ANNOUNCEMENTS: ReadonlySet<string> = new Set(['Anlaşma imzalandı', 'Anlaşma sona erdi']); // hamlenin rozetlerini taşıyan bildirimler
 const app = document.getElementById('app')!;
@@ -1036,6 +1037,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       sound.select();
       act((s) => startResearch(s, playerId, techId));
     },
+    onModernize: (model) => {
+      sound.select();
+      act((s) => modernize(s, playerId, model));
+    },
     onStock: (target) => {
       sound.select();
       act((s) => setDefenseStock(s, playerId, target));
@@ -1232,6 +1237,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     production: () => {
       openAdvice({ kind: 'tab', tab: 'military' });
       military.openProduction();
+    },
+    fleet: () => {
+      openAdvice({ kind: 'tab', tab: 'military' });
+      military.openFleet();
     },
     techTree: openTechTree,
     rankings: openRankings,

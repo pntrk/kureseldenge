@@ -2,7 +2,7 @@ import { AMBITIONS } from '../sim/ambition/catalog';
 import { ambitionOf } from '../sim/ambition/engine';
 import { ambitionKnown, backBlock, exposeBlock, learnBlock } from '../sim/ambition/player';
 import { blocsOf, envoysOf, evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, sendDiplomaticNote, ULTIMATUM_DEMANDS, ULTIMATUM_SPECS } from '../sim/diplomacy/actions';
-import { ARMS_PACKAGES, armsPackagePrice, evaluateArmsBuy, evaluateArmsExport, TRADABLE_UNITS, type TradableUnit } from '../sim/diplomacy/arms';
+import { ARMS_PACKAGES, armsPackagePrice, evaluateArmsBuy, evaluateArmsExport, evaluateLicense, licensePrice, sellableModels, TRADABLE_UNITS, type TradableUnit } from '../sim/diplomacy/arms';
 import { analyzeDiplomaticAction, type DiplomaticActionKind } from '../sim/diplomacy/geopolitics';
 import { hasTreaty, isGuaranteeing, isSanctioning } from '../sim/diplomacy/relations';
 import { evaluateProposal, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
@@ -16,7 +16,8 @@ import { blockadeBlock } from '../sim/trade/straits';
 import { causeOf } from '../sim/un/agenda';
 import { draftOf } from '../sim/un/council';
 import { raiseBlock } from '../sim/un/player';
-import type { EnvoyMission, GameState, Reason, TreatyType, UltimatumDemand } from '../sim/types';
+import { buildableModels, modelPowerFactor } from '../sim/military/models';
+import type { EnvoyMission, GameState, ModelDef, ModelId, Reason, TreatyType, UltimatumDemand } from '../sim/types';
 import { formatMoneyShort, formatScore } from '../ui/format';
 import { costChip, down, envoyBlock, lackingCapital, TREATY_CHIPS, up } from './actionCards';
 import { nearElection } from './elections';
@@ -29,7 +30,8 @@ export type StateTileCommand =
   | { kind: 'treaty' | 'cancelTreaty'; target: string; type: TreatyType }
   | { kind: 'envoy'; target: string; mission: EnvoyMission }
   | { kind: 'recallEnvoy' | 'guarantee' | 'revokeGuarantee' | 'sanction' | 'liftSanction' | 'aid' | 'techTransfer' | 'note' | 'war' | 'blockade' | 'liftBlockade' | 'probe' | 'expose' | 'back' | 'strikeSite' | 'lend' | 'askLoan' | 'venture'; target: string }
-  | { kind: 'buyArms' | 'sellArms'; target: string; unit: TradableUnit }
+  | { kind: 'buyArms' | 'sellArms'; target: string; unit: TradableUnit; model?: ModelId }
+  | { kind: 'license'; target: string; model: ModelId }
   | { kind: 'inviteBloc'; target: string; blocId: string }
   | { kind: 'ultimatum'; target: string; demand: UltimatumDemand };
 /** Yalnız pencere açan komutlar. */
@@ -171,23 +173,64 @@ function guaranteeTile(state: GameState, target: string): Tile {
 
 const ARMS_LABELS: Record<TradableUnit, string> = { armor: 'zırhlı araç', air: 'savaş uçağı', navy: 'savaş gemisi', drones: 'SİHA' };
 
-function armsTile(state: GameState, target: string, unit: TradableUnit, deal: 'buy' | 'sell'): Tile {
+const powerWord = (def: ModelDef): string => `güç ×${modelPowerFactor(def).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
+/** Karoya sığan ad: "Virginia sınıfı denizaltı" → "Virginia denizaltı". */
+const shortName = (def: ModelDef): string => def.name.replace(' sınıfı', '');
+const MAX_OFFERS = 3; // kol başına gösterilen model
+
+/** Satıcının bu koldaki en yeni modelleri; 1. nesil yalnız başka modeli yoksa. */
+function offers(state: GameState, seller: string, unit: TradableUnit): ModelDef[] {
+  const all = sellableModels(state.countries[seller], unit, state.customModels);
+  const modern = all.filter((m) => m.generation > 1);
+  return (modern.length > 0 ? modern : all.slice(0, 1)).slice(0, MAX_OFFERS);
+}
+
+function armsTile(state: GameState, target: string, unit: TradableUnit, deal: 'buy' | 'sell', def: ModelDef, first: boolean): Tile {
   const me = state.playerId!;
   const buying = deal === 'buy';
-  const price = formatMoneyShort(armsPackagePrice(state.countries[buying ? target : me], unit, state.customModels));
-  const label = `${ARMS_PACKAGES[unit].count} ${ARMS_LABELS[unit]}`;
+  const price = formatMoneyShort(armsPackagePrice(state.countries[buying ? target : me], unit, state.customModels, def.id));
+  const { count } = ARMS_PACKAGES[unit];
+  const full = `${count} ${def.generic ? ARMS_LABELS[unit] : def.name}`;
   const capital = costChip(state, buying ? 'armsBuy' : 'armsExport');
   const look: Look = {
-    id: `${deal}-${unit}`,
+    id: first ? `${deal}-${unit}` : `${deal}-${unit}-${def.id}`,
     icon: 'arms',
-    label,
+    label: def.generic ? full : shortName(def),
+    note: `${def.generation}. nesil · ${powerWord(def)}`,
     cost: buying ? { icon: 'money', text: price, tone: 'cost' } : capital,
-    effects: buying ? [up('army'), capital] : [{ icon: 'money', text: `+${price}`, tone: 'good' }],
-    hint: buying ? `${label} satın al` : `${label} sat`,
-    command: { kind: buying ? 'buyArms' : 'sellArms', target, unit },
+    effects: buying ? [{ icon: 'army', text: `+${count}`, tone: 'good' }, capital] : [{ icon: 'money', text: `+${price}`, tone: 'good' }, { icon: 'arms', text: `×${count}`, tone: 'plain' }],
+    hint: buying ? `${full} satın al${def.generic ? '' : `; yedek parçası ${state.countries[target].name} ülkesinden gelir`}` : `${full} sat`,
+    command: { kind: buying ? 'buyArms' : 'sellArms', target, unit, model: def.id },
     confirm: risky(state, target, buying ? 'armsBuy' : 'armsExport'),
   };
-  return judged(look, buying ? evaluateArmsBuy(state, me, target, unit) : evaluateArmsExport(state, me, target, unit));
+  return judged(look, buying ? evaluateArmsBuy(state, me, target, unit, def.id) : evaluateArmsExport(state, me, target, unit, def.id));
+}
+
+/** Kendi hattından iyisini satan ülkeden üretim lisansı; kol başına bir model. */
+function licenseTiles(state: GameState, target: string): Tile[] {
+  const me = state.countries[state.playerId!];
+  return TRADABLE_UNITS.flatMap((unit) => {
+    const best = buildableModels(me, unit, state.customModels)[0];
+    const ally = hasTreaty(state, me.id, target, 'alliance');
+    const def = offers(state, target, unit).find((m) => !m.generic && !m.origins.includes(me.id) && !me.licenses?.includes(m.id) && (ally || m.generation < 4));
+    if (!best || !def || modelPowerFactor(def) <= modelPowerFactor(best)) return [];
+    return [
+      judged(
+        {
+          id: `license-${unit}`,
+          icon: 'forge',
+          label: shortName(def),
+          note: `${def.generation}. nesil · ${powerWord(def)}`,
+          cost: { icon: 'money', text: formatMoneyShort(licensePrice(state.countries[target], def.id, state.customModels)), tone: 'cost' },
+          effects: [{ icon: 'forge', text: 'Üretim hakkı', tone: 'good' }, costChip(state, 'armsBuy')],
+          hint: `${def.name} modelini kendin üret; yedek parçada da bağımsız ol`,
+          command: { kind: 'license', target, model: def.id },
+          confirm: true,
+        },
+        evaluateLicense(state, me.id, target, def.id),
+      ),
+    ];
+  });
 }
 
 function techTransferTile(state: GameState, target: string): Tile {
@@ -361,7 +404,8 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
   if (!canDealWith(state, target)) return [];
   const treaties = (...types: TreatyType[]) => types.map((t) => treatyTile(state, target, t));
   const plain = (tiles: Tile[]) => ({ title: '', tiles });
-  const arms = (deal: 'buy' | 'sell') => TRADABLE_UNITS.map((u) => armsTile(state, target, u, deal));
+  const arms = (deal: 'buy' | 'sell') => TRADABLE_UNITS.flatMap((u) => offers(state, deal === 'buy' ? target : state.playerId!, u).map((m, i) => armsTile(state, target, u, deal, m, i === 0)));
+  const licenses = licenseTiles(state, target);
   const vassal = state.countries[target].overlordId === state.playerId;
   const atWar = isAtWar(state, state.playerId!, target);
   return [
@@ -372,6 +416,7 @@ export function allTiles(state: GameState, target: string): TileGroup[] {
       sections: [
         plain([...treaties('nonAggression'), ...(vassal ? [vassalTile] : []), ...treaties('alliance'), ...treaties('militaryAccess', 'militaryBase', 'intelSharing'), guaranteeTile(state, target)]),
         { title: 'Silah al', tiles: arms('buy') },
+        ...(licenses.length > 0 ? [{ title: 'Üretim lisansı', tiles: licenses }] : []),
         { title: 'Silah sat', tiles: arms('sell') },
       ],
     },

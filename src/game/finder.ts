@@ -7,7 +7,7 @@ import type { GaugeId, IconId } from './indicators';
 import { findTile } from './tiles';
 
 /** Pencere açan ya da oyunu yöneten işler. */
-export type FinderCommand = 'army' | 'production' | 'techTree' | 'rankings' | 'settings' | 'saves' | 'home' | 'journal' | 'news' | 'guide' | 'pause' | 'skip' | 'autoResearch' | 'autoOffers' | 'wheel';
+export type FinderCommand = 'army' | 'production' | 'fleet' | 'techTree' | 'rankings' | 'settings' | 'saves' | 'home' | 'journal' | 'news' | 'guide' | 'pause' | 'skip' | 'autoResearch' | 'autoOffers' | 'wheel';
 
 export type FinderGoal =
   | { kind: 'country'; id: string }
@@ -51,6 +51,7 @@ export const PLACES: readonly Entry[] = [
   { id: 'military', icon: 'army', label: 'Ordu', sub: 'Birlik, üretim, nükleer', words: 'asker birlik üretim tank uçak gemi siha füze silah savunma nükleer', goal: tab('military'), quick: true },
   { id: 'army', icon: 'warRoom', label: 'Ordu karargâhı', sub: 'Ordu grupları, doktrin, modeller', words: 'karargah grup doktrin cephe sevk model program altay', goal: run('army') },
   { id: 'parts', icon: 'forge', label: 'Üretim ve parçalar', sub: 'Model, tedarikçi, sipariş', words: 'üretim sipariş model tedarikçi parça motor gövde elektronik mühimmat yerli savunma sanayii', goal: run('production') },
+  { id: 'fleet', icon: 'forge', label: 'Filo', sub: 'Hazırlık ve modernizasyon', words: 'filo hazırlık yedek parça modernizasyon yenile eski tank uçak bakım envanter', goal: run('fleet') },
   { id: 'tech', icon: 'tech', label: 'Ar-Ge', sub: 'Süren araştırmalar', words: 'araştırma bilim laboratuvar arge', goal: tab('tech') },
   { id: 'techTree', icon: 'tech', label: 'Teknoloji ağacı', sub: 'Bütün teknolojiler', words: 'araştırma bilim ağaç yapay zeka uzay enerji tarım arge', goal: run('techTree'), quick: true },
   { id: 'trade', icon: 'trade', label: 'Ticaret', sub: 'Tedarik ve stoklar', words: 'tedarik stok enerji gıda çip sanayi petrol gaz satıcı ithalat ihracat kesinti', goal: { kind: 'open', action: { kind: 'trade', tab: 'supply' } }, quick: true },

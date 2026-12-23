@@ -20,6 +20,7 @@ const PATTERNS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/en az (\d+) savaş gemisi/i, (m) => `${m[1]} gemi gerekir`],
   [/teknolojisi yok$/, 'yeni teknoloji yok'],
   [/^(Zaten )?savaştasınız$/i, 'savaştasınız'],
+  [/^4\. nesil yalnız müttefike/, 'yalnız müttefike'],
   [/(iki ülkenin de kıyısı olmalı|^Kıyın yok|^Hedefin kıyısı yok)$/, 'kıyı gerekir'],
   [/^Satıcının savunma sanayii/, 'satıcı üretemiyor'],
   [/^İhracat için envanter/, 'envanter yetersiz'],

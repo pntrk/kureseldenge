@@ -2,6 +2,7 @@ import { PRIORITIES } from '../sim/priorities/catalog';
 import { TREATY_SPECS } from '../sim/diplomacy/treaties';
 import { EVENTS } from '../sim/events/catalog';
 import { imposedTerms, nuclearRuin } from './warEnd';
+import { fleetChanges, listNames } from './fleet';
 import type { EventKind, ForcedPassage, GameState, Priority, StraitId } from '../sim/types';
 import { alertPrefix } from '../sim/trade/alerts';
 import { barriersOf } from '../sim/trade/barriers';
@@ -239,6 +240,15 @@ function lineNotices(prev: GameState, next: GameState): GameNotice[] {
   return [...stopped, ...slow];
 }
 
+/** Yedek parçasızlık %90 ve %70 eşiğinde, biten modernizasyon bir kez duyurulur. */
+function fleetNotices(prev: GameState, next: GameState): GameNotice[] {
+  const { fell, done } = fleetChanges(prev, next);
+  return [
+    ...(fell ? [{ id: `spares@${next.day}`, tone: 'alert' as const, title: `Hazırlık düşüyor: %${fell.ready}`, text: `${listNames(fell.names)}: ${fell.why}. Gücü de aynı oranda düşer; arayı düzelt ya da lisans al.` }] : []),
+    ...(done.length > 0 ? [{ id: `modern-${done[0]}@${next.day}`, tone: 'good' as const, title: 'Modernizasyon bitti', text: `${listNames(done)}: gücü %15 arttı.` }] : []),
+  ];
+}
+
 export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   const player = next.playerId;
   if (prev === next || !player) return [];
@@ -317,7 +327,7 @@ export function noticesBetween(prev: GameState, next: GameState): GameNotice[] {
   }
 
   if (prev.trade !== next.trade) out.push(...straitNotices(prev, next, player));
-  out.push(...lineNotices(prev, next));
+  out.push(...lineNotices(prev, next), ...fleetNotices(prev, next));
   out.push(...nuclearNotices(prev, next, player));
   out.push(...councilNotices(prev, next, player));
   out.push(...priorityNotices(prev, next));

@@ -7,6 +7,7 @@ import { UNIT_TYPES, type Country, type FrontStance, type GameState, type UnitTy
 import { nextRedLine } from '../sim/nuclear/standoff';
 import { deterrenceNote, deterrenceView } from './deterrence';
 import { logShare, makeBar, type Chip, type PowerBar, type Tone } from './indicators';
+import { fleetNote, worstModel } from './fleet';
 import { partWord, stoppedLines } from './parts';
 import { ready, type Tile } from './tiles';
 
@@ -83,7 +84,7 @@ export function frontRows(state: GameState): FrontRow[] {
 
 /** Uyarı rozeti; `opens` varsa basınca "Ayrıntı"nın o bölümü açılır. */
 export interface ArmyAlert extends Chip {
-  opens: 'groups' | 'occupation' | null;
+  opens: 'groups' | 'occupation' | 'fleet' | null;
 }
 
 export function armyAlerts(state: GameState): ArmyAlert[] {
@@ -95,13 +96,15 @@ export function armyAlerts(state: GameState): ArmyAlert[] {
   if (disarmed > 0) out.push({ icon: 'lock', text: `Silahsız ${Math.ceil(disarmed)} gün`, tone: 'bad', opens: null });
   const coverage = Math.floor(garrisonCoverage(state, me.id) * 100);
   if (coverage < 100) out.push({ icon: 'base', text: `Garnizon %${coverage}`, tone: 'bad', opens: 'occupation' });
+  const worn = worstModel(state);
+  if (worn) out.push({ icon: 'forge', text: `${worn.name} %${worn.ready}`, tone: 'bad', opens: 'fleet' });
   if (frontRows(state).some((f) => f.deployed <= 0)) out.push({ icon: 'war', text: 'Cephe boş', tone: 'bad', opens: 'groups' });
   return out;
 }
 
-export type ArmyCommand = { kind: 'produce' | 'program' | 'deterrence' };
+export type ArmyCommand = { kind: 'produce' | 'program' | 'fleet' | 'deterrence' };
 
-/** Üretim, yerli program ve caydırıcılık karoları. */
+/** Üretim, yerli program, filo ve caydırıcılık karoları. */
 export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
   const me = playerOf(state);
   if (!me) return [];
@@ -124,6 +127,7 @@ export function armyTiles(state: GameState): Tile<ArmyCommand>[] {
   return [
     ready({ id: 'produce', icon: 'plus', label: 'Üretim', note: stopped ? `${stopped.model}: ${partWord(stopped.part)} bekliyor` : orders > 0 ? `${orders} sipariş yolda` : 'sipariş yok', hint: 'Beş kuvvet için birlik üret', command: { kind: 'produce' } }),
     programs.length < MAX_ACTIVE_PROGRAMS ? program : { ...program, state: 'info', command: null, hint: 'Program yuvaları dolu' },
+    ready({ id: 'fleet', icon: 'forge', label: 'Filo', note: fleetNote(state), hint: 'Eldeki modeller, yedek parça hazırlığı ve modernizasyon', command: { kind: 'fleet' } }),
     ...(deterrence ? [ready<ArmyCommand>({ id: 'deterrence', icon: 'nuclear', label: 'Caydırıcılık', note: deterrenceNote(state, deterrence), hint: 'Seni kimin koruduğu ve nükleer program', command: { kind: 'deterrence' } })] : []),
   ];
 }

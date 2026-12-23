@@ -3,6 +3,7 @@ import { allModels, buildableModels, modelDef, modelPowerFactor, modelsOfOrigin 
 import { bestProducible, modelParts, PART_IDS, PART_TECHS, partLevel, partsAt, supplierBlock, supplierChoices, type PartStatus } from '../sim/military/parts';
 import { TECHS } from '../sim/tech/catalog';
 import { canStartResearch } from '../sim/tech/engine';
+import { listNames, sparesFrom } from './fleet';
 import type { Country, GameState, ModelBranch, ModelId, PartId, Recruitment, TechId } from '../sim/types';
 
 const BRANCHES: readonly ModelBranch[] = ['armor', 'air', 'navy', 'drones'];
@@ -132,7 +133,9 @@ const listed = (from: Map<string, PartId[]>): string => [...from].map(([name, pa
 /** Ülke kartındaki satır; parça gelmiyorsa `null`. */
 export function partsFromText(state: GameState, seller: string): string | null {
   const from = seller === state.playerId ? new Map() : partsFrom(state, seller);
-  return from.size > 0 ? `Buradan: ${listed(from)}` : null;
+  const spares = sparesFrom(state, seller);
+  const lines = [...(from.size > 0 ? [listed(from)] : []), ...(spares.length > 0 ? [`${listNames(spares)} yedek parçası`] : [])];
+  return lines.length > 0 ? `Buradan: ${lines.join(' · ')}` : null;
 }
 
 /** Bu ülkeyle bağ koparsa duracak hatlar. */
@@ -156,6 +159,10 @@ export function techOpens(state: GameState, tech: TechId): string[] {
     const now = BRANCHES.flatMap((b) => buildableModels(me, b, state.customModels).slice(0, 1).map((m) => m.id)); // bugün üretilenler önce
     own.sort((a, b) => Number(now.includes(b.id)) - Number(now.includes(a.id)) || modelPowerFactor(b) - modelPowerFactor(a));
     out.push(...own.map((m) => `${m.name} ${WORDS[part][1]}`));
+    if (part === 'electronics' || part === 'munitions') {
+      const old = Object.keys(me.inventory).map((id) => modelDef(id, state.customModels)).filter((m) => m && !m.generic && m.generation === level - 1 && me.inventory[m.id] >= 1 && partLevel(me, part) < level);
+      out.push(...old.map((m) => `${m!.name} modernizasyonu`));
+    }
   }
   return out.slice(0, MAX_OPENS);
 }

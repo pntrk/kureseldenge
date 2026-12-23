@@ -37,6 +37,7 @@ const CONFIRM_LABELS: Record<StateTileCommand['kind'], string> = {
   liftBlockade: 'Ablukayı kaldır',
   buyArms: 'Satın al',
   sellArms: 'Sat',
+  license: 'Lisansı al',
   inviteBloc: 'Davet et',
   ultimatum: 'Ültimatom ver',
   strikeSite: 'Baskın yap',

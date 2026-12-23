@@ -12,6 +12,7 @@ import { shieldOf } from '../sim/nuclear/shield';
 import type { Country, GameState } from '../sim/types';
 import { formatMoney, formatScore, formatShare } from '../ui/format';
 import { TREATY_CHIPS, up } from './actionCards';
+import { spareNotes } from './fleet';
 import { mineralNote } from './materials';
 import { stallNotes } from './parts';
 import type { Chip, IconId } from './indicators';
@@ -60,6 +61,7 @@ function actionKind(c: StateTileCommand): DiplomaticActionKind | null {
     case 'ultimatum':
       return c.kind;
     case 'buyArms':
+    case 'license':
       return 'armsBuy';
     case 'sellArms':
       return 'armsExport';
@@ -89,6 +91,8 @@ function lasting(state: GameState, c: StateTileCommand): { gains?: Chip[]; losse
       return { notes: ['Denizden ticareti yeniden açılır'] };
     case 'buyArms':
       return { gains: [up('army')] };
+    case 'license':
+      return { gains: [good('forge', 'Üretim hakkı')], notes: ['Yedek parçada satıcıya bağlı kalmazsın; üretimi kendi hattında %20 uzun sürer'] };
     case 'inviteBloc':
       return { gains: [good('bloc', '+1 üye')] };
     case 'ultimatum':
@@ -233,6 +237,7 @@ export function outcomeOf(state: GameState, c: StateTileCommand): Outcome {
     ...(fx && fx.secondarySanctioners.length > 0 ? [`${fx.secondarySanctioners.map((x) => x.name).join(', ')} ikincil yaptırım uygular`] : []),
     ...(extra.notes ?? []),
     ...(fx?.economicTradeOff ? [fx.economicTradeOff] : []),
+    ...(c.kind === 'sanction' || c.kind === 'war' ? spareNotes(state, after) : []),
     ...(fx?.domesticReason ? [`İç kamuoyu: ${fx.domesticReason}`] : []),
   ];
 

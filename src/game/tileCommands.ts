@@ -1,13 +1,14 @@
 import { AMBITIONS } from '../sim/ambition/catalog';
 import { backAmbition, exposeAmbition, learnAmbition } from '../sim/ambition/player';
 import { evaluateInviteToBloc, evaluateTechTransfer, evaluateUltimatum, guaranteeIndependence, inviteToBloc, recallEnvoy, requestTechTransfer, revokeGuarantee, sendDiplomaticNote, sendEnvoy, sendUltimatum } from '../sim/diplomacy/actions';
-import { ARMS_PACKAGES, buyArms, evaluateArmsBuy, evaluateArmsExport, exportArms } from '../sim/diplomacy/arms';
+import { ARMS_PACKAGES, buyArms, buyLicense, evaluateArmsBuy, evaluateArmsExport, evaluateLicense, exportArms, type TradableUnit } from '../sim/diplomacy/arms';
 import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, sendAid, TREATY_SPECS, type ProposalResult } from '../sim/diplomacy/treaties';
 import { canDeclareWar, declareWar } from '../sim/military/war';
 import { askLoan, lend, openVenture } from '../sim/finance/moves';
 import { strikeBlock, strikeSite } from '../sim/nuclear/program';
 import { blockadeBlock, setBlockade } from '../sim/trade/straits';
-import type { GameState } from '../sim/types';
+import { modelDef } from '../sim/military/models';
+import type { GameState, ModelId } from '../sim/types';
 import { lockReason } from './shortReason';
 import { aidAmount, type StateTileCommand } from './tiles';
 
@@ -29,6 +30,11 @@ export function runTile(state: GameState, c: StateTileCommand): CommandResult {
   const judged = (ev: ProposalResult, run: () => GameState, message: string): CommandResult => {
     if (ev.accepted) return done(run(), message);
     return refuse(ev.blocked || ev.reasons.every((r) => r.amount === 0) ? lockReason(ev) : `${name} kabul etmez`);
+  };
+
+  const arms = (x: { unit: TradableUnit; model?: ModelId }) => {
+    const def = x.model ? modelDef(x.model, state.customModels) : undefined;
+    return def && !def.generic ? `${ARMS_PACKAGES[x.unit].count} ${def.name}` : ARMS_PACKAGES[x.unit].label;
   };
 
   switch (c.kind) {
@@ -90,9 +96,11 @@ export function runTile(state: GameState, c: StateTileCommand): CommandResult {
       return block ? refuse(block) : done(strikeSite(state, me, target), `${name} nükleer tesisi vuruldu`);
     }
     case 'buyArms':
-      return judged(evaluateArmsBuy(state, me, target, c.unit), () => buyArms(state, me, target, c.unit).state, `Alındı: ${ARMS_PACKAGES[c.unit].label}`);
+      return judged(evaluateArmsBuy(state, me, target, c.unit, c.model), () => buyArms(state, me, target, c.unit, c.model).state, `Alındı: ${arms(c)}`);
     case 'sellArms':
-      return judged(evaluateArmsExport(state, me, target, c.unit), () => exportArms(state, me, target, c.unit).state, `Satıldı: ${ARMS_PACKAGES[c.unit].label}`);
+      return judged(evaluateArmsExport(state, me, target, c.unit, c.model), () => exportArms(state, me, target, c.unit, c.model).state, `Satıldı: ${arms(c)}`);
+    case 'license':
+      return judged(evaluateLicense(state, me, target, c.model), () => buyLicense(state, me, target, c.model).state, `${modelDef(c.model, state.customModels)?.name} üretim lisansı alındı`);
     case 'inviteBloc':
       return judged(evaluateInviteToBloc(state, me, target, c.blocId), () => inviteToBloc(state, me, target, c.blocId).state, `${name} bloğa katıldı`);
     case 'ultimatum':

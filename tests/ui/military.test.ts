@@ -7,12 +7,14 @@ import { declareWar, warKey } from '../../src/sim/military/war';
 import type { Country, GameState } from '../../src/sim/types';
 import { createGameOver, showGameOver } from '../../src/ui/gameOver';
 import { createMilitaryPanel, type MilitaryHandlers } from '../../src/ui/militaryPanel';
+import { imposeSanction } from '../../src/sim/diplomacy/treaties';
 import { makeCountry } from '../helpers';
+import { realStart } from '../realStart';
 import { visibleText } from './visible';
 
 const handlers = (calls: string[], over: Partial<MilitaryHandlers> = {}): MilitaryHandlers => ({
   onOrderUnits: (u, n, m) => calls.push(m ? `order:${u}:${n}:${m}` : `order:${u}:${n}`),
-  onSupplier: () => {}, onResearch: () => {}, onStock: () => {}, onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
+  onSupplier: () => {}, onResearch: () => {}, onStock: () => {}, onModernize: (m) => calls.push(`yenile:${m}`), onAssignGroup: (gid, t) => calls.push(`assign:${gid}:${t}`),
   onOpenHq: (tab) => calls.push(`hq:${tab}`),
   onOpenWarRoom: (e) => calls.push(`room:${e}`),
   onOpenPeaceTable: (e) => calls.push(`masa:${e}`),
@@ -232,5 +234,23 @@ describe('harita sahibi ve oyun sonu', () => {
     expect(el.textContent).toContain('ilhak edildi');
     [...el.querySelectorAll('button')].find((b) => b.textContent === 'Yeni oyun')!.click();
     expect(restarted).toBe(true);
+  });
+});
+
+describe('filo görünümü', () => {
+  it('karodan açılır; hazırlığı, nedeni ve modernizasyonu gösterir', () => {
+    const start = realStart('TUR');
+    const cut = imposeSanction(start, 'USA', 'TUR');
+    const s = { ...cut, countries: { ...cut.countries, TUR: { ...cut.countries.TUR, treasury: 1e12, readiness: { 'f-16-b70': 0.88 } } } };
+    const t = setup(s);
+    t.press('Filo');
+    const card = [...t.panel.el.querySelectorAll<HTMLElement>('.fleet-card')].find((c) => c.textContent!.includes('F-16'))!;
+    expect(card.textContent).toContain('%88');
+    expect(card.textContent).toContain('yedek parça vermiyor (yaptırım)');
+    expect(card.classList.contains('is-warn')).toBe(true);
+    t.press('Modernize et', card);
+    expect(t.calls).toContain('yenile:f-16-b70');
+    t.press('Geri');
+    expect(t.panel.el.querySelector('.fleet-view')!.closest('[hidden]')).not.toBeNull();
   });
 });

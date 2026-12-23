@@ -28,6 +28,7 @@ const FACES: Record<Exclude<StateTileCommand['kind'], 'treaty' | 'cancelTreaty' 
   strikeSite: ['nuclear', 'Tesis baskını'],
   buyArms: ['arms', 'Silah alımı'],
   sellArms: ['arms', 'Silah satışı'],
+  license: ['forge', 'Üretim lisansı'],
   inviteBloc: ['bloc', 'Blok daveti'],
   ultimatum: ['ultimatum', 'Ültimatom'],
 };
