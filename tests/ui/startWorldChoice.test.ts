@@ -5,7 +5,7 @@ import type { StartWorld } from '../../src/sim/types';
 import { createStartScreen, type WorldKind } from '../../src/ui/startScreen';
 import { makeCountry } from '../helpers';
 
-const countries = [makeCountry({ id: 'TUR', name: 'Türkiye', gdp: 1e12 }), makeCountry({ id: 'AZE', name: 'Azerbaycan' }), makeCountry({ id: 'ARM', name: 'Ermenistan' }), makeCountry({ id: 'CHL', name: 'Şili' })];
+const countries = [makeCountry({ id: 'TUR', name: 'Türkiye', gdp: 1e12 }), makeCountry({ id: 'AZE', name: 'Azerbaycan' }), makeCountry({ id: 'ARM', name: 'Ermenistan', troops: 500_000 }), makeCountry({ id: 'CHL', name: 'Şili' })];
 const world: StartWorld = { relations: { 'AZE|TUR': 80, 'ARM|TUR': -60 }, treaties: [['alliance', 'AZE', 'TUR']], sanctions: [], guarantees: [], wars: [], mobilized: { TUR: 900_000 }, threats: {}, stability: { TUR: 37 }, personalities: {}, blocs: [] };
 
 function screen() {
@@ -62,5 +62,35 @@ describe('başlangıç dünyası seçimi', () => {
     button('Gerçek dünya (2025)').click();
     sili.click();
     expect(built()).toBe(1);
+  });
+
+  it('ordu sırası seçili dünyanın ordusuyla hesaplanır; seçim özetin başındadır', () => {
+    const { el, button } = screen();
+    const rank = () => el.querySelector('.briefing-ranks')!.textContent;
+    expect(rank()).toContain('#1 Ordu');
+    const body = [...el.querySelector('.start-briefing-body')!.children];
+    expect(body.findIndex((x) => x.textContent!.includes('Karışık dünya'))).toBeLessThan(body.findIndex((x) => x.classList.contains('brief-ties')));
+    button('Karışık dünya').click();
+    expect(rank()).not.toContain('#1 Ordu');
+  });
+
+  it('dünya ve zorluk düğmesine basınca odak düğmede kalır', () => {
+    const { el, button } = screen();
+    document.body.replaceChildren(el);
+    for (const label of ['Karışık dünya', 'Acımasız']) {
+      const b = button(label);
+      b.focus();
+      b.click();
+      expect(document.activeElement?.textContent).toBe(label);
+    }
+  });
+
+  it('dokuzdan çok komşu "+N" ile söylenir', () => {
+    const many = Array.from({ length: 12 }, (_, i) => makeCountry({ id: `N${i}`, name: `Komşu ${i}` }));
+    const el = createStartScreen({ countries: [makeCountry({ id: 'TUR', name: 'Türkiye', gdp: 1e12 }), ...many], neighbors: { TUR: many.map((c) => c.id) }, mapFeatures: [], latestSave: null, onStart: () => {}, onResumeSave: () => {}, onOpenSaves: () => {}, onSources: () => {} });
+    const row = [...el.querySelectorAll('.brief-ties-row')].at(-1)!;
+    expect(row.querySelectorAll('.country-flag')).toHaveLength(9);
+    expect(row.textContent).toContain('+3');
+    expect(row.getAttribute('aria-label')).toContain('Komşu 11');
   });
 });

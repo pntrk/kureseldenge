@@ -149,6 +149,7 @@ export interface Country {
   gdp: number; // USD, yıllık
   unemployment: number; // yüzde, 0–50
   stability: number; // 0–100
+  baseStability?: number; // istikrarın çekildiği düzey; yoksa 60
   taxRate: number; // GSYİH oranı, 0–0.6
   spending: Record<SpendingKey, number>; // her biri GSYİH oranı, 0–0.3
   treasury: number; // USD, ≥ 0
@@ -417,7 +418,6 @@ export interface NuclearProgram {
   known?: true; // ortaya çıktı
 }
 
-/** Oyuncunun yanıtını bekleyen kırmızı çizgi krizi. */
 /** Çok taraflı birliğin başlangıç tohumu. */
 export interface InitialBlocSeed {
   id: string;
@@ -442,6 +442,7 @@ export interface StartWorld {
   blocs: InitialBlocSeed[];
 }
 
+/** Oyuncunun yanıtını bekleyen kırmızı çizgi krizi. */
 export interface Standoff {
   enemy: string;
   line: number; // aşılan çizginin sırası (0–2)

@@ -20,6 +20,9 @@ export function formatDate(day: number): string {
   return dateFormat.format(new Date(START_MS + day * MS_PER_DAY));
 }
 
+/** Oyun başlamadan kurulmuş bağların uydurma bir tarihi yoktur. */
+export const sinceText = (day: number, format: (day: number) => string): string => (day < 0 ? 'oyundan önce' : format(day));
+
 /** Telefon üst şeridi için kısa tarih: "1 Şub 2025". */
 export function formatShortDate(day: number): string {
   return shortDateFormat.format(new Date(START_MS + day * MS_PER_DAY));

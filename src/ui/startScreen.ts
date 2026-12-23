@@ -8,7 +8,7 @@ import { DOCTRINES, UNITS } from '../sim/military/units';
 import { TECH_IDS } from '../sim/tech/catalog';
 import { techScore } from '../sim/tech/engine';
 import { UNIT_TYPES, type Country, type DifficultyId, type GameState } from '../sim/types';
-import { h } from './dom';
+import { h, keepFocus } from './dom';
 import { createCountryFlag } from './emblems';
 import type { IconId } from '../game/indicators';
 import { createIcon } from './icons';
@@ -17,6 +17,7 @@ import { createSceneBanner } from './visualAssets';
 
 type SortKey = 'gdp' | 'military' | 'population' | 'name';
 
+const MAX_FLAGS = 9;
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'gdp', label: 'GSYİH' },
   { key: 'military', label: 'Ordu Gücü' },
@@ -109,8 +110,6 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   // Küresel sıralamaları önceden hesapla
   const gdpRanks = new Map<string, number>();
   [...countries].sort((a, b) => b.gdp - a.gdp).forEach((c, i) => gdpRanks.set(c.id, i + 1));
-  const milRanks = new Map<string, number>();
-  [...countries].sort((a, b) => strength(b) - strength(a)).forEach((c, i) => milRanks.set(c.id, i + 1));
   const popRanks = new Map<string, number>();
   [...countries].sort((a, b) => b.population - a.population).forEach((c, i) => popRanks.set(c.id, i + 1));
 
@@ -152,7 +151,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
     const filtered = q ? countries.filter((c) => normalizeSearch(c.name).includes(q)) : [...countries];
     filtered.sort((a, b) => {
       if (sortKey === 'gdp') return b.gdp - a.gdp;
-      if (sortKey === 'military') return strength(b) - strength(a);
+      if (sortKey === 'military') return military().power.get(b.id)! - military().power.get(a.id)!;
       if (sortKey === 'population') return b.population - a.population;
       return a.name.localeCompare(b.name, 'tr');
     });
@@ -162,10 +161,21 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
   const flags = (ids: readonly string[]) => ids.map((id) => createCountryFlag(id, { size: 'xs', name: byId.get(id)?.name ?? id }));
   const names = (ids: readonly string[]) => ids.map((id) => byId.get(id)?.name ?? id).join(', ');
   const tieRow = (icon: IconId, label: string, ids: readonly string[] = [], tone = '') =>
-    ids.length === 0 ? null : h('div', { className: `brief-ties-row ${tone}`.trim(), role: 'img', 'aria-label': `${label}: ${names(ids)}` }, [createIcon(icon), h('span', { className: 'briefing-nb-label', text: label }), h('span', { className: 'brief-ties-flags' }, flags(ids))]);
+    ids.length === 0 ? null : h('div', { className: `brief-ties-row ${tone}`.trim(), role: 'img', 'aria-label': `${label}: ${names(ids)}` }, [createIcon(icon), h('span', { className: 'briefing-nb-label', text: label }), h('span', { className: 'brief-ties-flags' }, [...flags(ids.slice(0, MAX_FLAGS)), ...(ids.length > MAX_FLAGS ? [h('small', { text: `+${ids.length - MAX_FLAGS}` })] : [])])]);
 
   /** Seçili dünya gerçekse onun ilk günü; bir kez kurulur. */
   const realState = (): GameState | null => (world === 'real' && opts.preview ? (previewState ??= opts.preview()) : null);
+
+  /** Ülkelerin seçili dünyadaki askerî gücü ve sırası; dünya değişince yeniden hesaplanır. */
+  let armies: { world: WorldKind; power: Map<string, number>; rank: Map<string, number> } | null = null;
+  function military(): NonNullable<typeof armies> {
+    if (armies?.world === world) return armies;
+    const real = realState();
+    const power = new Map(countries.map((c) => [c.id, strength(real?.countries[c.id] ?? c)]));
+    const rank = new Map([...power].sort((a, b) => b[1] - a[1]).map(([id], i) => [id, i + 1]));
+    armies = { world, power, rank };
+    return armies;
+  }
 
   /** Seçilen ülkenin dünyadaki yeri bayraklarla; dost, rakip, savaş ve kalkan yalnız gerçek dünyada bilinir, boş satır çizilmez. */
   function ties(id: string, near: readonly string[]): HTMLElement {
@@ -201,6 +211,8 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         className: `seg-btn ${difficulty === did ? 'active' : ''}`,
         text: prof.label,
         title: prof.summary,
+        'aria-pressed': String(difficulty === did),
+        'data-key': `difficulty-${did}`,
       });
       b.addEventListener('click', () => {
         difficulty = did;
@@ -208,16 +220,17 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
       });
       return b;
     });
-    const choices = h('div', { className: 'briefing-difficulty' }, [
+    const worldChoice = h('div', { className: 'briefing-difficulty' }, [
       h('div', { className: 'briefing-diff-head' }, [
         h('span', { className: 'briefing-nb-label', text: 'Dünya' }),
         h(
           'div',
           { className: 'seg-group', role: 'group', 'aria-label': 'Başlangıç dünyası' },
           WORLDS.map((w) => {
-            const b = h('button', { className: `seg-btn ${world === w.kind ? 'active' : ''}`, text: w.label, 'aria-pressed': String(world === w.kind) });
+            const b = h('button', { className: `seg-btn ${world === w.kind ? 'active' : ''}`, text: w.label, 'aria-pressed': String(world === w.kind), 'data-key': `world-${w.kind}` });
             b.addEventListener('click', () => {
               world = w.kind;
+              if (sortKey === 'military') renderList();
               renderBriefing();
             });
             return b;
@@ -225,6 +238,8 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         ),
       ]),
       h('p', { className: 'hint briefing-diff-desc', text: WORLDS.find((w) => w.kind === world)!.hint }),
+    ]);
+    const choices = h('div', { className: 'briefing-difficulty' }, [
       h('div', { className: 'briefing-diff-head' }, [
         h('span', { className: 'briefing-nb-label', text: 'Zorluk' }),
         h('div', { className: 'seg-group', role: 'group', 'aria-label': 'Zorluk seviyesi' }, diffButtons),
@@ -238,7 +253,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
         : c.coastal
           ? 'Ada / Deniz ülkesi'
           : 'Kara sınırı yok';
-    briefingEl.replaceChildren(
+    const parts = [
       h('div', { className: 'briefing-header' }, [
         h('div', { className: 'briefing-title-row' }, [
           createCountryFlag(c.id, { size: 'lg', name: c.name }),
@@ -246,12 +261,13 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
             h('h2', { text: c.name }),
             h('p', {
               className: 'briefing-ranks',
-              text: `#${gdpRanks.get(c.id)} GSYİH · #${milRanks.get(c.id)} Ordu · #${popRanks.get(c.id)} Nüfus · ${DOCTRINES[c.doctrine].short}`,
+              text: `#${gdpRanks.get(c.id)} GSYİH · #${military().rank.get(c.id)} Ordu · #${popRanks.get(c.id)} Nüfus · ${DOCTRINES[c.doctrine].short}`,
             }),
           ]),
         ]),
       ]),
-      ties(c.id, nbIds.slice(0, 9)),
+      worldChoice,
+      ties(c.id, nbIds),
       h('dl', { className: 'briefing-grid' }, [
         h('div', {}, [h('dt', { text: 'Yıllık GSYİH' }), h('dd', { text: formatMoney(c.gdp) })]),
         h('div', {}, [h('dt', { text: 'Nüfus' }), h('dd', { text: formatInt(c.population) })]),
@@ -264,7 +280,8 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
       ]),
       choices,
       h('div', { className: 'briefing-actions' }, [startBtn]),
-    );
+    ];
+    keepFocus(briefingEl, () => briefingEl.replaceChildren(...parts));
   }
 
   function renderList(): void {
@@ -278,7 +295,7 @@ export function createStartScreen(opts: StartScreenOptions): HTMLElement {
       ...items.map((c, idx) => {
         const secondary =
           sortKey === 'military'
-            ? `Güç ${formatInt(strength(c))}`
+            ? `Güç ${formatInt(military().power.get(c.id)!)}`
             : sortKey === 'population'
               ? `${formatInt(c.population)} kişi`
               : formatMoney(c.gdp);

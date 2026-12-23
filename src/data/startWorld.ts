@@ -34,7 +34,8 @@ export function parsePairs(text: string): PairEntry[] {
   return out;
 }
 
-const parseTreaties = (text: string): [TreatyType, string, string][] =>
+/** `tür: A B, C D` satırları; her çift sıralı döner. */
+export const parseTreaties = (text: string): [TreatyType, string, string][] =>
   [...text.trim().split('\n')].flatMap((line) => {
     const [type, rest] = line.split(': ');
     return rest.split(', ').map((pair): [TreatyType, string, string] => {

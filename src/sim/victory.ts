@@ -160,7 +160,7 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
       met: peaceMet,
       streak: v.streaks.peace,
       progress: won('peace') ? 1 : peaceMet ? hold(v.streaks.peace) : 0.5 * clamp01(partners / PEACE_PARTNERS_TARGET),
-      detail: `Anlaşma ortağı ${partners}/${PEACE_PARTNERS_TARGET}${war ? ' · Savaştasın' : ''} · Koruma ${v.streaks.peace}/${VICTORY_HOLD_DAYS} gün`,
+      detail: `Yeni ortak ${partners}/${PEACE_PARTNERS_TARGET}${war ? ' · Savaştasın' : ''} · Koruma ${v.streaks.peace}/${VICTORY_HOLD_DAYS} gün`,
     },
   ];
 }

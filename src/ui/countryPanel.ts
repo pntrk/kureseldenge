@@ -17,7 +17,7 @@ import { UNIT_TYPES, type GameState, type GoodId, type ModelBranch } from '../si
 import { mutualDependency, type GoodNeed } from '../sim/trade/view';
 import { h } from './dom';
 import { createBlocEmblem } from './emblems';
-import { formatDate, formatDecimal, formatInt, formatMoney, formatShare } from './format';
+import { formatDate, formatDecimal, formatInt, formatMoney, formatShare, sinceText } from './format';
 import { createSegmentBar } from './gauges';
 import { createSparkline } from './sparkline';
 import { createUnitVisual } from './unitVisuals';
@@ -48,7 +48,7 @@ function tieRows(state: GameState, player: string, id: string): Row[] {
   const punishers = analyzeDiplomaticAction(state, player, id, 'trade').secondarySanctioners;
   if (punishers.length > 0) rows.push(['Yaptırım riski', `${punishers.map((x) => x.name).join(', ')} ticareti cezalandırır`, 'neg']);
   for (const type of ALL_TREATY_TYPES) {
-    if (hasTreaty(state, player, id, type)) rows.push([TREATY_SPECS[type].label, formatDate(state.treaties[treatyKey(type, player, id)].since), 'pos']);
+    if (hasTreaty(state, player, id, type)) rows.push([TREATY_SPECS[type].label, sinceText(state.treaties[treatyKey(type, player, id)].since, formatDate), 'pos']);
   }
   return rows;
 }

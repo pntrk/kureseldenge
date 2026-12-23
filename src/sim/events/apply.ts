@@ -1,6 +1,7 @@
 import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
 import { dares } from '../nuclear/shield';
 import { strength } from '../military/forces';
+import { attackOdds } from '../military/odds';
 import { applyCasualtiesToGroups, zeroForces } from '../military/groups';
 import { syncInventory } from '../military/models';
 import { manpowerTotal } from '../military/units';
@@ -12,7 +13,7 @@ import { borderRivals, EVENTS, pipelineBuyers, rapprochementPartners, refugeeSou
 import { applyEffects } from './effects';
 
 const ESCALATION_RELATION = -70; // sınır olayından sonra ilişki bunun altındaysa
-const ESCALATION_STRENGTH = 1.8; // ve yapay zekâ en az bu kadar güçlüyse savaş çıkar
+const ESCALATION_STRENGTH = 1.8; // yapay zekâ en az bu kadar güçlüyse, yardıma gelecekler karşısında da zayıf kalmıyorsa savaş çıkar
 
 const pct = (n: number) => `%${Math.round(n * 1000) / 10}`.replace('.', ',');
 
@@ -163,15 +164,16 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       strength(next.countries[countryId], next.customModels) >= strength(next.countries[otherId], next.customModels)
         ? [countryId, otherId]
         : [otherId, countryId];
-    const protectedPlayer = weak === player && state.day < PLAYER_GRACE_DAYS;
     const strongPower = strength(next.countries[strong], next.customModels);
+    const protectedPlayer = weak === player && state.day < PLAYER_GRACE_DAYS;
     if (
       strong !== player &&
       !protectedPlayer &&
       strongPower > 0 &&
       warsOf(next, strong).length === 0 &&
       !isDigesting(next, strong) &&
-      strongPower >= ESCALATION_STRENGTH * dares(next, strong, weak) * strength(next.countries[weak], next.customModels)
+      strongPower >= ESCALATION_STRENGTH * dares(next, strong, weak) * strength(next.countries[weak], next.customModels) &&
+      attackOdds(next, strong, weak) >= 1
     ) {
       next = declareWar(next, strong, weak);
     }
