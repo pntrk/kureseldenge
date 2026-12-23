@@ -2,9 +2,11 @@ import { costChip, offerChips } from '../game/actionCards';
 import { dealingsOf, offerRisk, type Deal, type Dealings } from '../game/dealings';
 import { lockReason, shortReason } from '../game/shortReason';
 import { TREATY_TILES } from '../game/tiles';
+import { councilCall, UN_ICONS } from '../game/un';
 import { BLOC_KIND_LABELS, BLOC_KIND_SUMMARIES, canCreateBloc, evaluateJoinBloc } from '../sim/diplomacy/actions';
 import type { ProposalResult } from '../sim/diplomacy/treaties';
 import { strength } from '../sim/military/forces';
+import { unOf } from '../sim/un/council';
 import type { BlocKind, DiplomaticBloc, GameState, IncomingProposal } from '../sim/types';
 import { h, keepFocus } from './dom';
 import { createBlocEmblem, createCountryFlag } from './emblems';
@@ -21,6 +23,7 @@ export interface DiplomacyHandlers {
   onLeaveBloc(blocId: string): void;
   onCreateBloc(name: string, kind: BlocKind): { ok: boolean; message: string };
   onJumpCountry(id: string): void;
+  onCouncil(): void;
   now?(): number;
 }
 
@@ -137,7 +140,20 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
       refresh();
     },
   });
-  const content = h('div', { className: 'dip-content', hidden: '' }, [alarms, offers.el, envoys.el, blocs.el, deals.el]);
+  // Güvenlik Konseyi'ne giriş: masadaki tasarının hedefi, türü ve kalan günü
+  const councilNow = h('span', { className: 'dip-council-now' });
+  const council = button('council', 'dip-council', [createIcon('council'), h('strong', { text: 'Güvenlik Konseyi' }), councilNow, createIcon('chevron')], () => handlers.onCouncil());
+  let shownCouncil = '';
+  function renderCouncil(state: GameState): void {
+    const { draft } = unOf(state);
+    const waiting = councilCall(state) !== null;
+    const key = draft ? `${draft.kind}:${draft.target}:${draft.voteDay - state.day}:${waiting}` : 'boş';
+    if (key === shownCouncil) return;
+    shownCouncil = key;
+    council.classList.toggle('is-waiting', waiting);
+    councilNow.replaceChildren(...(draft ? [createCountryFlag(draft.target, { size: 'xs', name: nameOf(draft.target) }), createIcon(UN_ICONS[draft.kind]), h('small', { text: `${Math.max(0, draft.voteDay - state.day)} gün` })] : [h('small', { text: 'masa boş' })]));
+  }
+  const content = h('div', { className: 'dip-content', hidden: '' }, [council, alarms, offers.el, envoys.el, blocs.el, deals.el]);
   const el = h('section', { className: 'panel diplomacy-panel' }, [content]);
 
   function toggleBlocs(open: boolean): void {
@@ -324,6 +340,7 @@ export function createDiplomacyPanel(handlers: DiplomacyHandlers): { el: HTMLEle
     const asked = [...d.offers.map((p) => p.id), ...d.envoys.map((e) => `envoy-${e.to}`), ...d.blocs.map((b) => `leave-${b.id}`)];
     if (asking && !asked.includes(asking)) asking = null; // sorulan iş bu arada düştü
 
+    renderCouncil(state);
     const alarmKey = JSON.stringify(d.alarms);
     if (alarmKey !== shownAlarms) {
       shownAlarms = alarmKey;

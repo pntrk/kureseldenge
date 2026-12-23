@@ -67,7 +67,7 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
   const flag = (id: string, size: 'xs' | 'sm' | 'md' | 'lg' = 'sm') => createCountryFlag(id, { size, name: nameOf(id) });
   const party = (id: string, role: string) => button(`party-${role}`, 'un-party', [flag(id, 'md'), h('span', { className: 'clip', text: nameOf(id) }), h('small', { text: role })], () => o.onCountry(id));
 
-  const ring = createRing('council', 'Oylamaya kalan gün');
+  const ring = createRing('council', 'Oylama');
   ring.el.disabled = true;
 
   function seat(s: SeatView, place: { x: number; y: number }): HTMLElement {
@@ -133,7 +133,7 @@ export function createUnModal(state: GameState, o: UnModalOptions): UnModal {
         { className: 'clean-list un-topics' },
         list.map((t) =>
           h('li', { className: `un-topic${t.target === o.target ? ' is-aimed' : ''}` }, [
-            button(`topic-${t.target}`, 'un-member', [flag(t.target, 'sm'), h('span', { className: 'un-topic-name' }, [h('strong', { className: 'clip', text: nameOf(t.target) }), h('small', { className: 'clip', text: t.victim ? `${nameOf(t.victim)} ülkesine saldırdı` : 'nükleer program' })])], () => o.onCountry(t.target)),
+            button(`topic-${t.target}`, 'un-member', [flag(t.target, 'sm'), h('span', { className: 'un-topic-name' }, [h('strong', { className: 'clip', text: nameOf(t.target) }), h('small', { className: 'clip', text: t.victim ? `savaş: ${nameOf(t.victim)}` : 'nükleer program' })])], () => o.onCountry(t.target)),
             h(
               'span',
               { className: 'un-options' },

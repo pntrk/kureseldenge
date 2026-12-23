@@ -1,0 +1,101 @@
+/* Birleşmiş Milletler: Güvenlik Konseyi penceresi ve Diplomasi panelindeki girişi */
+.dip-council { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin: 0; padding: 0 11px; border: 1px solid #1b3550; border-radius: 12px; background: var(--surface-elevated); text-align: left; }
+.dip-council strong { flex: 1; min-width: 0; font-size: 13.5px; }
+.dip-council > .icon:first-child { color: #5ba6e0; }
+.dip-council-now { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.dip-council.is-waiting { border-color: var(--accent); }
+.dip-council.is-waiting .dip-council-now { color: var(--accent); }
+
+.un-dialog { max-width: 520px; max-height: 92vh; overflow-y: auto; scrollbar-width: thin; }
+.un-dialog .dialog-head { align-items: center; }
+.un-body { display: grid; gap: 12px; min-width: 0; }
+.un-body > * { min-width: 0; }
+.un-body h3 { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 13.5px; }
+.un-body small { color: var(--muted); }
+
+/* Tasarı: getiren, tür, hedef, kalan gün */
+.un-draft { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.un-party { display: grid; justify-items: center; gap: 3px; min-width: 0; min-height: 44px; margin: 0; padding: 4px; border: 0; background: none; }
+.un-party .clip { max-width: 100%; font-size: 12.5px; }
+.un-kind { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.un-kind .icon { width: 24px; height: 24px; color: var(--accent); }
+.un-draft .ring { padding: 0; opacity: 1; }
+
+/* Yarım daire: beş daimî üye içte, seçilmişler dışta */
+.un-chamber { position: relative; width: 100%; max-width: 440px; aspect-ratio: 1 / 0.62; margin: 4px auto 0; }
+.un-seat { position: absolute; display: grid; place-items: center; width: 42px; height: 42px; margin: 0; padding: 0; border: 2px solid var(--tone, var(--border-strong)); border-radius: 50%; background: #0b1726; transform: translate(-50%, 50%); transition: border-color 0.3s, box-shadow 0.3s; }
+.un-seat.tone-mid { border-color: #5c7186; }
+.un-seat.tone-good { box-shadow: 0 0 12px rgba(76, 175, 125, 0.35); }
+.un-seat.tone-bad { box-shadow: 0 0 12px rgba(223, 91, 79, 0.45); }
+.un-seat:hover { background: #142a42; }
+.un-seat.is-picked { outline: 2px solid var(--accent); outline-offset: 2px; }
+.un-seat.is-mine { border-style: double; border-width: 4px; }
+.un-star, .un-lobbied { position: absolute; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #0b1726; font-style: normal; font-size: 11px; line-height: 1; }
+.un-star { top: -5px; right: -4px; color: var(--accent); }
+.un-lobbied { bottom: -4px; right: -4px; color: #fff; background: #2d6ea8; font-weight: 700; }
+.un-center { position: absolute; left: 50%; bottom: 0; display: grid; justify-items: center; transform: translateX(-50%); line-height: 1.05; }
+.un-center strong { font-size: 30px; font-family: var(--font-display); }
+.un-center .icon { width: 38px; height: 38px; color: #5ba6e0; }
+
+/* Evet sayısı: dokuzuncu bölmenin sağında kabul çizgisi */
+.un-count { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.un-cells { display: flex; gap: 3px; }
+.un-cell { position: relative; flex: 1; height: 12px; border-radius: 3px; background: var(--track); }
+.un-cell.on { background: var(--pos); }
+.un-cell.is-goal::after { content: ''; position: absolute; right: -3px; top: -5px; width: 3px; height: 22px; border-radius: 2px; background: #fff; }
+.un-verdict { color: var(--tone); font-size: 13px; }
+
+.un-ballot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.un-vote { min-height: 46px; margin: 0; border: 1px solid var(--tone); color: var(--tone); background: transparent; font-weight: 700; }
+.un-vote.tone-mid { --tone: #9db0c3; }
+.un-vote:hover { background: color-mix(in srgb, var(--tone) 14%, transparent); border-color: var(--tone); }
+.un-vote[aria-pressed='true'], .un-vote[aria-pressed='true']:hover { background: var(--tone); color: #0b1726; }
+
+/* Seçilen üye */
+.un-detail { display: grid; gap: 9px; padding: 10px 12px; border: 1px solid #1b3550; border-radius: 12px; background: var(--surface-elevated); }
+.un-member-head { display: flex; align-items: center; gap: 10px; }
+.un-member { display: flex; width: auto; align-items: center; gap: 9px; min-width: 0; min-height: 36px; margin: 0; padding: 0; border: 0; background: none; text-align: left; }
+.un-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--tone); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.un-badge.tone-mid { --tone: #9db0c3; }
+.un-reasons { display: grid; gap: 3px; font-size: 12.5px; }
+.un-lobby { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.un-lobby button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin: 0; padding: 0 8px; white-space: nowrap; }
+.un-lock { display: flex; align-items: center; gap: 6px; margin: 0; }
+.un-lock .icon { width: 14px; height: 14px; }
+.un-tip { margin: 0; text-align: center; }
+
+/* Getirilebilecek konular ve son kararlar */
+.un-topics { display: grid; gap: 8px; }
+.un-topic { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border: 1px solid #1b3550; border-radius: 12px; background: var(--surface-elevated); }
+.un-topic.is-aimed { border-color: var(--accent); }
+.un-topic .un-member { flex: 1 1 150px; }
+.un-topic-name { display: grid; min-width: 0; }
+.un-options { display: flex; flex: 1 1 auto; justify-content: flex-end; gap: 6px; }
+.un-option { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 0; min-height: 40px; margin: 0; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
+.un-option .icon { width: 15px; height: 15px; }
+.un-membership { display: flex; align-items: center; gap: 9px; min-height: 40px; color: var(--muted); font-size: 12.5px; }
+.un-membership > span { flex: 1; min-width: 0; }
+.un-membership button { display: inline-flex; flex: none; align-items: center; gap: 7px; width: auto; min-height: 40px; margin: 0; padding: 0 12px; }
+.un-results { display: grid; gap: 2px; }
+.un-result { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 9px; min-height: 30px; font-size: 12.5px; }
+.un-result .icon { width: 15px; height: 15px; color: var(--muted); }
+
+@media (max-width: 430px) {
+  .un-seat { width: 38px; height: 38px; }
+  .un-seat::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+  .un-chamber { aspect-ratio: 1 / 0.74; }
+  .un-draft { gap: 4px; }
+  .un-topic .un-member { flex-basis: 100%; }
+  .un-option { flex: 1; padding: 0 6px; }
+  .un-draft .ring { gap: 6px; }
+}
+@media (max-width: 350px) {
+  .un-draft .ring-label, .un-kind small { display: none; }
+  .un-lobby button { gap: 4px; font-size: 12.5px; }
+}
+@media (pointer: coarse) {
+  .un-option, .un-membership button, .un-member { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .un-seat { transition: none; }
+}

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { relationColor } from '../../src/map/renderer';
 import { createGame } from '../../src/sim/game';
+import { createUn } from '../../src/sim/un/council';
 import type { GameState, IncomingProposal } from '../../src/sim/types';
 import { createDiplomacyPanel } from '../../src/ui/diplomacyPanel';
 import { createTabs } from '../../src/ui/tabs';
@@ -31,6 +32,7 @@ const setup = (over: Partial<GameState> = {}) => {
       return { ok: true, message: `${name} kuruldu` };
     },
     onJumpCountry: (id) => calls.push(`go:${id}`),
+    onCouncil: () => calls.push('council'),
   });
   document.body.replaceChildren(panel.el);
   const find = (key: string) => panel.el.querySelector<HTMLButtonElement>(`[data-key="${key}"]`);
@@ -53,6 +55,16 @@ describe('diplomasi paneli', () => {
     });
     expect([...panel.el.querySelectorAll('.dip-box:not([hidden]) h3')].map((x) => x.firstChild!.textContent)).toEqual(['Gelen', 'Elçiler', 'Bloklar', 'Anlaşmalar']);
     expect((visibleText(panel.el).match(/\p{L}{2,}/gu) ?? []).length).toBeLessThanOrEqual(45);
+  });
+
+  it('Güvenlik Konseyi girişi: masa boşken sade, tasarı varken hedef ve kalan gün; oyuncu bekleniyorsa vurgulu', () => {
+    const { calls, g, panel, find, press } = setup();
+    expect(find('council')!.textContent).toContain('masa boş');
+    press('council');
+    expect(calls).toEqual(['council']);
+    panel.update({ ...g, un: { ...createUn(), draft: { kind: 'condemn', target: 'TUR', victim: 'IRQ', by: 'GRC', day: 28, voteDay: 49, lobbied: {} } } });
+    expect(find('council')!.textContent).toContain('19 gün');
+    expect(find('council')!.classList.contains('is-waiting')).toBe(true);
   });
 
   it('güvenli teklif tek tıkla kabul edilir; ittifak teklifi ikinci onay ister', () => {

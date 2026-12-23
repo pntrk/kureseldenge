@@ -62,6 +62,9 @@ import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } from './ui/settingsModal';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
+import { createUnModal } from './ui/unModal';
+import { UN_KINDS, UN_VOTE_DAYS } from './sim/un/agenda';
+import { castVote, lobby, raiseDraft, standForCouncil } from './sim/un/player';
 import { setStockTarget } from './sim/trade/flow';
 import { setPreferred, startDomestic } from './sim/trade/selfReliance';
 import { liftRestriction, restrictExport } from './sim/trade/restrictions';
@@ -328,6 +331,33 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
     openModal(goals.el, () => goals.update(state, history));
   };
 
+  const openCouncil = (target?: string) => {
+    sound.click();
+    const change = (next: GameState, ok: string) => {
+      if (next !== state) sound.treaty();
+      else sound.click();
+      const done = next !== state;
+      act(() => next);
+      if (done) toasts.push({ tone: 'good', title: 'Güvenlik Konseyi', text: ok });
+    };
+    const council = createUnModal(state, {
+      target,
+      onRaise: (id, kind) => change(raiseDraft(state, id, kind), `${UN_KINDS[kind]} tasarısı masada: ${UN_VOTE_DAYS} gün sonra oylanacak`),
+      onLobby: (member, side) => change(lobby(state, member, side), `${state.countries[member].name} ile görüşüldü`),
+      onVote: (vote) => {
+        sound.select();
+        act((s) => castVote(s, vote));
+      },
+      onStand: () => change(standForCouncil(state), 'Adaylığın açıklandı: seçim yılbaşında'),
+      onClose: closeModal,
+      onCountry: (id) => {
+        closeModal();
+        selectAndFocus(id);
+      },
+    });
+    openModal(council.el, () => council.update(state));
+  };
+
   /** Ülkeyle ilgili bir karonun işi: durum, ses ve bildirim. */
   const runTileCommand = (c: StateTileCommand) => {
     const done = runTile(state, c);
@@ -588,6 +618,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   const openAdvice = (action: AdviceAction) => {
     if (action.kind === 'trade') openTrade(action.tab);
     else if (action.kind === 'goals') openGoals();
+    else if (action.kind === 'council') openCouncil();
     else {
       sound.click();
       if (action.kind === 'tab') openPanel(action.tab);
@@ -656,6 +687,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   });
 
   const diplomacy = createDiplomacyPanel({
+    onCouncil: () => openCouncil(),
     onRecallEnvoy: (target) => {
       sound.click();
       act((s) => recallEnvoy(s, playerId, target));
@@ -753,7 +785,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       refreshPanels();
     },
     onCommand: (c) => {
-      if (opensWindow(c)) return c.kind === 'warRoom' ? openWarRoom(c.target) : openPeaceTable(c.target);
+      if (opensWindow(c)) return c.kind === 'council' ? openCouncil(c.target) : c.kind === 'warRoom' ? openWarRoom(c.target) : openPeaceTable(c.target);
       runTileCommand(c);
     },
   });
