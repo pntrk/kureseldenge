@@ -218,7 +218,7 @@ export interface YearBase {
 export type YearEvent =
   | { kind: 'rise'; id: string; by: number } // ekonomide atlanan sıra
   | { kind: 'warBegan' | 'warEnded'; id: string; other: string }
-  | { kind: 'annexed'; id: string; other: string } // ilhak eden, silinen
+  | { kind: 'annexed'; id: string; other: string; name?: string } // ilhak eden, silinen ve adı
   | { kind: 'nuclear'; id: string };
 
 export interface YearReport {

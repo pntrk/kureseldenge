@@ -56,7 +56,7 @@ function worldEvents(state: GameState, base: YearBase, now: YearBase): YearEvent
   const out: YearEvent[] = [
     ...warOf('warBegan', now.wars.filter((key) => !base.wars.includes(key))),
     ...warOf('warEnded', base.wars.filter((key) => !now.wars.includes(key) && key.split('|').every((id) => id in now.gdp))),
-    ...biggest(gone.map((other) => ({ kind: 'annexed' as const, id: state.annexed[other], other })), 2),
+    ...biggest(gone.map((other) => ({ kind: 'annexed' as const, id: state.annexed[other], other, ...(state.occupations?.[other] ? { name: state.occupations[other].originalName } : {}) })), 2),
     ...biggest(now.armed.filter((id) => !base.armed.includes(id) && id in now.gdp).map((id) => ({ kind: 'nuclear' as const, id })), 1),
   ];
   const rises = Object.keys(now.gdp)
@@ -72,7 +72,7 @@ function worldEvents(state: GameState, base: YearBase, now: YearBase): YearEvent
 function scoreOf(me: YearReport['me']): number {
   const change = ([from, to]: [number, number]) => to - from;
   const parts = [
-    clamp((me.growth - me.worldGrowth) * 400, -15, 15),
+    clamp((me.growth - me.worldGrowth) * 250, -15, 15),
     clamp(-3 * change(me.rank), -12, 12),
     clamp(change(me.stability), -12, 12),
     clamp(-50 * change(me.debt), -8, 8),

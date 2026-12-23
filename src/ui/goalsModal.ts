@@ -1,5 +1,5 @@
 import { samplePlayer, type HistorySample } from '../game/history';
-import type { GameState, VictoryPath } from '../sim/types';
+import type { GameState, VictoryPath, YearReport } from '../sim/types';
 import type { IconId } from '../game/indicators';
 import { VICTORY_NAMES, victoryProgress, type VictoryProgress } from '../sim/victory';
 import { createWants } from './ambitionRow';
@@ -9,6 +9,7 @@ import { formatDate, formatInt, formatMoney } from './format';
 import { createIcon } from './icons';
 import { createLineChart, type ChartPoint } from './lineChart';
 import { createPriorityCards, type PriorityActions } from './priorityCards';
+import { createReportCard } from './yearReport';
 
 type Metric = { title: string; pick(s: HistorySample): number | undefined; format(v: number): string; color: string };
 const pctText = (v: number) => `%${(v * 100).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`;
@@ -76,7 +77,7 @@ function createGoal(path: VictoryPath): { el: HTMLElement; update(p: VictoryProg
 }
 
 /** Öncelikler ve zafer yolları penceresi; açıkken her gün `update` ile yenilenir. */
-export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void; onCountry?(id: string): void } & Partial<PriorityActions>): GoalsModal {
+export function createGoalsModal(state: GameState, history: HistorySample[], opts: { onClose(): void; onCountry?(id: string): void; onReport?(report: YearReport): void } & Partial<PriorityActions>): GoalsModal {
   const banner = h('div', { className: 'goals-victory-banner' });
   const goals = new Map<VictoryPath, ReturnType<typeof createGoal>>();
   const rings = h('div', { className: 'goals' });
@@ -84,6 +85,7 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
   close.addEventListener('click', () => opts.onClose());
   const cards = createPriorityCards(opts.onHow && opts.onSwap ? { onHow: opts.onHow, onSwap: opts.onSwap } : null);
   const priorities = h('section', { className: 'priorities' }, [h('h3', { text: 'Ulusal öncelikler' }), cards.el]);
+  const reports = createReportCard((r) => opts.onReport?.(r));
   const wants = createWants((id) => opts.onCountry?.(id));
   let last = { state, history };
   let trendSig = '';
@@ -116,6 +118,7 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
     h('div', { className: 'dialog-head' }, [h('h2', { text: 'Hedefler' }), close]),
     banner,
     priorities,
+    reports.el,
     h('div', { className: 'goals-head' }, [h('h3', { text: 'Zafer yolları' }), h('p', { className: 'hint', text: 'Birini tamamlayan kazanır.' })]),
     rings,
     wants.el,
@@ -144,6 +147,7 @@ export function createGoalsModal(state: GameState, history: HistorySample[], opt
     if (focused instanceof HTMLElement && rings.contains(focused)) focused.focus(); // yer değiştiren halka odağını yitirmesin
     priorities.hidden = !s.priorities?.active.length;
     cards.update(s);
+    reports.update(s);
     wants.update(s);
     more.update();
   };

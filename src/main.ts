@@ -62,6 +62,7 @@ import { createWarStrip } from './ui/warStrip';
 import { createSettingsModal, syncSettingsDialog, type SettingsModalOptions } from './ui/settingsModal';
 import { createBriefing } from './ui/briefingDialog';
 import { createGoalsModal, VICTORY_SUMMARY } from './ui/goalsModal';
+import { createYearReport } from './ui/yearReport';
 import { createTradeModal, type TradeTab } from './ui/tradeModal';
 import { createUnModal } from './ui/unModal';
 import { swapPriority } from './sim/priorities/engine';
@@ -223,6 +224,7 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
   let resumeSpeed: Speed = 1;
   let lastAutoSaveDay = state.day;
   let lastHover: HoverInfo | null = null;
+  let seenYear = state.yearbook?.reports[0]?.year ?? 0; // raporu açılmış son yıl; yüklenen kayıtta yeniden açılmaz
   let seenPriorities = state.priorities?.total ?? 0; // Hedefler penceresinde görülen tamamlanmış öncelik sayısı
   let disposed = false;
 
@@ -333,6 +335,10 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
       onHow: (action) => {
         closeModal();
         openAdvice(action);
+      },
+      onReport: (report) => {
+        sound.click();
+        openModal(createYearReport(state, report, openGoals));
       },
       onSwap: (index) => {
         sound.select();
@@ -1129,6 +1135,17 @@ function startGame(data: GameData, mapFeatures: MapCountry[], playerId: string, 
           closeDialog();
         };
         openDialog(createEventNotice(eventNotices.shift()!, closeNotice));
+        dialog!.querySelector('button')?.focus();
+      } else if (state.yearbook?.reports[0] && state.yearbook.reports[0].year > seenYear) {
+        const [report] = state.yearbook.reports;
+        seenYear = report.year;
+        sound.decision();
+        closeNotice = () => {
+          closeNotice = null;
+          sound.click();
+          closeDialog();
+        };
+        openDialog(createYearReport(state, report, closeNotice));
         dialog!.querySelector('button')?.focus();
       }
     }
