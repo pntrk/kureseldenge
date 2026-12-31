@@ -6,7 +6,7 @@
 2. Hamle ekranda hemen işler, en geç 1,5 saniyede demet halinde deftere yazılır (`cv_esitle`). Sırayı ve saati sunucu verir. Bağlantı yoksa telefonda bekler; aynı hamle iki kez yazılmaz.
 3. Saat başında her telefon defterdeki hamleleri işleyip dünyayı bir saat ilerletir (`src/cevrim/istemci.ts`).
 4. Savaş emri gün dönene kadar yalnız sahibine gösterilir.
-5. Sunucu dünyayı altışar saatlik parçalarla kendi hesaplar (`supabase/functions/dogrula`), resmi puanı, günlük parmak izini ve kaydı yazar. Parmak izi tutmayan telefon bu kaydı indirir; yeni telefon da buradan açılır.
+5. Sunucu dünyayı en çok altı saatlik parçalarla kendi hesaplar (`supabase/functions/dogrula`), resmi puanı, günlük parmak izini ve kaydı yazar. Parmak izi tutmayan telefon bu kaydı indirir; yeni telefon da buradan açılır.
 
 | Dosya | İş |
 |---|---|
