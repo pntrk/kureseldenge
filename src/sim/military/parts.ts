@@ -74,7 +74,7 @@ export interface SupplierChoice {
 export function supplierChoices(state: GameState, buyer: string, part: PartId, need: number): SupplierChoice[] {
   const out: SupplierChoice[] = [];
   for (const id in state.countries) if (supplierBlock(state, buyer, id, part, need) === null) out.push({ id, relation: getRelation(state, buyer, id) });
-  return out.sort((a, b) => b.relation - a.relation || a.id.localeCompare(b.id));
+  return out.sort((a, b) => b.relation - a.relation || (a.id < b.id ? -1 : 1));
 }
 
 /** Parçayı bugün satacak bir ülke var mı? Sıralamadan ucuzdur. */

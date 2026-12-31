@@ -7,9 +7,9 @@ import { asSeat, eachSeat, humans, isHuman } from './seats';
 import { assignPersonalities } from './personality';
 import type { GameState } from './types';
 
-/** Dünya oyuncuyu beklemez: yanıtsız kalan işleri danışman bitirir. Bir gün 10 dakikadır. */
-export const DECISION_DAYS = 144; // 24 saat
-const ADVISOR_STEP = 30;
+/** Dünya oyuncuyu beklemez: yanıtsız kalan işleri danışman bitirir. Bir adım bir gerçek saattir. */
+export const DECISION_DAYS = 24; // 24 saat
+const ADVISOR_STEP = 6;
 
 /** Süresi dolan karar, savaş çağrısı ve nükleer kriz. Danışman verilmiş sözü tutar, krizi tırmandırmaz. */
 function answerOverdue(state: GameState): GameState {

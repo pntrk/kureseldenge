@@ -1,3 +1,4 @@
+import { TEMPO } from '../clock';
 import { SQUEEZE_ARMY, SQUEEZE_HARD } from '../squeeze';
 import { aggregateTechEffects } from '../tech/engine';
 import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType, type War } from '../types';
@@ -41,7 +42,7 @@ export function frontTargets(state: GameState, id: string): string[] {
 }
 
 /** Savunma bütçesindeki en büyük artış orduya yedi sezon gününde yansır: eğitim ve bakım bir günde olmaz. */
-const DRILL_STEP = 0.03 / 168;
+const DRILL_STEP = (TEMPO * 0.03) / 168;
 export const drillOf = (c: Country): number => c.drill ?? c.spending.military;
 /** Yansımış payın `days` adım sonraki düzeyi. */
 export const drillAfter = (c: Country, days = 1): number => {

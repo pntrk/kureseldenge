@@ -1,5 +1,6 @@
 import { PLANT_RESEARCH, plantsOf } from '../course';
 import { researchPace } from '../output';
+import { TEMPO } from '../clock';
 import { chipSpeed } from '../trade/effects';
 import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } from '../diplomacy/effects';
 import { logForPlayer } from '../log';
@@ -111,7 +112,7 @@ export function dailyResearchPoints(c: Country, dipBonus = 0): number {
   const scaleFactor = Math.min(1.5, Math.max(0.75, Math.log10(Math.max(c.gdp, 1e8)) / 9.2));
   const stabPenalty = c.stability < 30 ? 0.75 : 1;
   const techExporter = c.exports?.includes('tech') ? TECH_EXPORTER_RESEARCH : 1;
-  return researchPace(c) * eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed + dipBonus + PLANT_RESEARCH * plantsOf(c, 'chipFab'));
+  return TEMPO * researchPace(c) * eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed + dipBonus + PLANT_RESEARCH * plantsOf(c, 'chipFab'));
 }
 
 /** Bu kadar teknolojisi olan ülke öncüdür: ağaç geniştir, kimse hepsine yetişmez. */

@@ -1,3 +1,4 @@
+import { copyTable } from '../table';
 import { logForPlayer } from '../log';
 import { aggregateTechEffects } from '../tech/engine';
 import {
@@ -213,16 +214,17 @@ export function syncDeploymentsFromGroups(state: GameState, ownerId: string): Ga
     }
     return { ...state, deployments };
   }
-  const deployments = { ...state.deployments };
-  for (const k of Object.keys(deployments)) {
-    if (k.startsWith(`${ownerId}>`)) delete deployments[k];
-  }
   const byTarget = new Map<string, number>();
   for (const g of owned) {
     if (!g.assignedTo || !canDeployTo(state, ownerId, g.assignedTo)) continue;
     const mp = groupManpower(g);
     if (mp > 0) byTarget.set(g.assignedTo, (byTarget.get(g.assignedTo) ?? 0) + mp);
   }
+  let kalan = byTarget.size, ayni = true; // değişen yoksa tablo kopyalanmaz
+  for (const k in state.deployments) if (k.startsWith(`${ownerId}>`)) { if (byTarget.get(k.slice(ownerId.length + 1)) === state.deployments[k]) kalan--; else { ayni = false; break; } }
+  if (ayni && !kalan) return state;
+  const deployments = copyTable(state.deployments);
+  for (const k in deployments) if (k.startsWith(`${ownerId}>`)) delete deployments[k];
   for (const [target, mp] of byTarget.entries()) {
     deployments[frontKey(ownerId, target)] = mp;
   }

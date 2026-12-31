@@ -1,5 +1,5 @@
 export { ortakAyar } from './ortak';
-import { gunNo, SEASON_STEPS, zaman } from '../sim/clock';
+import { gunNo, SEASON_STEPS, TEMPO, zaman } from '../sim/clock';
 import { createFortune } from '../sim/fortune/step';
 import { moodOf } from '../sim/fortune/mood';
 import { optionLabels } from '../sim/events/catalog';
@@ -86,7 +86,10 @@ import type { ClassId } from '../sim/types';
 import { envanter, odakSec, karsiHucum, casusBedel, casusluk, emirAd, ilerlemeKat, emirGorunum, emirPuan, emirVer, gucOrani, kayipPuan, savasHesap, zaferPuan } from './emir';
 import { BUTCE_KADEME_AD, SILAH_PUAN, TEK_PAYLAS_AZALIS, TEK_PAYLAS_EN_AZ, TEK_PAYLAS_PUAN, VERGI_SECENEK, butceAyarla, cepheAnaliz, destekGorunum, icYonetimOzet, silahIhracEt, silahSatinAl, teknolojiPaylas, uretimLisansiAl, vergiAyarla, type ButceKademe, type VergiKademe } from './taktik';
 import { BM_PUAN, PARA_POL_SECENEK, TESIS_PUAN, YUKSELT_PUAN, bmAdayOl, bmDurum, bmHedefSecenekleri, bmKulisYap, bmOyVer, bmTasariGetir, borcOdeYap, finansOzet, imfBaslat, karneOkundu, karneOzet, krediAffetYap, krediIsteYap, krediKapatYap, krediVerYap, paraBasYap, paraPolAyarla, tahvilSat, tesisKurYap, ulkeFinansBag } from './kurum';
-import { DAGITMA_PUAN, sezonBaslat, sezonKur, type SezonDurum } from './sezon';
+import { DAGITMA_PUAN, sezonAyir, sezonBagla, sezonBaslat, sezonKur, type OrtakSezon, type SezonDurum } from './sezon';
+import { offerBloc, offerPeace, offerTreaty } from '../sim/consent';
+import { needsConsent } from '../sim/seats';
+import { NOTICE_DAYS } from '../sim/military/war';
 import type { MotorAnlik } from './kayit';
 export { KAYIT_SURUM, kayitOku, kayitOzetOku, kayitSil, kayitYaz, sezonGecmisi, sezonSonucuYaz, type KayitOzet, type KayitVerisi, type MotorAnlik } from './kayit';
 export { DANISMAN_MODLARI, KARAKTER_ONCELIK, type DanismanMod } from './danisman';
@@ -108,7 +111,7 @@ export const PUAN = { anlasma: 15, ittifak: 40, teknoloji: 25, model: 40, savasK
 /** Köşeye sıkışan ülkeden istenen toprak payı. */
 export const KUSATMA_TOPRAK = 20;
 
-const SEZON_ADIM = SEASON_STEPS;
+const SEZON_ADIM = SEASON_STEPS, OLAY_EN_COK = 80;
 const TOPRAK_EN = 30; // bir barışta alınabilecek en büyük toprak payı
 const NUFUS = 80e6, GSYIH = 3e11, ESIT_SOSYAL = 0.162;
 const cihan = dunya as unknown as { komsu: Record<string, string[]>; bagli: Record<string, string>; iliski: Record<string, number>; ulkeler: { id: string; nufus: number; gsyih: number }[] };
@@ -143,7 +146,29 @@ const kisalt = (s: string): string => { const y = s.replace(/\s*\([^()]*\)/g, ''
 
 export interface Olay { tur: 'iyi' | 'kotu' | 'bilgi'; metin: string; puan?: number; ulke?: string; sessiz?: boolean; konu?: string; baris?: { sart: string; ad: string; sonuc: string; gunluk: number; sure: number; puan: number } }
 
-export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic' | 'brutal' = 'brutal', anlik?: MotorAnlik) {
+/** Çevrimiçi dünyada bir oyuncunun motoru: dünya, toprak ve sezon kaydı ortaktır; puan, kabine ve görevler oyuncunundur. */
+export interface KoltukBaglam {
+  s: GameState; // oyuncunun gözünden dünya
+  temel: number; // başlangıç ordusunun gücü
+  kayip: Record<string, Record<string, number>>;
+  yeniSinir: Set<string>;
+  sezon: OrtakSezon;
+  ev: () => boolean;
+  motor: (id: string) => Motor | undefined;
+  oteki: () => Motor[];
+}
+export type Motor = ReturnType<typeof dunyaKur>;
+/** Çevrimiçi dünyanın ilk hali: kimsenin hazır rakibi yoktur, bütün oyuncular aynı ülkeyle başlar. */
+export function ortakDunya(tohum: number, oyuncular: readonly string[]): { s: GameState; temel: number } {
+  const iliski: Record<string, number> = {}; for (const k in cihan.iliski) iliski[k] = Math.round(cihan.iliski[k] * 0.75);
+  const world: StartWorld = { relations: iliski, treaties: [], sanctions: [], guarantees: [['TUR', 'CYN']], wars: [], mobilized: {}, threats: {}, stability: {}, support: {}, personalities: {}, elections: {}, blocs: [] };
+  let s = createGame(esitle([]), null, cihan.komsu, iliski, cihan.bagli, tohum, 'brutal', { personalities: true, world, seats: oyuncular });
+  const temel = strength(s.countries[oyuncular[0] ?? 'TUR'], s.customModels);
+  s = { ...s, countries: Object.fromEntries(Object.entries(s.countries).map(([id, c]) => [id, oyuncular.includes(id) ? c : { ...c, course: courseFor(s.personalities?.[id]) }])), fortune: createFortune(tohum), nuclear: undefined, finance: esitMaliye(s), blocs: {}, armyGroups: [] };
+  return { s, temel };
+}
+
+export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic' | 'brutal' = 'brutal', anlik?: MotorAnlik, cok?: KoltukBaglam) {
   const iliski: Record<string, number> = {}; for (const k in cihan.iliski) iliski[k] = Math.round(cihan.iliski[k] * 0.75);
   const world: StartWorld = { relations: iliski, treaties: [], sanctions: [], guarantees: [['TUR', 'CYN']], wars: [], mobilized: {}, threats: {}, stability: {}, support: {}, personalities: {}, elections: {}, blocs: [] };
   // Ezeli rakipler: güçlü ve soğuk iki komşu yayılmacı olur
@@ -151,19 +176,21 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   // Kim olacakları, ne kadar soğuk ve ne kadar saldırgan oldukları her sezon tohumdan çekilir
   const komsular = cihan.komsu[ben] ?? [], buyukler = komsular.filter((id) => boy(id) >= 0.5), aday = buyukler.length >= 3 ? buyukler : komsular.filter((id) => boy(id) >= 0.38);
   const husumet = (id: string) => (iliski[pairKey(ben, id)] ?? 0) - boy(id) * 30 - hash01(tohum, 'rakip' + id) * 70;
-  const rakip = [...aday].sort((a, b) => husumet(a) - husumet(b)).slice(0, 2), ulkeler = esitle(rakip);
-  rakip.forEach((id, i) => { const x = hash01(tohum, 'huy' + id); iliski[pairKey(ben, id)] = Math.min(iliski[pairKey(ben, id)] ?? 0, Math.round((i ? -34 : -48) - x * 16)); world.personalities[id] = hash01(tohum, 'mizac' + id) < (i ? 0.6 : 0.8) ? 'expansionist' : 'balanced'; });
-  let s: GameState = createGame(ulkeler, ben, cihan.komsu, iliski, cihan.bagli, tohum, zorluk, { personalities: true, world });
-  s = { ...s, countries: Object.fromEntries(Object.entries(s.countries).map(([id, c]) => [id, id === ben ? c : { ...c, course: courseFor(s.personalities?.[id]) }])) };
-  s = { ...s, fortune: createFortune(tohum, 0, ben, rakip), nuclear: undefined, finance: esitMaliye(s), blocs: {}, armyGroups: [], countries: { ...s.countries, [ben]: { ...s.countries[ben], diplomaticCapital: 60 } } };
+  const rakip = [...aday].sort((a, b) => husumet(a) - husumet(b)).slice(0, 2), ulkeler = cok ? [] : esitle(rakip);
+  if (!cok) rakip.forEach((id, i) => { const x = hash01(tohum, 'huy' + id); iliski[pairKey(ben, id)] = Math.min(iliski[pairKey(ben, id)] ?? 0, Math.round((i ? -34 : -48) - x * 16)); world.personalities[id] = hash01(tohum, 'mizac' + id) < (i ? 0.6 : 0.8) ? 'expansionist' : 'balanced'; });
+  let s: GameState = cok?.s ?? createGame(ulkeler, ben, cihan.komsu, iliski, cihan.bagli, tohum, zorluk, { personalities: true, world });
+  if (!cok) s = { ...s, countries: Object.fromEntries(Object.entries(s.countries).map(([id, c]) => [id, id === ben ? c : { ...c, course: courseFor(s.personalities?.[id]) }])) };
+  if (cok) { if (!anlik) s = { ...s, countries: { ...s.countries, [ben]: { ...s.countries[ben], diplomaticCapital: 60, course: undefined } } }; }
+  else s = { ...s, fortune: createFortune(tohum, 0, ben, rakip), nuclear: undefined, finance: esitMaliye(s), blocs: {}, armyGroups: [], countries: { ...s.countries, [ben]: { ...s.countries[ben], diplomaticCapital: 60 } } };
   const me = () => s.countries[ben];
-  const TEMEL = strength(s.countries[ben], s.customModels), PARA = 9e7; // 100 güç = başlangıç ordusu; 1 kaynak = PARA
+  const TEMEL = cok?.temel ?? strength(s.countries[ben], s.customModels), PARA = 9e7; // 100 güç = başlangıç ordusu; 1 kaynak = PARA
   const guc = (id: string) => (s.countries[id] ? Math.round((strength(s.countries[id], s.customModels) / TEMEL) * 100) : 0); // haritadan silinen ülkenin teklifi bir gün daha listede kalabilir
   const para = (x: number) => Math.max(1, Math.round(x / PARA));
   // Başlangıç orduları (kayıttan yüklenmiyorsa)
   const kurAd = (r: ArmyRole, n: string | number = groupsOf(s, ben).filter((g) => g.role === r).length + 1) => { return tx`${n}. ${({ assault: tx('Taarruz Ordusu'), defense: tx('Savunma Ordusu'), airWing: tx('Hava Filosu'), fleet: tx('Donanma'), mixed: tx('Ordu') } as Record<ArmyRole, string>)[r]}`; };
   const orduKur = (r: ArmyRole, pay = 1) => { const f = buildTemplateForces(freeReserveForces(s, ben), r, me().coastal); for (const u of UNIT_TYPES) f[u] = Math.floor(f[u] * pay); const n = s.armyGroups.length; s = createArmyGroup(s, ben, { name: kurAd(r), role: r, forces: f }); return s.armyGroups.length > n; };
-  if (anlik) {
+  if (anlik && cok) { /* dünya ortak kayıttan gelir */ }
+  else if (anlik) {
     const adlar = s.countries; // adlar bugünkü dilde: kayıt başka bir dilde tutulmuş olabilir
     s = ensureLogistics(ensureWorldMarket(ensureFacilities(structuredClone(anlik.s))));
     // eski kayıtta ordunun bütçe ve personel ölçüsü yazmaz: bugünkü hâli esas alınır
@@ -195,6 +222,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   /** Model kimlikleri küçük harfle tutulur: custom-deu-armor-g2 */
   const benimModel = (m: string) => m.startsWith(`custom-${ben.toLowerCase()}-`);
   const sezonD: SezonDurum = anlik?.sezon ? structuredClone(anlik.sezon) : sezonBaslat(s.day);
+  if (cok) sezonBagla(sezonD, cok.sezon);
   if (s.day < SEZON_ADIM) sezonD.perde = Math.min(2, sezonD.perde); // 30 günlük eski sezon kaydı yeni takvimde sürer
   /** Ülkenin karakter çarpanı işlemiş puan: verilen puan da ekranda yazan da buradan çıkar. Küsurat hep aşağı. */
   /** Kazanılan savaşın ham puanı: rakibin gücüne ve cephenin nereye geldiğine bağlıdır. */
@@ -226,7 +254,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   const adi = (id: string) => countryName(id, s.countries[id]?.name ?? ulkeler.find((c) => c.id === id)?.name ?? BAGLI_AD[id] ?? id);
   const birlikAd = (id: string, k: 'defense' | 'economic') => (k === 'defense' ? tx`${adi(id)} Paktı` : tx`${adi(id)} Ekonomi Birliği`);
   // Ordu ve birlik adları da kayıtla değil, bugünkü dille yazılır
-  if (anlik) s = { ...s, armyGroups: s.armyGroups.map((g) => { const n = /^\d+(?=\. )/.exec(g.name)?.[0]; return n ? { ...g, name: kurAd(g.role, n) } : g; }),
+  if (anlik && !cok) s = { ...s, armyGroups: s.armyGroups.map((g) => { const n = /^\d+(?=\. )/.exec(g.name)?.[0]; return n ? { ...g, name: kurAd(g.role, n) } : g; }),
     blocs: Object.fromEntries(Object.entries(s.blocs ?? {}).map(([k, b]) => [k, b.leaderId === ben && (b.kind === 'defense' || b.kind === 'economic') ? { ...b, name: birlikAd(ben, b.kind) } : b])) };
   const benimAnlasma = (g: GameState, t?: TreatyType) => Object.values(g.treaties).filter((x) => (x.a === ben || x.b === ben) && (!t || x.type === t));
   const alinan = (g: GameState) => Object.keys(g.annexed).filter((k) => g.annexed[k] === ben && !cihan.bagli[k]);
@@ -337,6 +365,12 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
         if ((f1[tid] ?? 0) > (f0[tid] ?? 0)) olaylar.push({ tur: 'iyi', metin: tx`${FACILITIES[tid].label} inşaatı tamamlandı.`, konu: 'tesisBitti' });
       }
     }
+    if (!hafif) hedefKontrol();
+  }
+  let hafif = false; // çevrimiçi saat adımında hedef ve bölge denetimi bütün kabinelerden sonra bir kez yapılır
+  const hafifce = <T,>(f: () => T): T => { hafif = true; try { return f(); } finally { hafif = false; } };
+  function hedefKontrol() {
+    if (!s.countries[ben]) return;
     const h = hedef(); if (!bitti && h.simdi >= h.kac) { bitti = true; say('hedef', h.puan, tx`Büyük hedef tamam: ${h.hedef}`); }
     const im = imza(); if (!imzaBitti && im.simdi >= im.kac) { imzaBitti = true; say('imza', IMZA_PUAN, tx`İmza hedefi tamam: ${im.ad}`); }
     bolgeVeDuzenKontrol();
@@ -345,9 +379,9 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   const orduSigdir = () => { const c = me(); if (!c) return; const L = groupsOf(s, ben); if (UNIT_TYPES.some((u) => L.reduce((n, g) => n + g.forces[u], 0) > c.forces[u] + 0.5)) s = applyCasualtiesToGroups(s, ben, '', zeroForces()); };
   const yap = (f: () => void) => { const o = s; f(); if (s !== o) { if (s.wars !== o.wars || s.annexed !== o.annexed || s.treaties !== o.treaties) s = settleTies(s); if (s.wars !== o.wars) s = ortakBitir(o, s); orduSigdir(); verilen = null; toprakIsle(o); karsilastir(o); } return s !== o; };
   // ---- Barışta toprak: cephe hattı yeni sınır olur. Kaybeden, toprağını ancak tazminat ya da silahsızlanma karşılığı geri alır.
-  const TOPRAK_ALT = 10, kayip: Record<string, Record<string, number>> = anlik?.kayip ? structuredClone(anlik.kayip) : {};
+  const TOPRAK_ALT = 10, kayip: Record<string, Record<string, number>> = cok ? cok.kayip : anlik?.kayip ? structuredClone(anlik.kayip) : {};
   /** Toprak alarak komşu olunan ülkeler: toprak geri dönünce sınır da kalkar. */
-  const yeniSinir = new Set<string>(anlik?.yeniSinir ?? []);
+  const yeniSinir = cok?.yeniSinir ?? new Set<string>(anlik?.yeniSinir ?? []);
   const sonSahip = (id: string) => { let k = id, n = 0; while (s.annexed[k] && n++ < 9) k = s.annexed[k]; return k; };
   const sinirKur = (a: string, b: string, var_: boolean) => {
     if (!s.countries[a] || !s.countries[b] || (s.neighbors[a] ?? []).includes(b) === var_) return;
@@ -364,7 +398,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     }
     for (const k of yeniSinir) { const [a, b] = k.split('|'); if (!s.countries[a] || !s.countries[b]) yeniSinir.delete(k); else if (!kayip[a]?.[b] && !kayip[b]?.[a]) { if (!isAtWar(s, a, b)) sinirKur(a, b, false); } }
   }
-  if (anlik) { toprakDevret(); for (const ver in kayip) for (const al in kayip[ver]) sinirKur(al, ver, true); }
+  if (anlik && !cok) { toprakDevret(); for (const ver in kayip) for (const al in kayip[ver]) sinirKur(al, ver, true); }
   let masaSarti: { id: string; o: PeaceOptionId } | null = null; // oyuncunun masada seçtiği şart; aynı gün silahsızlanmış ülkede süreden anlaşılmaz
   function toprakIsle(o: GameState) {
     if (s.annexed !== o.annexed) toprakDevret();
@@ -387,6 +421,10 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
       const v = gecerPay(ver, al, istenen); if (v <= 0) { if (al === ben || ver === ben) olaylar.push({ tur: 'bilgi', metin: tx`${adi(ver)} ülkesinin verecek toprağı kalmadı.`, ulke: al === ben ? ver : al }); return; }
       let n = v; const geri = Math.min(n, kayip[al]?.[ver] ?? 0); if (geri) { kayip[al][ver] -= geri; if (kayip[al][ver] < 1) delete kayip[al][ver]; if (!Object.keys(kayip[al]).length) delete kayip[al]; } n -= geri; const zaten = Object.values(kayip[ver] ?? {}).reduce((a, b) => a + b, 0); n = Math.min(n, 80 - zaten); if (n > 0) { (kayip[ver] ??= {})[al] = (kayip[ver][al] ?? 0) + n; sinirKur(al, ver, true); }
       const f = Math.max(0, geri + Math.max(0, n)) / 100 * 0.7, a = s.countries[al], b = s.countries[ver]; s = { ...s, countries: { ...s.countries, [al]: { ...a, gdp: a.gdp + b.gdp * f * 0.9, population: a.population + b.population * f, threat: Math.min(100, (a.threat ?? 0) + Math.round(v * 0.3)) }, [ver]: { ...b, gdp: b.gdp * (1 - f), population: b.population * (1 - f) } } };
+      if (cok) for (const m of cok.oteki()) m.toprakOldu(ver, al, v);
+      toprakOldu(ver, al, v);
+  }
+  function toprakOldu(ver: string, al: string, v: number) {
       if (al === ben) say('toprakAl', v, tx`${adi(ver)} topraklarının %${v} kadarı sana geçti.`, ver); else if (ver === ben) verilen = { id: al, v, puan: say('toprakAl', -v, tx`Topraklarının %${v} kadarı ${adi(al)} ülkesine geçti.`, al) }; else olaylar.push({ tur: 'bilgi', metin: tx`${adi(ver)}, topraklarının %${v} kadarını ${adi(al)} ülkesine bıraktı.`, ulke: ver });
   }
   const topraklar = () => Object.entries(kayip).flatMap(([kimden, L]) => Object.entries(L).filter(([kime, pay]) => s.countries[kime] && pay >= 0.5).map(([kime, pay]) => ({ kimden, kime, pay: Math.round(pay) })));
@@ -480,7 +518,8 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     }) : 0;
     return { ad: tanim.ad, hedef: tanim.hedef, kac: tanim.kac, simdi: Math.min(tanim.kac, Math.max(0, Math.round(simdi))), bitti: imzaBitti, puan: IMZA_PUAN };
   }
-  const bolgeAdim = () => zirveAdim(s, ben, sezonD, { adi, koy: (x) => { s = x; }, olay: (metin) => olaylar.push({ tur: 'bilgi', metin, konu: 'zirve' }), odul: (n, metin) => say('bolge', n, metin) });
+  const zirveUc = { ben, olay: (metin: string) => { olaylar.push({ tur: 'bilgi', metin, konu: 'zirve' }); }, odul: (n: number, metin: string) => { say('bolge', n, metin); } };
+  const bolgeAdim = () => { if (!cok || cok.ev()) zirveAdim(s, ben, sezonD, { adi, koy: (x) => { s = x; }, olay: (metin) => olaylar.push({ tur: 'bilgi', metin, konu: 'zirve' }), odul: (n, metin) => say('bolge', n, metin) }, cok ? [zirveUc, ...cok.oteki().map((m) => m.zirveUc)] : undefined); };
   const zirve = () => zirveGorunum(s, ben, sezonD.zirve, adi, (n) => carpili('bolge', n));
   const bolge = (id: string) => bolgeSayfa({ s, ben, adi, carpili: (n) => carpili('bolge', n), ilkAlindi: oduller.has('b:' + id), zirve: zirve(), tesis: tesisBag, puan: bagPuan }, id);
   /** Bağ kurulunca hemen yazılacak puan. */
@@ -678,7 +717,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   }
   /** Bir ülkeye saldırınca düşmanları sana yaklaşır; dostlarının tepkisi ayrıca hesaplanır (dunyatepki). */
   const yanki = (id: string) => Object.keys(s.countries).filter((x) => x !== ben && x !== id && !isAtWar(s, ben, x) && getRelation(s, id, x) <= -45).map((x) => ({ id: x, ad: adi(x), n: 8 })).sort((a, b) => guc(b.id) - guc(a.id));
-  function savasAc(id: string) { return yap(() => { const Y = yanki(id), k = pairKey(ben, id); if (s.wars[k]) return; const n = declareWar(s, ben, id); if (!n.wars[k]) return; s = n; for (const y of Y) s = adjustRelation(s, ben, y.id, y.n); tepkiBaski(id, 'savas'); }); }
+  function savasAc(id: string) { return yap(() => { const Y = yanki(id), k = pairKey(ben, id); if (s.wars[k]) return; const n = declareWar(s, ben, id); if (!n.wars[k]) { if (cok && n.warNotices !== s.warNotices) { s = n; olaylar.push({ tur: 'bilgi', metin: tx`${adi(id)} ülkesine savaş duyurusu yaptın: ${zaman(NOTICE_DAYS)} sonra başlar.`, ulke: id }); } return; } s = n; for (const y of Y) s = adjustRelation(s, ben, y.id, y.n); tepkiBaski(id, 'savas'); }); }
   /** Müttefiki süren bir savaşa çağırma: ilişkiye, güce ve onun düşmanla arasına bakar. */
   const CAGRI = ORTAK_DIPLO, ORTAKLAR = () => sezonD.ortaklar ?? [];
   function cagirDurum(m: string, d: string, bedel: Bedel = 'yok') {
@@ -818,7 +857,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
       kusatma: c.overlordId === ben ? null : hamleEk(id, kusatmaGorunum(s, ben, id, adi, PARA)), ...(w || c.overlordId === ben || isSanctioning(s, ben, id) ? { yaptirimPuan: 0, yaptirimUyari: '' } : (({ puan: yaptirimPuan, uyari: yaptirimUyari }) => ({ yaptirimPuan, yaptirimUyari }))(baskiSonuc(id, (x) => imposeSanction(x, ben, id)))), seviye: seviyeler(s, id).map((x) => ({ id: x.id, ad: KOL[x.id], o: x.sv, ben: levelOf(me(), x.id, s.customModels) })),
       bolge: ulkeBolgesi(id)?.ad ?? '',
       anlasmalar: ANLASMALAR.map((t) => { const var_ = hasTreaty(s, ben, id, t), e = var_ ? null : evaluateProposal(s, ben, id, t); const yapi = (e?.blocked ? e.reasons : []).filter((r) => r.amount === 0 && !/^Yetersiz/.test(original(r.label))); return { id: t, ad: TREATY_NAMES[t], var: var_, olur: !!e && !yapi.length && e.score >= e.threshold, puan: e?.score ?? 0, esik: e?.threshold ?? 0, bedel: capitalCostFor(s, t), kazanc: var_ ? 0 : anlasmaDegeri(s, ben, id, t, PARA), imzaPuan: var_ ? 0 : imzaPuan(id, t), bozPuan: var_ ? Math.min(puan, anlasmaPuan[treatyKey(t, ben, id)] ?? 0) : 0, engel: yapi[0]?.label ?? '', nedenler: (e?.reasons ?? []).filter((r) => r.amount !== 0).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 3).map((r) => ({ ad: r.label, n: Math.round(r.amount) })), tepki: e && !e.blocked ? analyzeDiplomaticAction(s, ben, id, t).reactions.slice(0, 2).map((r) => ({ id: r.countryId, ad: adi(r.countryId), n: r.relationDelta })) : [] }; }),
-      savasYardimi: !w && Object.values(s.wars).some((x) => x.attacker === id || x.defender === id) ? { bedel: AID_COST / PARA, gun: AID_DAYS / 24, irade: AID_WILL, engel: aidBlock(s, ben, id) ?? '', kimler: [...new Set(Object.values(s.wars).flatMap((x) => (x.attacker === id ? helpers(s, x, 'a') : x.defender === id ? helpers(s, x, 'd') : [])))].map(adi) } : null,
+      savasYardimi: !w && Object.values(s.wars).some((x) => x.attacker === id || x.defender === id) ? { bedel: AID_COST / PARA, gun: AID_DAYS / 24, irade: AID_WILL * TEMPO, engel: aidBlock(s, ben, id) ?? '', kimler: [...new Set(Object.values(s.wars).flatMap((x) => (x.attacker === id ? helpers(s, x, 'a') : x.defender === id ? helpers(s, x, 'd') : [])))].map(adi) } : null,
       alis, satis, yaptirim: isSanctioning(s, ben, id), yaptirimO: isSanctioning(s, id, ben), garanti: isGuaranteeing(s, ben, id), elci: envoysOf(s, ben).some((e) => e.to === id), elciBedel: capitalCostFor(s, 'envoy'), yardimEngel: me().treasury < YARDIM * PARA ? tx`${YARDIM} hazine gerek` : '', elciEngel: envoysOf(s, ben).some((e) => e.to === id) ? '' : envoysOf(s, ben).length >= MAX_ENVOYS ? tx('Elçi yuvaların dolu') : (me().diplomaticCapital ?? 0) < capitalCostFor(s, 'envoy') ? tx`${capitalCostFor(s, 'envoy')} gerek` : '', garantiBedel: capitalCostFor(s, 'guarantee'), garantiPuan: bagPuan(id, 'garanti'), sartPuan: { bag: odulKalan('k:' + id, carpili('kusatma', PUAN.kusatma)), toprakPay: gecerPay(id, ben, KUSATMA_TOPRAK), toprak: odulKalan('k:' + id, carpili('kusatma', PUAN.kusatma)) + carpili('toprakAl', gecerPay(id, ben, KUSATMA_TOPRAK)) },
       savasta: warsOf(s, id).map((x) => adi(x.attacker === id ? x.defender : x.attacker)), savastaIds: warsOf(s, id).map((x) => (x.attacker === id ? x.defender : x.attacker)), cephe: cepheGuc(id), abluka: w && s.trade ? { var: !!s.trade.blockades?.[`${ben}>${id}`], engel: blockadeBlock(s, ben, id) } : null,
       toprak: topraklar().filter((x) => x.kimden === id || x.kime === id).map((x) => { const dId = x.kimden === id ? x.kime : x.kimden; return { id: dId, ad: adi(dId), pay: x.pay, verdi: x.kimden === id }; }), karne: karne(id), yanki: w ? [] : yanki(id), istek: istekler.filter((i) => i.kim === id).map((i) => ({ ...i, ...istekEk(i), ad: adi(i.kim), n: iliskiD, guc: guc(id), engel: i.bedel && !odeyebilir(i.bedel) ? tx`${i.bedel} hazine gerek` : '', kalan: Math.max(1, i.son - s.day) })), nota: { bedel: capitalCostFor(s, 'note'), bekle: Math.max(0, (s.cooldowns[`note:${ben}>${id}`] ?? -1) - s.day) }, ultimatomBedel: isBroken(s, ben, id) ? 0 : capitalCostFor(s, 'ultimatum'),
@@ -1116,6 +1155,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   /** O koldan bir birliğin orduna katacağı güç. */
   const gucBirim = (u: UnitType) => { const c = me(); if (!c) return 1; const f = { ...c.forces, [u]: c.forces[u] + 100 }; return (strength({ ...c, forces: f, troops: manpowerTotal(f) }, s.customModels) - strength(c, s.customModels)) / TEMEL; };
   const sezon = sezonKur({
+    ...(cok ? { cok: { ev: cok.ev, kime: (id: string) => cok.motor(id)?.sezonUc.baglam ?? null, oteki: () => cok.oteki().map((m) => m.sezonUc.uc) } } : {}),
     al: () => s, koy: (x) => { s = x; }, ben, tohum, durum: sezonD, profil: (id) => !!PROFILLER[id], adi, guc, tablo, hakimBolge: () => bolgeler().hakimSayisi, odul: oduller, say: (ad, n, metin, ulke) => { if (ad === 'caydir' || (ad === 'koalisyon' && n === DAGITMA_PUAN)) sayac.caydirma = (sayac.caydirma ?? 0) + 1; say(ad, n, metin, ulke); }, carpili, garantiPuan: PUAN.garanti,
     ikili: { ben, tohum, para: PARA, adi, birimGuc: (u) => Math.max(0.01, gucBirim(u)), gucu: (y) => Math.round((strength(y.countries[ben], y.customModels) / TEMEL) * 100), imzaPuan, kararPuan: (n) => carpili('karar', n), kopan },
     davet: (kim, hedef) => { istekler.push({ id: 'i' + ++istekNo, kim, hedef, tur: 'ortakSaldiri', bedel: 0, son: s.day + 24, metin: tx`${adi(hedef)} ülkesine birlikte saldırmayı öneriyor. Güçleriniz ${guc(ben) + guc(kim)}, onunki ${savunanGuc(s, guc, kim, hedef)}.`, karsilik: tx`alınan toprağın yarısı; ${zaman(ORTAK_SURE)} sonra birlikte saldırı` }); olaylar.push({ tur: 'bilgi', metin: tx`${adi(kim)} seni ${adi(hedef)} ülkesine ortak saldırıya çağırıyor.`, ulke: kim, konu: 'ortakPlan' }); },
@@ -1144,9 +1184,18 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   });
   const danismanIsle = (elle = false) => { const r = danismanCalistir({ s, ben, karakter: benimKarakter, profiller: PROFILLER, paraBirim: PARA, adi, durum: danismanDurum }, elle); s = r.s; for (const k of r.alinan) olaylar.push({ tur: 'bilgi', metin: tx`Danışman: ${k.baslik}.` }); return r.alinan.length; };
   const danisman = () => ({ mod: danismanDurum.mod, modlar: DANISMAN_MODLARI, karakter: benimKarakter, karakterAd: KARAKTER[benimKarakter].ad, oncelik: KARAKTER_ONCELIK[benimKarakter], sonGun: danismanDurum.sonGun, rapor: [...danismanDurum.rapor].reverse() });
-  const disaAktar = (): MotorAnlik => ({ nufuz: true, ben, tohum, zorluk, s: structuredClone(s), puan, bitti, ilkBagimli, sayac: { ...sayac }, dokum: { ...dokum }, kayip: structuredClone(kayip), yeniSinir: [...yeniSinir], istekler: structuredClone(istekler), istekNo, zar, sonIstek: { ...sonIstek }, tepki: structuredClone(tepkiDurum), danisman: structuredClone(danismanDurum), kabine: structuredClone(kabineDurum), sezon: structuredClone(sezonD), imzaBitti, hakimBolgeler: [...hakimBolgeler], sonBolgeGun, duzenIlanGun, duzenZafer, oduller: [...oduller], tekPaylasSon: { ...tekPaylasSon }, anlasmaPuan: { ...anlasmaPuan } });
+  /** Başka bir oyuncu mu? Ona yapılan teklifi kendisi yanıtlar. */
+  const oyuncuMu = (id: string) => !!cok && needsConsent(s, ben, id);
+  const gonderildi = (x: { state: GameState; error: string | null }, id: string) => { s = x.state; olaylar.push({ tur: x.error ? 'kotu' : 'bilgi', metin: x.error ?? tx`Teklifin ${adi(id)} ülkesine iletildi. Yanıtı oyuncu verecek.`, ulke: id }); };
+  /** Çevrimiçi: dünyanın yeni hali başka bir motordan geldi; yalnız puan ve haber çıkar. */
+  const izle = (yeni: GameState) => { const o = s; if (yeni === o) return; s = yeni; hafifce(() => karsilastir(o)); verilen = null; };
+  /** Çevrimiçi: bu saatte dünyanın ilerlemesini işler (ev sahibi) ve oyuncunun kendi işlerini yürütür. */
+  const dunyaIsle = (yeni: GameState) => hafifce(() => yap(() => { s = yeni; }));
+  const saatIsi = () => { if (!me()) return; const son = s.day >= SEZON_ADIM; if (son) masaKapat(); hafifce(() => yap(() => { if (son) { sezon.gun(); return; } s = hedefYurut(s, ben); istekGun(); tepkiIsle(); kabineIsle(false); sezon.gun(); bolgeAdim(); })); if (olaylar.length > OLAY_EN_COK) olaylar.splice(0, olaylar.length - OLAY_EN_COK); };
+  const disaAktar = (): MotorAnlik => ({ nufuz: true, ben, tohum, zorluk, s: cok ? (null as unknown as GameState) : structuredClone(s), puan, bitti, ilkBagimli, sayac: { ...sayac }, dokum: { ...dokum }, kayip: cok ? {} : structuredClone(kayip), yeniSinir: cok ? [] : [...yeniSinir], istekler: structuredClone(istekler), istekNo, zar, sonIstek: { ...sonIstek }, tepki: structuredClone(tepkiDurum), danisman: structuredClone(danismanDurum), kabine: structuredClone(kabineDurum), sezon: cok ? sezonAyir(sezonD) : structuredClone(sezonD), imzaBitti, hakimBolgeler: [...hakimBolgeler], sonBolgeGun, duzenIlanGun, duzenZafer, oduller: [...oduller], tekPaylasSon: { ...tekPaylasSon }, anlasmaPuan: { ...anlasmaPuan } });
 
   return {
+    izle, hedefKontrol, dunyaIsle, saatIsi, toprakOldu, zirveUc, sezonUc: { uc: sezon.uc, baglam: sezon.baglam }, puanVer: () => ({ puan, dokum }), olayGor: () => olaylar,
     ben, get s() { return s; }, set s(x: GameState) { s = x; }, adi, guc, ozet, hava, hedef, imza, bolgeler, duzen, duzenIlan, isler, savaslar, cepheler, cepheDagit, ordular, yedek, ulke, tablo, karne, diplomasi, istekYanit, savasAc, cagir, kaynak, gecitler, kollar, arastirma, karar, cagri, danisman, kabine, tesisler, tesisKurUlusal, piyasa, spotIslem, lojistik, acilIkmal, fuzeAt, onar, fuzeEfektleri: () => fuzeKuyruk.splice(0), disaAktar,
     kabineTon(ton: SiyasiTon) { if (!me() || ton === kabineDurum.ton || courseWait(me(), s.day)) return false; tonUygula(kabineDurum, ton); return yap(() => yonYaz(s.day)); },
     kabineBakanOtonom(id: BakanId, ac: boolean) { if (kabineDurum.bakanlar[id]) kabineDurum.bakanlar[id].otonom = ac; return true; },
@@ -1253,7 +1302,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     }); return n; },
     emirVer: (id: string, e: FrontOrder | null) => yap(() => { s = emirVer(s, ben, id, e); }),
     /** Diplomasi ödeyip rakibin sonraki emrini öğrenir; bedel aynı savaşta her seferinde artar. */
-    casus(id: string) { const w = s.wars[pairKey(ben, id)], b = casusBedel(s, w, ben); if (!w || w.spied?.by === ben || (me().diplomaticCapital ?? 0) < b) return false; return yap(() => { diplo(-b); s = casusluk(s, ben, id); }); },
+    casus(id: string) { if (oyuncuMu(id)) { olaylar.push({ tur: 'bilgi', metin: tx('Bir oyuncunun emri casuslukla öğrenilmez.'), ulke: id }); return false; } const w = s.wars[pairKey(ben, id)], b = casusBedel(s, w, ben); if (!w || w.spied?.by === ben || (me().diplomaticCapital ?? 0) < b) return false; return yap(() => { diplo(-b); s = casusluk(s, ben, id); }); },
     /** Düğmelerde yazan kesin puanlar. */
     kesinPuan: { kiskac: carpili('savas', PUAN.kiskac), emir: carpili('emir', PUAN.emir), emirKayip: PUAN.emirKayip, istek: carpili('istek', PUAN.istek), garanti: carpili('garanti', PUAN.garanti), uye: carpili('birlik', PUAN.uye), birlik: carpili('birlik', PUAN.birlik), silah: carpili('silah', SILAH_PUAN), get tekPaylas() { return carpili('tekPaylas', tekPuan(false)); }, // her paylaşımda azalır
       tesis: carpili('tesis', TESIS_PUAN), model: carpili('model', PUAN.model), yukselt: carpili('yukselt', YUKSELT_PUAN), teknoloji: carpili('teknoloji', PUAN.teknoloji), yildiz: carpili('bolge', BOLGE_GUNLUK), kusatma: carpili('kusatma', PUAN.kusatma), kusatmaToprak: carpili('kusatma', PUAN.kusatma) + carpili('toprakAl', KUSATMA_TOPRAK), toprakPay: KUSATMA_TOPRAK },
@@ -1306,16 +1355,16 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     /** Seçilen orduları tek orduda toplar; ad ve görev en güçlüsünden gelir. */
     birlestir(ids: string[]) { const L = groupsOf(s, ben).filter((x) => ids.includes(x.id)).sort((a, b) => groupPower(me(), b, s.customModels) - groupPower(me(), a, s.customModels)); if (L.length < 2) return null; const d = L.some((x) => x.role === 'fleet'); if (d && L.some((x) => x.role !== 'fleet')) return null; const f = { ...L[0].forces }; for (const x of L.slice(1)) for (const u of UNIT_TYPES) f[u] += x.forces[u]; yap(() => { for (const x of L.slice(1)) s = dissolveArmyGroup(s, ben, x.id); s = updateArmyGroup(s, ben, L[0].id, { forces: f }); }); return L[0].id; },
     bol(id: string) { const x = groupsOf(s, ben).find((g) => g.id === id); if (!x) return false; const y = { ...x.forces }, k = { ...x.forces }; for (const u of UNIT_TYPES) { y[u] = Math.floor(x.forces[u] / 2); k[u] = x.forces[u] - y[u]; } if (Object.values(y).every((n) => !n)) return false; const n = s.armyGroups.length; yap(() => { s = updateArmyGroup(s, ben, id, { forces: k }); s = createArmyGroup(s, ben, { name: kurAd(x.role), role: x.role, forces: y, assignedTo: x.assignedTo, stance: x.stance }); }); return s.armyGroups.length > n; },
-    nota(id: string) { let m = ''; yap(() => { const x = sendDiplomaticNote(s, ben, id); s = x.state; m = x.message; }); return m; }, ultimatom(id: string, t: UltimatumDemand) { let ok = false; yap(() => { const x = sendUltimatum(s, ben, id, t); s = x.state; ok = x.result.accepted; if (!ok && !x.result.blocked) tepkiBaski(id, 'ultimatom'); }); return ok; }, elciGeri: (id: string) => yap(() => { s = recallEnvoy(s, ben, id); }),
-    birlikKur: (k: 'defense' | 'economic') => yap(() => { s = createBloc(s, ben, birlikAd(ben, k), k).state; }), davet(id: string) { let ok = false; yap(() => { const b = birligim(); if (!b) return; const x = inviteToBloc(s, ben, id, b.id); s = x.state; ok = x.result.accepted; }); return ok; }, birlikCik: () => yap(() => { const b = birligim(); if (b) s = leaveBloc(s, ben, b.id); }),
+    nota(id: string) { let m = ''; yap(() => { const x = sendDiplomaticNote(s, ben, id); s = x.state; m = x.message; }); return m; }, ultimatom(id: string, t: UltimatumDemand) { let ok = false; if (oyuncuMu(id)) { olaylar.push({ tur: 'bilgi', metin: tx('Oyuncuya ültimatom verilmez: anlaş ya da savaş aç.'), ulke: id }); return false; } yap(() => { const x = sendUltimatum(s, ben, id, t); s = x.state; ok = x.result.accepted; if (!ok && !x.result.blocked) tepkiBaski(id, 'ultimatom'); }); return ok; }, elciGeri: (id: string) => yap(() => { s = recallEnvoy(s, ben, id); }),
+    birlikKur: (k: 'defense' | 'economic') => yap(() => { s = createBloc(s, ben, birlikAd(ben, k), k).state; }), davet(id: string) { let ok = false; yap(() => { const b = birligim(); if (!b) return; if (oyuncuMu(id)) { gonderildi(offerBloc(s, ben, id, b.id), id); return; } const x = inviteToBloc(s, ben, id, b.id); s = x.state; ok = x.result.accepted; }); return ok; }, birlikCik: () => yap(() => { const b = birligim(); if (b) s = leaveBloc(s, ben, b.id); }),
     orduGider,
     terhis: (esya: string) => yap(() => { s = retire(s, ben, esya); }),
     seckinEgit: (e: EliteId) => yap(() => { s = trainElite(s, ben, e); }),
     envanter: (id: string) => envanter(s, ben, id), odakSec: (id: string, k: ClassId | null) => yap(() => { s = odakSec(s, ben, id, k); }), uret: (u: UnitType, n: number, k?: ClassId) => yap(() => { s = orderUnits(s, ben, u, n, k); }), modernize: (m: string) => yap(() => { s = modernize(s, ben, m); }), program: (b: ModelBranch, n: 2 | 3 | 4, ozellik?: TraitId) => yap(() => { s = startProgram(s, ben, { branch: b, generation: n, trait: ozellik && BRANCH_TRAITS[b].includes(ozellik) ? ozellik : BRANCH_TRAITS[b][0] }); }), modelYukselt: (m: ModelId) => yap(() => { s = startUpgradeProgram(s, ben, m); }),
     doktrin: (d: keyof typeof DOCTRINES) => yap(() => { s = setDoctrine(s, ben, d); }), doktrinler: () => Object.values(DOCTRINES).map((d) => ({ id: d.id, ad: d.label, kisa: d.short, ozet: d.summary, saldiri: Math.round(d.attackBonus * 100), deniz: Math.round((d.navalBonus ?? 0) * 100), savunma: Math.round(d.defenseBonus * 100), hiz: Math.round((d.advanceSpeed - 1) * 100), kayip: Math.round((d.casualtyFactor - 1) * 100), ikmal: Math.round((d.supplyFactor - 1) * 100), birimler: Object.entries(d.unitBonus).map(([k, v]) => ({ id: k, ad: KOL[k as UnitType] ?? k, deger: Math.round((v ?? 0) * 100) })) })), arastir: (t: TechId) => yap(() => { s = startResearch(s, ben, t); }), tekHedef: (t: TechId | '') => yap(() => { s = hedefKoy(s, ben, t || null); }), yukseltmeler: () => yukseltmeler(s, ben, para),
-    anlas(id: string, t: TreatyType) { let r = { accepted: false } as ReturnType<typeof proposeTreaty>['result']; yap(() => { const x = proposeTreaty(s, ben, id, t); s = x.state; r = x.result; }); return r.accepted; }, bozAnlasma: (id: string, t: TreatyType) => yap(() => { s = cancelTreaty(s, ben, id, t); }),
+    anlas(id: string, t: TreatyType) { let r = { accepted: false } as ReturnType<typeof proposeTreaty>['result']; yap(() => { if (oyuncuMu(id)) { gonderildi(offerTreaty(s, ben, id, t), id); return; } const x = proposeTreaty(s, ben, id, t); s = x.state; r = x.result; }); return r.accepted; }, bozAnlasma: (id: string, t: TreatyType) => yap(() => { s = cancelTreaty(s, ben, id, t); }),
     elci(id: string) { let m = ''; yap(() => { const x = sendEnvoy(s, ben, id); s = x.state; m = x.message; }); return m; }, garanti: (id: string) => yap(() => { s = guaranteeIndependence(s, ben, id); }), yaptirim: (id: string, ac: boolean) => yap(() => { const o = s; s = ac ? imposeSanction(s, ben, id) : liftSanction(s, ben, id); if (ac && s !== o) tepkiBaski(id, 'yaptirim'); }), yardim: (id: string) => yap(() => { if (me().treasury >= YARDIM * PARA) s = sendAid(s, ben, id, PARA * YARDIM); }),
-    teklifYanit: (p: string, e: boolean) => benimle_(() => { const t = s.incomingProposals.find((x) => x.id === p); if (e && t && !proposalStillValid(s, t)) olaylar.push({ tur: 'kotu', metin: tx`${adi(t.from)} teklifi artık geçerli değil.`, ulke: t.from }); s = respondToProposal(s, p, e); }), baris: barisYap, topraklar, bagliMi, barisIste(id: string) { let ok = false; yap(() => { const x = proposePeace(s, ben, id); s = x.state; ok = x.result.accepted; }); return ok; },
+    teklifYanit: (p: string, e: boolean) => benimle_(() => { const t = s.incomingProposals.find((x) => x.id === p); if (e && t && !proposalStillValid(s, t)) olaylar.push({ tur: 'kotu', metin: tx`${adi(t.from)} teklifi artık geçerli değil.`, ulke: t.from }); s = respondToProposal(s, p, e); }), baris: barisYap, topraklar, bagliMi, barisIste(id: string) { let ok = false; yap(() => { if (oyuncuMu(id)) { gonderildi(offerPeace(s, ben, id), id); return; } const x = proposePeace(s, ben, id); s = x.state; ok = x.result.accepted; }); return ok; },
     kusatmam: () => kusatmaOzet(s, ben, adi), kusatmaHarita: () => [...Object.values(s.siege?.moves ?? {}).map((m) => ({ by: m.by, target: m.target, aktif: m.start <= s.day, abluka: m.kind === 'blockade' && m.start <= s.day })), ...Object.values(s.trade?.blockades ?? {}).filter((b) => !b.peace).map((b) => ({ by: b.by, target: b.target, aktif: true, abluka: true }))],
     hamle: (tur: PressureKind, id: string, ac: boolean) => yap(() => { if (tur === 'blockade' && isAtWar(s, ben, id)) { s = moveKey(tur, ben, id) in (s.siege?.moves ?? {}) && !ac ? stopMove(s, ben, id, tur) : setBlockade(s, ben, id, ac); return; } const o = s; s = ac ? startMove(s, ben, id, tur) : stopMove(s, ben, id, tur); if (ac && s !== o) tepkiBaski(id, 'yaptirim'); }),
     kopar: (id: string) => yap(() => { s = turnAlly(s, ben, id); }),

@@ -8,7 +8,7 @@ for (const tarz of Zn.split(',')) for (const ben of U.split(',')) for (const toh
   const g = M.dunyaKur(ben, tohum), gunler = [], savaslar = {}, turlar = []; let G = null, sonDokum = {};
   const yeni = () => (G = { kart: 0, pencere: 0, cagri: 0, isler: {}, sav: 0, cephe: 0, emirBos: 0, baski: 0, ilk: g.ozet().puan });
   yeni();
-  for (let d = 0; d < 1446 && g.ozet().yasiyor && g.s.day < 1440; d++) {
+  for (let d = 0; d < 726 && g.ozet().yasiyor && g.s.day < 720; d++) {
     if (g.karar()) G.kart++; if (g.cagri()) G.cagri++; const p = g.sezonPencere(); if (p && p.tur !== 'perde') G.pencere++;
     ortak(g, B);
     if (d % t.her === 0) { for (const i of g.isler()) { const k = i.id.replace(/[A-Z]{3}.*$|\d+$/g, ''); G.isler[k] = 1; } t.gun(g, B); ortak(g, B); }
@@ -18,7 +18,7 @@ for (const tarz of Zn.split(',')) for (const ben of U.split(',')) for (const toh
       if (w.round && w.round.day === s.day - 1 || (w.round && !R.r0)) { R.r0 = 1; turlar.push([w.round.a, w.round.d, w.round.win, +(w.round.edge.toFixed(2)), w.attacker === ben || w.defender === ben ? 1 : 0, R.c]); } }
     for (const id in savaslar) { const R = savaslar[id]; if (!R.bitti && !(R.k in s.wars)) { R.bitti = s.day; R.netice = s.annexed[R.d] === R.a ? 'ilhakA' : s.annexed[R.a] === R.d ? 'ilhakD' : s.countries[R.d]?.overlordId === R.a ? 'uyduA' : s.countries[R.a]?.overlordId === R.d ? 'uyduD' : 'baris'; } }
     g.olaylar();
-    if (s.day % 24 === 0 || s.day >= 1440) { const o = g.ozet(), T = [...g.tablo()].sort((a, b) => b.genel - a.genel), pr = T.filter((x) => x.profil).slice(0, 40).map((x) => x.id + x.genel).join(' ');
+    if (s.day % 24 === 0 || s.day >= 720) { const o = g.ozet(), T = [...g.tablo()].sort((a, b) => b.genel - a.genel), pr = T.filter((x) => x.profil).slice(0, 40).map((x) => x.id + x.genel).join(' ');
       const art = {}; for (const k in o.dokum) { const n = o.dokum[k] - (sonDokum[k] ?? 0); if (n) art[k] = n; } sonDokum = { ...o.dokum };
       const cc = g.cepheler(); gunler.push({ ...G, gun: s.day / 24, puan: o.puan, art, sira: 1 + T.findIndex((x) => x.id === ben), genel: T.find((x) => x.id === ben)?.genel, guc: o.guc, eko: o.ekonomi, ist: o.istikrar, para: o.para, dip: o.diplomasi, sav: cc.length, pay: cc.map((c) => c.pay), dsav: Object.keys(s.wars).length, hamle: Object.values(s.siege?.moves ?? {}).filter((m) => m.target === ben).length, dhamle: Object.keys(s.siege?.moves ?? {}).length, gosterge: Math.round(s.siege?.gauge?.[ben]?.v ?? 0), tesis: Object.values(s.facilities.byCountry[ben]?.counts ?? {}).join(''), pr }); yeni(); }
   }

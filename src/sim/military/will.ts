@@ -1,6 +1,7 @@
 // Savaş iradesi: her iki tarafın savaşı sürdürme kararlılığı, 0–100. Cephenin yerinden ayrıdır: iradesi kırılmayan ülke
 // ordusu gerilese de toprak, tazminat ya da silah vermez. Şans yoktur; günlük değişimin her nedeni ekranda yazar.
 import { tx } from '../../i18n';
+import { TEMPO } from '../clock';
 import { hasTreaty } from '../diplomacy/relations';
 import { economicStrain } from '../output';
 import { shortageOf } from '../trade/effects';
@@ -24,12 +25,17 @@ export const yields = (will: number): number => clamp((LAND_FROM - will) / (LAND
 export const resistance = (w: War): number => 1 / (1 + (6 * Math.abs(w.control) * Math.max(HOME_SPIRIT, willOf(w, w.control >= 0 ? 'd' : 'a'))) / 1e4);
 
 /** Bir sezon gününde iradeyi değiştirenler; eksi olan kırar. */
+const muttefikler = new WeakMap<object, Record<string, string[]>>(); // antlaşmalar değişmedikçe aynı dizin
+function alliesOf(state: GameState, id: string): string[] {
+  let m = muttefikler.get(state.treaties);
+  if (!m) { m = {}; for (const t of Object.values(state.treaties)) if (t.type === 'alliance') { (m[t.a] ??= []).push(t.b); (m[t.b] ??= []).push(t.a); } muttefikler.set(state.treaties, m); }
+  return m[id] ?? [];
+}
 export function willReasons(state: GameState, w: War, side: WillSide): Reason[] {
   const id = side === 'a' ? w.attacker : w.defender, foe = side === 'a' ? w.defender : w.attacker, c: Country | undefined = state.countries[id], b = w.lastBreakdown;
   if (!c) return [];
   const adv = side === 'a' ? w.control : -w.control, loss = b ? ((side === 'a' ? b.attackerLoss : b.defenderLoss) * 24) / Math.max(1, c.troops) : 0;
-  const friends = Object.values(state.treaties).filter((t) => t.type === 'alliance' && (t.a === id || t.b === id)).map((t) => (t.a === id ? t.b : t.a));
-  const helped = friends.filter((f) => f !== foe && state.countries[f] && !hasTreaty(state, f, foe, 'alliance')).length;
+  const helped = alliesOf(state, id).filter((f) => f !== foe && state.countries[f] && !hasTreaty(state, f, foe, 'alliance')).length;
   const squeeze = c.squeeze?.v ?? 0;
   const out: Reason[] = [
     { label: tx('Süren savaş'), amount: side === 'a' ? -1.4 : -0.8 },
@@ -45,7 +51,7 @@ export function willReasons(state: GameState, w: War, side: WillSide): Reason[] 
     { label: tx('Enerji ve gıda açığı'), amount: -3 * (shortageOf(state, id, 'energy') + shortageOf(state, id, 'food')) },
     { label: w.round && (side === 'a' ? w.round.win : -w.round.win) > 0 ? tx('Günün emrini yendi') : tx('Günün emrini yitirdi'), amount: w.round ? (side === 'a' ? w.round.win : -w.round.win) : 0 },
   ];
-  return out.filter((r) => Math.abs(r.amount) >= 0.05);
+  return out.map((r) => ({ ...r, amount: r.amount * TEMPO })).filter((r) => Math.abs(r.amount) >= 0.05);
 }
 export const willDaily = (state: GameState, w: War, side: WillSide): number => willReasons(state, w, side).reduce((n, r) => n + r.amount, 0);
 

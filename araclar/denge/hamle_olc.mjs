@@ -124,7 +124,7 @@ const HAMLE = {
   paraBas: { gun(g, S) { if (g.s.day % 96 === 0) { g.paraBas(); S.n++; } } }, tahvil: { gun(g, S) { if (g.s.day % 96 === 0) { g.tahvil(); S.n++; } } }, siki: { bas(g) { kab(g, 'maliye'); }, gun(g) { g.paraPol('tight'); } }, gevsek: { bas(g) { kab(g, 'maliye'); }, gun(g) { g.paraPol('loose'); } },
   tonKalkinma: { bas(g) { g.kabineTon('kalkinma'); } }, tonSavas: { bas(g) { g.kabineTon('savasEkonomisi'); } }, tonTuccar: { bas(g) { g.kabineTon('tuccar'); } }, tonKale: { bas(g) { g.kabineTon('kale'); } }, kapMaliye: { bas(g) { kab(g, 'maliye'); } }, kapSanayi: { bas(g) { kab(g, 'sanayi'); } }, kapSavunma: { bas(g) { kab(g, 'savunma'); } }, kapHarekat: { bas(g) { kab(g, 'harekat'); } }, kapDisisleri: { bas(g) { kab(g, 'disisleri'); } }, kabinesiz: { bas(g) { kab(g, ...M.BAKAN_IDS); } },
 };
-const BOY = Number(process.env.BOY ?? 1440);
+const BOY = Number(process.env.BOY ?? 720);
 for (const hn of Hn === 'hepsi' ? Object.keys(HAMLE) : Hn.split(',')) for (const ben of U.split(',')) for (const tohum of Tn.split(',').map(Number)) {
   const H = HAMLE[hn] ?? (hn.startsWith('dok:') ? { gun(g, S) { if (g.ozet().doktrin.id !== hn.slice(4) && !g.ozet().doktrin.bekle) { g.doktrin(hn.slice(4)); S.n++; } } } : null); if (!H) { console.error('yok', hn); continue; }
   const temel = process.env.TEMEL_ ?? 'acemi', t = TARZ[temel]; let z = tohum * 31 + ben.charCodeAt(0) * 7 + ben.charCodeAt(1); const B = { t, say: { ilan: 0 }, r: (n) => { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; return Math.floor(z / 4294967296 * n); } }, S = { n: 0 };

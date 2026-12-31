@@ -29,8 +29,8 @@ const yarisir = (id: string) => id in IMZA_HEDEFLER;
 
 let son: { t: unknown; b: unknown; e: unknown; g: unknown; v: unknown; a: unknown; u: string; T: Tablo } | null = null;
 export function nufuzTablosu(s: GameState, ben: string): Tablo {
-  let u = ben; for (const id of BOLGE_ULKE) { const o = s.countries[id]?.overlordId; if (o) u += id + o; else if (!s.countries[id]) u += '-' + id; }
   const v = s.finance?.ventures;
+  let u = v?.some((x) => !x.by) ? ben : ''; for (const id of BOLGE_ULKE) { const o = s.countries[id]?.overlordId; if (o) u += id + o; else if (!s.countries[id]) u += '-' + id; }
   if (son && son.t === s.treaties && son.b === s.blocs && son.e === s.envoys && son.g === s.guarantees && son.v === v && son.a === s.annexed && son.u === u) return son.T;
   const T: Tablo = {}, ekle = (kim: string, ulke: string, tur: string, n: number) => { if (n && kim !== ulke && yarisir(kim) && s.countries[kim] && BOLGE_ULKE.has(ulke)) ((T[ulke] ??= {})[kim] ??= []).push({ tur, n }); };
   for (const k in s.treaties) { const t = s.treaties[k], n = BAG[t.type] ?? 0; ekle(t.a, t.b, t.type, n); ekle(t.b, t.a, t.type, n); }
@@ -60,8 +60,15 @@ export interface ZirveDurum { no: number; bolgeler: string[]; bas: number; taban
 
 const tanim = (id: string) => BOLGELER.find((b) => b.id === id)!;
 /** Bölgedeki güçler, en çok nüfuzu olandan başlayarak. Zirvede başlangıçtan beri artan nüfuz bir kez daha sayılır. */
+const siraBellek = new WeakMap<Tablo, { a: unknown; L: Record<string, { id: string; n: number; yeni: number }[]> }>(); // aynı tablodan aynı sıra çıkar; çevrimiçi dünyada yirmi oyuncu sorar
 export function bolgeSirasi(s: GameState, ben: string, id: string, z?: ZirveDurum | null): { id: string; n: number; yeni: number }[] {
-  const T = nufuzTablosu(s, ben), N: Record<string, { n: number; yeni: number }> = {}, taban = z?.bolgeler.includes(id) ? z.taban : undefined;
+  const T = nufuzTablosu(s, ben), zirvede = !!z?.taban && z.bolgeler.includes(id);
+  if (zirvede) return siraHesap(s, T, id, z);
+  let b = siraBellek.get(T); if (!b || b.a !== s.annexed) siraBellek.set(T, (b = { a: s.annexed, L: {} }));
+  return (b.L[id] ??= siraHesap(s, T, id));
+}
+function siraHesap(s: GameState, T: Tablo, id: string, z?: ZirveDurum | null): { id: string; n: number; yeni: number }[] {
+  const N: Record<string, { n: number; yeni: number }> = {}, taban = z?.bolgeler.includes(id) ? z.taban : undefined;
   for (const u of gecerli(s, tanim(id))) for (const kim in T[u] ?? {}) {
     const n = topla(T[u][kim]), yeni = taban ? Math.max(0, n - (taban[u]?.[kim] ?? 0)) : 0, x = (N[kim] ??= { n: 0, yeni: 0 });
     x.n += Math.min(taban ? ZIRVE_TAVAN : NUFUZ_TAVAN, n + yeni); x.yeni += yeni;
@@ -153,7 +160,8 @@ export function zirveGorunum(s: GameState, ben: string, z: ZirveDurum | null | u
 export interface ZirveKayit { zirve?: ZirveDurum | null; zirveler?: string[]; zirveNo?: number }
 export interface ZirveOlay { olay: (metin: string) => void; odul: (n: number, metin: string) => void; adi: (id: string) => string; koy: (s: GameState) => void }
 /** Günün zirve işi: duyuru, başlangıç, yapay zekânın hamlesi, kapanış. Bölge seçimi şanssızdır: ilk ikisinin arası en dar olan. */
-export function zirveAdim(s: GameState, ben: string, d: ZirveKayit, b: ZirveOlay): void {
+export function zirveAdim(s: GameState, ben: string, d: ZirveKayit, b: ZirveOlay, oyuncular: { ben: string; olay: ZirveOlay['olay']; odul: ZirveOlay['odul'] }[] = [{ ben, olay: b.olay, odul: b.odul }]): void {
+  const duyur = (metin: string) => { for (const o of oyuncular) o.olay(metin); };
   const no = d.zirveNo ?? 0, z = d.zirve;
   if (!z) {
     if (no >= ZIRVE_BAS.length || s.day < ZIRVE_BAS[no] - ZIRVE_DUYURU) return;
@@ -161,7 +169,7 @@ export function zirveAdim(s: GameState, ben: string, d: ZirveKayit, b: ZirveOlay
     const once = new Set(d.zirveler ?? []), fark = (id: string) => { const L = bolgeSirasi(s, ben, id); return L[1] ? L[0].n - L[1].n : 99; };
     const bolgeler = KUME.map((K) => K.filter((id) => !once.has(id) && gecerli(s, tanim(id)).length > 1).sort((x, y) => fark(x) - fark(y) || tanim(y).yildiz - tanim(x).yildiz || (x < y ? -1 : 1))[0]).filter(Boolean);
     d.zirve = { no, bolgeler, bas: ZIRVE_BAS[no] }; (d.zirveler ??= []).push(...bolgeler);
-    b.olay(tx`Zirve duyuruldu: ${bolgeler.map((x) => tanim(x).ad).join(', ')}. ${zaman(ZIRVE_BAS[no] - s.day)} sonra başlar, yeni bağlar iki kat sayılır.`);
+    duyur(tx`Zirve duyuruldu: ${bolgeler.map((x) => tanim(x).ad).join(', ')}. ${zaman(ZIRVE_BAS[no] - s.day)} sonra başlar, yeni bağlar iki kat sayılır.`);
     return;
   }
   if (!z.taban) {
@@ -169,16 +177,18 @@ export function zirveAdim(s: GameState, ben: string, d: ZirveKayit, b: ZirveOlay
     const T = nufuzTablosu(s, ben), taban: Record<string, Record<string, number>> = {};
     for (const id of z.bolgeler) for (const u of tanim(id).ulkeler) if (T[u]) taban[u] = Object.fromEntries(Object.entries(T[u]).map(([k, L]) => [k, topla(L)]));
     z.taban = taban;
-    b.olay(tx`Zirve başladı: ${z.bolgeler.map((x) => tanim(x).ad).join(', ')}. ${zaman(ZIRVE_SURE)} sürer.`);
+    duyur(tx`Zirve başladı: ${z.bolgeler.map((x) => tanim(x).ad).join(', ')}. ${zaman(ZIRVE_SURE)} sürer.`);
   }
   if (s.day >= z.bas + ZIRVE_SURE) {
     for (const id of z.bolgeler) {
-      const t = tanim(id), L = bolgeSirasi(s, ben, id, z), yer = zirveYer(L, ben);
-      const kazanan = L[0] && L[0].n > (L[1]?.n ?? 0) ? b.adi(L[0].id) : '';
-      if (yer === 1) b.odul(t.yildiz * ZIRVE_ODUL[0], tx`${t.ad} zirvesini kazandın.`);
-      else if (yer === 2 || yer === 3) b.odul(t.yildiz * ZIRVE_ODUL[yer - 1], tx`${t.ad} zirvesinde ${yer}. oldun.`);
-      else if (L.some((x) => x.id === ben && !x.yeni && L.filter((q) => q.id !== ben && q.n >= x.n).length < 3)) b.olay(tx`${t.ad} zirvesinde ilk üçteydin ama yeni bağ kurmadığın için ödül yok.`);
-      else if (L.some((x) => x.id === ben)) b.olay(kazanan ? tx`${t.ad} zirvesini ${kazanan} kazandı.` : tx`${t.ad} zirvesi berabere bitti.`);
+      const t = tanim(id), L = bolgeSirasi(s, ben, id, z), kazanan = L[0] && L[0].n > (L[1]?.n ?? 0) ? b.adi(L[0].id) : '';
+      for (const o of oyuncular) {
+      const kim = o.ben, yer = zirveYer(L, kim);
+      if (yer === 1) o.odul(t.yildiz * ZIRVE_ODUL[0], tx`${t.ad} zirvesini kazandın.`);
+      else if (yer === 2 || yer === 3) o.odul(t.yildiz * ZIRVE_ODUL[yer - 1], tx`${t.ad} zirvesinde ${yer}. oldun.`);
+      else if (L.some((x) => x.id === kim && !x.yeni && L.filter((q) => q.id !== kim && q.n >= x.n).length < 3)) o.olay(tx`${t.ad} zirvesinde ilk üçteydin ama yeni bağ kurmadığın için ödül yok.`);
+      else if (L.some((x) => x.id === kim)) o.olay(kazanan ? tx`${t.ad} zirvesini ${kazanan} kazandı.` : tx`${t.ad} zirvesi berabere bitti.`);
+      }
     }
     d.zirve = null; d.zirveNo = no + 1;
     return;

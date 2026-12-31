@@ -1,5 +1,5 @@
 // node mantik.mjs <motor> "<ülkeler>" <tohum> [adım] : rastgele ama kurallı hamlelerle oynar, her adımda dünyanın tutarlılığını denetler
-const [,,yol,U,th='1',ADIM='1440']=process.argv;const M=await import(new URL(yol,import.meta.url).href);
+const [,,yol,U,th='1',ADIM='720']=process.argv;const M=await import(new URL(yol,import.meta.url).href);
 const H2={},H=new Map();let ilhakGun=-1; // o gün ilhak edilen ülkenin tasarısı ertesi adımda düşer
 const hata=(k,x)=>{const o=H.get(k)??{n:0,ex:[]};o.n++;if(o.ex.length<3)o.ex.push(x);H.set(k,o);};
 let sd=+th*7919;const R=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;},sec=L=>L[Math.floor(R()*L.length)];

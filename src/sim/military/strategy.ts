@@ -318,6 +318,12 @@ export function setOccupationPolicy(state: GameState, ownerId: string, regionId:
  * Cephe yakıt ve enerji ikmal yeterliliği (0.45..1.0):
  * Mekanize kuvvet ağırlığı × dünya enerji fiyatı × yaptırım baskısı karşısında enerji ihracatçısı/altyapı gücü.
  */
+const yaptiranlar = new WeakMap<object, Record<string, string[]>>(); // yaptırım tablosu değişmedikçe hedefe göre dizin
+function sanctionersOf(state: GameState, id: string): string[] {
+  let t = yaptiranlar.get(state.sanctions);
+  if (!t) { t = {}; for (const k in state.sanctions) { const s = state.sanctions[k]; (t[s.target] ??= []).push(s.by); } yaptiranlar.set(state.sanctions, t); }
+  return t[id] ?? [];
+}
 export function fuelSupplyFactor(state: GameState, countryId: string, forces?: Forces): number {
   const c = state.countries[countryId];
   if (!c) return 0.7;
@@ -333,10 +339,7 @@ export function fuelSupplyFactor(state: GameState, countryId: string, forces?: F
   const exporter = isEnergyExporter(c);
   const tech = aggregateTechEffects(c.techs);
   let sanctionsOnMe = 0;
-  for (const k in state.sanctions) {
-    const s = state.sanctions[k];
-    if (s.target === countryId && state.countries[s.by]) sanctionsOnMe++;
-  }
+  for (const by of sanctionersOf(state, countryId)) if (state.countries[by]) sanctionsOnMe++;
 
   let fuel = 1.0;
   // Enerji fiyatı yüksekse ithalatçılar cephede yakıt sıkıntısı çeker
@@ -405,8 +408,8 @@ export function estimateWarThreat(state: GameState, attackerId: string, defender
 
 /** Saldırgana karşı koalisyon bu tehditte kurulur, bunun altına inince dağılır; yeni savaşa en çok bu kadar üyesi girer. */
 export const COALITION_FORMS = 50, COALITION_BREAKS = 28, COALITION_JOINERS = 4;
-/** Barışta günlük yatışma. Sezon 1440 adım: iki fetihten sonra dünya sezon bitmeden sakinleşebilmeli. */
-export const THREAT_DECAY = 0.35;
+/** Barışta günlük yatışma. Sezon 720 adım: iki fetihten sonra dünya sezon bitmeden sakinleşebilmeli. */
+export const THREAT_DECAY = 0.5;
 const THREAT_DECAY_HOT = 0.1; // işgal ettiği yerde direniş sürüyorsa
 const EXHAUSTION_RECOVERY = 0.25;
 
@@ -588,7 +591,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
     const strain = economicStrain(state.countries[enemyId]); // çarkları duran ülke öndeyken bile durmayı seçer
     const hold = attackerHold(state, war, winnerId, enemyId);
     if (hold) return { option, available: false, score, required: 0, threatGain: 0, reason: hold };
-    const canWhite = adv >= need + anger - strain || warDays(state, war) >= 180;
+    const canWhite = adv >= need + anger - strain || warDays(state, war) >= 96;
     return {
       option,
       available: canWhite,

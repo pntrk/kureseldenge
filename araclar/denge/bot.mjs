@@ -71,8 +71,8 @@ for (const ben of U === 'hepsi' ? Object.keys(M.PROFILLER) : U.split(',')) for (
   const t = TARZ[ad.replace('*', '')]; let z = tohum * 31 + ben.charCodeAt(0) * 7 + ben.charCodeAt(1); const B = { t, say: { ilan: 0 }, r: (n) => { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; return Math.floor(z / 4294967296 * n); } };
   const g = M.dunyaKur(ben, tohum), w0 = new Set(), YOL = [], bos = []; let son = 0, puanSon = 0;
   if (ad.endsWith('*')) for (const b of M.BAKAN_IDS) g.kabineBakanOtonom(b, false); // kabine kapalı
-  for (let d = 0; d < 1446 && g.ozet().yasiyor; d++) {
-    ortak(g, B); if (d % t.her === 0 && g.s.day < 1440) { try { t.gun(g, B); } catch (e) { console.error(ben, tohum, ad, d, e.stack.split('\n').slice(0, 9).join('|')); process.exit(1); } ortak(g, B); }
+  for (let d = 0; d < 726 && g.ozet().yasiyor; d++) {
+    ortak(g, B); if (d % t.her === 0 && g.s.day < 720) { try { t.gun(g, B); } catch (e) { console.error(ben, tohum, ad, d, e.stack.split('\n').slice(0, 9).join('|')); process.exit(1); } ortak(g, B); }
     if (!g.ilerle()) { ortak(g, B); if (!g.ilerle()) break; }
     for (const k in g.s.wars) if (k.includes(ben)) w0.add(k + g.s.wars[k].since); if (process.env.IZ && g.s.day % 20 === 0) console.log(g.s.day, g.cepheler().map((c) => `${c.id}${c.saldiran ? '!' : ''} ${c.ben}/${c.o} %${c.pay}`).join(' '), 'ist', g.ozet().istikrar, 'yor', g.ozet().yorgunluk, 'kasa', g.ozet().para, 'güç', g.ozet().guc, 'puan', g.ozet().puan, 'TEH', Math.round(g.s.countries[ben].threat), 'KOAL', (g.s.coalitions?.[ben]?.members ?? []).join(','), g.cepheler().length ? '' : cevre(g).map((id) => g.ulke(id)).filter((d) => !d.yok && !d.savasEngel && !d.uydu && d.guc < g.ozet().guc * 0.65).slice(0, 6).map((d) => d.id + d.guc + (d.tepki?.giren ? '+' : '')).join(' '));
     for (const o of g.olaylar()) if (process.env.IZ && (o.puan || /ilhak|uydu|savaş/.test(o.metin)) && console.log('   ', g.s.day, o.puan ?? '', o.metin.slice(0, 110)), o.puan) { if (g.s.day - son > 24) bos.push(g.s.day - son); son = g.s.day; }

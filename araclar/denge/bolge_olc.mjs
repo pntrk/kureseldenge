@@ -2,7 +2,7 @@
 const { M, TARZ, ortak, isYap } = await import('./sonuc/tarz.mjs'); const [,, U, Tn] = process.argv;
 for (const ben of U.split(',')) for (const tohum of Tn.split(',').map(Number)) {
   let z = tohum * 31 + 9; const t = TARZ.acemi, B = { t, say: {}, r: (n) => { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; return Math.floor(z / 4294967296 * n); } }, g = M.dunyaKur(ben, tohum), H = {}, S = { ilk: {}, degisen: 0, hakimli: 0, davet: 0, yar: 0 };
-  for (let d = 0; d < 1446 && g.ozet().yasiyor && g.s.day < 1440; d++) {
+  for (let d = 0; d < 726 && g.ozet().yasiyor && g.s.day < 720; d++) {
     ortak(g, B);
     if (d === 2) g.kabineBakanOtonom('disisleri', false);
     if (d % 6 === 0) {

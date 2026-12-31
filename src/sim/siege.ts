@@ -242,7 +242,7 @@ export function stepSiege(state: GameState): GameState {
   return s;
 }
 
-const REST_STEPS = 240; // boyun eğen ülke on gün yeniden sıkıştırılamaz
+const REST_STEPS = 120; // boyun eğen ülke beş gün yeniden sıkıştırılamaz
 /** Boyun eğen ülkenin üstündeki kuşatma kalkar; gösterge baştan dolar. */
 export function endSiege(state: GameState, target: string): GameState {
   if (!state.siege) return state;

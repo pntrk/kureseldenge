@@ -256,6 +256,7 @@ export function panelKur(S) {
     const S0 = u.savas ? usek === 'durum' : !D0 && !K0;
     if (S0 && (u.alis.length || u.satis.length)) o.push(bol(tx('Ticaret'), `${u.alis.length ? `<p>${tx`Ondan alıyorsun: ${u.alis.map(a => tx`${a.ad} (ihtiyacının %${a.pay} kadarı)`).join(', ')}.`} ${u.savas ? tx('Savaşta kesildi.') : tx('Savaş açarsan kesilir.')}</p>` : ''}${u.satis.length ? `<p>${tx`Sana bağımlı: ${u.satis.map(a => `${a.ad} (${yz(a.pay)})`).join(', ')}.`}</p>` : ''}`, '', 'kaynak'));
     if (S0) o.push(bolKat('u-puan', tx('Puanları'), karne(id) + kimlik, tx('100 = başlangıç'), 'siralama', '', !u.savas));
+    const oyuncu = S.cevrim?.oyuncuAdi(id); if (oyuncu) o.unshift(`<p class="cv-kim">${tx`Bu ülkeyi ${`<b>${kac(oyuncu)}</b>`} yönetiyor.`}</p>`);
     return [u.ad, o.join('')];
   }
 
@@ -463,9 +464,11 @@ const yapilir = d.tek.filter(acik), bitmis = d.tek.filter(t => t.var), oneri = b
   }
 
   const SUZ = [['hepsi', tx('Hepsi')], ['profil', tx('Oyuncu ülkeleri')], ['komsu', tx('Komşularım')]];
+  /** Çevrimiçi sezonun asıl yarışı: oyuncuların puanı. */
+  const oyuncuTablo = () => { const L = S.cevrim?.acik() ? S.cevrim.puanlar() : []; return L.length ? `<h4 class="cv-h">${tx('Oyuncular')}<em>${tx('puana göre')}</em></h4><div class="ss-tab cv-tab">${L.map(x => `<button class="ss-sat${x.ulke === S.ben() ? ' ben' : ''}" data-f="ulke" data-a="${x.ulke}"><span>${x.sira}</span><span class="cv-o">${bayrak(x.ulke, 'br-tab')}<span><b>${kac(S.cevrim.oyuncuAdi(x.ulke) || G().adi(x.ulke))}</b><small>${kac(G().adi(x.ulke))}</small></span></span><em>${x.puan}</em></button>`).join('')}</div><h4>${tx('Dünya sıralaması')}</h4>` : ''; };
   function sirali() { const T = G().tablo(), N = new Set(G().s.neighbors[S.ben()] ?? []), q = lower(ara.trim()), L = T.filter(x => suz === 'hepsi' || x.id === S.ben() || (suz === 'profil' ? x.profil : N.has(x.id))).sort((a, b) => b[alan] - a[alan] || b.genel - a.genel || a.ad.localeCompare(b.ad, locale())); let no = 0, e = null; const R = L.map((x, i) => { if (x[alan] !== e) { no = i + 1; e = x[alan]; } return [no, x]; }), K = ['genel', 'ekonomi', 'askeri', 'teknoloji', 'diplomasi', 'istikrar', 'iliski'], ben = R.find(r => r[1].id === S.ben());
     const G2 = R.filter(r => !q || lower(r[1].ad).includes(q)); const tum = q || katAcik('sira-hepsi'), G3 = tum ? G2 : G2.filter((x, i) => i < 20 || x[1].id === S.ben()); return `${ben ? `<p>${tx`${ALAN_AD[alan]} sıralamasında <b>${ben[0]}. sıradasın</b>, ${L.length} ülke var.`}</p>` : ''}<div class="tab"><table><thead><tr><th>${tx('Ülke')}</th>${K.map(k => `<th aria-sort="${k === alan ? 'descending' : 'none'}"><button data-f="sirala" data-a="${k}">${ALAN_AD[k]}</button></th>`).join('')}</tr></thead><tbody>${G3.map(([n, x]) => `<tr class="${x.id === S.ben() ? 'ben' : ''}"><th><button data-f="ulke" data-a="${x.id}|durum"><i>${n}</i>${bayrak(x.id, 'br-tab')}<span class="t-ad">${x.ad}</span></button></th>${K.map(k => `<td class="${k === alan ? 'sec' : ''}"${k === alan && k !== 'iliski' ? ` style="--c:${Math.round(x[k] / Math.max(1, L[0]?.[alan] ?? 1) * 100)}%"` : ''}>${k === 'iliski' ? x.id === S.ben() ? '' : art(x[k]) : x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>${G2.length ? '' : `<p class="soluk">${tx('Bu adla ülke bulunamadı.')}</p>`}</div>${!q && G2.length > 20 ? katBt('sira-hepsi', tx('Bütün ülkeler'), tum, `${G2.length}`) : ''}`; }
-  const siralama = () => [tx('Dünya sıralaması'), `<input id="ara" type="search" placeholder="${kac(tx('Ülke ara'))}" aria-label="${kac(tx('Ülke ara'))}" value="${kac(ara)}"><div class="cipler">${SUZ.map(([k, a]) => `<button class="cip" aria-pressed="${suz === k}" data-f="suz" data-a="${k}">${a}</button>`).join('')}</div><p class="dip">${tx('Sütun adına dokun, sıralama ona göre değişsin. Oyuncu ülkeleri 100 ile başlar.')}</p><div id="stab">${sirali()}</div>`];
+  const siralama = () => [tx('Dünya sıralaması'), `${oyuncuTablo()}<input id="ara" type="search" placeholder="${kac(tx('Ülke ara'))}" aria-label="${kac(tx('Ülke ara'))}" value="${kac(ara)}"><div class="cipler">${SUZ.map(([k, a]) => `<button class="cip" aria-pressed="${suz === k}" data-f="suz" data-a="${k}">${a}</button>`).join('')}</div><p class="dip">${tx('Sütun adına dokun, sıralama ona göre değişsin. Oyuncu ülkeleri 100 ile başlar.')}</p><div id="stab">${sirali()}</div>`];
 
   function birlikYaz() {
     if (!S.secimAcik()) { if (birlikYaz.e) { birlikYaz.e = ''; $('birlik').innerHTML = ''; } return; }
@@ -923,7 +926,7 @@ const yapilir = d.tek.filter(acik), bitmis = d.tek.filter(t => t.var), oneri = b
   }
 
   function secim() {
-    const L = Object.keys(S.PROFILLER); let sec = L[Math.random() * L.length | 0], karFiltre = 'hepsi', qAra = '';
+    const L = Object.keys(S.PROFILLER); let sec = L[Math.random() * L.length | 0], karFiltre = 'hepsi', qAra = '', elle = false;
     const B = $('basla'), D = $('bdevam'), oz = S.kayitOzet?.(), ad = i => countryName(i, S.sekil[i]?.ad ?? i);
     const siraliL = [...L].sort((a, b) => ad(a).localeCompare(ad(b), locale()));
     const gorunen = () => {
@@ -933,13 +936,13 @@ const yapilir = d.tek.filter(acik), bitmis = d.tek.filter(t => t.var), oneri = b
     const yaz = () => {
       const k = S.KARAKTER[S.PROFILLER[sec]], im = S.imzaHedefAl(sec), on = S.ulkeOnizle?.(sec);
       const statlar = on ? `<small>${[on.bolge, tx`${on.komsu} komşu`, on.kiyi ? tx('Denize kıyısı var') : tx('Kara ülkesi')].filter(Boolean).join(' · ')}</small>` : '';
-      $('bozet').innerHTML = `<div class="bozet-ust"><b class="bozet-ad">${bayrak(sec, 'br-bas')}<span>${ad(sec)}</span></b><em>${k.ad}</em></div><span class="bozet-hedef">${k.hedef} · ${tx`+${k.puan} puan`}</span><small>${tx`İmza hedefi (${im.ad}): ${im.hedef} (+${S.IMZA_PUAN} puan)`}</small>${statlar}`; S.vurgula?.(sec);
+      S.cevrim?.secildi(sec); $('bozet').innerHTML = `<div class="bozet-ust"><b class="bozet-ad">${bayrak(sec, 'br-bas')}<span>${ad(sec)}</span></b><em>${k.ad}</em></div><span class="bozet-hedef">${k.hedef} · ${tx`+${k.puan} puan`}</span><small>${tx`İmza hedefi (${im.ad}): ${im.hedef} (+${S.IMZA_PUAN} puan)`}</small>${statlar}`; S.vurgula?.(sec);
       for (const b of $('blist').children) b.setAttribute('aria-pressed', String(b.dataset.id === sec));
     };
     const listeCiz = () => {
       const F2 = gorunen();
       $('blist').innerHTML = F2.length
-        ? F2.map(i => `<button class="cip" data-id="${i}" aria-pressed="${i === sec}">${bayrak(i, 'br-cip')}<span>${ad(i)}</span></button>`).join('')
+        ? F2.map(i => `<button class="cip" data-id="${i}" aria-pressed="${i === sec}">${bayrak(i, 'br-cip')}<span>${ad(i)}</span>${S.cevrim?.doluMu(i) ? `<small>${kac(S.cevrim.dolu(i) ?? '')}</small>` : ''}</button>`).join('')
         : `<p class="soluk giris-bos">${tx('Bu adla ülke bulunamadı.')}</p>`;
     };
     if ($('bfiltre')) {
@@ -965,12 +968,12 @@ const yapilir = d.tek.filter(acik), bitmis = d.tek.filter(t => t.var), oneri = b
       D.innerHTML = `<div><b class="devam-ad">${bayrak(oz.ben, 'br-bas')}<span>${kac(countryName(oz.ben, oz.ad))}${karAd ? ` · ${kac(karAd)}` : ''}</span></b><span>${tx`${oz.sezonGun}. gün / 30 · ${oz.puan} puan · ${oz.guc} güç`}</span></div><button id="bdevamBt">${tx('Devam et')}</button>`;
       $('bdevamBt').onclick = () => { B.classList.remove('on'); document.body.classList.add('oyunda'); if (S.devamEt()) { hud(); isYaz(); } else { B.classList.add('on'); document.body.classList.remove('oyunda'); D.classList.remove('on'); D.innerHTML = ''; } };
     }
-    listeCiz(); B.classList.add('on'); yaz(); S.onizle(oz?.ben ?? sec); $('blist').querySelector(`[data-id=${sec}]`)?.scrollIntoView({ block: 'center' });
-    $('blist').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; sec = b.dataset.id; yaz(); S.onizle(sec); };
+    S.listeCizBagla?.(() => { if (S.cevrim?.doluMu(sec) && !elle) { const b = L.filter(i => !S.cevrim.doluMu(i)); if (b.length) { sec = b[Math.random() * b.length | 0]; S.onizle(sec); } } listeCiz(); yaz(); }); listeCiz(); B.classList.add('on'); S.cevrim?.ac(); yaz(); S.onizle(oz?.ben ?? sec); $('blist').querySelector(`[data-id=${sec}]`)?.scrollIntoView({ block: 'center' });
+    $('blist').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; elle = true; sec = b.dataset.id; yaz(); S.onizle(sec); };
     $('brast')?.addEventListener('click', () => { const havuz = gorunen(); const base = havuz.length > 1 ? havuz : L; const aday = base.filter(i => i !== sec); sec = (aday.length ? aday : base)[Math.random() * (aday.length ? aday.length : base.length) | 0]; yaz(); S.onizle(sec); $('blist').querySelector(`[data-id=${sec}]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
     const baslat = () => { B.classList.remove('on'); document.body.classList.add('oyunda'); S.basla(sec); hud(); isYaz(); };
     try { if (sessionStorage.getItem(DEVAM_ISARET)) { sessionStorage.removeItem(DEVAM_ISARET); $('bdevamBt')?.click(); } } catch {}
-    $('bbas').onclick = () => { if (S.kayitOzet?.()) S.ustuneYazSor(baslat); else baslat(); };
+    $('bbas').onclick = () => { if (S.cevrim?.kip() === 'cevrim') void S.cevrim.katil(sec); else if (S.kayitOzet?.()) S.ustuneYazSor(baslat); else baslat(); };
   }
-  return { bolge: id => goster('bolge', id), ortak: id => goster('ortak', id), tehditAc, hedefeDokun, rehber, sezonSonuc, hesapYaz, tepkiYaz, birlikYaz, komutaAc, komutaKapat, komutaYaz, komutaAcik: () => !!kom, ulke: id => { usek = ilkSek(id); goster('ulke', id); }, dokun: (id, parca) => { if (parca && id === S.ben()) return goster('toprak', id, parca); if (ac?.t !== 'ulke' || ac.id !== id && coktuMu(G().ulke(id))) usek = ilkSek(id); goster('ulke', id, parca); if (innerWidth < 900 && !parca) S.ucUlke(id); }, goster, kapat, secim, yenile: () => { hud(); isYaz(); ciz(true); }, kayitlar: () => [...kayitlar], kayitYukle: L => { kayitlar.length = 0; for (const x of L ?? []) kayitlar.push(x); }, kayit: o => { kayitlar.push({ ...o, gun: G().s.day }); if (kayitlar.length > 60) kayitlar.shift(); }, gun: n => { hud(); if (n % 3 === 0) isYaz(); const simdi = performance.now(); if (ac && !basili && simdi - kaydirmaT > 1600 && simdi - son > 4000) { son = simdi; if (document.activeElement?.id === 'ara') $('stab').innerHTML = sirali(); else ciz(true); } } };
+  return { bolge: id => goster('bolge', id), ortak: id => goster('ortak', id), tehditAc, hedefeDokun, rehber, sezonSonuc, hesapYaz, tepkiYaz, birlikYaz, komutaAc, komutaKapat, komutaYaz, komutaAcik: () => !!kom, ulke: id => { usek = ilkSek(id); goster('ulke', id); }, dokun: (id, parca) => { if (parca && id === S.ben()) return goster('toprak', id, parca); if (ac?.t !== 'ulke' || ac.id !== id && coktuMu(G().ulke(id))) usek = ilkSek(id); goster('ulke', id, parca); if (innerWidth < 900 && !parca) S.ucUlke(id); }, goster, kapat, secim, yenile: () => { hud(); isYaz(); ciz(true); }, kayitlar: () => [...kayitlar], kayitYukle: L => { kayitlar.length = 0; for (const x of L ?? []) kayitlar.push(x); }, kayit: o => { kayitlar.push({ ...o, gun: o.gun ?? G().s.day }); if (kayitlar.length > 60) kayitlar.shift(); }, gun: n => { hud(); if (n % 3 === 0) isYaz(); const simdi = performance.now(); if (ac && !basili && simdi - kaydirmaT > 1600 && simdi - son > 4000) { son = simdi; if (document.activeElement?.id === 'ara') $('stab').innerHTML = sirali(); else ciz(true); } } };
 }

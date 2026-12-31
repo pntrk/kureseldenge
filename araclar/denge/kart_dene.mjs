@@ -1,7 +1,7 @@
 // Her kart: yazan sonuç = olan sonuç, yazan puan = alınan puan; metinde şans sözü yok. Salgında istikrar beş güne yayılır, o anda ölçülmez.
 const M=await import(new URL('./motor/motor.mjs', import.meta.url).href); const T={},ALL=new Set(); let n=0,hata=0,sans=0,P=[];
 for (const u of process.argv[2].split(' ')) for (const t of [3,8]) { const g=M.dunyaKur(u,t); let i=0,q=0;
- while(g.s.day<1439&&q++<4000){ const k=g.karar(); if(k){ n++; const id=g.s.pendingDecision.kind; T[id]??=k; const j=(i++)%k.secenek.length; P.push(k.puanlar);
+ while(g.s.day<719&&q++<4000){ const k=g.karar(); if(k){ n++; const id=g.s.pendingDecision.kind; T[id]??=k; const j=(i++)%k.secenek.length; P.push(k.puanlar);
    if(/ihtimal|olabilir|gelebilir|dönüşebilir|çıkabilir|yayılabilir/.test(k.secenek.join(' '))) {sans++;console.log(k.secenek)}
    const o=g.ozet().puan,ks=k.secenek[j],w0=Object.keys(g.s.wars).length,d0=g.ozet().dokum.karar??0,s0=g.s.countries[u].stability; g.kararVer(j);
    if((g.ozet().dokum.karar??0)-d0!==k.puanlar[j]){hata++;console.log('puan',id,k.puanlar[j],g.ozet().puan-o)}

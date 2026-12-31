@@ -15,6 +15,7 @@ import { gunNo, zaman } from '../sim/clock';
 import { bayrak } from './bayrak.js';
 import { muzikHali, olaylariCal, sesKur } from './ses.js';
 import { ayarlarKur } from './ayarlar.js';
+import { cevrimKur } from './cevrimUi.js';
 import { ik, ROL_IK } from './ikon.js';
 import { dunyaKur, dunyaYukle, PROFILLER, KARAKTER, BASKENT, KAYIT_SURUM, kayitOku, kayitOzetOku, kayitSil, kayitYaz, sezonGecmisi, sezonSonucuYaz, IMZA_PUAN, KARAKTER_CARPAN_AD, imzaHedefAl, VERGI_SECENEK, BUTCE_KADEME_AD, PARA_POL_SECENEK, SIYASI_TONLAR, ONCELIK_AD, BAKAN_TANIM, ulkeOnizle } from '../motor/motor';
 import { countryName, tx, upper } from '../i18n';
@@ -551,7 +552,7 @@ function siradakiTeklifAc() {
       const relStr = (p.n > 0 ? '+' : '') + p.n;
       const meta = [
         { ad: tx`İlişki ${relStr}`, cls: p.n < -30 ? 'k' : p.n > 30 ? 'i' : '' },
-        { ad: tx`Güç ${p.guc}`, cls: '' },
+        { ad: tx`Güç ${p.guc}`, cls: '' }, ...oyuncuMeta(p.kim),
       ];
       sor(p.ad, p.metin, [
         { ad: tx('Kabul et'), ana: 1, alt: p.puan ? tx`${(p.puan > 0 ? '+' : '') + p.puan} puan` : '', f: () => { g.teklifYanit(p.id, true); esitle(); olayYaz(); panel?.yenile(); kaydet(true); } },
@@ -682,6 +683,7 @@ const aracDurumYaz = () => {
 };
 let sonHiz = 1;
 const hizAyarla = (v, oto = false) => {
+  if (cevrim?.acik()) { hizi = 1; return; } // çevrimiçi dünyanın saati durmaz
   if (!oto) teklifDurduHiz = 0;
   hizi = v;
   if (v > 0) {
@@ -839,12 +841,14 @@ function ticaretGoster(ac) {
 }
 
 // ---------- Zaman ve Kayıt ----------
-const SEZON = 1440, ADIM_SN = 3; // 1× hızda bir sezon günü 72 saniye
+const SEZON = 720, ADIM_SN = 3; // 1× hızda bir sezon günü 72 saniye
+let cevrim = null, listeYaz = null;
 let sezonBitti = false, sonKayitGun = -1, silindi = false;
 // Sayfa kapanırken de kayıt yapılır; silinen sezon o anda geri yazılmasın
 const sezonuSil = () => { silindi = true; kayitSil(); location.reload(); };
 function kaydet(sessiz = true) {
   if (!g || silindi) return false;
+  if (cevrim?.acik()) return true; // çevrimiçi dünya kendi kaydını tutar
   const o = g.ozet(), h = g.hedef();
   const ok = kayitYaz({ surum: KAYIT_SURUM, kaydedildi: Date.now(), sezonBitti, hizi: hizi || teklifDurduHiz, gece, katman, sayac, kamera: { x: K.x, z: K.z, d: K.d }, topYer: { ...topYer }, olayGecmisi: panel?.kayitlar?.() ?? [], ozet: { ad: o.ad, karakterAd: h.ad, gun: o.gun, puan: o.puan, guc: o.guc }, motor: g.disaAktar() });
   if (ok) sonKayitGun = o.gun;
@@ -860,7 +864,7 @@ function perdeAc() {
   const no = g.perde().no, ilk = p.tur === 'perde' && !no; // ilk pencere yalnız görevleri söyler; dünya hali, krizler ve iddialı ülkeler Sezon sayfasında
   ses.cal(p.tur === 'perde' ? 'perde' : p.tur === 'ikili' ? 'teklif' : 'kriz', { tr: p.tur === 'perde' ? 'perde' : p.tur === 'ikili' ? '' : 'kriz' });
   if (p.ulke && p.ulke !== BEN) duyur(p.ulke, '#ff9489');
-  sor(p.ad, ilk ? tx('Bu 20 günde üç görevin var. Hangisini yaparsan puanını alırsın.') : p.metin, p.secenek.map((s, i) => ({ ad: s.ad, alt: s.alt, engel: s.engel, ana: p.tur === 'perde', f: () => { g.sezonSec(i); esitle(); olayYaz(); panel?.yenile(); kaydet(true); perdeAc(); } })), p.ulke, { ton: p.tur === 'perde' ? `perde pn${no}` : p.tur === 'ikili' ? 'diplo' : 'savas', etiket: p.etiket, meta: p.meta, not: ilk ? '' : p.not });
+  sor(p.ad, ilk ? tx('Bu 10 günde üç görevin var. Hangisini yaparsan puanını alırsın.') : p.metin, p.secenek.map((s, i) => ({ ad: s.ad, alt: s.alt, engel: s.engel, ana: p.tur === 'perde', f: () => { g.sezonSec(i); esitle(); olayYaz(); panel?.yenile(); kaydet(true); perdeAc(); } })), p.ulke, { ton: p.tur === 'perde' ? `perde pn${no}` : p.tur === 'ikili' ? 'diplo' : 'savas', etiket: p.etiket, meta: p.meta, not: ilk ? '' : p.not });
   return true;
 }
 /** Ordun çökünce imzalanan barış: ne imzalandı, neye mal oluyor, şimdi ne yapmalı. */
@@ -883,11 +887,13 @@ function sezonSonu() {
   const son = g.sonuc(), pd = g.perde(), tur = o.yasiyor ? 'zafer' : 'yenilgi';
   kaydet(true); sezonSonucuYaz(son); panel?.kapat(); ses.muzik(''); ses.cal(o.yasiyor ? 'derece' : 'yenilgi', { sira: son.sira, tr: tur });
   sor(o.duzenZafer ? tx('Yeni Dünya Düzeni Kuruldu') : o.yasiyor ? tx('Sezon Tamamlandı') : tx('Ülken düştü'), (o.duzenZafer ? tx('Üç küresel şartı 3 gün boyunca koruyup büyük zaferi kazandın.') + ' ' : '') + tx`${o.alinan.length} ilhak, ${o.uydular.length} uydu, ${o.guc} güç.`,
-    [{ ad: tx('Yeni sezon'), ana: 1, f: () => sor(tx('Yeni sezon'), tx('Bu sezonun oyunu silinir. Puanın ve sıran geçmiş sezonlarında kalır.'), [{ ad: tx('Yeni sezona geç'), ana: 1, f: sezonuSil }, { ad: tx('Vazgeç'), iptal: 1, f: sezonSonu }], '', { ton: 'savas' }) }, ...(o.yasiyor ? [{ ad: tx('Oynamayı sürdür'), iptal: 1, f: () => { sezonBitti = true; kaydet(true); } }] : [])],
+    [{ ad: tx('Yeni sezon'), ana: 1, f: () => cevrim?.acik() ? location.reload() : sor(tx('Yeni sezon'), tx('Bu sezonun oyunu silinir. Puanın ve sıran geçmiş sezonlarında kalır.'), [{ ad: tx('Yeni sezona geç'), ana: 1, f: sezonuSil }, { ad: tx('Vazgeç'), iptal: 1, f: sezonSonu }], '', { ton: 'savas' }) }, ...(o.yasiyor && !cevrim?.acik() ? [{ ad: tx('Oynamayı sürdür'), iptal: 1, f: () => { sezonBitti = true; kaydet(true); } }] : [])],
     BEN, { ton: o.yasiyor ? 'diplo' : 'savas', html: panel.sezonSonuc(son), meta: pd.dereceler.flatMap((n, i) => n ? [{ ad: tx`${pd.adlar[i]}: ${n}. sıra` }] : []) });
   return true;
 }
-function gunGec() { if (sorular() || planAc()) return; if (dun?.g !== g) { const o = g.ozet(); dun = { g, para: o.para, puan: o.puan }; } g.ilerle(); if (g.ozet().gun % 24 === 0 && g.ozet().gun < SEZON) planBekle = true; sayac++; esitle(); olayYaz(); { const n = SEZON - g.ozet().gun; if (n > 0 && n <= 10 && !sezonBitti) ses.cal('sayim', { n }); } if (!g.ozet().yasiyor) { teklifKuyruk.length = 0; panel.kapat(); sezonSonu(); return; } kritikKontrol(); if (sayac % 12 === 0) gemiKur(); if (katman !== 'siyasi' && sayac % 15 === 0) boyaHarita(); if (sayac % 10 === 0) kaydet(true); panel.gun(sayac); planAc(); }
+const oyuncuMeta = i => { const a = cevrim?.oyuncuAdi(i); return a ? [{ ad: tx`Oyuncu: ${a}`, cls: 'i' }] : []; };
+function gunGec() { if (sorular() || planAc()) return; gunIsle(); }
+function gunIsle() { if (dun?.g !== g) { const o = g.ozet(); dun = { g, para: o.para, puan: o.puan }; } g.ilerle(); if (g.ozet().gun % 24 === 0 && g.ozet().gun < SEZON) planBekle = true; sayac++; esitle(); olayYaz(); { const n = SEZON - g.ozet().gun; if (n > 0 && n <= 10 && !sezonBitti) ses.cal('sayim', { n }); } if (!g.ozet().yasiyor) { teklifKuyruk.length = 0; panel.kapat(); sezonSonu(); return; } kritikKontrol(); if (sayac % 12 === 0) gemiKur(); if (katman !== 'siyasi' && sayac % 15 === 0) boyaHarita(); if (sayac % 10 === 0) kaydet(true); panel.gun(sayac); planAc(); }
 function olayYaz() { fuzeEfektGoster(); const L = g.olaylar(); for (const o of L) { panel.kayit(o); if (o.sessiz) continue; if (o.puan || o.tur !== 'bilgi' || (uyariTur.haber && o.ulke && komsular.has(o.ulke))) bilgi(o.puan ? tx`${o.metin} ${o.puan > 0 ? '+' : ''}${o.puan} puan` : o.metin, o.tur === 'bilgi' ? '' : o.tur, o.tur === 'bilgi' ? 2200 : 3400); } olaylariCal(ses, L); muzikBak(); if (L.some(o => o.konu === 'ortakTehdit')) ortakBekle = true; yenilgiler.push(...L.filter(o => o.baris)); }
 const donguDurum = dur => {
   duraklatildi = !!dur; ses.duraklat(duraklatildi || document.hidden);
@@ -911,7 +917,7 @@ function kare(dt) {
   if (ucus) { ucus.t += dt / ucus.om; const f = ss(0, 1, ucus.t), { a, b } = ucus; K.x = lerp(a.x, b.x, f); K.z = lerp(a.z, b.z, f); const zip = Math.hypot(b.x - a.x, b.z - a.z) * .5 * Math.sin(f * PI) * (a.d < 300 && b.d < 300 ? 1 : 0); K.d = Math.exp(lerp(Math.log(a.d), Math.log(b.d), f)) + zip; if (ucus.t >= 1) ucus = null; } else if (!bas && (hizK[0] || hizK[1])) { K.x += hizK[0] * dt; K.z += hizK[1] * dt; const s = Math.exp(-dt * 5); hizK = hizK.map(h => Math.abs(h * s) < .05 ? 0 : h * s); }
   bakTik(dt); if ((gorus.t -= dt) <= 0) { gorus.t = .15; gorusAl(); } { const k = sakin ? 1 : 1 - Math.exp(-dt * 9); gorus.x += (gorus.hx - gorus.x) * k; gorus.y += (gorus.hy - gorus.y) * k; } kamera(); olc = 1.3 * (Math.max(K.d, 24) / 40) ** .25; const uzak = K.d > 300; agac.visible = K.d < 105; bina.visible = K.d < 165; cAcik.material.opacity = lerp(.85, .5, ss(200, 600, K.d));
   parcaTik(dt); siyasiGez(dt); agacDik();
-  if (g) { if (hizi && !soruAcik && (hudT += dt * hizi) > ADIM_SN) { hudT = 0; gunGec(); } else { cepheAc(); toprakCiz(); } }
+  if (g) { if (!cevrim?.acik() && hizi && !soruAcik && (hudT += dt * hizi) > ADIM_SN) { hudT = 0; gunGec(); } else { cepheAc(); toprakCiz(); } }
   for (const k in fr) { const f = fr[k], A = alanKur(f), h = derin(f, A), d = A.der(); A.ayarla(d + (h - d) * Math.min(1, dt * 1.2)); A.tik(dt); }
   for (const k in topA) topA[k].tik(dt); if (yayilan.length) yayilTik(dt);
   const gorunur = (x, y, on, p) => on && x > -p && x < boyut[0] + p && y > -p && y < boyut[1] + p;
@@ -937,13 +943,18 @@ function kare(dt) {
   if (!baglamKayip && !duraklatildi && !document.hidden && boyut[0] >= 2 && boyut[1] >= 2) ren.render(sahne, kam);
 }
 function dongu(n) { rafId = 0; if (baglamKayip || duraklatildi || document.hidden) return; rafId = requestAnimationFrame(dongu); if (pil && son && n - son < 31) return; if (boyut[0] < 2 || boyut[1] < 2) olcule(); const g = son ? (n - son) / 1000 : .016; son = n; kare(Math.min(.05, g)); if (g < .25) { fps.push(g); if (fps.length === 90) { const o = fps.sort((a, b) => a - b)[45]; if (o > .03 && oran > 1 && !pil) { oran = Math.max(1, oran * .8); olcule(); } fps = []; } } }
-panel = panelKur({ $, g: () => g, ben: () => BEN, KARAKTER, PROFILLER, SEZON, IMZA_PUAN, KARAKTER_CARPAN_AD, imzaHedefAl, ulkeOnizle, VERGI_SECENEK, BUTCE_KADEME_AD, PARA_POL_SECENEK, SIYASI_TONLAR, ONCELIK_AD, BAKAN_TANIM, KATMAN_LISTE, katman: () => katman, katmanSec, katmanMenuAc, ses, sesDegis: () => aracDurumYaz(), otoDuraklat: () => otoDuraklat, otoDuraklatAyarla, teklifYanitlandi, temizAyarla, ucUlke, ucXZ, esitle, olayYaz, bilgi, sor, savasSor, sekil, ticaretGoster, vurgula, sec: (id, ekle) => sec(ordum[id] ?? null, ekle), secL: L => secL(L.map(i => ordum[i])), secili: () => [...secim].map(b => b.ordu), secimModu, secimAcik: () => secimAc || secim.size > 0, kutu: v => { kutuMod = v; }, kutuAcik: () => kutuMod, cepheyeGonder, yurdaCek, sevk, otomatikDevam, devam: () => { const h = teklifDurduHiz || sonHiz || 1; teklifDurduHiz = 0; hizAyarla(h, true); },
+cevrim = cevrimKur({ $, ses, sor, bilgi, ulkeAd: i => countryName(i, sekil[i]?.ad ?? i), listeCiz: () => listeYaz?.(),
+  basla: (oyun, id) => { oyunAc(id, () => { g = oyun; }); hizi = 1; ayarlar?.kapat(); panel.gun(0); olayYaz(); aracDurumYaz(); muzikBak(); perdeAc(); },
+  degisti: sebep => { if (sebep === 'saat') { hudT = 0; gunIsle(); } else { esitle(); olayYaz(); boyaHarita(); panel.yenile(); } },
+  sezonBitti: () => { esitle(); olayYaz(); sezonSonu(); }, ayrildi: () => sor(tx('Bu dünyadan ayrıldın'), tx('İki gün boyunca girilmeyen ülkeyi yapay zekâ devralır. Yeni bir dünyaya katılabilirsin.'), [{ ad: tx('Girişe dön'), ana: 1, f: () => location.reload() }], '', { ton: 'savas' }) });
+function oyunAc(id, kurucu) { panel.komutaKapat(); BEN = id; katman = 'siyasi'; katmanYaz(); katmanMenuAc(false); temizAyarla(false); uyariKapat(false); teklifKuyruk.length = 0; teklifDurduHiz = 0; if (id !== 'TUR') { RENKLER.TUR = '#b8638a'; delete RENK.TUR; } RENKLER[id] = BEN_RENK; for (const k in RENKLER) if (k !== id) delete RENK[k]; RENK[id] = benRENK(); kurucu(); komsular = new Set(g.s.neighbors[id] ?? []); nobetci = [...new Set([...komsular, ...Object.keys(PROFILLER)])].filter(i => i !== id && sekil[i]); izlenenSifirla(); esitle(); toprakCiz(); boyaHarita(); for (let i = 0; i < 5; i++) setTimeout(gemiKur, 1500 + i * 350); ucUlke(id, clamp(uzakUlke(id), 70, 150)); }
+panel = panelKur({ $, cevrim, listeCizBagla: f => { listeYaz = f; }, g: () => g, ben: () => BEN, KARAKTER, PROFILLER, SEZON, IMZA_PUAN, KARAKTER_CARPAN_AD, imzaHedefAl, ulkeOnizle, VERGI_SECENEK, BUTCE_KADEME_AD, PARA_POL_SECENEK, SIYASI_TONLAR, ONCELIK_AD, BAKAN_TANIM, KATMAN_LISTE, katman: () => katman, katmanSec, katmanMenuAc, ses, sesDegis: () => aracDurumYaz(), otoDuraklat: () => otoDuraklat, otoDuraklatAyarla, teklifYanitlandi, temizAyarla, ucUlke, ucXZ, esitle, olayYaz, bilgi, sor, savasSor, sekil, ticaretGoster, vurgula, sec: (id, ekle) => sec(ordum[id] ?? null, ekle), secL: L => secL(L.map(i => ordum[i])), secili: () => [...secim].map(b => b.ordu), secimModu, secimAcik: () => secimAc || secim.size > 0, kutu: v => { kutuMod = v; }, kutuAcik: () => kutuMod, cepheyeGonder, yurdaCek, sevk, otomatikDevam, devam: () => { const h = teklifDurduHiz || sonHiz || 1; teklifDurduHiz = 0; hizAyarla(h, true); },
   topla: L => { const B = L.map(i => ordum[i]).filter(Boolean); if (!B.length) return; const m = B.filter(b => b.tip !== 'firkateyn'), gm = B.filter(b => b.tip === 'firkateyn'), l = liman(BEN), [X, Z] = evYeri(BEN, 0); if (m.length) topla(m, X, Z); if (gm.length && l) topla(gm, l[0], l[1]); ucXZ(m.length ? X : l[0], m.length ? Z : l[1], Math.min(K.d, 75)); }, git: id => { const b = ordum[id]; if (b) { sec(b); ucXZ(b.x, b.z, Math.min(K.d, 90)); } }, cephe: cepheOdak, hiz: hizAyarla, get hizi() { return hizi; }, gece: () => { gece = !gece; aracDurumYaz(); return gece; }, dunya: () => ucXZ(545, 400, 600),
   onizle: id => { const [x, z] = merkez(id), d = clamp(uzakUlke(id) * 1.35, 80, 340); ucXZ(x, z, d); },
   rehberBitti: tamam => { if (!hizi) hizAyarla(1, true); kaydet(true); bilgi(tamam ? tx('Rehber bitti, zaman akıyor. Günün işleri hep burada, haritanın altında.') : tx('Rehber kapandı. Ayarlar içinden yeniden açabilirsin.'), 'iyi', 4200, true); },
   ayarAc: () => ayarlar.ac(), kaydet, gecmis: sezonGecmisi, kayitOzet: () => kayitOzetOku(SEZON), sonKayitGun: () => sonKayitGun,
   ustuneYazSor: (f) => sor(tx('Kayıtlı sezon var'), tx('Yeni bir sezona başlarsan mevcut kaydın silinecek.'), [{ ad: tx('Yeni sezona başla'), kirmizi: 1, f: () => { kayitSil(); f(); } }, { ad: tx('Vazgeç'), iptal: 1 }], '', { ton: 'savas' }),
-  basla(id) { panel.komutaKapat(); BEN = id; katman = 'siyasi'; katmanYaz(); katmanMenuAc(false); temizAyarla(false); uyariKapat(false); teklifKuyruk.length = 0; teklifDurduHiz = 0; if (id !== 'TUR') { RENKLER.TUR = '#b8638a'; delete RENK.TUR; } RENKLER[id] = BEN_RENK; for (const k in RENKLER) if (k !== id) delete RENK[k]; RENK[id] = benRENK(); g = dunyaKur(id, 1 + (Math.random() * 1e6 | 0)); komsular = new Set(g.s.neighbors[id] ?? []); nobetci = [...new Set([...komsular, ...Object.keys(PROFILLER)])].filter(i => i !== id && sekil[i]); izlenenSifirla(); esitle(); boyaHarita(); for (let i = 0; i < 5; i++) setTimeout(gemiKur, 1500 + i * 350); ucUlke(id, clamp(uzakUlke(id), 70, 150)); if (panel.rehber.basla(true)) hizAyarla(0, true); panel.gun(0); kaydet(true); muzikBak(); perdeAc(); },
+  basla(id) { oyunAc(id, () => { g = dunyaKur(id, 1 + (Math.random() * 1e6 | 0)); }); if (panel.rehber.basla(true)) hizAyarla(0, true); panel.gun(0); kaydet(true); muzikBak(); perdeAc(); },
   devamEt() {
     const k = kayitOku(); if (!k) return false;
     const id = k.motor.ben; BEN = id; if (id !== 'TUR') { RENKLER.TUR = '#b8638a'; delete RENK.TUR; } RENKLER[id] = BEN_RENK; for (const x in RENKLER) if (x !== id) delete RENK[x]; RENK[id] = benRENK();
@@ -958,7 +969,7 @@ panel = panelKur({ $, g: () => g, ben: () => BEN, KARAKTER, PROFILLER, SEZON, IM
     if (panel.rehber.basla(false)) hizAyarla(0, true); panel.gun(sayac); aracDurumYaz(); muzikBak(); if (!sezonSonu()) bilgi(tx('Kayıtlı sezondan devam ediliyor.'), 'iyi', 2400); return true;
   } });
 const yeniSezonSor = () => sor(tx('Yeni sezon'), tx('Bu sezonun oyunu silinir ve ülke seçimine dönersin. Yarım kalan sezon geçmişe yazılmaz.'), [{ ad: tx('Yeni sezona geç'), kirmizi: 1, f: sezonuSil }, { ad: tx('Vazgeç'), iptal: 1 }], '', { ton: 'savas' });
-ayarlar = ayarlarKur({ $, ses, sor, kaydet, yeniSezonSor, oyunda: () => g, kayitOzet: () => kayitOzetOku(SEZON), degisti: aracDurumYaz,
+ayarlar = ayarlarKur({ $, cevrim, ses, sor, kaydet, yeniSezonSor, oyunda: () => g, kayitOzet: () => kayitOzetOku(SEZON), degisti: aracDurumYaz,
   uyari: () => uyariTur, uyariAyarla, otoDuraklat: () => otoDuraklat, otoDuraklatAyarla, planMola: () => planMola, planMolaAyarla, pil: () => pil, pilAyarla, geceMi: () => gece, gece: () => { gece = !gece; aracDurumYaz(); },
   durdur: () => { const d = !!g && hizi > 0; if (d) otomatikDuraklat(); return d; }, surdur: otomatikDevam,
   kayitDene: k => { try { return !!sekil[k.motor.ben] && dunyaYukle(structuredClone(k.motor)).ozet().yasiyor !== undefined; } catch { return false; } },
@@ -968,6 +979,6 @@ ayarlar = ayarlarKur({ $, ses, sor, kaydet, yeniSezonSor, oyunda: () => g, kayit
 const gunSigdir = () => { const e = $('gun'); if (!e) return; e.style.transition = 'none'; e.style.fontSize = ''; for (let p = 12.5; p >= 10 && e.scrollWidth > e.clientWidth; p -= .5) e.style.fontSize = p + 'px'; };
 if ($('gun')) new MutationObserver(gunSigdir).observe($('gun'), { childList: true, characterData: true, subtree: true }); addEventListener('resize', gunSigdir);
 $('ayarBt').onclick = () => { katmanMenuAc(false); ayarlar.ac(); }; $('girisAyar').onclick = () => ayarlar.ac();
-window.__s = { K, ayarlar, birlikler, ekran, zemin, yolBul, xy, emir, kare, ren, fr, ordum, nobet, gemiler, esitle, gunGec, CA, E, merkez, ulkeAt, sahipAt, topA, liman, kaydet, get g() { return g; }, get panel() { return panel; }, get fps() { return fps; }, parcalar, get ag() { return agac.count; }, get oran() { return oran; }, ses, set hizi(v) { hizi = v; }, sec, secim, topYer, A, bakis, kam, yer };
+window.__s = { K, cevrim, ayarlar, birlikler, ekran, zemin, yolBul, xy, emir, kare, ren, fr, ordum, nobet, gemiler, esitle, gunGec, CA, E, merkez, ulkeAt, sahipAt, topA, liman, kaydet, get g() { return g; }, get panel() { return panel; }, get fps() { return fps; }, parcalar, get ag() { return agac.count; }, get oran() { return oran; }, ses, set hizi(v) { hizi = v; }, sec, secim, topYer, A, bakis, kam, yer };
 kare(.016); ilerle(ADIM_AD[5], 4); const yk = $('yukle'); yk?.classList.add('hazir'); setTimeout(() => { yk?.classList.add('bitti'); setTimeout(() => yk?.remove(), sakin ? 120 : 750); }, sakin ? 0 : 420); if (!document.hidden && !duraklatildi) rafId = requestAnimationFrame(dongu); panel.secim();
 }

@@ -130,7 +130,7 @@ export function warPrepsAgainst(state: GameState, targetId: string): { by: strin
     if (readyDay <= state.day - WAR_PREP_WINDOW) continue;
     out.push({ by, readyDay, daysLeft: Math.max(0, readyDay - state.day) });
   }
-  return out.sort((a, b) => a.daysLeft - b.daysLeft || a.by.localeCompare(b.by));
+  return out.sort((a, b) => a.daysLeft - b.daysLeft || (a.by < b.by ? -1 : 1));
 }
 
 /** Ülkeler 30 güne yayılarak, sıralarına göre kaydırılmış günlerde karar verir. */
@@ -550,7 +550,7 @@ export function coalitionMayStrike(state: GameState, target: string): boolean {
   if (isHuman(state, target) && state.day < PLAYER_GRACE_DAYS) return false;
   return state.day - col.lastInterventionDay >= COALITION_REST && Object.values(state.wars).some((w) => w.attacker === target);
 }
-const LONG_WAR_DAYS = 480; // yirmi sezon günü
+const LONG_WAR_DAYS = 240; // on sezon günü
 const RECRUIT_TRIGGER = 0.85;
 const TECH_FUND = 20 * 9e7; // kasası bundan az olan ülke teknoloji aramaz
 const WAR_MIN_STABILITY = 50;

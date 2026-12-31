@@ -15,7 +15,8 @@ export function ayarlarKur(S) {
   const el = S.$('ayarlar'), sek = el.querySelector('.ay-sek'), ic = el.querySelector('.ay-ic'), alt = el.querySelector('.ay-alt');
   const dosya = el.querySelector('input[type=file]');
   let ac = false, bol = 'ses', donus = null, durdurdu = false, not = null;
-  const BOL = [['ses', tx('Ses'), 'hoparlor'], ['uyari', tx('Bildirim'), 'zil'], ['kayit', tx('Kayıt'), 'disket'], ['dil', tx('Dil'), 'diplomasi'], ['gorunum', tx('Görünüm'), 'ekran']];
+  const BOL = [['ses', tx('Ses'), 'hoparlor'], ['uyari', tx('Bildirim'), 'zil'], ['kayit', tx('Kayıt'), 'disket'], ['dil', tx('Dil'), 'diplomasi'], ['gorunum', tx('Görünüm'), 'ekran']], CV = ['hesap', tx('Hesap'), 'karne'];
+  const bolumler = () => S.cevrim?.acik() ? [...BOL.filter(([k]) => k !== 'kayit'), CV] : [...BOL, CV];
 
   const anahtar = (f, a, acik, ad, aciklama) => `<button class="ay-anahtar" role="switch" aria-checked="${!!acik}" data-f="${f}" data-a="${a}"><span><b>${ad}</b>${aciklama ? `<small>${aciklama}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
   const kaydirak = (k, ad, a) => {
@@ -24,6 +25,7 @@ export function ayarlarKur(S) {
   };
 
   const CIZ = {
+    hesap() { return S.cevrim.ayar.ciz(); },
     ses() {
       const a = S.ses.ayar();
       return kaydirak('efekt', tx('Sesler'), a) + kaydirak('muzik', tx('Müzik'), a) + anahtar('dugme', '', a.dugme, tx('Düğme sesleri'), tx('Düğmeye basınca ve sayfa açılınca kısa ses çıkar.')) + anahtar('titre', '', a.titre, tx('Titreşim'), tx('Patlama, alarm ve imza anında telefon titrer.'));
@@ -35,14 +37,14 @@ export function ayarlarKur(S) {
         + anahtar('uyari', 'tedarik', u.tedarik, tx('Tedarik kesintisi'), tx('İhtiyacının onda biri ve fazlası kesilince uyarır.'))
         + anahtar('uyari', 'bm', u.bm, tx('BM oylaması'), tx('Oy hakkın olan bir tasarı gelince uyarır.'))
         + anahtar('uyari', 'haber', u.haber, tx('Dünya haberleri'), tx('Komşularının haberleri ekranın altında kısaca görünür.'))
-        + anahtar('duraklat', '', S.otoDuraklat(), tx('Akıllı duraklatma'), tx('Uyarı gelince zamanı durdurur.'))
-        + anahtar('plan', '', S.planMola(), tx('Günlük plan molası'), tx('Her günün başında zaman durur, günü sen başlatırsın.'))
-        + `<p class="ay-not">${tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Uygulama kapalıyken sezon durur, bu yüzden telefona bildirim gelmez.')}</p>`;
+        + (S.cevrim?.acik() ? '' : anahtar('duraklat', '', S.otoDuraklat(), tx('Akıllı duraklatma'), tx('Uyarı gelince zamanı durdurur.'))
+        + anahtar('plan', '', S.planMola(), tx('Günlük plan molası'), tx('Her günün başında zaman durur, günü sen başlatırsın.')))
+        + `<p class="ay-not">${S.cevrim?.acik() ? tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Dünya sen yokken de ilerler.') : tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Uygulama kapalıyken sezon durur, bu yüzden telefona bildirim gelmez.')}</p>`;
     },
     kayit() {
       const o = S.kayitOzet(), oyunda = !!S.oyunda();
       const zamanAd = o && new Date(o.kaydedildi).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-      return (o ? `<div class="ay-kayit">${bayrak(o.ben, 'br-bas')}<div><b>${kac(countryName(o.ben, o.ad))}</b><span>${tx`${o.sezonGun}. gün / 60 · ${o.puan} puan · ${o.guc} güç`}</span><small>${tx`Son kayıt: ${zamanAd}`}</small></div></div>` : `<p class="ay-not">${tx('Kayıtlı sezon yok. Yeni bir sezon başlat ya da yedekten yükle.')}</p>`)
+      return (o ? `<div class="ay-kayit">${bayrak(o.ben, 'br-bas')}<div><b>${kac(countryName(o.ben, o.ad))}</b><span>${tx`${o.sezonGun}. gün / 30 · ${o.puan} puan · ${o.guc} güç`}</span><small>${tx`Son kayıt: ${zamanAd}`}</small></div></div>` : `<p class="ay-not">${tx('Kayıtlı sezon yok. Yeni bir sezon başlat ya da yedekten yükle.')}</p>`)
         + (oyunda ? `<button class="b" data-f="kaydet">${ik('disket')}${tx('Şimdi kaydet')}</button>` : '')
         + `<div class="ay-iki"><button class="b" data-f="yedekAl"${o ? '' : ' disabled'}>${tx('Yedek dosyası al')}</button><button class="b" data-f="yedekSec">${tx('Yedekten yükle')}</button></div>`
         + (not ? `<p class="ay-sonuc ${not[1]}" role="status">${not[0]}</p>` : '')
@@ -59,7 +61,7 @@ export function ayarlarKur(S) {
   };
 
   function ciz() {
-    sek.innerHTML = BOL.map(([k, ad, i]) => `<button role="tab" id="aysek-${k}" aria-selected="${k === bol}" aria-controls="ayIc" data-b="${k}">${ik(i)}<span>${ad}</span></button>`).join('');
+    if (!bolumler().some(([k]) => k === bol)) bol = 'ses'; sek.innerHTML = bolumler().map(([k, ad, i]) => `<button role="tab" id="aysek-${k}" aria-selected="${k === bol}" aria-controls="ayIc" data-b="${k}">${ik(i)}<span>${ad}</span></button>`).join('');
     ic.setAttribute('aria-labelledby', `aysek-${bol}`);
     const od = document.activeElement?.closest?.('#ayIc [data-f]'), iz = od && [od.dataset.f, od.dataset.a ?? ''];
     ic.innerHTML = CIZ[bol]();
@@ -80,6 +82,7 @@ export function ayarlarKur(S) {
   window.__kureselYedek = tamam => bildir(tamam ? tx('Yedek dosyası kaydedildi.') : tx('Yedek kaydedilmedi.'), tamam ? 'iyi' : 'kotu');
 
   const F = {
+    cvAd: () => S.cevrim.ayar.F.cvAd().then(() => { if (ac) ciz(); }), cvBirak: () => { kapat(); S.cevrim.ayar.F.cvBirak(); }, cvSil: () => { kapat(); S.cevrim.ayar.F.cvSil(); },
     sustur(k) { S.ses.ayarla(k, !S.ses.ayar()[k]); if (k === 'muzik') S.ses.dene(k); S.degisti(); },
     dugme() { S.ses.ayarla('dugme', !S.ses.ayar().dugme); },
     titre() { S.ses.ayarla('titre', !S.ses.ayar().titre); },
@@ -134,6 +137,6 @@ export function ayarlarKur(S) {
 
   return {
     acik: () => ac, kapat,
-    ac(b = bol) { if (ac) return; ac = true; bol = b; not = null; donus = document.activeElement; durdurdu = S.durdur(); ciz(); el.classList.add('on'); ic.scrollTop = 0; el.querySelector('.ay-kapat').focus({ preventScroll: true }); },
+    ac(b = bol) { if (ac) return; ac = true; bol = b; not = null; donus = document.activeElement; durdurdu = S.durdur(); ciz(); el.classList.add('on'); ic.scrollTop = 0; if (S.cevrim) void S.cevrim.ayar.hazir().then(() => { if (ac && bol === 'hesap') ciz(); }); el.querySelector('.ay-kapat').focus({ preventScroll: true }); },
   };
 }

@@ -38,7 +38,7 @@ export const orderAdvance = (win: -1 | 0 | 1, push: number, ratio = 0): number =
  * Karşı hücum: gerideki taraf günün emrini yenerse cephe ona doğru geri döner. Üst üste yendikçe hızlanır; öndeki belirgin
  * üstünse azalır, dört kat üstünse olmaz; öndekinin bu sezon kurduğu depolar da keser. Sınırın ötesine geçirmez.
  */
-export const RECOIL = { from: 10, base: 9, step: 5, max: 19, depot: 0.2 } as const;
+export const RECOIL = { from: 10, base: 13, step: 7, max: 27, depot: 0.2 } as const;
 /** Karşı hücumun günlük puanı (≥ 0). `depth`: kaybedilen toprak, `ratio`: gerideki tarafın log2 güç üstünlüğü. */
 export function recoil(depth: number, run: number, ratio: number, depots: number): number {
   if (depth < RECOIL.from) return 0;

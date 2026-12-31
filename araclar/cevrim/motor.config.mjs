@@ -1,0 +1,2 @@
+// Çevrimiçi dünyayı ekransız kurar (test ve sunucu): node_modules/.bin/vite build -c araclar/cevrim/motor.config.mjs
+export default { build: { ssr: true, copyPublicDir: false, outDir: process.env.CIKTI ?? 'araclar/cevrim/motor', emptyOutDir: true, minify: !!process.env.KUCUK, rollupOptions: { input: { dunya: process.env.GIRIS ?? 'src/cevrim/dunya.ts' }, output: { format: 'es', entryFileNames: '[name].mjs', inlineDynamicImports: true } } } };

@@ -47,7 +47,7 @@ export function seviyeler(s: GameState, id: string) {
       for (const [t, n] of LEVEL_TECHS[u]) if (!c.techs.includes(t)) yol.push(`${TECHS[t].name} +${num(n)}`);
       if (u !== 'infantry' && p.gen < 2) yol.push(tx`yeni nesil silah +${num(Math.min(1, 2 - p.gen))}`);
       yol.push(tx`askerî üretim tesisi +${num(LEVEL_PLANT)}`);
-      if (p.xp < 1) yol.push(tx`on gün cephe +${num(Math.round((1 - p.xp) * 10) / 10)}`);
+      if (p.xp < 1) yol.push(tx`beş gün cephe +${num(Math.round((1 - p.xp) * 10) / 10)}`);
       if (p.drill < 0.5) yol.push(tx`yüksek savunma bütçesi +${num(Math.round((0.5 - p.drill) * 10) / 10)}`);
     }
     return { id: u, sv: p.level, ilerleme: p.level >= MAX_LEVEL ? 100 : yz(p.score - p.level), ek: yz(LEVEL_POWER * (p.level - 1)), yol: yol.slice(0, 3), uc: LEVEL_SKILLS[u][3], bes: LEVEL_SKILLS[u][5] };

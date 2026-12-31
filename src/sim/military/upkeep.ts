@@ -1,4 +1,4 @@
-import { zaman } from '../clock';
+import { TEMPO, zaman } from '../clock';
 import { getRelation, isSanctioning } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
 import type { Country, GameState, ModelDef, ModelId, PartId, TechId } from '../types';
@@ -22,8 +22,8 @@ const LEAN_READY = 0.15; // kısık bakımın hazırlıktan aldığı
 const SPAN = 1 - READY_WAR;
 export const UPKEEP_STEP = 10; // oyuncunun hazırlığı on günde, öteki ülkelerinki ayda bir yürür
 const WORLD_STEP = 30;
-export const FALL = SPAN / 540; // günde; dibe yaklaşık 18 ayda iner
-const RISE = SPAN / 90;
+export const FALL = (TEMPO * SPAN) / 540; // adımda; savaşta dibe yaklaşık üç günde iner
+const RISE = (TEMPO * SPAN) / 90;
 const WAR_FALL = 4; // savaşta parça harcanır: hazırlık bu kadar hızlı düşer
 const WAR_STEP = 24;
 /** Silah ne kadar ileriyse parçaya o kadar bağlıdır. */

@@ -1,5 +1,6 @@
 // Tepkisel yapay zekâ katmanı: çekirdek 30 günlük döngüye dokunmadan sınır yığınağı,
 // savaş başlangıcı, cephe kırılması ve ticari baskılara günler içinde karşılık verir.
+import { isHuman } from '../sim/seats';
 import { restrictKey, supplyAction, straitAction } from '../sim/ai';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey, sanctionKey } from '../sim/diplomacy/relations';
 import { imposeSanction } from '../sim/diplomacy/treaties';
@@ -122,7 +123,7 @@ export function tepkiAdim(ctx: TepkiBaglam): TepkiSonuc {
   // 1) Barışta sınır yığınağına tepki: komşu 20+ güç yığıldığını görünce sınıra birlik çeker
   for (const nb of s.neighbors[ben] ?? []) {
     const c = s.countries[nb];
-    if (!c || isAtWar(s, ben, nb) || c.overlordId === ben || hasTreaty(s, ben, nb, 'alliance')) continue;
+    if (!c || isHuman(s, nb) || isAtWar(s, ben, nb) || c.overlordId === ben || hasTreaty(s, ben, nb, 'alliance')) continue;
     const yiginak = cepheGuc(nb);
     if (yiginak < 20) continue;
     const son = durum.uyarilan[nb] ?? -999;
@@ -151,7 +152,7 @@ export function tepkiAdim(ctx: TepkiBaglam): TepkiSonuc {
   for (const w of warsOf(s, ben)) {
     const d = w.attacker === ben ? w.defender : w.attacker;
     const c = s.countries[d];
-    if (!c) continue;
+    if (!c || isHuman(s, d)) continue;
     const k = pairKey(ben, d);
     const esik = Math.trunc(w.control / 25);
     const oncekiEsik = durum.cepheEsik[k];
@@ -196,7 +197,7 @@ export function tepkiAdim(ctx: TepkiBaglam): TepkiSonuc {
 export function baskiTepkisi(ctx: TepkiBaglam, hedefId: string, tur: 'yaptirim' | 'ultimatom' | 'savas'): TepkiSonuc {
   let s = ctx.s;
   const c = s.countries[hedefId];
-  if (!c) return { s, olaylar: [] };
+  if (!c || isHuman(s, hedefId)) return { s, olaylar: [] };
   const { durum, profiller, adi } = ctx;
   const olaylar: TepkiOlay[] = [];
 

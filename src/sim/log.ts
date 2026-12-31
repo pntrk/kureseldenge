@@ -5,7 +5,7 @@ export const MAX_LOG = 200;
 /** Günlüğe kayıt ekler; en eski kayıtlar sınırı aşınca atılır. Çok oyunculu dünyada her koltuğa ayrıca yer vardır. */
 export function appendLog(state: GameState, entries: LogEntry[]): GameState {
   if (entries.length === 0) return state;
-  const room = state.seats ? MAX_LOG * (1 + Object.keys(state.seats).length) : MAX_LOG;
+  const room = state.seats ? MAX_LOG + 40 * Object.keys(state.seats).length : MAX_LOG;
   return { ...state, log: [...state.log, ...entries].slice(-room) };
 }
 

@@ -1,9 +1,11 @@
 import { tx } from '../i18n';
 
-/** Sezon takvimi: motorun bir günü sezonun bir saatidir. 1440 adım = 60 gün. */
+/** Sezon takvimi: motorun bir günü sezonun bir saatidir. 720 adım = 30 gün. Çevrimiçi dünyada bir adım bir gerçek saattir. */
 const DAY = 24;
-export const SEASON_DAYS = 60;
+export const SEASON_DAYS = 30;
 export const SEASON_STEPS = SEASON_DAYS * DAY;
+/** Yavaş işlerin sezona sığma hızı: araştırma, savaş iradesi, cephe deneyimi ve hazırlık bu kadar hızlı yürür. Üretim, tesis ve günlük emir gerçek saatindedir. */
+export const TEMPO = 2;
 
 /** Bir sürenin oyuncuya gösterilen hali: 20 → "20 saat", 60 → "2 gün 12 saat", 200 → "8 gün". */
 export function zaman(steps: number): string {

@@ -63,5 +63,5 @@ export function rankResearch(state: GameState, id: string): TechId[] {
     return state.personalities ? score + 9 * hash01(0, `${id}${tid}`) : score;
   };
   const scores = new Map(available.map((tid) => [tid, scoreTech(tid)]));
-  return available.sort((a, b) => scores.get(b)! - scores.get(a)! || a.localeCompare(b));
+  return available.sort((a, b) => scores.get(b)! - scores.get(a)! || (a < b ? -1 : 1));
 }

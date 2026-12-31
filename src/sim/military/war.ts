@@ -113,8 +113,8 @@ function breakPledge(state: GameState, attacker: string, defender: string, pledg
   return logForPlayer(next, [attacker], tx`${pledge} bozdun: istikrar −10, itibar −${credLoss}, tüm ülkelerle ilişki −10`);
 }
 
-export const SEAT_GRACE_DAYS = 432; // sezonun ilk 3 günü oyuncular birbirine saldıramaz
-export const NOTICE_DAYS = 72; // oyuncuya savaş 12 saat önceden duyurulur
+export const SEAT_GRACE_DAYS = 72; // sezonun ilk 3 günü oyuncular birbirine saldıramaz
+export const NOTICE_DAYS = 24; // oyuncuya savaş 24 saat önceden duyurulur
 
 /** Oyuncudan oyuncuya savaş hemen başlamaz: duyurulur, günü gelince başlar. */
 function giveNotice(state: GameState, attacker: string, defender: string): GameState {
@@ -400,7 +400,7 @@ export function evaluatePeace(state: GameState, from: string, to: string): Propo
     { label: tx('Cephe durumu'), amount: advantageForTo > 0 ? -0.5 * advantageForTo : -0.15 * advantageForTo },
     { label: tx('Savaş iradesi'), amount: 0.8 * (WILL_TIRED - willOf(war, willSide(war, to))) },
     ...(to === war.defender && advantageForTo > 0 && willOf(war, 'a') <= WILL_TIRED ? [{ label: tx('Saldırı püskürtüldü, amacına ulaştı'), amount: REPELLED }] : []),
-    { label: tx('Savaş süresi'), amount: Math.min(40, warDays(state, war) / 20) },
+    { label: tx('Savaş süresi'), amount: Math.min(40, warDays(state, war) / 10) },
     { label: tx('Savaş yorgunluğu'), amount: Math.max(0, (warDays(state, war) - WAR_WEARINESS_START) / 30) },
     { label: tx('İlişki'), amount: getRelation(state, from, to) / 4 },
     ...(siteDamage(state, to, 'facility') > 0 ? [{ label: tx('Sanayi vuruşlarına öfke'), amount: -18 * siteDamage(state, to, 'facility') }] : []),

@@ -53,7 +53,7 @@ import { tx } from '../../i18n';
 
 const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
-const CONTROL_RATE = 0.6; // arazi ve derinlik faktörleriyle gerçekçi cephe temposu
+const CONTROL_RATE = 0.9; // arazi ve derinlik faktörleriyle gerçekçi cephe temposu
 const MAX_LOG_RATIO = 2; // 4:1 üstü fark hızı artırmaz
 const CASUALTY_RATE = 0.0045;
 const ANNEX_INITIAL_GDP_SHARE = 0.25; // ilhakta hemen %25 GSYİH; kalan %55 entegrasyon/uyumla açılır
@@ -503,6 +503,7 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
     if (isHuman(next, war.defender)) next = applyCasualtiesToGroups(next, war.defender, war.attacker, nextDefForces.losses);
   }
   next = fitDeployments(fitDeployments(next, war.attacker), war.defender);
+  if (next.deployments !== state.deployments) day.deployments = next.deployments; // birlik kayıplarının yeni tablosu: sıradaki savaş yeniden kopyalamaz
   const control = next.wars[key].control;
   if (control >= 100) {
     // Oyuncu kazandıysa kendiliğinden sonuç yerine Barış Masası kararını açmasına izin ver
