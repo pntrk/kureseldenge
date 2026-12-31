@@ -11,7 +11,7 @@
 | Dosya | İş |
 |---|---|
 | `src/cevrim/hamleler.ts` | Çevrimiçi yapılabilen hamleler ve değer denetimi |
-| `src/cevrim/sunucuBagi.ts` | Misafir girişi, oturum, çağrılar |
+| `src/cevrim/sunucuBagi.ts` | E-posta ve şifreyle giriş, oturum, çağrılar |
 | `src/harita/cevrimUi.js` | Giriş, bekleme odası, saat, hesap ekranları |
 | `supabase/migrations/20261231*.sql` | Tablolar (`cv` şeması, dışarı kapalı) ve işlevler |
 | `sunucu/dogrula-<sürüm>.mjs` | Doğrulamanın kullandığı derlenmiş motor |
@@ -42,3 +42,21 @@ Planı `src/harita/haberci.js` hazırlar ve metinleri oyuncunun dilinde yazar; `
 Haber yalnız sunucunun doğruladığı son saatten okunur, bu yüzden birkaç saat geriden gelebilir. Ham defterden okunmaz: defterdeki hamle kural izin vermediği için boşa düşmüş olabilir (ilk üç gün savaş ilanı gibi) ve yanlış alarm verirdi. Oyuncular birbirine savaşı 24 saat önceden duyurduğu için gecikme tolere edilir.
 
 Sınama: `GIRIS=araclar/cevrim/haber_giris.ts CIKTI=araclar/cevrim/haber node_modules/.bin/vite build -c araclar/cevrim/motor.config.mjs`, ardından `node araclar/cevrim/haber_dene.mjs`; oyuncular arası savaş duyurusu için `node araclar/cevrim/ilan_dene.mjs`; Android tarafı için `gradlew testDebugUnitTest`.
+
+## Hesap (e-posta ve şifre)
+
+- Pencere `src/harita/giris.js`, sunucu konuşması `src/cevrim/sunucuBagi.ts`. Şifre yalnız bellekte durur; telefonda oturum anahtarı saklanır.
+- Yeni oyuncu ve dünyaya katılma e-postalı hesap ister (`cv.hesapli`). Eski misafir, süren sezonuna devam eder; e-posta ekleyince aynı kimlikle kalır.
+- Supabase panelinde Authentication, Sign In / Providers, Email:
+  - "Confirm email" kapalıysa hesap hemen açılır. Açıksa oyun e-postaya gelen kodu ister.
+  - Yerleşik posta yalnız proje ekibine ve saatte 2 ileti gönderir. Doğrulama ve "Şifremi unuttum" için kendi posta sunucusu (SMTP) gerekir; "Confirm signup", "Change email address" ve "Reset password" kalıplarında `{{ .Token }}` bulunmalıdır.
+- Uygulama dışından silme: `public/hesap-sil.html`. Google Play veri güvenliği formuna bu adres yazılır.
+
+## Lig, günlük görev, haftalık rakip
+
+- Kurallar `src/cevrim/lig.ts`, ekranlar `src/harita/ligUi.js`. Hesap dünyanın içindedir (`DunyaAnlik.lig`), doğrulama motoru her parçada `koltuk.lig` alanına yazar, dünya bitince `cv.lig_yaz` bir kez işler.
+- Lig puanı: geçilen oyuncu başına 10; en az 8 oyuncu bitirdiyse ilk üçe 100, 60, 40; görev başına 1; rakip dönemi 20. Lig bedeli sezon başına 0, 60, 140, 220. Eşikler 0, 300, 800, 1500. Bedel hem TypeScript'te hem SQL'de yazılıdır, `sql_dene` eşitliğini denetler.
+- Günün üç görevi herkese aynıdır ve gün numarasından bellidir. Rakip dönemleri 4, 11, 18 ve 25. günlerde başlar; komşu sıradakiler eşleşir, dönem içinde çok puan toplayan kazanır.
+- Ölçüm (20 yapay oyuncu, tam sezon): ortalama yaklaşık 190 lig puanı, birinci 400.
+
+Sınama: `GIRIS=src/cevrim/lig.ts CIKTI=araclar/cevrim/lig` ve `GIRIS=src/cevrim/sunucu.ts CIKTI=araclar/cevrim/sunucu` ile derlenir (çıkan `dunya.mjs` dosyaları `lig.mjs` ve `sunucu.mjs` olarak adlandırılır), sonra `node araclar/cevrim/sql_dene.mjs` ve `node araclar/cevrim/bitis_dene.mjs`. `ONAY=1 node araclar/cevrim/yerel.mjs …` e-posta kodu isteyen hesap sunucusunu taklit eder.

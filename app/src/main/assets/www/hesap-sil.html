@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hesabını sil</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<style>
+  :root {
+    --bg: #071e2d;
+    --card: #0d2b3e;
+    --text: #e2f0fb;
+    --muted: #8baac9;
+    --accent: #ffd76a;
+    --border: #1a445d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Saira Condensed', sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    padding: 24px 16px;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 24px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  h1 {
+    font-size: 32px;
+    color: var(--accent);
+    margin-bottom: 8px;
+    letter-spacing: .5px;
+  }
+  .tarih {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    display: block;
+  }
+  h2 {
+    font-size: 22px;
+    color: var(--accent);
+    margin-top: 24px;
+    margin-bottom: 8px;
+  }
+  p, li {
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  ul {
+    margin-left: 20px;
+    margin-bottom: 12px;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  .geri {
+    display: inline-block;
+    margin-top: 24px;
+    background: rgba(255,215,106,0.15);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .dil {
+    float: right;
+    margin: 0 0 12px 12px;
+    min-height: 44px;
+    padding: 0 10px;
+    font: 600 16px/1.2 'Saira Condensed', sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  label { display: block; margin: 16px 0 6px; }
+  input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 12px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+  button { min-height: 48px; margin: 20px 10px 0 0; padding: 0 20px; font: inherit; font-weight: 600; border: 0; border-radius: 8px; cursor: pointer; }
+  #sil { background: #d8402f; color: #fff; }
+  #son { min-height: 1.5em; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1></h1>
+  <p id="a"></p>
+  <form id="f"><label for="ep"></label><input id="ep" type="email" autocomplete="username" autocapitalize="none" required><label for="si"></label><input id="si" type="password" autocomplete="current-password" required><p id="g"></p><p id="o" hidden></p><button id="sil" type="submit"></button><button id="v" type="button" hidden></button></form>
+  <p id="son" role="alert"></p>
+</div>
+<script>
+  (function () {
+    var U = 'https://coiqckygtlgypxqhxvfa.supabase.co', A = 'sb_publishable_GxTbz-wm9UCzamyq00GPTQ_5C-PofK2';
+    var T = {"tr": {"b": "Hesabını sil", "a": "Küresel Denge çevrimiçi hesabını buradan kalıcı olarak silebilirsin. E-postan, şifren, oyuncu adın, lig puanın ve sezon geçmişin hemen silinir. Süren dünyada ülkeni yapay zekâ devralır; yalnız ülkenin hamleleri, seninle bağlantısı kesilmiş olarak sezon sonuna kadar kalır.", "e": "E-posta", "s": "Şifre", "d": "Hesabımı sil", "o": "Bu işlem geri alınamaz. Hesap silinsin mi?", "v": "Vazgeç", "t": "Hesabın silindi.", "y": "E-posta ya da şifre yanlış.", "h": "Sunucuya ulaşılamadı. Biraz sonra yeniden dene.", "g": "Şifreni unuttuysan önce oyunda Giriş yap, Şifremi unuttum yolundan yenile."}, "en": {"b": "Delete your account", "a": "You can permanently delete your Global Balance online account here. Your email, password, player name, league points and season history are deleted at once. In a running world AI takes over your country; only the country's moves stay until the season ends, no longer linked to you.", "e": "Email", "s": "Password", "d": "Delete my account", "o": "This cannot be undone. Delete the account?", "v": "Cancel", "t": "Your account was deleted.", "y": "Wrong email or password.", "h": "The server could not be reached. Try again shortly.", "g": "If you forgot your password, first reset it in the game under Sign in, I forgot my password."}, "es": {"b": "Elimina tu cuenta", "a": "Aquí puedes eliminar para siempre tu cuenta en línea de Equilibrio Global. Tu correo, contraseña, nombre de jugador, puntos de liga e historial se borran al instante. En un mundo en curso la IA dirige tu país; solo quedan sus jugadas hasta el final de la temporada, sin relación contigo.", "e": "Correo", "s": "Contraseña", "d": "Eliminar mi cuenta", "o": "No se puede deshacer. ¿Eliminar la cuenta?", "v": "Cancelar", "t": "Tu cuenta se eliminó.", "y": "El correo o la contraseña no son correctos.", "h": "No se pudo conectar con el servidor. Inténtalo en un momento.", "g": "Si olvidaste la contraseña, restablécela antes en el juego: Iniciar sesión, Olvidé mi contraseña."}, "pt": {"b": "Exclua sua conta", "a": "Aqui você pode excluir para sempre sua conta online do Equilíbrio Global. E-mail, senha, nome de jogador, pontos de liga e histórico são apagados na hora. Em um mundo em andamento, a IA assume seu país; só as jogadas dele ficam até o fim da temporada, sem ligação com você.", "e": "E-mail", "s": "Senha", "d": "Excluir minha conta", "o": "Não é possível desfazer. Excluir a conta?", "v": "Cancelar", "t": "Sua conta foi excluída.", "y": "E-mail ou senha incorretos.", "h": "Não foi possível acessar o servidor. Tente de novo em instantes.", "g": "Se esqueceu a senha, redefina-a antes no jogo: Entrar, Esqueci minha senha."}, "fr": {"b": "Supprimer votre compte", "a": "Vous pouvez supprimer ici définitivement votre compte en ligne Équilibre mondial. E-mail, mot de passe, nom de joueur, points de ligue et historique sont effacés aussitôt. Dans un monde en cours, l'IA reprend votre pays ; seules ses actions restent jusqu'à la fin de la saison, sans lien avec vous.", "e": "E-mail", "s": "Mot de passe", "d": "Supprimer mon compte", "o": "Cette action est irréversible. Supprimer le compte ?", "v": "Annuler", "t": "Votre compte a été supprimé.", "y": "E-mail ou mot de passe incorrect.", "h": "Serveur injoignable. Réessayez dans un instant.", "g": "Mot de passe oublié ? Réinitialisez-le d'abord dans le jeu : Se connecter, Mot de passe oublié."}, "de": {"b": "Konto löschen", "a": "Hier kannst du dein Online-Konto von Globales Gleichgewicht endgültig löschen. E-Mail, Passwort, Spielername, Ligapunkte und Saisonverlauf werden sofort gelöscht. In einer laufenden Welt übernimmt die KI dein Land; nur seine Züge bleiben bis zum Saisonende, ohne Bezug zu dir.", "e": "E-Mail", "s": "Passwort", "d": "Mein Konto löschen", "o": "Das kann nicht rückgängig gemacht werden. Konto löschen?", "v": "Abbrechen", "t": "Dein Konto wurde gelöscht.", "y": "E-Mail oder Passwort ist falsch.", "h": "Server nicht erreichbar. Versuche es gleich noch einmal.", "g": "Passwort vergessen? Setze es zuerst im Spiel zurück: Anmelden, Passwort vergessen."}, "id": {"b": "Hapus akunmu", "a": "Di sini kamu bisa menghapus akun daring Keseimbangan Global secara permanen. Email, kata sandi, nama pemain, poin liga, dan riwayat musim langsung dihapus. Di dunia yang masih berjalan, AI mengambil alih negaramu; hanya langkah negara itu yang tersisa sampai musim berakhir, tanpa kaitan denganmu.", "e": "Email", "s": "Kata sandi", "d": "Hapus akunku", "o": "Tindakan ini tidak bisa dibatalkan. Hapus akun?", "v": "Batal", "t": "Akunmu telah dihapus.", "y": "Email atau kata sandi salah.", "h": "Server tidak dapat dihubungi. Coba lagi sebentar lagi.", "g": "Lupa kata sandi? Atur ulang dulu di dalam gim: Masuk, Lupa kata sandi."}};
+    var AD = [['tr', 'Türkçe'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português (Brasil)'], ['fr', 'Français'], ['de', 'Deutsch'], ['id', 'Bahasa Indonesia']];
+    var $ = function (q) { return document.querySelector(q); }, dil = '', onay = false, L = document.querySelectorAll('label');
+    try { dil = JSON.parse(localStorage.getItem('kuresel-denge:lang')); } catch (e) {}
+    if (!T[dil]) dil = [].concat(navigator.languages || navigator.language).map(function (k) { k = String(k).slice(0, 2).toLowerCase(); return k === 'in' ? 'id' : k; }).filter(function (k) { return T[k]; })[0] || 'en';
+    var yaz = function () { var m = T[dil]; document.documentElement.lang = dil; document.title = $('h1').textContent = m.b; $('#a').textContent = m.a; L[0].textContent = m.e; L[1].textContent = m.s; $('#sil').textContent = m.d; $('#o').textContent = m.o; $('#v').textContent = m.v; $('#g').textContent = m.g; };
+    var sor = function (x) { onay = x; $('#o').hidden = $('#v').hidden = !x; $('#ep').readOnly = $('#si').readOnly = x; };
+    var iste = function (yol, g, j) { return fetch(U + yol, { method: 'POST', headers: { apikey: A, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (j || A) }, body: JSON.stringify(g) }); };
+    $('#v').onclick = function () { sor(false); };
+    $('#f').onsubmit = async function (e) {
+      e.preventDefault(); $('#son').textContent = ''; if (!onay) return sor(true);
+      $('#sil').disabled = true;
+      try {
+        var r = await iste('/auth/v1/token?grant_type=password', { email: $('#ep').value.trim().toLowerCase(), password: $('#si').value });
+        if (r.status >= 400 && r.status < 429) { sor(false); $('#son').textContent = T[dil].y; }
+        else { if (!r.ok) throw 0; var s = await iste('/rest/v1/rpc/cv_hesap_sil', {}, (await r.json()).access_token); if (!s.ok) throw 0; $('#f').hidden = true; $('#si').value = ''; $('#son').textContent = T[dil].t; }
+      } catch (x) { sor(false); $('#son').textContent = T[dil].h; }
+      $('#sil').disabled = false;
+    };
+    var s = document.createElement('select'); s.className = 'dil'; s.setAttribute('aria-label', 'Language');
+    AD.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; o.lang = x[0]; s.appendChild(o); });
+    s.value = dil; s.onchange = function () { dil = s.value; yaz(); }; $('.container').insertBefore(s, $('h1')); yaz();
+  })();
+</script>
+</body>
+</html>

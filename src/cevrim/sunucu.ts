@@ -15,5 +15,5 @@ export async function isle(is: Is) {
   // Süre dolunca durur ve kaldığı saati yazar: ağır bir dünya da sunucunun işlem sınırına takılmaz
   do oynat(d, L, is.hedef, 1); while (d.adim < is.hedef && performance.now() - t < SURE);
   const p_haber = Object.fromEntries(d.oyuncular().map((id) => [id, haberi(d, id)]));
-  return { p_haber, p_dunya: is.dunya, p_adim: d.adim, p_veri: await paketle(d.disaAktar()), p_puan: d.puanlar(), p_ozet: dunyaOzeti(d) };
+  return { p_haber, p_lig: d.lig.sonuclar(), p_dunya: is.dunya, p_adim: d.adim, p_veri: await paketle(d.disaAktar()), p_puan: d.puanlar(), p_ozet: dunyaOzeti(d) };
 }

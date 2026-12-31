@@ -84,7 +84,7 @@ export function ayarlarKur(S) {
   window.__kureselYedek = tamam => bildir(tamam ? tx('Yedek dosyası kaydedildi.') : tx('Yedek kaydedilmedi.'), tamam ? 'iyi' : 'kotu');
 
   const F = {
-    cvAd: () => S.cevrim.ayar.F.cvAd().then(() => { if (ac) ciz(); }), cvBirak: () => { kapat(); S.cevrim.ayar.F.cvBirak(); }, cvSil: () => { kapat(); S.cevrim.ayar.F.cvSil(); },
+    cvAd: () => S.cevrim.ayar.F.cvAd().then(() => { if (ac) ciz(); }), cvBirak: () => { kapat(); S.cevrim.ayar.F.cvBirak(); }, cvSil: () => { kapat(); S.cevrim.ayar.F.cvSil(); }, cvCik: () => { kapat(); S.cevrim.ayar.F.cvCik(); }, cvGir: () => { kapat(); void S.cevrim.ayar.F.cvGir(); },
     sustur(k) { S.ses.ayarla(k, !S.ses.ayar()[k]); if (k === 'muzik') S.ses.dene(k); S.degisti(); },
     dugme() { S.ses.ayarla('dugme', !S.ses.ayar().dugme); },
     titre() { S.ses.ayarla('titre', !S.ses.ayar().titre); },

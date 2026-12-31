@@ -11,13 +11,14 @@ import { releaseSeat } from '../sim/absence';
 import { SEASON_STEPS } from '../sim/clock';
 import type { GameState } from '../sim/types';
 import { denetle, HAMLELER } from './hamleler';
+import { ligBaslat, ligKur, type LigDurum } from './lig';
 
 /** Kuralların sürümü. Süren dünyanın kuralı değişmez: oynanışı etkileyen her değişiklikte bir artar. */
 export const SURUM = 1;
 export const EN_COK_OYUNCU = 20, GEC_KATILIM = 72; // ilk üç gün boş bir ülke devralınabilir
 /** Defterin bir satırı. `adim`: hamlenin yapıldığı dünya saati. */
 export interface Satir { sira: number; adim: number; ulke: string; ad: string; args: unknown[] }
-export interface DunyaAnlik { surum: 1; tohum: number; temel: number; s: GameState; kayip: Record<string, Record<string, number>>; yeniSinir: string[]; sezon: OrtakSezon; koltuk: Record<string, MotorAnlik> }
+export interface DunyaAnlik { surum: 1; tohum: number; temel: number; s: GameState; kayip: Record<string, Record<string, number>>; yeniSinir: string[]; sezon: OrtakSezon; koltuk: Record<string, MotorAnlik>; lig?: LigDurum }
 export interface PuanSatiri { ulke: string; puan: number; sira: number; guc: number }
 
 export type Dunya = ReturnType<typeof kur>;
@@ -38,6 +39,8 @@ function kur(a: DunyaAnlik, yeni: readonly string[]) {
   }
   for (const id of Object.keys(a.koltuk).sort()) if (s.seats?.[id]) motorKur(id, a.koltuk[id]);
   for (const id of yeni) motorKur(id);
+  const lig = ligKur(a.lig ?? ligBaslat(), tohum, (id) => M.get(id), () => puanlar());
+  if (!a.lig) for (const id of canli()) lig.basla(id);
 
   /** Bir dünya saati: dünya işler, sonra her oyuncunun kabinesi, görevleri ve puanı. */
   function saat() {
@@ -47,6 +50,7 @@ function kur(a: DunyaAnlik, yeni: readonly string[]) {
     if (L[0]) { const m = M.get(L[0])!; m.dunyaIsle(gor(L[0])); yaz(L[0], m); }
     for (const id of L) { const m = bak(id); m.saatIsi(); yaz(id, m); }
     for (const id of L) bak(id).hedefKontrol();
+    lig.saat(s.day, canli());
   }
   /** Defterdeki hamleyi uygular; kurala uymayan hamle dünyayı değiştirmez. */
   function hamle(ulke: string, ad: string, args: unknown[]): unknown {
@@ -60,6 +64,7 @@ function kur(a: DunyaAnlik, yeni: readonly string[]) {
     let sonuc: unknown = false;
     const once = m.s;
     try { sonuc = (m as unknown as Record<string, (...x: unknown[]) => unknown>)[ad](...A); } catch { m.s = once; return false; } // bozuk hamle kimseyi durdurmaz
+    if (m.s !== once) lig.hamle(ulke, ad);
     yaz(ulke, m); // öteki motorlar değişikliği kendi sıraları gelince görür: herkeste aynı anda, yoksa puanlar cihazdan cihaza ayrışırdı
     return sonuc;
   }
@@ -68,20 +73,20 @@ function kur(a: DunyaAnlik, yeni: readonly string[]) {
     const { [id]: _, ...huy } = s.personalities ?? {};
     s = { ...s, personalities: huy, seats: { ...s.seats, [id]: emptySeat() }, plannedAttacks: (s.plannedAttacks ?? []).filter((p) => !p.by.includes(id)) };
     if (sezon.iddia) sezon.iddia = sezon.iddia.filter((x) => x !== id);
-    motorKur(id);
+    motorKur(id); lig.basla(id);
     return true;
   }
   function ayril(id: string): boolean {
     if (!s.seats?.[id]) return false;
-    bak(id); s = releaseSeat(s, id); M.delete(id);
+    bak(id); s = releaseSeat(s, id); M.delete(id); lig.ayril(id);
     return true;
   }
   const puanlar = (): PuanSatiri[] => {
     const L = canli().map((id) => ({ ulke: id, puan: Math.round(M.get(id)!.puanVer().puan), guc: M.get(id)!.guc(id) })).sort((x, y) => y.puan - x.puan || y.guc - x.guc || (x.ulke < y.ulke ? -1 : 1));
     return L.map((x, i) => ({ ...x, sira: i + 1 }));
   };
-  const disaAktar = (): DunyaAnlik => ({ surum: 1, tohum, temel, s, kayip: structuredClone(kayip), yeniSinir: [...yeniSinir], sezon: structuredClone(sezon), koltuk: Object.fromEntries(canli().map((id) => [id, M.get(id)!.disaAktar()])) });
-  return { get s() { return s; }, get adim() { return s.day; }, oyuncular: canli, motor: (id: string) => M.get(id), /** Yalnız ekran kopyasında: motoru dünyanın son haline getirir. */ tazele: (id: string) => (M.has(id) && s.seats?.[id] ? bak(id) : undefined), saat, hamle, puanlar, disaAktar };
+  const disaAktar = (): DunyaAnlik => ({ surum: 1, tohum, temel, s, kayip: structuredClone(kayip), yeniSinir: [...yeniSinir], sezon: structuredClone(sezon), koltuk: Object.fromEntries(canli().map((id) => [id, M.get(id)!.disaAktar()])), lig: structuredClone(lig.durum) });
+  return { get s() { return s; }, get adim() { return s.day; }, oyuncular: canli, motor: (id: string) => M.get(id), /** Yalnız ekran kopyasında: motoru dünyanın son haline getirir. */ tazele: (id: string) => (M.has(id) && s.seats?.[id] ? bak(id) : undefined), saat, hamle, puanlar, disaAktar, lig };
 }
 
 /** Defteri uygulayarak dünyayı `hedef` saatine getirir: her saatin hamleleri sırayla, ardından saat döner. */
