@@ -353,7 +353,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     const wp0 = new Set(warPrepsAgainst(o, ben).map((x) => x.by));
     const wp1 = warPrepsAgainst(s, ben);
     const wp1Set = new Set(wp1.map((x) => x.by));
-    for (const wp of wp1) if (!wp0.has(wp.by)) olaylar.push({ tur: 'kotu', metin: tx`Sınır alarmı: ${adi(wp.by)} sınırına asker yığıyor!`, ulke: wp.by, konu: 'alarm' });
+    for (const wp of wp1) if (!wp0.has(wp.by)) olaylar.push({ tur: 'kotu', metin: wp.ilan ? tx`${adi(wp.by)} sana savaş ilan etti. Savaş ${zaman(wp.daysLeft)} sonra başlıyor.` : tx`Sınır alarmı: ${adi(wp.by)} sınırına asker yığıyor!`, ulke: wp.by, konu: 'alarm' });
     for (const by of wp0) if (!wp1Set.has(by) && s.countries[by] && !isAtWar(s, ben, by)) olaylar.push({ tur: 'iyi', metin: tx`${adi(by)} sınırındaki savaş hazırlığını geri çekti.`, ulke: by });
     const b0 = new Set(blocsOf(o, ben).flatMap((b) => b.members)), b1 = new Set(blocsOf(s, ben).flatMap((b) => b.members)); if (!b0.size && b1.size) say('birlik', PUAN.birlik, tx`${blocsOf(s, ben)[0].name} kuruldu.`); for (const m of b1) if (m !== ben && !b0.has(m)) say('birlik', PUAN.uye, tx`${adi(m)} birliğine katıldı.`, m);
     if (b1.size) for (const m of b0) if (m !== ben && !b1.has(m)) say('birlik', -PUAN.uye, tx`${adi(m)} birliğinden çıktı.`, m);
@@ -1310,7 +1310,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     emirler: (id: string) => { const e = emirGorunum(s, ben, id); const bos = !((s.deployments[`${ben}>${id}`] ?? 0) > 0); return e && { ...e, bos, puan: bos || e.bitti ? 0 : carpili('emir', emirPuan(PUAN.emir, gucOrani(s, ben, id, s.wars[pairKey(ben, id)]))), puanKayip: bos || e.bitti ? 0 : PUAN.emirKayip, hedef: hedefGorunum(s, ben, id, PARA, carpili('emir', PUAN.cepheHedef)) }; },
     hedefSec(id: string, goal: AimGoal) { const k = pairKey(ben, id), neden = aimBlock(s, k, ben, goal) ?? ''; if (!neden) yap(() => { s = chooseAim(s, k, ben, goal); }); return { ok: !neden, neden }; },
     hedefTahkim(id: string, goal: AimGoal) { const k = pairKey(ben, id), neden = fortBlock(s, k, ben, goal) ?? ''; if (!neden) yap(() => { s = fortify(s, k, ben, goal); }); return { ok: !neden, neden }; },
-    yiginakUyari: () => warPrepsAgainst(s, ben).map((w) => ({ id: w.by, ad: adi(w.by), kalan: w.daysLeft, guc: Math.round((s.deployments[`${w.by}>${ben}`] ?? 0) / Math.max(1, s.countries[w.by]?.troops ?? 1) * guc(w.by)) })),
+    yiginakUyari: () => warPrepsAgainst(s, ben).map((w) => ({ id: w.by, ad: adi(w.by), kalan: w.daysLeft, ilan: !!w.ilan, guc: Math.round((s.deployments[`${w.by}>${ben}`] ?? 0) / Math.max(1, s.countries[w.by]?.troops ?? 1) * guc(w.by)) })),
     takviye: (g: string) => yap(() => { const o = groupsOf(s, ben).find((x) => x.id === g); if (!o) return; const y = freeReserveForces(s, ben), f = { ...o.forces }; for (const u of UNIT_TYPES) if (ARMY_ROLES[o.role].templateShares[u] > 0) f[u] += y[u]; s = updateArmyGroup(s, ben, g, { forces: f }); }),
     takviyeTum() {
       let n = 0;

@@ -14,11 +14,11 @@ import org.robolectric.annotation.Config
 class HaberKararTest {
   private fun plan(ek: String = "") =
     JSONObject(
-      """{"adim":10,"adlar":{"DEU":"Almanya","GRC":"Yunanistan"},"m":{"savas":"{u} savaşta","ilan":"{u} ilan etti","yiginak":"{u} {n} saat","teklif":"{u} teklif","baris":"{u} barış","basladi":"Başladı","bitti":"{n}. bitti","bittiYok":"Bitti","devraldi":"Devraldı"}$ek}"""
+      """{"adim":10,"adlar":{"DEU":"Almanya","GRC":"Yunanistan"},"m":{"savas":"{u} savaşta","ilan":"{u} ilan etti {n}","yiginak":"{u} {n} saat","teklif":"{u} teklif","baris":"{u} barış","basladi":"Başladı","bitti":"{n}. bitti","bittiYok":"Bitti","devraldi":"Devraldı"}$ek}"""
     )
 
-  private fun yanit(haber: String = "{}", hamle: String = "[]", ek: String = "") =
-    JSONObject("""{"durum":"suruyor","adim":12,"yer":3,"haber":$haber,"hamle":$hamle$ek}""")
+  private fun yanit(haber: String = "{}", ek: String = "") =
+    JSONObject("""{"durum":"suruyor","adim":12,"yer":3,"haber":$haber$ek}""")
 
   private fun karar(p: JSONObject, y: JSONObject?, b: Set<String> = emptySet(), saat: Int = 12) = HaberKarar.karar(p, y, b, saat, 1_000L)
 
@@ -32,9 +32,9 @@ class HaberKararTest {
   }
 
   @Test
-  fun `ilan edilen savas yiginakla iki kez soylenmez`() {
-    val r = karar(plan(), yanit("""{"s":[],"y":[["DEU",20],["GRC",18],["GRC",11]],"t":[]}""", """[[1,"DEU","savasAc"]]"""))
-    assertEquals(listOf("Almanya ilan etti", "Yunanistan 6 saat"), r.satirlar)
+  fun `ilan ve yiginak ayri soylenir gecmis saat soylenmez`() {
+    val r = karar(plan(), yanit("""{"s":[],"y":[["DEU",20,1],["GRC",18,0],["GRC",11,0]],"t":[]}"""))
+    assertEquals(listOf("Almanya ilan etti 8", "Yunanistan 6 saat"), r.satirlar)
   }
 
   @Test
@@ -49,7 +49,7 @@ class HaberKararTest {
 
   @Test
   fun `teklif bildirimi kapatilabilir`() {
-    val y = yanit("""{"s":[],"y":[],"t":[["p1","GRC"]]}""", """[[1,"DEU","anlas"],[2,"DEU","barisIste"]]""")
+    val y = yanit("""{"s":[],"y":[],"t":[["p1","GRC","treaty"],["p2","DEU","peace"]]}""")
     assertEquals(listOf("Almanya barış"), karar(plan(""","teklif":false"""), y).satirlar)
   }
 

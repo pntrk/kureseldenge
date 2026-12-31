@@ -7,7 +7,7 @@ const SURE = 450; // ms
 /** Telefon bildirimine yetecek kadar: sınırına yığılanlar (ve saldırı saati), savaşları, bekleyen teklifler. */
 function haberi(d: Dunya, id: string) {
   const m = d.motor(id)!, s = m.s;
-  return { y: m.yiginakUyari().map((x) => [x.id, s.day + x.kalan]), s: Object.values(s.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => (w.attacker === id ? w.defender : w.attacker)), t: s.incomingProposals.map((p) => [p.id, p.from]) };
+  return { y: m.yiginakUyari().map((x) => [x.id, s.day + x.kalan, x.ilan ? 1 : 0]), s: Object.values(s.wars).filter((w) => w.attacker === id || w.defender === id).map((w) => (w.attacker === id ? w.defender : w.attacker)), t: s.incomingProposals.map((p) => [p.id, p.from, p.kind]) };
 }
 export async function isle(is: Is) {
   const d = is.veri ? dunyaAc(await paketAc<DunyaAnlik>(is.veri)) : dunyaBaslat(is.tohum, is.ilk);

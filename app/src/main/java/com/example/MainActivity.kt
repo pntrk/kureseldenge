@@ -30,9 +30,4 @@ class MainActivity : ComponentActivity() {
     super.onStart()
     Bildirim.ekranaGeldi(this)
   }
-
-  override fun onStop() {
-    Bildirim.ekranda = false
-    super.onStop()
-  }
 }

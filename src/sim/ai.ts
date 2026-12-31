@@ -117,11 +117,12 @@ export function activeWarPrep(state: GameState, id: string): { target: string; r
   return null;
 }
 
-/** Belirli bir ülkeye karşı sınır yığınağı / savaş hazırlığı yürüten tüm YZ ülkelerini listeler. */
-export function warPrepsAgainst(state: GameState, targetId: string): { by: string; readyDay: number; daysLeft: number }[] {
+/** Belirli bir ülkeye saldırmaya hazırlananlar: sınıra yığınak yapan yapay zekâ ve savaş duyuran oyuncular (`ilan`). */
+export function warPrepsAgainst(state: GameState, targetId: string): { by: string; readyDay: number; daysLeft: number; ilan?: true }[] {
   const suffix = `>${targetId}`;
-  const out: { by: string; readyDay: number; daysLeft: number }[] = [];
-  for (const p of state.plannedAttacks ?? []) if (p.target === targetId) for (const by of p.by) if (state.countries[by] && plannedAttackBy(state, by) === p) out.push({ by, readyDay: p.day, daysLeft: Math.max(0, p.day - state.day) });
+  const out: { by: string; readyDay: number; daysLeft: number; ilan?: true }[] = [];
+  for (const n of state.warNotices ?? []) if (n.defender === targetId && state.countries[n.attacker]) out.push({ by: n.attacker, readyDay: n.day, daysLeft: Math.max(0, n.day - state.day), ilan: true });
+  for (const p of state.plannedAttacks ?? []) if (p.target === targetId) for (const by of p.by) if (state.countries[by] && plannedAttackBy(state, by) === p && !out.some((x) => x.by === by)) out.push({ by, readyDay: p.day, daysLeft: Math.max(0, p.day - state.day) });
   for (const key in state.cooldowns) {
     if (!key.startsWith(WAR_PREP_PREFIX) || !key.endsWith(suffix)) continue;
     const by = key.slice(WAR_PREP_PREFIX.length, key.length - suffix.length);

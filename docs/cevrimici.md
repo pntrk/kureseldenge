@@ -29,3 +29,16 @@ Oynanışı etkileyen her değişiklikte `dunya.ts` içindeki `SURUM` bir artar.
 - `araclar/cevrim/sql_dene.mjs`: veritabanı kuralları, yerel Postgres kopyasında.
 - `araclar/cevrim/sezon_dene.mjs <tohum> 720 20`: 20 yapay oyuncuyla tam sezon; defterden ve ara kayıttan kurulan dünya aynı mı.
 - `araclar/cevrim/yerel.mjs` + `istemci_dene.mjs`: gerçek istemci kodu hızlandırılmış dünyada, kopan bağlantı ve yeni telefon dahil.
+
+## Telefon bildirimleri
+
+Bildirim için ayrı bir hizmet (Firebase gibi) kullanılmaz; telefon iki yolla haber verir:
+
+- **Saati belli olanlar** telefonun kendi alarmıyla çalar, sunucuya hiç sorulmaz: savaş gününün dönmesine üç saat kala emir hatırlatması, saldırıya üç saat kala uyarı, biten araştırma, sezon başlangıcı, 40 saatlik yokluk uyarısı.
+- **Sen yokken olanlar** (savaş ilanı, sınıra yığınak, teklif, barış isteği, sezon sonu) için telefon üç saatte bir `cv_haber` işlevine tek bir küçük istek gönderir. 240 oyuncuda günde yaklaşık 1.900 istektir. Android pil tasarrufu bu aralığı uzatabilir.
+
+Planı `src/harita/haberci.js` hazırlar ve metinleri oyuncunun dilinde yazar; `app/.../bildirim/` klasörü alarmları kurar ve sorar. Neyin yeni olduğuna `HaberKarar.kt` karar verir. `cv_haber`, koltuğa ait rastgele bir kodla çalışır: kodu bilen yalnız o koltuğun özetini okur, hamle yapamaz.
+
+Haber yalnız sunucunun doğruladığı son saatten okunur, bu yüzden birkaç saat geriden gelebilir. Ham defterden okunmaz: defterdeki hamle kural izin vermediği için boşa düşmüş olabilir (ilk üç gün savaş ilanı gibi) ve yanlış alarm verirdi. Oyuncular birbirine savaşı 24 saat önceden duyurduğu için gecikme tolere edilir.
+
+Sınama: `GIRIS=araclar/cevrim/haber_giris.ts CIKTI=araclar/cevrim/haber node_modules/.bin/vite build -c araclar/cevrim/motor.config.mjs`, ardından `node araclar/cevrim/haber_dene.mjs`; Android tarafı için `gradlew testDebugUnitTest`.

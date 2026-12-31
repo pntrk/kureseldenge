@@ -6204,5 +6204,8 @@
   "{0} araştırması tamamlandı. Yenisini seç.": "Pesquisa concluída: {0}. Escolha outra.",
   "{0} basamak yukarı": "subiu {0}",
   "{0} basamak aşağı": "caiu {0}",
-  "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Declarações de guerra, chamados de aliados e decisões da pauta sempre aparecem. Jogando sozinho, a temporada para com o app fechado e nenhuma notificação chega."
+  "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Declarações de guerra, chamados de aliados e decisões da pauta sempre aparecem. Jogando sozinho, a temporada para com o app fechado e nenhuma notificação chega.",
+  "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} declarou guerra a você. A guerra começa em {1}.",
+  "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} declarou guerra a você. A guerra começa em {n} horas.",
+  "{u} sana barış teklif etti.": "{u} ofereceu paz a você."
 }

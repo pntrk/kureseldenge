@@ -1,6 +1,7 @@
 package com.example.bildirim
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,27 +13,34 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.AtomicFile
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
  * Telefon bildirimleri. Oyun her değişiklikte bir plan bırakır: saati belli hatırlatmalar telefonun kendi alarmıyla çalar,
  * sen yokken gelen saldırı ve teklifler için sunucuya birkaç saatte bir küçük bir soru sorulur.
+ *
+ * Alarm ve yoklama ayrı bir süreçte (`:haber`) çalışır: oyunun WebView'i arka planda kapansa da haber gelir ve oyun boşuna
+ * belleğe yüklenmez. Süreçler arası kayıt bu yüzden dosyadadır; SharedPreferences öteki sürecin yazdığını görmeyebilir.
  */
 object Bildirim {
   private const val TAG = "KureselBildirim"
-  private const val DEPO = "bildirim"
-  private const val PLAN = "plan"
-  private const val BILINEN = "bilinen"
+  private const val PLAN = "bildirim-plan.json"
+  private const val BILINEN = "bildirim-bilinen.json"
   private const val IS_NO = 4101
   private const val EN_COK_ALARM = 10
-  private const val BASLANGIC_ALARMI = EN_COK_ALARM
+  private const val BASLANGIC_ALARMI = 0 // bekleme odasının planındaki tek alarmla aynı yer: başlangıç iki kez çalmaz
   private const val HABER_NO = 1
   private const val HATIRLATMA_NO = 2
   private const val YOKLAMA_ARASI = 3 * 60 * 60 * 1000L
@@ -43,12 +51,32 @@ object Bildirim {
   const val EK_ACIL = "acil"
 
   /** Oyun ekrandayken bildirim gösterilmez. */
-  @Volatile var ekranda = false
+  fun ekrandaMi(c: Context): Boolean =
+    c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any {
+      it.processName == c.packageName && it.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
 
-  private fun depo(c: Context) = c.getSharedPreferences(DEPO, Context.MODE_PRIVATE)
+  private fun oku(c: Context, ad: String): String? =
+    try {
+      AtomicFile(File(c.filesDir, ad)).readFully().toString(Charsets.UTF_8)
+    } catch (e: FileNotFoundException) {
+      null
+    }
+
+  private fun yaz(c: Context, ad: String, metin: String) {
+    val d = AtomicFile(File(c.filesDir, ad))
+    val akis = d.startWrite()
+    try {
+      akis.write(metin.toByteArray())
+      d.finishWrite(akis)
+    } catch (e: IOException) {
+      d.failWrite(akis)
+      Log.w(TAG, "$ad yazılamadı", e)
+    }
+  }
 
   fun plan(c: Context): JSONObject? =
-    depo(c).getString(PLAN, null)?.let {
+    oku(c, PLAN)?.let {
       try {
         JSONObject(it)
       } catch (e: JSONException) {
@@ -57,9 +85,15 @@ object Bildirim {
       }
     }
 
-  fun bilinen(c: Context): Set<String> = depo(c).getStringSet(BILINEN, null)?.toSet() ?: emptySet()
+  fun bilinen(c: Context): Set<String> =
+    try {
+      val a = JSONArray(oku(c, BILINEN) ?: "[]")
+      buildSet { for (i in 0 until a.length()) add(a.getString(i)) }
+    } catch (e: JSONException) {
+      emptySet()
+    }
 
-  fun bilinenYaz(c: Context, b: Set<String>) = depo(c).edit().putStringSet(BILINEN, b).apply()
+  fun bilinenYaz(c: Context, b: Set<String>) = yaz(c, BILINEN, JSONArray(b).toString())
 
   fun planYaz(c: Context, metin: String) {
     val p =
@@ -69,12 +103,8 @@ object Bildirim {
         Log.w(TAG, "Geçersiz plan", e)
         return
       }
-    val bilinen = p.optJSONArray("bilinen")
-    depo(c)
-      .edit()
-      .putString(PLAN, p.toString())
-      .putStringSet(BILINEN, buildSet { if (bilinen != null) for (i in 0 until bilinen.length()) add(bilinen.getString(i)) })
-      .apply()
+    yaz(c, BILINEN, (p.optJSONArray("bilinen") ?: JSONArray()).toString())
+    yaz(c, PLAN, p.toString())
     kur(c, p)
   }
 
@@ -85,8 +115,8 @@ object Bildirim {
 
   /** Sezon bitti ya da ülke devredildi: gösterilen son haber kalır, takip durur. */
   fun takibiBirak(c: Context) {
-    depo(c).edit().clear().apply()
-    for (i in 0..EN_COK_ALARM) alarmSil(c, i)
+    for (ad in listOf(PLAN, BILINEN)) AtomicFile(File(c.filesDir, ad)).delete()
+    for (i in 0 until EN_COK_ALARM) alarmSil(c, i)
     c.getSystemService(JobScheduler::class.java).cancel(IS_NO)
   }
 
@@ -150,10 +180,14 @@ object Bildirim {
 
   fun haberGoster(c: Context, satirlar: List<String>, acil: Boolean) = goster(c, HABER_NO, satirlar, acil)
 
-  fun hatirlat(c: Context, metin: String, acil: Boolean) = goster(c, HATIRLATMA_NO, listOf(metin), acil)
+  fun hatirlat(c: Context, metin: String, acil: Boolean) {
+    // Başlangıç alarmla söylendiyse sonraki yoklama yinelemez
+    if (plan(c)?.optBoolean("bekliyor") == true) bilinenYaz(c, bilinen(c) + "basladi")
+    goster(c, HATIRLATMA_NO, listOf(metin), acil)
+  }
 
   private fun goster(c: Context, no: Int, satirlar: List<String>, acil: Boolean) {
-    if (ekranda || satirlar.isEmpty() || !izinVar(c)) return
+    if (satirlar.isEmpty() || !izinVar(c) || ekrandaMi(c)) return
     val p = plan(c)
     kanallar(c, p)
     val ac =
@@ -182,8 +216,5 @@ object Bildirim {
     }
   }
 
-  fun ekranaGeldi(c: Context) {
-    ekranda = true
-    NotificationManagerCompat.from(c).cancelAll()
-  }
+  fun ekranaGeldi(c: Context) = NotificationManagerCompat.from(c).cancelAll()
 }

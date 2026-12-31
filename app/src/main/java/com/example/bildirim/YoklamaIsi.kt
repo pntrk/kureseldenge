@@ -12,12 +12,12 @@ import org.json.JSONObject
 
 /** Birkaç saatte bir çalışır: tek istek, birkaç yüz bayt. Oyun ekrandayken sormaz, çünkü oyun zaten eşitlenir. */
 class YoklamaIsi : JobService() {
-  @Volatile private var is_: Thread? = null
+  @Volatile private var calisan: Thread? = null
 
   override fun onStartJob(params: JobParameters): Boolean {
     val plan = Bildirim.plan(this)
-    if (Bildirim.ekranda || plan == null || plan.optString("kod").isEmpty()) return false
-    is_ =
+    if (plan == null || plan.optString("kod").isEmpty() || Bildirim.ekrandaMi(this)) return false
+    calisan =
       Thread {
           try {
             yokla(plan)
@@ -33,13 +33,13 @@ class YoklamaIsi : JobService() {
   }
 
   override fun onStopJob(params: JobParameters): Boolean {
-    is_?.interrupt()
+    calisan?.interrupt()
     return false
   }
 
   private fun yokla(plan: JSONObject) {
     val ham = sor(plan)
-    if (Bildirim.ekranda) return
+    if (Bildirim.ekrandaMi(this)) return
     val simdi = System.currentTimeMillis()
     val saat = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val r = HaberKarar.karar(plan, ham, Bildirim.bilinen(this), saat, simdi)

@@ -6150,8 +6150,8 @@
   "bugün {0}": "today at {0}",
   "yarın {0}": "tomorrow at {0}",
   "Sezonun {0}. günü, {1} oyuncu var. Boş bir ülkeyi ilk üç gün devralabilirsin.": "Day {0} of the season, {1} players. You can take over a free country in the first three days.",
-  "{0} oyuncu hazır. Sezon {1} başlıyor.": "{0} players ready. The season starts {1}.",
-  "{0} oyuncu bekliyor. 8 oyuncu olunca, en geç yarın, başlama saati belli olur.": "{0} players waiting. The start time is set at 8 players, or tomorrow at the latest.",
+  "{0} oyuncu hazır. Sezon {1} başlıyor.": "Players ready: {0}. The season starts {1}.",
+  "{0} oyuncu bekliyor. 8 oyuncu olunca, en geç yarın, başlama saati belli olur.": "Players waiting: {0}. The start time is set at 8 players, or tomorrow at the latest.",
   "{0}. gün / 30": "Day {0} / 30",
   "Sezon {0} başlıyor.": "The season starts {0}.",
   "Kaçırdığın saatler işleniyor: {0}": "Catching up on missed hours: {0}",
@@ -6204,5 +6204,8 @@
   "{0} araştırması tamamlandı. Yenisini seç.": "Research finished: {0}. Pick a new one.",
   "{0} basamak yukarı": "up {0}",
   "{0} basamak aşağı": "down {0}",
-  "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "War declarations, ally calls and agenda decisions are always shown. When you play alone, the season stops while the app is closed and no phone notifications arrive."
+  "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "War declarations, ally calls and agenda decisions are always shown. When you play alone, the season stops while the app is closed and no phone notifications arrive.",
+  "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} declared war on you. The war starts in {1}.",
+  "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} declared war on you. The war starts in {n} hours.",
+  "{u} sana barış teklif etti.": "{u} offered you peace."
 }

@@ -48,26 +48,17 @@ object HaberKarar {
     val haber = yanit.optJSONObject("haber") ?: JSONObject()
     val adim = yanit.optInt("adim")
     haber.optJSONArray("s").herBiri { ekle("s:$it", true, metin.yaz("savas", ad(it.toString()))) }
-    yanit.optJSONArray("hamle").herBiri {
-      val h = it as? JSONArray ?: return@herBiri
-      val kim = h.optString(1)
-      when (h.optString(2)) {
-        "savasAc" -> if ("s:$kim" !in yeni) ekle("y:$kim", true, metin.yaz("ilan", ad(kim)))
-        "baris", "barisIste" -> ekle("b:$kim", false, metin.yaz("baris", ad(kim)))
-        "anlas", "davet" -> if (plan.optBoolean("teklif", true)) ekle("t:$kim", false, metin.yaz("teklif", ad(kim)))
-      }
-    }
     haber.optJSONArray("y").herBiri {
       val y = it as? JSONArray ?: return@herBiri
       val kim = y.optString(0)
       val kalan = y.optInt(1) - adim
-      if (kalan > 0 && "s:$kim" !in yeni) ekle("y:$kim", true, metin.yaz("yiginak", ad(kim), kalan))
+      if (kalan > 0 && "s:$kim" !in yeni) ekle("y:$kim", true, metin.yaz(if (y.optInt(2) == 1) "ilan" else "yiginak", ad(kim), kalan))
     }
-    if (plan.optBoolean("teklif", true)) {
-      haber.optJSONArray("t").herBiri {
-        val t = it as? JSONArray ?: return@herBiri
-        ekle("t:${t.optString(1)}", false, metin.yaz("teklif", ad(t.optString(1))))
-      }
+    haber.optJSONArray("t").herBiri {
+      val t = it as? JSONArray ?: return@herBiri
+      val kim = t.optString(1)
+      if (t.optString(2) == "peace") ekle("b:$kim", false, metin.yaz("baris", ad(kim)))
+      else if (plan.optBoolean("teklif", true)) ekle("t:$kim", false, metin.yaz("teklif", ad(kim)))
     }
 
     // Gece yalnız saldırı haberi verilir; ötekiler sabahki ilk yoklamada yeniden görülür

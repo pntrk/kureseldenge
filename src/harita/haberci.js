@@ -15,8 +15,8 @@ export const izinIste = () => new Promise(coz => { const k = kabuk(); if (!k) re
 export function sabahaAl(t) { const d = new Date(t), h = d.getHours(); if (h < GECE[0] && h >= GECE[1]) return t; if (h >= GECE[0]) d.setDate(d.getDate() + 1); d.setHours(GECE[1], 5, 0, 0); return +d; }
 
 const metinler = () => ({
-  savas: tx('{u} ile savaştasın. Cephene bak ve günün emrini ver.'), ilan: tx('{u} sana savaş ilan etti. Savunmanı hazırla.'), yiginak: tx('{u} sınırına birlik yığıyor. {n} saat içinde saldırabilir.'),
-  teklif: tx('{u} sana bir teklif gönderdi.'), baris: tx('{u} barış görüşmesi istiyor.'), basladi: tx('Sezon başladı. İlk kararlarını ver.'), bitti: tx('Sezon bitti. {n}. sırada tamamladın.'), bittiYok: tx('Sezon bitti. Sonucunu gör.'),
+  savas: tx('{u} ile savaştasın. Cephene bak ve günün emrini ver.'), ilan: tx('{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.'), yiginak: tx('{u} sınırına birlik yığıyor. {n} saat içinde saldırabilir.'),
+  teklif: tx('{u} sana bir teklif gönderdi.'), baris: tx('{u} sana barış teklif etti.'), basladi: tx('Sezon başladı. İlk kararlarını ver.'), bitti: tx('Sezon bitti. {n}. sırada tamamladın.'), bittiYok: tx('Sezon bitti. Sonucunu gör.'),
   devraldi: tx('Ülkeni yapay zekâ devraldı. Yeni bir dünyaya katılabilirsin.'), kanalSavas: tx('Savaş ve saldırı'), kanalOyun: tx('Teklifler ve hatırlatmalar'),
 });
 const temel = (kod, teklif) => ({ kod, url: SUNUCU.url, anahtar: SUNUCU.anahtar, baslik: tx('Küresel Denge'), m: metinler(), teklif, gece: oku().gece });
@@ -44,7 +44,7 @@ export function planYap(g, ben, an, teklif, simdi) {
   ekle(simdi + 40 * SAAT, tx('Ülken 40 saattir başsız. 8 saat içinde girmezsen yapay zekâ devralır.'), true);
   Z.sort((a, b) => a.t - b.t);
   const adlar = {}; for (const id in s.countries) adlar[id] = countryName(id, g.adi(id));
-  return { adim, zamanli: Z.slice(0, 10), adlar, bilinen: [...savas.map(i => `s:${i}`), ...savas.map(i => `y:${i}`), ...Y.map(y => `y:${y.id}`), ...s.incomingProposals.map(p => `t:${p.from}`)] };
+  return { adim, zamanli: Z.slice(0, 10), adlar, bilinen: [...savas.map(i => `s:${i}`), ...savas.map(i => `y:${i}`), ...Y.map(y => `y:${y.id}`), ...s.incomingProposals.map(p => `${p.kind === 'peace' ? 'b' : 't'}:${p.from}`)] };
 }
 
 // ---------- Sen yokken ----------

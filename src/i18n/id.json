@@ -6204,5 +6204,8 @@
   "{0} araştırması tamamlandı. Yenisini seç.": "Riset selesai: {0}. Pilih yang baru.",
   "{0} basamak yukarı": "naik {0}",
   "{0} basamak aşağı": "turun {0}",
-  "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Pernyataan perang, panggilan sekutu, dan keputusan agenda selalu ditampilkan. Saat bermain sendiri, musim berhenti ketika aplikasi ditutup dan tidak ada notifikasi."
+  "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Pernyataan perang, panggilan sekutu, dan keputusan agenda selalu ditampilkan. Saat bermain sendiri, musim berhenti ketika aplikasi ditutup dan tidak ada notifikasi.",
+  "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} menyatakan perang kepadamu. Perang dimulai dalam {1}.",
+  "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} menyatakan perang kepadamu. Perang dimulai dalam {n} jam.",
+  "{u} sana barış teklif etti.": "{u} menawarkan perdamaian kepadamu."
 }

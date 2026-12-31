@@ -39,7 +39,8 @@
         </activity>
         <receiver
             android:name=".bildirim.SaatAlici"
-            android:exported="false">
+            android:exported="false"
+            android:process=":haber">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -48,6 +49,7 @@
         <service
             android:name=".bildirim.YoklamaIsi"
             android:exported="false"
+            android:process=":haber"
             android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
