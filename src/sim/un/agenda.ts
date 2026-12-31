@@ -5,7 +5,7 @@ import { appendLog, logForPlayer } from '../log';
 import { warDays } from '../military/forces';
 import { addThreat, evaluatePeaceOption } from '../military/strategy';
 import type { GameState, UnDraft, UnitedNations, UnKind, UnResult, War } from '../types';
-import { councilOf, holdElection, unOf, YEAR } from './council';
+import { CEASEFIRE_DAYS, councilOf, holdElection, unOf, YEAR } from './council';
 import { allied, assemblyTally, tally } from './vote';
 import { asSeat, humans, isHuman } from '../seats';
 import { isCandidate } from '../un/council';
@@ -15,7 +15,7 @@ export const UN_KINDS: Record<UnKind, string> = { condemn: tx('Kınama'), embarg
 export const UN_VOTE_DAYS = 21;
 export const CONDEMN_THREAT = 8;
 export const CONDEMN_CREDIBILITY = 10;
-export const CEASEFIRE_DAYS = 180;
+export { CEASEFIRE_DAYS };
 export const DEFIANCE_DAYS = 60; // saldıran oyuncunun çağrıya uyması için süre
 export const DEFIANCE_CREDIBILITY = 10;
 export const ASSEMBLY_THREAT = 4;

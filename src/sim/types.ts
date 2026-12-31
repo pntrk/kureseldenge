@@ -685,6 +685,8 @@ export interface War {
   focus?: { a?: ClassId; d?: ClassId }; // oyuncunun seçtiği öncelikli hedef; yoksa kurmay seçer
   aid?: { a?: Record<string, number>; d?: Record<string, number> }; // yardım eden ülke ve yardımın biteceği gün
   will?: { a: number; d: number }; // iki tarafın savaş iradesi, 0–100
+  rescue?: string[]; // savunan işgal altındayken yardıma giren ya da çağrılanlar
+  world?: true; // işgale karşı dünya devreye girdi
   stake?: { a: number; d: number }; // savaş açılırken iki tarafın gücü; puanı bu belirler
 }
 
@@ -782,6 +784,8 @@ export interface PendingWarCall {
   reason: 'alliance' | 'guarantee' | 'bloc' | 'vassal';
   blocName?: string;
   day: number;
+  offensive?: true; // `allyId` saldıran taraf: müttefikini açtığı savaşa çağırıyor
+  pay?: Pact['pay'];
 }
 
 export interface NuclearArsenal {
@@ -849,6 +853,7 @@ export interface WarNotice {
   attacker: string;
   defender: string;
   day: number;
+  calls?: { id: string; pay: Pact['pay'] }[]; // savaş başlayınca yanında girecek müttefikler
 }
 
 /** Koalisyonun ya da iddialı bir ülkenin duyurulan saldırısı; günü gelince güç yeterliyse savaşa döner. */
@@ -859,7 +864,6 @@ export interface Pact {
   pay: 'land' | 'money' | 'none';
   since: number;
   split?: boolean; // hedef ortağı ayırdı
-  alone?: boolean; // kuran, ortağı ayrıldıktan sonra yalnız sürdürüyor
 }
 
 export interface PlannedAttack {

@@ -7,7 +7,7 @@ import { AFTERMATH_DAYS, canCut, FOND, LATE_FRONT, REACTION_LEVELS, straitAgains
 import { strength } from '../sim/military/forces';
 import { truceUntil } from '../sim/military/strategy';
 import { zaman } from '../sim/clock';
-import { CALL_COST, warKey, type CallAnswer } from '../sim/military/war';
+import { CALL_COST, warKey, type CallAnswer, CALL_DECLINED, canDeclareWar } from '../sim/military/war';
 import { relianceOn } from '../sim/trade/restrictions';
 import { straitNeed } from '../sim/trade/straits';
 import type { GameState, StraitId, WarReactionLevel } from '../sim/types';
@@ -101,6 +101,10 @@ const CAGRI_AD: Record<CallAnswer, string> = {
 export function cagriSecenek(s: GameState, ben: string): CagriSecenek[] {
   const c = s.pendingWarCall;
   if (!c || !s.countries[c.attackerId] || !s.countries[ben]) return [];
+  if (c.offensive) {
+    const engel = canDeclareWar(s, ben, c.attackerId), toprak = c.pay === 'land' ? ' ' + tx('Alınan toprağın yarısı senin.') : '';
+    return [{ id: 'join', ad: tx('Savaşa gir'), alt: tx('İlişki +14.') + toprak, puan: SOZ_PUAN.join, engel: engel ?? '' }, { id: 'refuse', ad: tx('Uzak dur'), alt: tx`İlişki ${imza(CALL_DECLINED)}, ittifakınız sürer.`, puan: 0 }];
+  }
   const bogaz = straitAgainst(s, ben, c.attackerId), yaptirim = isSanctioning(s, ben, c.attackerId);
   const L: CallAnswer[] = [...(bogaz ? ['strait' as const] : []), 'arms', ...(yaptirim ? [] : ['sanction' as const]), ...(canCut(s, ben, c.attackerId) ? ['trade' as const] : []), 'condemn'];
   const alt = (id: CallAnswer) => {

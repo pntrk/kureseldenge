@@ -567,7 +567,9 @@ export function attackerHold(state: GameState, war: War, player: string, enemy: 
 const CALLED_ATTACKER_PEACE = -30; // çağrı saldıranı daha az korur
 const CALLED_WHITE_PEACE = -50; // BM ateşkes çağrısı varken rakip bu kadar öndeyken bile beyaz barışa razı olur
 
-export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId: string, option: PeaceOptionId): PeaceOptionEval {
+export const SURRENDER_FRONT = 50; // ülkenin yarısı işgal altındaysa teslim şartı kendi iradesine bakmadan geçer
+/** `offered`: şartı yenilen tarafın kendisi sunuyor. */
+export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId: string, option: PeaceOptionId, offered = false): PeaceOptionEval {
   const key = pairKey(winnerId, enemyId);
   const war = state.wars[key];
   const est = estimateWarThreat(state, winnerId, enemyId);
@@ -606,6 +608,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
   }
   const barred = nuclearBar(state, war, enemyId, option);
   if (barred) return { option, available: false, score, required: spec.minScore, threatGain, reason: barred, barred: true };
+  if (offered && option !== 'vassal' && adv >= SURRENDER_FRONT) return { option, available: true, score, required: spec.minScore, threatGain, reason: tx('Teslim şartı') };
   const will = willOf(war, willSide(war, enemyId)), gate = WILL_GATE[option];
   if (will > gate) return { option, available: false, score, required: spec.minScore, threatGain, reason: tx`Savaş iradesi ${Math.round(will)}. Bu şart için ${gate} altına inmeli` };
   if (adv >= 99.5) {
@@ -1100,8 +1103,9 @@ export function applyPeaceSettlement(
   annexFn: (s: GameState, conqueror: string, victim: string) => GameState,
   endAllyWarsFn: (s: GameState, attacker: string, mainDefender: string) => GameState,
   recallGroupsFn: (s: GameState) => GameState,
+  offered = false,
 ): { state: GameState; ok: boolean; message: string } {
-  const ev = evaluatePeaceOption(state, winnerId, enemyId, option);
+  const ev = evaluatePeaceOption(state, winnerId, enemyId, option, offered);
   if (!ev.available) return { state, ok: false, message: ev.reason };
   const key = pairKey(winnerId, enemyId);
   const war = state.wars[key];

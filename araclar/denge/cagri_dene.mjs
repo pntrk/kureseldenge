@@ -1,0 +1,24 @@
+// node cagri_dene.mjs [ülkeler] : müttefikle savaş açma. Ekranda yazan sonuç gerçekleşiyor mu: kim gelir, ne öder, güç ve puan, barışta hepsinin cephesi kapanır mı.
+const M = await import(process.env.MOTOR ?? './motor/motor.mjs'), [,, U = 'TUR,DEU,BRA,JPN'] = process.argv, P = 9e7, H = [], S = {}, say = (k) => { S[k] = (S[k] ?? 0) + 1; }, hata = (...a) => H.push(a.join(' ')), pk = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
+const kapat = (g) => { for (let i = 0; i < 30; i++) { if (g.karar()) g.kararVer(0); else if (g.cagri()) g.cagriYanit('refuse'); else if (g.sezonPencere()) { for (let j = 0; j < 5 && !g.sezonSec(j); j++); } else return; } };
+const degis = (g, f) => { const k = structuredClone(g.disaAktar()); f(k.s, k); return M.dunyaKur(g.ben, 1, 'brutal', k); };
+for (const ben of U.split(',')) {
+  const g0 = M.dunyaKur(ben, 1); for (let i = 0; i < 100; i++) { kapat(g0); g0.ilerle(); } kapat(g0);
+  const d = (g0.s.neighbors[ben] ?? []).find((x) => g0.s.countries[x] && !g0.ulke(x).savasEngel) ?? Object.keys(M.PROFILLER).find((x) => x !== ben && !g0.ulke(x).savasEngel); if (!d) { say('hedef yok'); continue; }
+  const ulasan = [...(g0.s.neighbors[d] ?? []), ...Object.keys(M.PROFILLER)].filter((m, i, A) => A.indexOf(m) === i && m !== ben && m !== d && g0.s.countries[m] && !g0.s.countries[m].overlordId).slice(0, 14);
+  const kur = (n, ilgi) => degis(g0, (s) => { s.countries[ben].diplomaticCapital = 100; s.countries[ben].treasury = 400 * P; for (const k in s.treaties) { const t = s.treaties[k]; if (t.type === 'alliance' && [t.a, t.b].includes(ben)) delete s.treaties[k]; } let i = 0; for (const m of ulasan) { if (i >= n) break; for (const k in s.treaties) { const t = s.treaties[k]; if ([t.a, t.b].includes(m) && [t.a, t.b].includes(d)) delete s.treaties[k]; } s.treaties[`alliance:${pk(ben, m)}`] = { type: 'alliance', a: ben < m ? ben : m, b: ben < m ? m : ben, since: s.day, sinceDay: s.day }; s.relations[pk(ben, m)] = ilgi; s.relations[pk(m, d)] = -40; i++; } });
+  // Her müttefik ve her karşılık: açık düğme çalışır, kapalı düğme çalışmaz, gelen savaşla aynı anda girer
+  for (const ilgi of [70, 30, 5]) { const g = kur(6, ilgi), A = g.savasHazirlik(d); if (!A) { hata(ben, 'hesap yok'); continue; }
+    if (!A.muttefikler.length) hata(ben, 'müttefik listede yok');
+    for (const m of A.muttefikler) { if (m.engel) { say('engelli'); if (g.savasCagir(d, [m.id + ':yok']).ok) hata(ben, m.id, 'engelliyken geldi', m.engel); continue; }
+      for (const x of m.secenek) { const k = degis(g, () => {}), o = k.ozet(), p0 = k.s.countries[ben].treasury, h = k.savasHazirlik(d).hesap([m.id]), r = k.savasCagir(d, [`${m.id}:${x.bedel}`]); if (r.ok === !!(x.engel || !x.olur)) { hata(ben, d, m.id, x.bedel, 'engel=' + x.engel, r.neden); continue; } if (!r.ok) { say('reddeder'); if (k.ulke(d).savas) hata(ben, 'ret savaşı açtı'); continue; } say('gelir ' + x.bedel);
+        if (!k.s.wars[pk(ben, d)] || !k.s.wars[pk(m.id, d)]) hata(ben, d, m.id, 'aynı anda girmedi'); if (o.diplomasi - k.ozet().diplomasi !== A.bedel) hata(ben, 'diplomasi', o.diplomasi, k.ozet().diplomasi); if (Math.round((p0 - k.s.countries[ben].treasury) / P) !== x.hazine) hata(ben, 'hazine', x.hazine, (p0 - k.s.countries[ben].treasury) / P);
+        const y = k.savasHazirlik(d); if (y.hesap([]).zafer !== h.zafer) hata(ben, m.id, 'zafer puanı yazan', h.zafer, 'sonra', y.hesap([]).zafer); if (!y.yaninda.some((q) => q.id === m.id)) hata(ben, 'yanında görünmüyor'); } } }
+  // Birden çok müttefik: toprak sözü bir ülkeye; kuran barışınca hepsinin cephesi kapanır; süren savaşta sonradan çağrı da çalışır
+  { const g = kur(6, 70), A = g.savasHazirlik(d), L = A.muttefikler.filter((m) => !m.engel && m.secenek.every((x) => x.olur)).slice(0, 3); if (L.length > 1) {
+    const k = degis(g, () => {}); if (k.savasCagir(d, L.slice(0, 2).map((m) => m.id + ':toprak')).ok) hata(ben, 'iki ülkeye toprak sözü verildi');
+    const r = k.savasCagir(d, [L[0].id + ':toprak', L[1].id + ':yok']); if (!r.ok) hata(ben, 'çoklu çağrı', r.neden); if (L[2] && !k.savasCagir(d, [L[2].id + ':yok']).ok) hata(ben, 'süren savaşa çağrı'); if (k.s.wars[pk(ben, d)].pact?.ally !== L[0].id) hata(ben, 'toprak sözü silindi');
+    const n = L.filter((m) => k.s.wars[pk(m.id, d)]).length; if (n !== L.length) hata(ben, 'gelen', n, '/', L.length); k.hepsiniGonder(d); for (let i = 0; i < 160 && k.ulke(d).savas && !k.ulke(d).savas.baris.some((b) => b.olur && !b.ver); i++) { kapat(k); k.ilerle(); }
+    const b = k.ulke(d).savas?.baris.find((x) => x.olur && !x.ver); if (b) { const o = k.ozet().puan; k.baris(d, b.id); say('barış ' + b.id); if (Object.values(k.s.wars).some((w) => w.pact?.lead === ben)) hata(ben, 'müttefik savaşta kaldı'); if (!Number.isFinite(k.ozet().puan - o)) hata(ben, 'puan'); } else say('barış yok'); } else say('tek müttefik'); }
+}
+console.log(JSON.stringify(S)); console.log(H.length + ' hata', H.slice(0, 12));

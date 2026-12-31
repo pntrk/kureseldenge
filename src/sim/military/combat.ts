@@ -56,6 +56,7 @@ const RESERVE_SHARE = 0.25;
 const CONTROL_RATE = 0.9; // arazi ve derinlik faktörleriyle gerçekçi cephe temposu
 const MAX_LOG_RATIO = 2; // 4:1 üstü fark hızı artırmaz
 const CASUALTY_RATE = 0.0045;
+const PARTISAN = 0.02 / 24; // bütünü işgal edilen kararlı bir ülkede direniş, işgalci cephenin günde yüzde ikisini eritir
 const ANNEX_INITIAL_GDP_SHARE = 0.25; // ilhakta hemen %25 GSYİH; kalan %55 entegrasyon/uyumla açılır
 
 /** Konuşlandırmalar toplamı personel eşdeğerini aşarsa orantılı küçültür. */
@@ -436,8 +437,9 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
   const attAttrition = 1 + (1 - attSupply) * 0.85;
   const defAttrition = 1 + (1 - defSupply) * 0.85;
   const engaged = Math.min(aFront, dFront + dReserve);
-  const lossA = Math.min(aFront, 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attOrder.casualty * (skillOf(att, 'drones', custom) === 2 ? 0.85 : 1) * (1 - 0.2 * round.win) * attAttrition);
-  const lossD = Math.min(dFront + dReserve, 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defOrder.casualty * (skillOf(def, 'drones', custom) === 2 ? 0.85 : 1) * (1 + 0.2 * round.win) * defAttrition);
+  const partisan = (PARTISAN * Math.abs(war.control)) / 100, partA = war.control > 0 ? aFront * partisan * (willOf(war, 'd') / 100) : 0, partD = war.control < 0 ? dFront * partisan * (willOf(war, 'a') / 100) : 0;
+  const lossA = Math.min(aFront, partA + 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attOrder.casualty * (skillOf(att, 'drones', custom) === 2 ? 0.85 : 1) * (1 - 0.2 * round.win) * attAttrition);
+  const lossD = Math.min(dFront + dReserve, partD + 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defOrder.casualty * (skillOf(def, 'drones', custom) === 2 ? 0.85 : 1) * (1 + 0.2 * round.win) * defAttrition);
 
   const fromFront = Math.min(dFront, lossD);
   // Tablo bugün bu adımda kopyalandıysa üstüne yazılır; değilse (ilk savaş ya da ilhak sonrası) kopyalanır
@@ -656,8 +658,9 @@ export function settlePeace(
   winnerId: string,
   enemyId: string,
   option: PeaceOptionId,
+  offered = false,
 ): { state: GameState; ok: boolean; message: string } {
-  const settled = applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups);
+  const settled = applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups, offered);
   // silahsızlandırılanın ordu grupları yeni mevcuda sığar
   return settled.ok && option === 'demilitarize' ? { ...settled, state: applyCasualtiesToGroups(settled.state, enemyId, '', zeroForces()) } : settled;
 }

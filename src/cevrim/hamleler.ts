@@ -6,7 +6,7 @@ import { TECHS } from '../sim/tech/catalog';
 type Kural = 'ulke' | 'ulkeYok' | 'evet' | 'kod' | 'kodlar?' | 'metin' | 'metin?' | 'tek' | 'tekYok' | { say: [number, number] } | { sec: readonly unknown[]; yok?: true };
 const KOL = { sec: ['infantry', 'armor', 'air', 'navy', 'drones'] } as const, SILAH = { sec: ['armor', 'air', 'navy', 'drones'] } as const, MAL = { sec: ['energy', 'food', 'industry', 'chips'] } as const;
 const ANLASMA = { sec: ['trade', 'customsUnion', 'energyPact', 'researchPact', 'investment', 'nonAggression', 'alliance', 'militaryBase', 'militaryAccess', 'intelSharing'] } as const;
-const BEDEL = { sec: ['yok', 'hazine', 'toprak', undefined], yok: true } as const, SINIF = { sec: ['infantry', 'tank', 'artillery', 'airDefense', 'fighter', 'helicopter', 'drone', 'warship', 'submarine', null, undefined], yok: true } as const;
+const SINIF = { sec: ['infantry', 'tank', 'artillery', 'airDefense', 'fighter', 'helicopter', 'drone', 'warship', 'submarine', null, undefined], yok: true } as const;
 const BAKAN = { sec: ['maliye', 'sanayi', 'savunma', 'harekat', 'disisleri'] } as const, SEVIYE = { sec: ['dusuk', 'dengeli', 'yuksek'] } as const, VURUS = { sec: ['defense', 'silo', 'airbase', 'supply', 'facility', 'front'] } as const, YER = { sec: ['supply', 'airbase', 'facility'] } as const;
 
 export const HAMLELER: Record<string, readonly Kural[]> = {
@@ -21,7 +21,7 @@ export const HAMLELER: Record<string, readonly Kural[]> = {
   toparla: [], yonet: ['kod', { sec: ['tax', 'draft', 'guard', 'autonomy'] }, { sec: ['low', 'mid', 'high', 'none', 'open', 'forced', 0, 50, 100, 150, true, false] }], direnis: ['kod', { sec: ['arms', 'rally', 'raid', 'world'] }], geriAl: ['kod'], satYanit: ['kod', 'evet'], doktrin: [{ sec: ['maneuver', 'defense', 'asymmetric', 'maritime'] }], gonder: ['kod', 'ulkeYok'], hepsiniGonder: ['ulkeYok', 'kodlar?'], takviye: ['kod'], takviyeTum: [], orduKur: [{ sec: ['assault', 'defense', 'airWing', 'fleet', 'mixed'] }], dagit: ['kod'], birlestir: ['kodlar?'], bol: ['kod'], cepheDagit: [],
   // savaş
   savasAc: ['ulke'], emirVer: ['ulke', { sec: ['breach', 'flank', 'hold', 'counter', 'raid', null], yok: true }], casus: ['ulke'], hedefSec: ['ulke', YER], hedefTahkim: ['ulke', YER], fuzeAt: ['ulke', VURUS, { say: [1, 500] }], onar: [VURUS], acilIkmal: [],
-  baris: ['ulke', { sec: ['whitePeace', 'reparations', 'demilitarize', 'vassal'] }], barisIste: ['ulke'], cagir: ['ulke', 'ulke', BEDEL], cagriYanit: ['metin'], ortakTeklif: ['ulke', 'ulke', BEDEL], ortakVazgec: [], ortakYalniz: [], ortakAyir: ['ulke'],
+  baris: ['ulke', { sec: ['whitePeace', 'reparations', 'demilitarize', 'vassal'] }], barisIste: ['ulke'], savasCagir: ['ulke', 'kodlar?'], cagriYanit: ['metin'], ortakAyir: ['ulke'],
   hamle: [{ sec: ['blockade', 'energy', 'cyber', 'airspace', 'hoard'] }, 'ulke', 'evet'], kusatmaSonuc: ['ulke', { sec: ['reparations', 'vassalize', 'toprak'] }], abluka: ['ulke', 'evet'], gecit: [{ sec: ['bosphorus', 'hormuz', 'suez', 'mandeb', 'malacca', 'gibraltar', 'panama'] }, 'evet'],
   // diplomasi
   anlas: ['ulke', ANLASMA], bozAnlasma: ['ulke', ANLASMA], elci: ['ulke'], elciGeri: ['ulke'], garanti: ['ulke'], yaptirim: ['ulke', 'evet'], yaptirimKaldirt: ['ulke'], nota: ['ulke'], ultimatom: ['ulke', { sec: ['liftSanctions', 'openTrade', 'reparations', 'vassalize', 'endProgram'] }], yardim: ['ulke'], yardimGonder: ['ulke'], kopar: ['ulke'],

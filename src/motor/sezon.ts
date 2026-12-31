@@ -12,14 +12,14 @@ import { syncInventory } from '../sim/military/inventory';
 import { strength } from '../sim/military/forces';
 import { manpowerTotal } from '../sim/military/units';
 import { helpersStrength } from '../sim/military/odds';
-import { canDeclareWar, declareWar, isAtWar } from '../sim/military/war';
+import { canDeclareWar, declareWar, isAtWar, joinAttack } from '../sim/military/war';
 import { closureKey, STRAIT_NAMES } from '../sim/trade/goods';
 import { controllersOf, seaPower, straitNeed } from '../sim/trade/straits';
 import { tx } from '../i18n';
 import type { ZirveKayit } from './nufuz';
 import type { Country, GameState, MoodId, PlannedAttack, StraitId } from '../sim/types';
 import { IKILI_GUN, ikiliBul, ikiliGecerli, ikiliSecenek, type IkiliBaglam, type IkiTeklif } from './ikiTeklif';
-import { ayir, ayirSonuc, ORTAK_ESIK, ortakAyar, ortakGirer, ortakOlur, ortakPuan, planKur, savunanGuc, vazgecme } from './ortak';
+import { ayir, ayirSonuc, ORTAK_ESIK, ortakOlur, ortakPuan, planKur, savunanGuc, vazgecme } from './ortak';
 
 const DONEM_GUN = SEASON_DAYS / 3; // üç dönem
 export const PERDE_GUN = SEASON_STEPS / 3;
@@ -417,12 +417,12 @@ export function sezonKur(b: SezonBaglam) {
       return;
     }
     // Yalnız yenemediği hedefe toprağın yarısını vererek bir ortakla gider; hedefi en üst sıradakinden seçer
-    if (!ortakAyar.acik || (d.ortakSayi ?? 0) >= ORTAK_PLAN || P.some((p) => p.pact)) return;
+    if ((d.ortakSayi ?? 0) >= ORTAK_PLAN || P.some((p) => p.pact)) return;
     for (const { id: h } of sirali().slice(0, SEFER_SIRA)) {
       if (h === u || !s().countries[h] || s().countries[h].overlordId || mesgul.has(h) || P.some((p) => p.target === h || p.by.includes(h)) || seferEngel(u, h)) continue;
       const savunan = savunanGuc(s(), b.guc, u, h);
       const m = Object.keys(s().countries).filter((x) => (b.profil(x) || (s().neighbors[h] ?? []).includes(x)) && ortakOlur(s(), b.guc, u, x, h) && b.guc(u) + b.guc(x) >= savunan * SEFER_ORAN)
-        .map((x) => ({ x, n: ortakPuan(s(), b.guc, u, x, h, 'toprak', savunan).puan })).filter((x) => x.n >= ORTAK_ESIK && (!insan(x.x) || davetSay(x.x) < ORTAK_DAVET)).sort((x, y) => y.n - x.n || (x.x < y.x ? -1 : 1))[0]?.x;
+        .map((x) => ({ x, n: ortakPuan(s(), b.guc, u, x, h, 'toprak', savunan).puan })).filter((x) => x.n >= ORTAK_ESIK && (!insan(x.x) || (!insan(h) && davetSay(x.x) < ORTAK_DAVET))).sort((x, y) => y.n - x.n || (x.x < y.x ? -1 : 1))[0]?.x;
       if (!m) continue;
       if (insan(m)) { kime(m, (z) => { z.durum.davetSayi = (z.durum.davetSayi ?? 0) + 1; z.davet(u, h); }); return; }
       d.ortakSayi = (d.ortakSayi ?? 0) + 1;
@@ -439,29 +439,19 @@ export function sezonKur(b: SezonBaglam) {
       const a = ayirSonuc(s(), b.guc, p, b.para);
       if (!a.olur || (h.diplomaticCapital ?? 0) < a.diplomasi || h.treasury * AYIR_KASA < a.hazine * b.para) continue;
       b.koy(ayir(ode(ode(s(), p.target, -a.hazine * b.para, -a.diplomasi), ally, a.hazine * b.para), p));
-      if (lead === ben) b.olay('kotu', tx`${adi(p.target)} ortağın ${adi(ally)} ülkesine ${a.hazine} hazine verdi, plandan ayrıldı. Yalnız saldırabilir ya da vazgeçebilirsin.`, p.target, 'ortakPlan');
-      else if (ally === ben) b.olay('bilgi', tx`${adi(p.target)} saldırıdan çekilmen için ${a.hazine} hazine ödedi.`, p.target, 'ortakPlan');
     }
   }
   const ode = (x: GameState, id: string, para: number, dip = 0): GameState => { const c = x.countries[id]; return { ...x, countries: { ...x.countries, [id]: { ...c, treasury: c.treasury + para, diplomaticCapital: (c.diplomaticCapital ?? 0) + dip } } }; };
   /** Günü gelen ortak saldırı: hedef güçlenip ikisini geçtiyse ikisi de vazgeçer. */
   function ortakBasla(p: PlannedAttack) {
-    const { lead, ally, pay, split, alone } = p.pact!, h = p.target;
+    const { lead, ally, pay, split } = p.pact!, h = p.target;
     if (!s().countries[lead] || !s().countries[h]) return;
-    const benim = lead === ben || ally === ben, acik = isAtWar(s(), lead, h), eslik = !split && !!s().countries[ally] && !isAtWar(s(), ally, h) && !canDeclareWar(s(), ally, h) && !savasta().has(ally);
-    if (split && lead === ben && !alone) return b.olay('bilgi', tx`${adi(h)} saldırısı düştü: ortağın ayrıldı, yalnız sürdürmedin.`, h, 'ortakPlan');
-    if (!acik && (canDeclareWar(s(), lead, h) || (savasta().has(lead) && lead !== ben))) { if (benim || h === ben) b.olay('bilgi', tx`${adi(h)} ülkesine ortak saldırı yapılamadı: ${adi(lead)} savaş açamıyor.`, lead, 'ortakPlan'); return; }
+    const acik = isAtWar(s(), lead, h), eslik = !split && !!s().countries[ally] && !isAtWar(s(), ally, h) && !canDeclareWar(s(), ally, h) && !savasta().has(ally);
+    if (!acik && (canDeclareWar(s(), lead, h) || savasta().has(lead))) { if (h === ben) b.olay('bilgi', tx`${adi(h)} ülkesine ortak saldırı yapılamadı: ${adi(lead)} savaş açamıyor.`, lead); return; }
     const by = eslik ? [lead, ally] : [lead], { saldiran, savunan } = saldiriGuc({ hedef: h, uyeler: by }, by);
-    if (!acik && savunan > (eslik ? vazgecme(saldiran) : saldiran) && !(alone && lead === ben)) {
-      kime(h, (z) => z.say('caydir', CAYDIR_PUAN, tx`${adi(lead)} saldırmaya cesaret edemedi: ${savunan} güce karşı ${saldiran}.`, lead));
-      if (h === ben) return;
-      if (benim && !eslik && !split) b.olay('kotu', tx`${adi(ally)} saldırıya katılamadı, ${adi(h)} saldırısı düştü.`, h, 'ortakPlan');
-      else if (benim) b.olay('kotu', tx`${adi(h)} güçlendi: ${savunan} güce karşı ${saldiran}. ${adi(lead === ben ? ally : lead)} vazgeçti, saldırı düştü.`, h, 'ortakPlan');
-      return;
-    }
+    if (!acik && savunan > (eslik ? vazgecme(saldiran) : saldiran)) { kime(h, (z) => z.say('caydir', CAYDIR_PUAN, tx`${adi(lead)} saldırmaya cesaret edemedi: ${savunan} güce karşı ${saldiran}.`, lead)); return; }
     if (!acik) b.koy(declareWar(s(), lead, h, false, true));
-    if (eslik && isAtWar(s(), lead, h)) { b.koy(ortakGirer(s(), lead, ally, h, pay)); if (lead === ben) (d.ortaklar ??= []).push(ally); }
-    else if (benim && !split) b.olay('kotu', tx`${adi(ally)} saldırıya katılamadı.`, ally, 'ortakPlan');
+    if (eslik && isAtWar(s(), lead, h)) b.koy(joinAttack(s(), lead, ally, h, pay));
   }
   function seferBak() {
     for (const p of (s().plannedAttacks ?? []).filter((x) => !x.joint && x.day <= s().day && bende(...(x.pact ? [x.pact.lead, x.pact.ally] : []), x.target))) {

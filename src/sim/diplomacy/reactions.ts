@@ -94,7 +94,7 @@ function holdOf(state: GameState, id: string, attacker: string, pressed: boolean
   if (truceUntil(state, id, attacker) > state.day) return 'truce';
   if (getRelation(state, id, attacker) >= FOND) return 'fond';
   if (!reaches(state, id, attacker)) return 'far';
-  if (warsOf(state, id).length >= 2) return 'busy';
+  if (warsOf(state, id).length >= (pressed ? 3 : 2)) return 'busy';
   if ((c.warExhaustion ?? 0) >= 50 || c.stability < 30) return 'tired';
   const need = pressed ? LATE_RATIO : isNeighbor(state, id, attacker) ? NEAR_JOIN_RATIO : JOIN_RATIO;
   return (c.demilitarizedUntil ?? 0) > state.day || power(state, id) < need * power(state, attacker) ? 'weak' : null;
@@ -160,7 +160,7 @@ export function warReactions(state: GameState, attacker: string, defender: strin
   const out: Reaction[] = joins.map((id) => ({ id, level: 'join', tie: ties.get(id)! }));
   if (intervention) return out;
   for (const [id, { tie, hold }] of held) {
-    const late = hold === 'weak' && joins.length < MAX_JOINERS && holdOf(state, id, attacker, true) === null;
+    const late = (hold === 'weak' || hold === 'busy') && joins.length < MAX_JOINERS && holdOf(state, id, attacker, true) === null;
     out.push({ id, tie, hold, ...measure(state, id, attacker, tie, hold), ...(late ? { late } : {}) });
   }
   // Başkasına saldırmakta olan ülkeyi, söz verenler dışında kimse savunmaz
@@ -179,6 +179,15 @@ export function warReactions(state: GameState, attacker: string, defender: strin
   // Silahı en güçlü birkaç ülke gönderir, ötekiler yaptırımla yetinir
   for (const r of out.filter((x) => x.level === 'arms').sort(order).slice(MAX_ARMS)) r.level = isSanctioning(state, r.id, attacker) ? (canCut(state, r.id, attacker) ? 'trade' : 'condemn') : 'sanction';
   return out.sort(order);
+}
+
+const WORLD_ARMS = 3;
+/** İşgal altındaki ülkeye silah gönderecek en güçlü tarafsızlar. */
+export function worldAid(state: GameState, attacker: string, defender: string): string[] {
+  return Object.keys(state.countries)
+    .filter((id) => id !== attacker && id !== defender && !isHuman(state, id) && !state.countries[id].overlordId && !aside(state, id, attacker) && warsOf(state, id).length === 0 && !hasTreaty(state, id, attacker, 'nonAggression') && getRelation(state, id, attacker) < FOND && getRelation(state, id, defender) > -FRIEND)
+    .sort((a, b) => power(state, b) - power(state, a) || (a < b ? -1 : 1))
+    .slice(0, WORLD_ARMS);
 }
 
 const PRICE_CAP = 0.5;

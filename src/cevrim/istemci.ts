@@ -119,4 +119,4 @@ export async function baglan(bilgi: DunyaBilgi, ulke: string, olay: Olaylar) {
   };
 }
 /** Dünyanın ortak tablosunu değil yalnız oyuncunun kendi kaydını değiştiren hamleler. */
-const SESSIZ = new Set(['kabineTon', 'kabineBakanOtonom', 'kabineBakanOncelik', 'kabineOtoFuze', 'kabineTaban', 'danismanMod', 'yillikOkundu', 'tekHedef', 'odakSec', 'sezonSec', 'kararVer', 'cagriYanit', 'ortakVazgec', 'ortakYalniz', 'cepheDagit', 'kabineCalistir', 'danismanCalistir', 'yildiz', 'stok', 'paraPol', 'yerli']);
+const SESSIZ = new Set(['kabineTon', 'kabineBakanOtonom', 'kabineBakanOncelik', 'kabineOtoFuze', 'kabineTaban', 'danismanMod', 'yillikOkundu', 'tekHedef', 'odakSec', 'sezonSec', 'kararVer', 'cagriYanit', 'cepheDagit', 'kabineCalistir', 'danismanCalistir', 'yildiz', 'stok', 'paraPol', 'yerli']);

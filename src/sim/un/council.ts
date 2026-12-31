@@ -8,6 +8,7 @@ const TERM = 2 * YEAR;
 export const FIT_STABILITY = 30; // bundan istikrarsız ülke Konsey'e seçilmez
 const CANDIDATE_BONUS = 0.5; // aday olan yaklaşık üç seçimden ikisini kazanır
 export const MONITORED_TRUCE_DAYS = 3 * YEAR; // BM gözetimindeki barış bu süre bozulamaz
+export const CEASEFIRE_DAYS = 180; // ateşkes çağrısının süresi
 export const CEASEFIRE_PEACE = 25; // çağrı sürerken barış teklifinin puanına eklenen
 
 /** 2025 üyeleriyle kurulan Konsey. Konsey'siz eski kayıtta görev süreleri `day` gününden sonraya kaydırılır. */

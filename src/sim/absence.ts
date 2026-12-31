@@ -17,7 +17,7 @@ function answerOverdue(state: GameState): GameState {
   const decision = next.pendingDecision;
   if (decision && next.day - decision.day >= DECISION_DAYS) next = resolveDecision(next, aiOption(next, decision.kind, decision.countryId, decision.otherId));
   const call = next.pendingWarCall;
-  if (call && next.day - call.day >= NOTICE_DAYS) next = respondToWarCall(next, true);
+  if (call && next.day - call.day >= NOTICE_DAYS) next = respondToWarCall(next, !call.offensive);
   const crisis = standoffOf(next);
   return crisis && next.day - crisis.day >= NOTICE_DAYS ? respondToStandoff(next, false) : next;
 }
