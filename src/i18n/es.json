@@ -6615,5 +6615,13 @@
   "{0} ile beyaz barış imzalandı (sezon sonuna kadar ateşkes)": "Paz blanca firmada con {0} (tregua hasta el fin de la temporada)",
   "{0} savaş tazminatını kabul etti (10 gün boyunca ekonomisinin %8’i + acil nakit)": "{0} aceptó las reparaciones de guerra (8 % de su economía durante 10 días + efectivo inmediato)",
   "{0} silahsızlandırma antlaşmasını imzaladı (ağır silahların çoğu gitti, 7 gün kısıt)": "{0} firmó el tratado de desarme (perdió la mayoría de armas pesadas, 7 días de restricción)",
-  "{0} ile barış imzalandı ({1} ateşkes)": "Paz firmada con {0} (tregua de {1})"
+  "{0} ile barış imzalandı ({1} ateşkes)": "Paz firmada con {0} (tregua de {1})",
+  "Borcun yok.": "No tienes deuda.",
+  "Toplam borç": "Deuda total",
+  "bunun yabancı ülkelere olanı": "de ella, con otros países",
+  "ekonomine oranı": "en relación con tu economía",
+  "günlük faizi": "interés diario",
+  "günde ödenen": "se paga al día",
+  "Bütçe fazlanın yarısı kendiliğinden borca gider.": "La mitad de tu superávit va automáticamente a la deuda.",
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "El tesoro se vacía: tu déficit pasa a deuda, que sube {0} al día."
 }

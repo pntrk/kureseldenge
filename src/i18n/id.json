@@ -6615,5 +6615,13 @@
   "{0} ile beyaz barış imzalandı (sezon sonuna kadar ateşkes)": "Damai putih ditandatangani dengan {0} (gencatan senjata sampai akhir musim)",
   "{0} savaş tazminatını kabul etti (10 gün boyunca ekonomisinin %8’i + acil nakit)": "{0} menerima pampasan perang (8% ekonominya selama 10 hari + uang tunai)",
   "{0} silahsızlandırma antlaşmasını imzaladı (ağır silahların çoğu gitti, 7 gün kısıt)": "{0} menandatangani perjanjian pelucutan (sebagian besar senjata berat hilang, pembatasan 7 hari)",
-  "{0} ile barış imzalandı ({1} ateşkes)": "Damai ditandatangani dengan {0} (gencatan senjata {1})"
+  "{0} ile barış imzalandı ({1} ateşkes)": "Damai ditandatangani dengan {0} (gencatan senjata {1})",
+  "Borcun yok.": "Kamu tidak punya utang.",
+  "Toplam borç": "Total utang",
+  "bunun yabancı ülkelere olanı": "di antaranya ke negara lain",
+  "ekonomine oranı": "dibanding ekonomimu",
+  "günlük faizi": "bunga harian",
+  "günde ödenen": "dibayar per hari",
+  "Bütçe fazlanın yarısı kendiliğinden borca gider.": "Setengah surplus anggaranmu otomatis dipakai membayar utang.",
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "Kas hampir habis: defisitmu menjadi utang yang naik {0} per hari."
 }

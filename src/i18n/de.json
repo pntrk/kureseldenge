@@ -6615,5 +6615,13 @@
   "{0} ile beyaz barış imzalandı (sezon sonuna kadar ateşkes)": "Weißer Frieden mit {0} unterzeichnet (Waffenruhe bis Saisonende)",
   "{0} savaş tazminatını kabul etti (10 gün boyunca ekonomisinin %8’i + acil nakit)": "{0} akzeptierte Reparationen (10 Tage lang 8 % der Wirtschaft + Sofortzahlung)",
   "{0} silahsızlandırma antlaşmasını imzaladı (ağır silahların çoğu gitti, 7 gün kısıt)": "{0} unterzeichnete den Entwaffnungsvertrag (die meisten schweren Waffen weg, 7 Tage Einschränkung)",
-  "{0} ile barış imzalandı ({1} ateşkes)": "Frieden mit {0} unterzeichnet ({1} Waffenruhe)"
+  "{0} ile barış imzalandı ({1} ateşkes)": "Frieden mit {0} unterzeichnet ({1} Waffenruhe)",
+  "Borcun yok.": "Du hast keine Schulden.",
+  "Toplam borç": "Gesamtschulden",
+  "bunun yabancı ülkelere olanı": "davon im Ausland",
+  "ekonomine oranı": "Anteil an deiner Wirtschaft",
+  "günlük faizi": "tägliche Zinsen",
+  "günde ödenen": "täglich getilgt",
+  "Bütçe fazlanın yarısı kendiliğinden borca gider.": "Die Hälfte deines Überschusses fließt automatisch in die Tilgung.",
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "Die Kasse leert sich: Dein Defizit wird zu Schulden, die täglich um {0} steigen."
 }

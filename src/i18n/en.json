@@ -6615,5 +6615,13 @@
   "{0} ile beyaz barış imzalandı (sezon sonuna kadar ateşkes)": "White peace signed with {0} (truce until the end of the season)",
   "{0} savaş tazminatını kabul etti (10 gün boyunca ekonomisinin %8’i + acil nakit)": "{0} accepted war reparations (8% of its economy for 10 days + immediate cash)",
   "{0} silahsızlandırma antlaşmasını imzaladı (ağır silahların çoğu gitti, 7 gün kısıt)": "{0} signed the disarmament treaty (most heavy weapons gone, 7-day restriction)",
-  "{0} ile barış imzalandı ({1} ateşkes)": "Peace signed with {0} ({1} truce)"
+  "{0} ile barış imzalandı ({1} ateşkes)": "Peace signed with {0} ({1} truce)",
+  "Borcun yok.": "You have no debt.",
+  "Toplam borç": "Total debt",
+  "bunun yabancı ülkelere olanı": "of which owed abroad",
+  "ekonomine oranı": "share of your economy",
+  "günlük faizi": "daily interest",
+  "günde ödenen": "paid back per day",
+  "Bütçe fazlanın yarısı kendiliğinden borca gider.": "Half of your budget surplus goes to the debt automatically.",
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "The treasury is running dry: your deficit becomes debt, which grows by {0} a day."
 }
