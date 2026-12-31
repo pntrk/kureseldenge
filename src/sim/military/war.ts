@@ -67,6 +67,7 @@ export function canDeclareWar(state: GameState, attacker: string, defender: stri
   if ((att.demilitarizedUntil ?? 0) > state.day) {
     return tx`Silahsızlandırma antlaşması yürürlükte (${zaman(att.demilitarizedUntil - state.day)} kaldı)`;
   }
+  if (att.recovery?.on) return tx`Toparlanma planı sürerken savaş açamazsın (${zaman(att.recovery.until - state.day)} kaldı)`;
   const truceEnd = truceUntil(state, attacker, defender);
   if (truceEnd > state.day) {
     return tx`Barış ateşkesi devam ediyor (${zaman(truceEnd - state.day)} kaldı)`;

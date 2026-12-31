@@ -35,7 +35,7 @@ import { buyTech, techBuyBlock } from '../sim/diplomacy/arms';
 import type { EliteId } from '../sim/types';
 import { modernize, modernizeBlock, modernizeCost, modernizeTechs, MODERNIZE_DAYS } from '../sim/military/upkeep';
 import { settlePeace } from '../sim/military/combat';
-import { coalitionAgainst, COALITION_BREAKS, COALITION_FORMS, estimateWarThreat, evaluatePeaceOption, PEACE_OPTION_IDS, PEACE_OPTIONS, TERRAIN_DEFS, VASSAL_TRIBUTE, THREAT_DECAY, truceUntil, warScoreFor } from '../sim/military/strategy';
+import { coalitionAgainst, COALITION_BREAKS, COALITION_FORMS, estimateWarThreat, evaluatePeaceOption, PEACE_OPTION_IDS, PEACE_OPTIONS, TERRAIN_DEFS, THREAT_DECAY, truceUntil, warScoreFor } from '../sim/military/strategy';
 import { courseFor, courseWait } from '../sim/course';
 import { ekonomiOnizleme, tesisKazanc, tonlar } from './onizleme';
 import { gucDokum, kusatmaGorunum, kusatmaOzet, seviyeler, TEK_SEVIYE } from './kusatma';
@@ -50,6 +50,9 @@ import { analyzeDiplomaticAction, capitalCostFor } from '../sim/diplomacy/geopol
 import { adjustRelation, getRelation, hasTreaty, isGuaranteeing, isSanctioning, pairKey, relationLabel, treatyKey } from '../sim/diplomacy/relations';
 import { PERSONALITIES, personalityOf } from '../sim/personality';
 import { TECH_BRANCHES, TECHS, TECH_IDS, techCost } from '../sim/tech/catalog';
+import type { Province } from '../sim/types';
+import { answerOffer, closeProvince, consentGoal, draftOf, governProvince, guardCover, guardNeed, guardPay, landPrice, newProvince, offerBlock, offerFor, PROVINCE, provinceKey, provincesOf, provinceTax, lostBy, RESIST, resistAct, resistBlock, resistDaily, resistReasons, revoltShare, vassalRate, wouldSell, worldBacking, worldLoss, type DraftLevel, type GuardLevel, type ResistKind, type TaxLevel } from '../sim/military/province';
+import { RECOVERY, recoveryBlock, startRecovery } from '../sim/military/recovery';
 import { canStartResearch, dailyResearchPoints, maxResearchSlots, startResearch } from '../sim/tech/engine';
 import { arastirmaOneri, YERLI_SILAH } from './oneri';
 import { hedefKoy, hedefYurut, modelTekleri, tekHedefGorunum, yukseltmeler, zincirGorunum } from './yukselt';
@@ -107,7 +110,7 @@ export const KARAKTER: Record<Karakter, { ad: string; hedef: string; kac: number
   mucit: { ad: tx('Mucit'), hedef: tx('8 teknoloji geliştir'), kac: 8, puan: 500 }, diplomat: { ad: tx('Diplomat'), hedef: tx('4 ülkeyle ittifak kur'), kac: 4, puan: 500 },
   enerji: { ad: tx('Enerji Beyi'), hedef: tx('6 ülkeyle enerji anlaşması ya da ortak tesis kur'), kac: 6, puan: 500 }, kurtarici: { ad: tx('Kurtarıcı'), hedef: tx('4 ülkeyi koruman altına al'), kac: 4, puan: 500 },
 };
-export const PUAN = { anlasma: 15, ittifak: 40, teknoloji: 25, model: 40, savasKazan: 200, uydu: 210, ilhak: 320, savasKayip: -120, toprak: -30, ilerleme: 20, emir: 15, emirKayip: -5, garanti: 25, istek: 10, birlik: 30, uye: 25, kusatma: 80, kusatmaKayip: -60, kiskac: 40, cepheHedef: 25 };
+export const PUAN = { anlasma: 15, ittifak: 40, teknoloji: 25, model: 40, savasKazan: 200, uydu: 210, ilhak: 320, savasKayip: -120, toprak: -30, ilerleme: 20, emir: 15, emirKayip: -5, garanti: 25, istek: 10, birlik: 30, uye: 25, kusatma: 80, kusatmaKayip: -60, kiskac: 40, cepheHedef: 25, isyan: 15 };
 /** Köşeye sıkışan ülkeden istenen toprak payı. */
 export const KUSATMA_TOPRAK = 20;
 
@@ -279,7 +282,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     const c = me(), kalan = Math.max(1, SEZON_ADIM - s.day), T = (s.reparations ?? []).find((r) => r.payer === ben && r.receiver === d && !(o.reparations ?? []).includes(r)), gunde = (n: number) => Math.round((n * 24) / PARA * 10) / 10;
     const pesin = Math.max(0, Math.round((o.countries[ben].treasury - c.treasury) / PARA)), sil = (c.demilitarizedUntil ?? 0) > (o.countries[ben].demilitarizedUntil ?? 0), toprak = verilen?.id === d ? verilen : null;
     const sure = (n: number) => (n >= kalan ? tx('sezon sonuna kadar') : tx`${zaman(n)} boyunca`), ver = (sart: PeaceOptionId, sonuc: string, gunluk = 0, n = 0, ad = PEACE_OPTIONS[sart].label) => olaylar.push({ tur: 'kotu', metin: tx`${adi(d)} ile yenilgi barışı: ${ad}. ${sonuc}`, ulke: d, konu: 'yenilgiBaris', baris: { sart, ad, sonuc, gunluk: -gunluk, sure: n, puan: p + (toprak?.puan ?? 0) } });
-    if (c.overlordId === d) { const n = gunde(c.gdp * VASSAL_TRIBUTE / 365); ver('vassal', tx`${adi(d)} ülkesine bağlandın. Günde ${num(n)} hazine haraç ödersin.`, n, kalan); }
+    if (c.overlordId === d) { const n = gunde(c.gdp * vassalRate(s, c) / 365); ver('vassal', tx`${adi(d)} ülkesine bağlandın. Günde ${num(n)} hazine haraç ödersin.`, n, kalan); }
     else if (T) { const n = gunde(c.gdp * T.share / 365), g = T.untilDay - s.day; ver('reparations', `${tx`Hazinenden ${pesin} gitti.`} ${sure(g)[0].toUpperCase() + sure(g).slice(1)} ${tx`günde ${num(n)} hazine ödersin.`}`, n, g); }
     else if (sil) { const g = c.demilitarizedUntil - s.day; ver('demilitarize', `${tx('Ağır silahlarının yarısından fazlası gitti.')} ${sure(g)[0].toUpperCase() + sure(g).slice(1)} ${tx('yeni ağır silah alamazsın.')}`, 0, g); }
     else ver('whitePeace', toprak ? tx`Topraklarının %${toprak.v} kadarı gitti.` : tx('Sınırlar aynı kaldı.'), 0, 0, toprak ? tx('Toprak kaybı') : PEACE_OPTIONS.whitePeace.label);
@@ -296,6 +299,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     if (s.wars !== o.wars) for (const [d, by] of pincers(s)) if (by.includes(ben) && s.wars[pairKey(ben, d)] && ilk(`kiskac:${d}:${s.wars[pairKey(ben, d)].since}`)) say('savas', PUAN.kiskac, tx`${adi(d)} kıskaca girdi: bütün cephelerinde gücü %${Math.round((1 - PINCER_MULT) * 100)} azaldı.`, d);
     const uy0 = uydular(o), uy1 = uydular(s); for (const k of uy1) if (!uy0.includes(k) && !(pairKey(ben, k) in o.wars)) { const eski = o.countries[k]?.overlordId; if (eski && (s.annexed[eski] === ben || uy1.includes(eski))) olaylar.push({ tur: 'iyi', metin: tx`${adi(k)} uydun oldu.`, ulke: k }); else uyduPuan(k); } // ültimatomla bağlanan puan verir; yenilen ülkeyle birlikte gelen uydusu vermez
     for (const k of uy0) if (!uy1.includes(k) && s.countries[k]) olaylar.push({ tur: 'kotu', metin: tx`${adi(k)} artık uydun değil.`, ulke: k });
+    yonetimOlay(o);
     // Kuşatma: bana yapılan hamleler, biten hamlelerim ve göstergenin eşikleri
     const m0 = o.siege?.moves ?? {}, m1 = s.siege?.moves ?? {};
     for (const k in m1) { const m = m1[k]; if (m.target !== ben || !s.countries[m.by]) continue; const h = PRESSURE_NAMES[m.kind];
@@ -367,6 +371,37 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     }
     if (!hafif) hedefKontrol();
   }
+  const YOL_AD: Record<ResistKind, string> = { arms: tx('Direnişi silahlandır'), rally: tx('Halkı örgütle'), raid: tx('Garnizonu yıprat'), world: tx('Dünyaya taşı') };
+  /** Bağlı yönetimlerin haberi iki tarafa da gider: karşı hamle, teklif, isyan ve sonucu. */
+  function yonetimOlay(o: GameState) {
+    if (s.provinces === o.provinces) return;
+    for (const k in s.provinces ?? {}) { const p = s.provinces![k], q = o.provinces?.[k]; if ((p.from !== ben && p.to !== ben) || !q || p === q) continue; const sahip = p.to === ben, d = sahip ? p.from : p.to;
+      if (sahip) for (const y in p.used) if (p.used[y as ResistKind] !== q.used[y as ResistKind]) olaylar.push({ tur: 'kotu', metin: tx`${adi(d)} toprağı için harekete geçti: ${YOL_AD[y as ResistKind]}. Direniş ${Math.round(p.resist)}.`, ulke: d });
+      if (p.offer && !q.offer && sahip) olaylar.push({ tur: 'bilgi', metin: tx`${adi(d)} toprağını ${para(p.offer.price)} hazineye geri almak istiyor.`, ulke: d });
+      if (!p.offer && q.offer && !sahip && p.share === q.share && !s.landBack) olaylar.push({ tur: 'bilgi', metin: tx`${adi(d)} toprağını satmadı, paran geri döndü.`, ulke: d });
+      if (p.revolt && !q.revolt) olaylar.push({ tur: sahip ? 'kotu' : 'iyi', metin: sahip ? tx`${adi(d)} bölgesinde isyan: ${zaman(p.revolt - s.day)} sonra çözülür. Garnizonu tamamla ya da özerklik ver.` : tx`${adi(d)} elindeki toprağında isyan başladı: ${zaman(p.revolt - s.day)} sonra çözülür.`, ulke: d, konu: 'alarm' });
+      if (!p.revolt && q.revolt && p.last?.day === q.last?.day) olaylar.push({ tur: sahip ? 'iyi' : 'kotu', metin: tx`${adi(p.from)} bölgesindeki isyan başlamadan yatıştı.`, ulke: d });
+      if (p.last?.held && p.last.day !== q.last?.day) { if (!sahip) olaylar.push({ tur: 'kotu', metin: tx`${adi(d)} elindeki toprağındaki isyan bastırıldı.`, ulke: d }); else if (ilk(`isyan:${k}`)) say('savas', PUAN.isyan, tx`${adi(d)} bölgesindeki isyanı bastırdın.`, d); else olaylar.push({ tur: 'iyi', metin: tx`${adi(d)} bölgesindeki isyanı bastırdın.`, ulke: d }); } }
+  }
+  const gunluk = (x: number) => Math.round(((x * 24) / PARA) * 10) / 10, piyadeGuc = (n: number) => (me() ? Math.round((forcesPower(me(), { ...zeroForces(), infantry: n }, s.customModels) / TEMEL) * 1000) / 10 : 0);
+  /** Bağlı yönetimlerin ekran bilgisi: ellerindekiler ve elinden gidenler. */
+  function yonetimler() {
+    const bak = (p: Province) => { const k = provinceKey(p.from, p.to), gun = resistDaily(s, p), baski = (p.pressed ?? 0) > s.day, d = p.to === ben ? p.from : p.to;
+      const vergi = p.vassal ? ((s.countries[p.from]?.gdp ?? 0) * vassalRate(s, s.countries[p.from])) / 365 : provinceTax(s, p);
+      return { k, id: d, kimden: p.from, kime: p.to, ad: adi(d), uydu: p.vassal, pay: p.share, direnis: Math.round(p.resist), riza: Math.round(p.consent), rizaHedef: Math.round(consentGoal(p)), gun: Math.round(gun * 10) / 10, nedenler: resistReasons(s, p).map((r) => ({ ad: r.label, n: Math.round(r.amount * 10) / 10 })),
+        isyanKalan: p.revolt ? p.revolt - s.day : 0, isyanTahmin: !p.revolt && gun > 0.05 && s.countries[p.from] ? Math.round(((100 - p.resist) / gun) * 24) : 0, geriDoner: revoltShare(s, p), karsila: Math.round(guardCover(s, p) * 100), garnizon: piyadeGuc(p.garrison), gereken: piyadeGuc(guardNeed(s, p)), duzey: p.guard, vergi: p.tax, asker: p.draft, ozerk: p.autonomy,
+        gelir: gunluk(vergi), gider: gunluk(guardPay(s, p)), net: gunluk(vergi - guardPay(s, p) - (baski ? worldLoss(s, p) : 0)), baski: baski ? { kayip: gunluk(worldLoss(s, p)), kalan: p.pressed! - s.day } : null, orgut: (p.rally ?? 0) > s.day ? p.rally! - s.day : 0, askerGun: piyadeGuc(draftOf(s, p)), teklif: p.offer ? { bedel: para(p.offer.price), kalan: p.offer.until - s.day } : null }; };
+    return {
+      elde: provincesOf(s, ben).map((p) => ({ ...bak(p), secenek: { vergi: (['low', 'mid', 'high'] as const).map((id) => { const q = { ...p, tax: id }, g = p.vassal ? ((s.countries[p.from]?.gdp ?? 0) * PROVINCE.vassalTax[id] * (p.autonomy ? PROVINCE.autonomy.income : 1)) / 365 : provinceTax(s, q); return { id, n: gunluk(g), direnis: PROVINCE.tax[id].resist }; }), asker: (['none', 'open', 'forced'] as const).map((id) => ({ id, n: piyadeGuc(draftOf(s, { ...p, draft: id })), direnis: PROVINCE.draft[id].resist })), garnizon: ([0, 50, 100, 150] as const).map((id) => ({ id, n: piyadeGuc((guardNeed(s, p) * id) / 100), direnis: Math.round((-PROVINCE.guard * Math.min(100, id)) / 100) })) }, ozerklik: { direnis: PROVINCE.autonomy.jump, gelir: Math.round(PROVINCE.autonomy.income * 100) } })),
+      giden: lostBy(s, ben).filter((p) => s.countries[p.to]).map((p) => ({ ...bak(p), satar: oyuncuMu(p.to) ? null : wouldSell(p), satEsik: PROVINCE.sellAt, bedel: Math.ceil(landPrice(s, p) / PARA), teklifEngel: offerBlock(s, ben, provinceKey(p.from, p.to)) ?? '', baskiGucu: Math.round(worldBacking(s, p) * 100),
+        yollar: (['arms', 'rally', 'raid', 'world'] as const).map((id) => ({ id, ad: YOL_AD[id], hazine: RESIST[id].money, diplomasi: RESIST[id].diplomacy, guc: RESIST[id].infantry ? piyadeGuc(me().forces.infantry * RESIST[id].infantry) : 0, direnis: RESIST[id].resist ?? 0, n: id === 'world' ? gunluk(worldLoss(s, p, worldBacking(s, p))) : RESIST[id].n, gun: RESIST[id].days / 24, engel: resistBlock(s, ben, provinceKey(p.from, p.to), id) ?? '' })) })),
+    };
+  }
+  const yonet = (k: string, alan: 'tax' | 'draft' | 'guard' | 'autonomy', x: string | number | boolean) => yap(() => {
+    const D: Record<string, readonly unknown[]> = { tax: ['low', 'mid', 'high'], draft: ['none', 'open', 'forced'], guard: [0, 50, 100, 150], autonomy: [true, false] }; if (!D[alan]?.includes(x)) return;
+    s = governProvince(s, ben, k, { [alan]: x } as { tax?: TaxLevel; draft?: DraftLevel; guard?: GuardLevel; autonomy?: boolean });
+  });
+  const direnis = (k: string, yol: ResistKind) => yap(() => { s = resistAct(s, ben, k, yol); }), geriAl = (k: string) => yap(() => { s = offerFor(s, ben, k); }), satYanit = (k: string, evet: boolean) => yap(() => { s = answerOffer(s, ben, k, evet); });
   let hafif = false; // çevrimiçi saat adımında hedef ve bölge denetimi bütün kabinelerden sonra bir kez yapılır
   const hafifce = <T,>(f: () => T): T => { hafif = true; try { return f(); } finally { hafif = false; } };
   function hedefKontrol() {
@@ -398,7 +433,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     }
     for (const k of yeniSinir) { const [a, b] = k.split('|'); if (!s.countries[a] || !s.countries[b]) yeniSinir.delete(k); else if (!kayip[a]?.[b] && !kayip[b]?.[a]) { if (!isAtWar(s, a, b)) sinirKur(a, b, false); } }
   }
-  if (anlik && !cok) { toprakDevret(); for (const ver in kayip) for (const al in kayip[ver]) sinirKur(al, ver, true); }
+  if (anlik && !cok) { toprakDevret(); for (const ver in kayip) for (const al in kayip[ver]) sinirKur(al, ver, true); yonetimEsle(); }
   let masaSarti: { id: string; o: PeaceOptionId } | null = null; // oyuncunun masada seçtiği şart; aynı gün silahsızlanmış ülkede süreden anlaşılmaz
   function toprakIsle(o: GameState) {
     if (s.annexed !== o.annexed) toprakDevret();
@@ -410,21 +445,48 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
       const pay = al === w.pact?.lead ? ortakPay(o, w.pact, ver, gecerPay(ver, al, v)) : 0;
       if (pay) toprakVer(ver, w.pact!.ally, pay);
       toprakVer(ver, al, v - pay); }
-    if (yeniSinir.size && s.wars !== o.wars) toprakDevret();
+    const geri = s.landBack; if (geri?.length) { s = { ...s, landBack: undefined }; for (const g of geri) if (s.countries[g.from] && s.countries[g.to]) toprakVer(g.to, g.from, g.share, g.how); }
+    if (yeniSinir.size && (s.wars !== o.wars || geri?.length)) toprakDevret();
+    yonetimEsle();
+  }
+  /** Yönetim kayıtlarını haritadaki toprakla ve uydularla eşitler: yenisini açar, bitenin askerini ve parasını geri verir. */
+  function yonetimEsle() {
+    const var_ = new Map<string, { from: string; to: string; share: number; vassal: boolean }>();
+    for (const from in kayip) for (const to in kayip[from]) if (s.countries[to] && kayip[from][to] >= 1) var_.set(provinceKey(from, to), { from, to, share: Math.round(kayip[from][to]), vassal: false });
+    for (const id in s.countries) { const e = s.countries[id].overlordId; if (e && s.countries[e] && !var_.has(provinceKey(id, e))) var_.set(provinceKey(id, e), { from: id, to: e, share: 0, vassal: true }); }
+    const P = s.provinces ?? {};
+    for (const k in P) { if (var_.has(k) && var_.get(k)!.vassal === P[k].vassal) continue; const p = P[k], sahip = s.countries[p.to] ? p.to : sonSahip(p.to), yeni = s.provinces![provinceKey(p.from, sahip)];
+      s = closeProvince(s, k); if (p.gdp <= 0) continue;
+      if (yeni && yeni !== p) s = { ...s, provinces: { ...s.provinces, [provinceKey(p.from, sahip)]: { ...yeni, gdp: yeni.gdp + p.gdp, population: yeni.population + p.population } } };
+      else if (var_.has(provinceKey(p.from, sahip)) && sahip !== p.to) s = { ...s, provinces: { ...s.provinces, [provinceKey(p.from, sahip)]: { ...p, to: sahip, garrison: 0, offer: undefined } } };
+      else { const c = s.countries[sahip]; if (c) s = { ...s, countries: { ...s.countries, [sahip]: { ...c, gdp: c.gdp + p.gdp, population: c.population + p.population } } }; } }
+    for (const [k, v] of var_) { const p = s.provinces?.[k]; if (p && p.share === v.share) continue; s = { ...s, provinces: { ...s.provinces, [k]: { ...(p ?? eskiPay(newProvince(v.from, v.to, s.day, v.vassal), v.share)), share: v.share } } }; }
+  }
+  /** Eski kayıtta toprağın ekonomisi alana karışmıştı: yönetimi ilk açılışta ondan ayrılır. */
+  function eskiPay<T extends { to: string; from: string; vassal: boolean; gdp: number; population: number }>(p: T, pay: number): T {
+    const a = s.countries[p.to], b = s.countries[p.from]; if (p.vassal || !a) return p;
+    const oran = (pay / 100) * 0.7, kaynak = b ?? a, gdp = Math.min(a.gdp * 0.3, (kaynak.gdp * oran) / (1 - oran)), population = Math.min(a.population * 0.3, (kaynak.population * oran) / (1 - oran));
+    s = { ...s, countries: { ...s.countries, [p.to]: { ...a, gdp: a.gdp - gdp, population: a.population - population } } };
+    return { ...p, gdp, population };
   }
   /** Barışta ya da kuşatmada gerçekten el değiştirecek pay: önce kendi kayıp toprağını geri alır, bir ülke toprağının en çok %80'ini kaybeder. */
   const gecerPay = (ver: string, al: string, v: number) => { const geri = Math.min(v, kayip[al]?.[ver] ?? 0), zaten = Object.values(kayip[ver] ?? {}).reduce((a, b) => a + b, 0); return Math.round(geri + Math.max(0, Math.min(v - geri, 80 - zaten))); };
   /** Kuranın aldığı topraktan ortağa düşen: söz toprak üstüneyse ve ortağın cephesi sürüyorsa yarısı. */
   const ortakPay = (g: GameState, p: Pact | undefined, d: string, v: number) => (p?.pay === 'land' && pairKey(p.ally, d) in g.wars && s.countries[p.ally] ? Math.floor(v / 2) : 0);
-  /** Ülkenin `v` yüzdelik toprağı el değiştirir: ekonomi ve nüfus da gider. */
-  function toprakVer(ver: string, al: string, istenen: number) {
+  /** Ülkenin `v` yüzdelik toprağı el değiştirir: ekonomisi ve halkı yeni sahibinin bağlı yönetimine geçer. Alan taraf önce kendi kayıp toprağını geri alır. */
+  function toprakVer(ver: string, al: string, istenen: number, nasil?: 'freed' | 'sold') {
       const v = gecerPay(ver, al, istenen); if (v <= 0) { if (al === ben || ver === ben) olaylar.push({ tur: 'bilgi', metin: tx`${adi(ver)} ülkesinin verecek toprağı kalmadı.`, ulke: al === ben ? ver : al }); return; }
-      let n = v; const geri = Math.min(n, kayip[al]?.[ver] ?? 0); if (geri) { kayip[al][ver] -= geri; if (kayip[al][ver] < 1) delete kayip[al][ver]; if (!Object.keys(kayip[al]).length) delete kayip[al]; } n -= geri; const zaten = Object.values(kayip[ver] ?? {}).reduce((a, b) => a + b, 0); n = Math.min(n, 80 - zaten); if (n > 0) { (kayip[ver] ??= {})[al] = (kayip[ver][al] ?? 0) + n; sinirKur(al, ver, true); }
-      const f = Math.max(0, geri + Math.max(0, n)) / 100 * 0.7, a = s.countries[al], b = s.countries[ver]; s = { ...s, countries: { ...s.countries, [al]: { ...a, gdp: a.gdp + b.gdp * f * 0.9, population: a.population + b.population * f, threat: Math.min(100, (a.threat ?? 0) + Math.round(v * 0.3)) }, [ver]: { ...b, gdp: b.gdp * (1 - f), population: b.population * (1 - f) } } };
-      if (cok) for (const m of cok.oteki()) m.toprakOldu(ver, al, v);
-      toprakOldu(ver, al, v);
+      let n = v; const eskiP = kayip[al]?.[ver] ?? 0, geri = Math.min(n, eskiP); if (geri) { kayip[al][ver] -= geri; if (kayip[al][ver] < 1) delete kayip[al][ver]; if (!Object.keys(kayip[al]).length) delete kayip[al]; } n -= geri; const zaten = Object.values(kayip[ver] ?? {}).reduce((a, b) => a + b, 0); n = Math.min(n, 80 - zaten); if (n > 0) { (kayip[ver] ??= {})[al] = (kayip[ver][al] ?? 0) + n; sinirKur(al, ver, true); }
+      const gk = provinceKey(al, ver), gp = s.provinces?.[gk], go = geri && gp ? (eskiP - geri < 1 ? 1 : geri / eskiP) : 0, gg = (gp?.gdp ?? 0) * go, gn = (gp?.population ?? 0) * go;
+      if (gp && go) s = { ...s, provinces: { ...s.provinces, [gk]: { ...gp, gdp: gp.gdp - gg, population: gp.population - gn, share: Math.round(eskiP - geri) } } };
+      const f = Math.max(0, n) / 100 * 0.7, a = s.countries[al], b = s.countries[ver]; s = { ...s, countries: { ...s.countries, [al]: { ...a, gdp: a.gdp + gg, population: a.population + gn, threat: Math.min(100, (a.threat ?? 0) + (nasil ? 0 : Math.round(v * 0.3))) }, [ver]: { ...b, gdp: b.gdp * (1 - f), population: b.population * (1 - f) } } };
+      if (n > 0) { const k = provinceKey(ver, al), p = s.provinces?.[k] ?? newProvince(ver, al, s.day); s = { ...s, provinces: { ...s.provinces, [k]: { ...p, share: Math.round(kayip[ver][al]), gdp: p.gdp + b.gdp * f, population: p.population + b.population * f } } }; }
+      yonetimEsle();
+      if (cok) for (const m of cok.oteki()) m.toprakOldu(ver, al, v, nasil);
+      toprakOldu(ver, al, v, nasil);
   }
-  function toprakOldu(ver: string, al: string, v: number) {
+  function toprakOldu(ver: string, al: string, v: number, nasil?: 'freed' | 'sold') {
+      if (nasil) { if (al === ben) say('toprakAl', v, nasil === 'freed' ? tx`İsyan kazandı: toprağının %${v} kadarı ${adi(ver)} elinden sana döndü.` : tx`${adi(ver)} toprağının %${v} kadarını sana geri sattı.`, ver); else if (ver === ben) say('toprakAl', -v, nasil === 'freed' ? tx`${adi(al)} bölgesinde isyan kazandı: %${v} toprak eski sahibine döndü.` : tx`${adi(al)} toprağının %${v} kadarını geri satın aldı.`, al); return; }
       if (al === ben) say('toprakAl', v, tx`${adi(ver)} topraklarının %${v} kadarı sana geçti.`, ver); else if (ver === ben) verilen = { id: al, v, puan: say('toprakAl', -v, tx`Topraklarının %${v} kadarı ${adi(al)} ülkesine geçti.`, al) }; else olaylar.push({ tur: 'bilgi', metin: tx`${adi(ver)}, topraklarının %${v} kadarını ${adi(al)} ülkesine bıraktı.`, ulke: ver });
   }
   const topraklar = () => Object.entries(kayip).flatMap(([kimden, L]) => Object.entries(L).filter(([kime, pay]) => s.countries[kime] && pay >= 0.5).map(([kime, pay]) => ({ kimden, kime, pay: Math.round(pay) })));
@@ -927,6 +989,13 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   function isler() {
     const L: { id: string; ad: string; neden: string; puan: string; ulke?: string; ac: string; acil: number; bolge?: string; ortakGuc?: number; hizli?: { tur: 'teklif' | 'istek'; id: string; engel?: string } }[] = [], c = me(); if (!c) return L;
     const dz = duzen(); if (dz.hazir && dz.ilanGunu === null && !dz.zafer) L.push({ id: 'duzen', ad: tx('Yeni Dünya Düzeni ilan et'), neden: tx('Üç küresel şart da hazır. 3 gün koruyup zaferi al.'), puan: '+600', ac: 'sezon', acil: 105 });
+    if (recoveryBlock(s, ben) === null) L.push({ id: 'toparla', ad: tx('Toparlanma planı başlat'), neden: tx`Ordun dağıldı. ${RECOVERY.days / 24} gün boyunca gideri yarıya iner, borcun durur, yedekler döner. Bu sürede savaş açamazsın.`, puan: tx('onarım'), ac: 'ordu', acil: 97 });
+    for (const p of yonetimler().elde) {
+      if (p.isyanKalan) L.push({ id: 'isyan' + p.k, ad: tx`${p.ad} bölgesinde isyan`, neden: p.geriDoner ? p.uydu ? tx`${zaman(p.isyanKalan)} sonra çözülür. Bu garnizonla uydun elinden çıkar.` : tx`${zaman(p.isyanKalan)} sonra çözülür. Bu garnizonla %${p.geriDoner} toprak gider.` : tx`${zaman(p.isyanKalan)} sonra çözülür. Garnizonun yetiyor, isyan bastırılır.`, puan: p.geriDoner ? `−${p.uydu ? PUAN.uydu : p.geriDoner}` : '', ac: 'yonetim', ulke: p.id, acil: p.geriDoner ? 98 : 70 });
+      else if (p.teklif) L.push({ id: 'satis' + p.k, ad: tx`${p.ad} toprağını geri almak istiyor`, neden: tx`${p.teklif.bedel} hazine öneriyor. Yanıt için ${zaman(p.teklif.kalan)} var.`, puan: p.uydu ? '' : `−${p.pay}`, ac: 'yonetim', ulke: p.id, acil: 84 });
+      else if (p.isyanTahmin && p.isyanTahmin < 96) L.push({ id: 'direnis' + p.k, ad: tx`${p.ad} bölgesi kaynıyor`, neden: tx`Direniş ${p.direnis}. Bu gidişle ${zaman(p.isyanTahmin)} sonra isyan çıkar.`, puan: tx('yönet'), ac: 'yonetim', ulke: p.id, acil: 82 });
+    }
+    for (const p of yonetimler().giden) if (p.yollar.some((y) => !y.engel) && !isAtWar(s, ben, p.id)) { L.push({ id: 'geri' + p.k, ad: tx`${p.ad} elindeki toprağını geri al`, neden: p.isyanKalan ? tx`İsyan ${zaman(p.isyanKalan)} sonra çözülür. Garnizonu ne kadar zayıfsa o kadar toprak döner.` : tx`Direniş ${p.direnis}. 100 olunca isyan çıkar. Büyütmek için bir yol seç.`, puan: p.uydu ? '' : tx`en çok +${p.pay}`, ac: 'yonetim', ulke: p.id, acil: p.isyanKalan ? 86 : 66 }); }
     const ortakVar = new Set<string>();
     for (const wp of warPrepsAgainst(s, ben)) {
       const plan = sezon.plan(wp.by); if (plan && plan.by.length > 1) { // birlikte saldıranlar tek karttır: güç ve ödül ortaktır
@@ -1136,6 +1205,12 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     });
     return res;
   }
+  /** Toparlanma planı: ordusu dağılan ülkenin beş günlük onarımı. */
+  function toparlaGor() {
+    const c = me(), r = c?.recovery; if (!c) return null;
+    return { suren: !!r?.on, kalan: r?.on ? r.until - s.day : 0, hak: RECOVERY.uses - (r?.used ?? 0), mevcut: Math.round((c.troops / Math.max(1, c.armyBase ?? c.troops)) * 100), esik: RECOVERY.below * 100, engel: recoveryBlock(s, ben) ?? '', gun: RECOVERY.days / 24, donecek: Math.round((r?.on ? r.callup * (r.until - s.day) : Math.max(0, (c.armyBase ?? c.troops) - c.troops) * RECOVERY.callup)), hiz: RECOVERY.pace, gider: Math.round((1 - RECOVERY.upkeep) * 100) };
+  }
+  const toparla = () => yap(() => { s = startRecovery(s, ben); });
   /**
    * Jetonla alınan günlük kaynak desteği. Yalnız kaynak doldurur ya da süren araştırmayı hızlandırır; asker, silah ve puan vermez.
    * Kimin kaç kez alabileceğini sunucu belirler, hamle deftere yalnız jeton düşülünce yazılır.
@@ -1214,7 +1289,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
 
   return {
     izle, hedefKontrol, dunyaIsle, saatIsi, toprakOldu, zirveUc, sezonUc: { uc: sezon.uc, baglam: sezon.baglam }, puanVer: () => ({ puan, dokum }), olayGor: () => olaylar,
-    ben, get s() { return s; }, set s(x: GameState) { s = x; }, adi, guc, ozet, hava, hedef, imza, bolgeler, duzen, duzenIlan, isler, savaslar, cepheler, cepheDagit, ordular, yedek, ulke, tablo, karne, diplomasi, istekYanit, savasAc, cagir, kaynak, gecitler, kollar, arastirma, karar, cagri, danisman, kabine, tesisler, tesisKurUlusal, piyasa, spotIslem, lojistik, acilIkmal, destek, destekGor, fuzeAt, onar, fuzeEfektleri: () => fuzeKuyruk.splice(0), disaAktar,
+    ben, get s() { return s; }, set s(x: GameState) { s = x; }, adi, guc, ozet, hava, hedef, imza, bolgeler, duzen, duzenIlan, isler, savaslar, cepheler, cepheDagit, ordular, yedek, ulke, tablo, karne, diplomasi, istekYanit, savasAc, cagir, kaynak, gecitler, kollar, arastirma, karar, cagri, danisman, kabine, tesisler, tesisKurUlusal, piyasa, spotIslem, lojistik, acilIkmal, toparla, toparlaGor, yonetimler, yonet, direnis, geriAl, satYanit, destek, destekGor, fuzeAt, onar, fuzeEfektleri: () => fuzeKuyruk.splice(0), disaAktar,
     kabineTon(ton: SiyasiTon) { if (!me() || ton === kabineDurum.ton || courseWait(me(), s.day)) return false; tonUygula(kabineDurum, ton); return yap(() => yonYaz(s.day)); },
     kabineBakanOtonom(id: BakanId, ac: boolean) { if (kabineDurum.bakanlar[id]) kabineDurum.bakanlar[id].otonom = ac; return true; },
     kabineBakanOncelik(id: BakanId, sev: OncelikSeviye) { if (kabineDurum.bakanlar[id]) kabineDurum.bakanlar[id].oncelik = sev; return true; },

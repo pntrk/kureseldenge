@@ -95,7 +95,7 @@ export function stepEconomy(
     for (let i = 0; i < extraGrowth.length; i++) annualGrowth += extraGrowth[i].amount;
     const gdpVal = clamp(c.gdp + (c.gdp * annualGrowth) / DAYS_PER_YEAR, Number.MIN_VALUE, Number.MAX_VALUE);
 
-    const effInterest = Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut);
+    const effInterest = c.recovery?.on ? 0 : Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut);
     const flow =
       (c.gdp * output * c.taxRate * (1 + tech.taxEfficiency + taxBonus + courseOf(c).tax) - c.gdp * totalSpending - army - c.debt * effInterest) / DAYS_PER_YEAR;
     const raw = c.treasury + flow;
@@ -154,7 +154,7 @@ export function stepEconomy(
   const gdp = settle('gdp', c.gdp, growth, Number.MIN_VALUE, Number.MAX_VALUE);
 
   // Hazine ve borç
-  const effInterest = Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut);
+  const effInterest = c.recovery?.on ? 0 : Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut); // toparlanma planında faiz işlemez
   const budget: Reason[] = [
     { label: tx('Vergi geliri'), amount: perDay(c.gdp * output * c.taxRate * (1 + tech.taxEfficiency + taxBonus + courseOf(c).tax)) },
     { label: tx('Kamu harcamaları'), amount: -perDay(c.gdp * (totalSpending - social)) },

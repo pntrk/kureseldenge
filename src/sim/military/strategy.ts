@@ -1,3 +1,5 @@
+import { recovering } from './recovery';
+import { provinceFlow, vassalRate } from './province';
 import { WILL_GATE, willOf, willSide } from './will';
 import { LOOT_REPARATION } from './aim';
 import { sameSide } from '../diplomacy/consistency';
@@ -694,27 +696,26 @@ export const contractRuns = (state: GameState, r: ArmsContract): boolean => r.un
 
 /** Ülkenin bir günde aldığı ve ödediği tazminat ile uydu haracı; stepReparationsAndTribute ile aynı hesap. */
 export function tributeFlow(state: GameState, id: string): { gain: number; loss: number } {
-  let gain = 0, loss = 0;
+  let { gain, loss } = provinceFlow(state, id);
   for (const r of state.reparations ?? []) {
-    if (r.untilDay <= state.day || !state.countries[r.payer] || !state.countries[r.receiver]) continue;
+    if (r.untilDay <= state.day || !state.countries[r.payer] || !state.countries[r.receiver] || recovering(state.countries[r.payer])) continue;
     const daily = (state.countries[r.payer].gdp * r.share) / 365;
     if (r.receiver === id) gain += daily;
     if (r.payer === id) loss += daily;
   }
   for (const r of state.contracts ?? []) {
-    if (!contractRuns(state, r)) continue;
+    if (!contractRuns(state, r) || recovering(state.countries[r.payer])) continue;
     if (r.receiver === id) gain += r.daily;
     if (r.payer === id) loss += r.daily;
   }
   for (const k in state.countries) {
     const c = state.countries[k], ov = c.overlordId;
     if (!ov || !state.countries[ov] || (ov !== id && k !== id)) continue;
-    const daily = Math.min(c.treasury, (c.gdp * VASSAL_TRIBUTE) / 365);
+    const daily = Math.min(c.treasury, (c.gdp * vassalRate(state, c)) / 365);
     if (ov === id) gain += daily; else loss += daily;
   }
   return { gain, loss };
 }
-export const VASSAL_TRIBUTE = 0.05; // uydunun yıllık gelirinden efendisine giden pay
 
 /** Günlük tazminat ve uydu haraç transferlerini hazinelere uygular. */
 export function stepReparationsAndTribute(state: GameState): GameState {
@@ -725,12 +726,14 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     const ov = state.countries[id].overlordId;
     if (ov && state.countries[ov]) vassals.push(id);
   }
-  const contracts = (state.contracts ?? []).filter((r) => contractRuns(state, r));
-  if (contracts.length !== (state.contracts?.length ?? 0)) state = { ...state, contracts };
+  // Toparlanan ülkenin ödemesi durur, vadesi durduğu kadar uzar
+  const wait = <T extends { payer: string; untilDay: number }>(r: T): T => (recovering(state.countries[r.payer]) ? { ...r, untilDay: r.untilDay + 1 } : r);
+  const contracts = (state.contracts ?? []).filter((r) => contractRuns(state, r)).map(wait);
+  if (contracts.length !== (state.contracts?.length ?? 0) || contracts.some((r, i) => r !== state.contracts![i])) state = { ...state, contracts };
   if (!hasReps && vassals.length === 0 && contracts.length === 0) return state;
 
   const activeReps = hasReps
-    ? reps.filter((r) => r.untilDay > state.day && state.countries[r.payer] && state.countries[r.receiver])
+    ? reps.filter((r) => r.untilDay > state.day && state.countries[r.payer] && state.countries[r.receiver]).map(wait)
     : [];
   if (activeReps.length === 0 && vassals.length === 0 && contracts.length === 0) {
     return { ...state, reparations: [] };
@@ -741,7 +744,7 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     const r = activeReps[i];
     const payer = countries[r.payer];
     const receiver = countries[r.receiver];
-    if (!payer || !receiver) continue;
+    if (!payer || !receiver || recovering(payer)) continue;
     const daily = (payer.gdp * r.share) / 365;
     const paid = Math.min(payer.treasury, daily);
     const short = daily - paid;
@@ -750,6 +753,7 @@ export function stepReparationsAndTribute(state: GameState): GameState {
   }
   for (const r of contracts) {
     const payer = countries[r.payer], paid = Math.min(payer.treasury, r.daily);
+    if (recovering(payer)) continue;
     countries[r.payer] = { ...payer, treasury: payer.treasury - paid, debt: payer.debt + r.daily - paid };
     countries[r.receiver] = { ...countries[r.receiver], treasury: countries[r.receiver].treasury + r.daily };
   }
@@ -757,7 +761,7 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     const c = countries[vassals[i]];
     const ovId = c?.overlordId;
     if (!c || !ovId || !countries[ovId]) continue;
-    const daily = (c.gdp * VASSAL_TRIBUTE) / 365;
+    const daily = (c.gdp * vassalRate(state, c)) / 365;
     const paid = Math.min(c.treasury, daily);
     countries[c.id] = { ...c, treasury: c.treasury - paid };
     const ov = countries[ovId];

@@ -108,7 +108,7 @@ export const EMIR_IK = { breach: 'yarma', flank: 'kusatma', hold: 'savunma', cou
 export const DAL_IK = { military: 'ordu', defense: 'savunma', economy: 'hazine', industry: 'industry', cyber: 'cyber', energy: 'energy', society: 'society' };
 export const MAL_IK = { energy: 'energy', food: 'food', industry: 'industry', chips: 'chips' };
 export const ALAN_IK = { genel: 'siralama', ekonomi: 'hazine', askeri: 'ordu', teknoloji: 'arastirma', diplomasi: 'diplomasi', istikrar: 'istikrar', iliski: 'elci' };
-export const IS_IK = { cephe: 'savas', ordu: 'ordu', kaynak: 'kaynak', arastirma: 'arastirma', diplomasi: 'diplomasi', ulke: 'diplomasi', sezon: 'sezon', bolge: 'yildiz', ortakPlan: 'savas' };
+export const IS_IK = { cephe: 'savas', ordu: 'ordu', kaynak: 'kaynak', arastirma: 'arastirma', diplomasi: 'diplomasi', ulke: 'diplomasi', sezon: 'sezon', bolge: 'yildiz', ortakPlan: 'savas', yonetim: 'arazi' };
 export const TESIS_IK = {
   energyPlant: 'tesis_energyPlant',
   agriComplex: 'tesis_agriComplex',

@@ -146,6 +146,31 @@ export interface OccupiedTerritory {
 
 /** Silah, lisans ya da teknoloji alımının süren bakım ve destek ödemesi. */
 export interface ArmsContract { payer: string; receiver: string; daily: number; untilDay: number }
+/** Barışta alınan toprağın ya da uydunun yönetimi (military/province.ts). */
+export interface Province {
+  from: string; // eski sahibi ya da uydunun kendisi
+  to: string; // bugünkü sahibi
+  vassal: boolean;
+  share: number; // eski sahibinin toprağının yüzdesi; uyduda 0
+  gdp: number;
+  population: number;
+  since: number;
+  resist: number; // 0–100
+  consent: number; // 0–100
+  garrison: number; // sahibinin piyadesinden ayrılan asker
+  guard: 0 | 50 | 100 | 150;
+  tax: 'low' | 'mid' | 'high';
+  draft: 'none' | 'open' | 'forced';
+  autonomy: boolean;
+  revolt: number; // isyanın çözüleceği gün; 0 = yok
+  used: Partial<Record<'arms' | 'rally' | 'raid' | 'world', number>>; // eski sahibin hamleleri
+  rally?: number; // vergi bu güne kadar yarım toplanır
+  pressed?: number; // dünya baskısı bu güne kadar sürer
+  backing?: number; // baskıya katılanların payı
+  offer?: { price: number; until: number };
+  last?: { day: number; held: boolean; share: number }; // son isyanın sonucu
+}
+
 export interface Reparation {
   id: string;
   payer: string;
@@ -236,6 +261,7 @@ export interface Country {
   blocLoyalty: number; // üyesi olunan bloklara sadakat endeksi, 0–100
   output?: number; // üretim düzeyi (1 = olağan); kuralları output.ts içinde
   unpaid?: number; // geciken maaş ve ödemeler, 0–1
+  recovery?: { on: boolean; until: number; used: number; callup: number }; // toparlanma planı (military/recovery.ts)
 }
 
 /** Savaşmadan köşeye sıkıştırma hamleleri (siege.ts). */
@@ -871,6 +897,8 @@ export interface GameState {
   customModels: Record<ModelId, ModelDef>; // yerli savunma sanayii programlarıyla üretilen modeller
   occupations: Record<string, OccupiedTerritory>; // anahtar: ilhak edilen bölge ID
   contracts?: ArmsContract[]; // alımların günlük destek ödemeleri
+  provinces?: Record<string, Province>;
+  landBack?: { from: string; to: string; share: number; how: 'freed' | 'sold' }[]; // haritada iade edilecek topraklar
   reparations: Reparation[]; // aktif savaş tazminatları
   truces: Record<string, number>; // anahtar: pairKey(a, b) → ateşkes bitiş günü
   coalitions: Record<string, Coalition>; // anahtar: tehdit hedef ülke ID

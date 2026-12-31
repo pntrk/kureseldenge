@@ -6,6 +6,7 @@ import { modelDef, modelUnitCost, type CustomModels } from './models';
 import { manpowerTotal } from './units';
 import { eliteWage } from './elite';
 import { warsOf } from './war';
+import { RECOVERY, recovering } from './recovery';
 import { copyTable } from '../table';
 import { humans, isHuman } from '../seats';
 import { num, tx } from '../../i18n';
@@ -50,7 +51,7 @@ function rawUpkeep(c: Country, custom?: CustomModels): number {
 }
 
 function refreshed(c: Country, b: ArmyBooks, war: boolean, custom?: CustomModels): ArmyBooks {
-  const k = b.rate * stretch(c);
+  const k = b.rate * stretch(c) * (recovering(c) ? RECOVERY.upkeep : 1);
   return { ...b, pay: k * c.forces.infantry * wage(c) * eliteWage(c), upkeep: k * rawUpkeep(c, custom) * (war ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1) };
 }
 
@@ -85,7 +86,7 @@ export const armyShortfall = (c: Country): number => Math.max(0, armyGap(c));
 export function itemCost(state: GameState, id: string, item: ArmyItem): number {
   const c = state.countries[id];
   const b = booksOf(c);
-  const k = b.rate * stretch(c);
+  const k = b.rate * stretch(c) * (recovering(c) ? RECOVERY.upkeep : 1);
   if (item === 'infantry') return k * wage(c) * eliteWage(c);
   return k * modelUnitCost(c, item, state.customModels) * CARE * (warsOf(state, id).length > 0 ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1);
 }

@@ -34,6 +34,8 @@ import { noteTradeAlerts } from './trade/alerts';
 import { importUnemployment, tradeGrowth, tradeHit, tradeStability } from './trade/effects';
 import { applyWorld } from './startWorld';
 import { stepUpkeep } from './military/upkeep';
+import { stepProvinces } from './military/province';
+import { stepRecovery } from './military/recovery';
 import { armyGrowth, armyJobs, armyShortfall, settleArmy, stepArmyBudget } from './military/armyBudget';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
@@ -173,7 +175,7 @@ function withFlow(changes: Change[], label: string, amount: number): Change[] {
 export function tick(previous: GameState): GameState {
   const day = previous.day + 1;
   const today = { ...previous, day };
-  const stocked = stepLogistics(stepWorldMarket(stepFacilities(stepArmyBudget(stepUpkeep(stepPartOrders(stepMaterials(eachSeat(stepTrade(stepStraits(stepSiege(today))), (s) => noteTradeAlerts(today, s)))))))));
+  const stocked = stepLogistics(stepWorldMarket(stepFacilities(stepArmyBudget(stepRecovery(stepUpkeep(stepPartOrders(stepMaterials(eachSeat(stepTrade(stepStraits(stepSiege(today))), (s) => noteTradeAlerts(today, s))))))))));
   const countries: Record<string, Country> = {};
   const lastChanges: Record<string, Change[]> = {}; // insan ülkelerinin günlük değişimleri
   const events: LogEntry[] = [];
@@ -230,7 +232,7 @@ export function tick(previous: GameState): GameState {
     const flow = next.countries[me].treasury - lentOut.countries[me].treasury;
     if (flow !== 0) next = asSeat(next, me, (s) => ({ ...s, lastChanges: withFlow(s.lastChanges, tx('Dış kredi ve yatırım'), flow) }));
   }
-  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(eachSeat(stepPolitics(stepEnergy(stepWarReactions(stepAid(stepWill(stepAims(resolveCombat(processRecruitment(next)))))))), stepElections))));
+  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepProvinces(eachSeat(stepPolitics(stepEnergy(stepWarReactions(stepAid(stepWill(stepAims(resolveCombat(processRecruitment(next)))))))), stepElections)))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);

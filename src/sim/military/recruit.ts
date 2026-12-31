@@ -11,6 +11,7 @@ import { manpowerTotal, UNITS } from './units';
 import { copyTable } from '../table';
 import { isHuman } from '../seats';
 import { diluted, graduate } from './elite';
+import { RECOVERY, recovering } from './recovery';
 import { CLASS_BRANCH, mixIn } from './arsenal';
 import { num, tx } from '../../i18n';
 
@@ -31,6 +32,9 @@ export function unitBuildDays(c: Country, unitType: UnitType): number {
   const cut = Math.min(0.4, aggregateTechEffects(c.techs).productionTimeCut);
   return Math.max(20, Math.round((spec.buildDays * (1 - cut) * unitDaysMult(c)) / buildPace(c)));
 }
+
+/** Toparlanan ülkede sipariş daha çabuk biter. */
+export const hurried = (c: Country, days: number): number => (recovering(c) ? Math.max(1, Math.round(days / RECOVERY.pace)) : days);
 
 export function recruitCost(c: Country, count: number, unitType: UnitType = 'infantry'): number {
   return count * unitCost(c, unitType);
@@ -76,7 +80,7 @@ export function orderModel(state: GameState, id: string, modelId: ModelId, count
   const actual = recruitableCount(state, id, count, modelId);
   if (actual < 1) return state;
   const cost = productionCost(state, id, modelId);
-  const days = productionDays(state, id, modelId);
+  const days = hurried(c, productionDays(state, id, modelId));
   const { state: paid, parts } = buyParts(state, id, modelId, actual);
   return {
     ...paid,
@@ -99,7 +103,7 @@ export function orderUnits(state: GameState, id: string, unitType: UnitType, cou
   const actual = recruitableCount(state, id, count, unitType);
   if (actual < 1) return state;
   const cost = unitCost(c, unitType);
-  const days = unitBuildDays(c, unitType);
+  const days = hurried(c, unitBuildDays(c, unitType));
   return {
     ...state,
     countries: { ...state.countries, [id]: payForArms(c, actual * cost) },

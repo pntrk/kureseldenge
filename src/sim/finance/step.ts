@@ -2,6 +2,7 @@ import { setSpending, setTaxRate } from '../actions';
 import { adjustRelation, getRelation, isSanctioning } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
 import { isAtWar } from '../military/war';
+import { recovering } from '../military/recovery';
 import { GOOD_IDS, GOODS } from '../trade/goods';
 import { clamp, type Book, type Country, type FinanceState, type GameState, type Loan, type Venture } from '../types';
 import { bookOf, createFinance, creditScore, deficitShare, MAX_SOCIAL, MIXES, nextBook, STANCES, YEAR } from './books';
@@ -89,6 +90,10 @@ function flows(state: GameState): GameState {
   for (const l of f.loans) {
     if (broken(state, l.from, l.to)) {
       if (isHuman(state, l.from) && state.countries[l.from]) lost.push([l.from, tx`Alacak yandı: ${state.countries[l.to]?.name ?? l.to}`]);
+      continue;
+    }
+    if (recovering(state.countries[l.to])) {
+      loans.push({ ...l, due: l.due + 1 });
       continue;
     }
     const principal = l.left / Math.max(1, l.due - state.day + 1);
