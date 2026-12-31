@@ -1,6 +1,7 @@
 // Telefon bildirimi planı. Oyun her saat ve ekrandan çıkarken Android kabuğuna bir plan bırakır: saati belli hatırlatmalar ve
 // "neyi zaten biliyor" listesi. Kabuk sunucuya yalnız birkaç saatte bir sorar; metinler burada, oyuncunun dilinde hazırlanır.
 import { countryName, tx } from '../i18n';
+import { zaman } from '../sim/clock';
 import { SUNUCU } from '../cevrim/sunucuBagi';
 
 const YER = 'kd_bildirim', SAAT = 3600e3, GECE = [23, 8];
@@ -55,9 +56,16 @@ export function onemliler(L) {
   const gor = new Set(), O = L.filter(o => (o.puan || o.tur !== 'bilgi') && !gor.has(o.metin) && gor.add(o.metin)).map((o, i) => ({ ...o, i }));
   return O.sort((a, b) => (Math.abs(b.puan ?? 0) + (b.tur === 'kotu' ? 40 : 0)) - (Math.abs(a.puan ?? 0) + (a.tur === 'kotu' ? 40 : 0)) || b.i - a.i).slice(0, 6).sort((a, b) => a.i - b.i);
 }
-export function yokkenHtml(once, simdi, olaylar) {
+/** Şu an yanıt bekleyenler. Uzun aradan sonra olay geçmişi inmez; bunlar dünyanın kendisinden okunur. */
+export function bekleyenler(g, ben) {
+  const s = g.s, savas = Object.values(s.wars).filter(w => w.attacker === ben || w.defender === ben).map(w => (w.attacker === ben ? w.defender : w.attacker)), n = s.incomingProposals.length;
+  return [...savas.map(i => ({ tur: 'kotu', metin: tx`${countryName(i, g.adi(i))} ile savaştasın.` })),
+    ...g.yiginakUyari().map(y => { const ad = countryName(y.id, y.ad); return { tur: 'kotu', metin: y.ilan ? tx`${ad} sana savaş ilan etti. Savaş ${zaman(y.kalan)} sonra başlıyor.` : tx`${ad} sınırına birlik yığıyor. Saldırıya kalan süre ${zaman(y.kalan)}.` }; }),
+    ...(n ? [{ tur: 'bilgi', metin: tx`${n} teklif yanıtını bekliyor.` }] : [])];
+}
+export function yokkenHtml(once, simdi, olaylar, bekleyen = []) {
   const sat = (ad, a, b, ters) => { const f = b - a; return `<div><span>${ad}</span><b>${b}</b><em class="${!f ? '' : (f > 0) !== !!ters ? 'i' : 'k'}">${!f ? tx('aynı') : ters ? (f < 0 ? tx`${-f} basamak yukarı` : tx`${f} basamak aşağı`) : (f > 0 ? '+' : '') + f}</em></div>`; };
-  const L = onemliler(olaylar);
+  const L = [...bekleyen, ...onemliler(olaylar.filter(o => o.konu !== 'alarm'))].slice(0, 8);
   return `<div class="yk-say">${sat(tx('Puan'), once.puan, simdi.puan)}${once.yer && simdi.yer ? sat(tx('Sıra'), once.yer, simdi.yer, true) : ''}${sat(tx('Güç'), once.guc, simdi.guc)}${sat(tx('Hazine'), once.para, simdi.para)}</div>`
-    + (L.length ? `<ul class="yk-l">${L.map(o => `<li class="${o.tur === 'kotu' ? 'k' : o.tur === 'iyi' ? 'i' : ''}"><span>${kac(o.metin)}</span>${o.puan ? `<b>${o.puan > 0 ? '+' : ''}${o.puan}</b>` : ''}</li>`).join('')}</ul>` : `<p class="ay-not">${tx('Seni ilgilendiren yeni bir olay olmadı.')}</p>`);
+    + (L.length ? `<ul class="yk-l">${L.map(o => `<li class="${o.tur === 'kotu' ? 'k' : o.tur === 'iyi' ? 'i' : ''}"><span>${kac(o.metin)}</span>${o.puan ? `<b>${o.puan > 0 ? '+' : ''}${o.puan}</b>` : ''}</li>`).join('')}</ul>` : once.puan === simdi.puan ? `<p class="ay-not">${tx('Seni ilgilendiren yeni bir olay olmadı.')}</p>` : '');
 }

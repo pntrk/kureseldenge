@@ -4023,7 +4023,7 @@
   "{0} ile enerji paktı imzalandı": "Energiepakt mit {0} unterzeichnet",
   "{0} ile ittifak kuruldu": "Bündnis mit {0} geschlossen",
   "{0} ile masaya otur": "Mit {0} verhandeln",
-  "{0} ile savaştasın.": "Du bist im Krieg mit {0}.",
+  "{0} ile savaştasın.": "Du bist im Krieg mit: {0}.",
   "{0} ile {1} arasındaki savaş sona erdi.": "Der Krieg zwischen {0} und {1} ist beendet.",
   "{0} ile {1} teknolojisi paylaşıldı.": "Technologie {1} mit {0} geteilt.",
   "{0} ilhak edildi.": "{0} wurde annektiert.",
@@ -6207,5 +6207,7 @@
   "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Kriegserklärungen, Bündnisrufe und Tagesentscheidungen werden immer gezeigt. Spielst du allein, steht die Saison bei geschlossener App still und es kommen keine Benachrichtigungen.",
   "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} hat dir den Krieg erklärt. Der Krieg beginnt in {1}.",
   "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} hat dir den Krieg erklärt. Der Krieg beginnt in {n} Stunden.",
-  "{u} sana barış teklif etti.": "{u} hat dir Frieden angeboten."
+  "{u} sana barış teklif etti.": "{u} hat dir Frieden angeboten.",
+  "{0} sınırına birlik yığıyor. Saldırıya kalan süre {1}.": "{0} zieht Truppen an deiner Grenze zusammen. Zeit bis zum Angriff: {1}.",
+  "{0} teklif yanıtını bekliyor.": "Angebote, die auf Antwort warten: {0}."
 }

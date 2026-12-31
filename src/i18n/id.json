@@ -643,7 +643,7 @@
   "Nükleer güç": "Kekuatan nuklir",
   "Kredi": "Kredit",
   "İflas": "Kebangkrutan",
-  "Seçim": "Pemilu",
+  "Seçim": "Pilihan",
   "Sanayi ürünü": "Barang industri",
   "Enerji": "Energi",
   "Gıda": "Pangan",
@@ -4023,7 +4023,7 @@
   "{0} ile enerji paktı imzalandı": "Pakta energi ditandatangani dengan {0}",
   "{0} ile ittifak kuruldu": "Aliansi dibentuk dengan {0}",
   "{0} ile masaya otur": "Berunding dengan {0}",
-  "{0} ile savaştasın.": "Kamu sedang berperang dengan {0}.",
+  "{0} ile savaştasın.": "Kamu berperang dengan {0}.",
   "{0} ile {1} arasındaki savaş sona erdi.": "Perang antara {0} dan {1} telah berakhir.",
   "{0} ile {1} teknolojisi paylaşıldı.": "Teknologi {1} dibagikan kepada {0}.",
   "{0} ilhak edildi.": "{0} telah dianeksasi.",
@@ -6207,5 +6207,7 @@
   "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Pernyataan perang, panggilan sekutu, dan keputusan agenda selalu ditampilkan. Saat bermain sendiri, musim berhenti ketika aplikasi ditutup dan tidak ada notifikasi.",
   "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} menyatakan perang kepadamu. Perang dimulai dalam {1}.",
   "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} menyatakan perang kepadamu. Perang dimulai dalam {n} jam.",
-  "{u} sana barış teklif etti.": "{u} menawarkan perdamaian kepadamu."
+  "{u} sana barış teklif etti.": "{u} menawarkan perdamaian kepadamu.",
+  "{0} sınırına birlik yığıyor. Saldırıya kalan süre {1}.": "{0} mengumpulkan pasukan di perbatasanmu. Waktu menuju serangan: {1}.",
+  "{0} teklif yanıtını bekliyor.": "Tawaran yang menunggu jawabanmu: {0}."
 }

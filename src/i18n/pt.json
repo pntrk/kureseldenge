@@ -643,7 +643,7 @@
   "Nükleer güç": "Potência nuclear",
   "Kredi": "Crédito",
   "İflas": "Falência",
-  "Seçim": "Eleição",
+  "Seçim": "Escolha",
   "Sanayi ürünü": "Bens industriais",
   "Enerji": "Energia",
   "Gıda": "Alimentos",
@@ -6207,5 +6207,7 @@
   "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Declarações de guerra, chamados de aliados e decisões da pauta sempre aparecem. Jogando sozinho, a temporada para com o app fechado e nenhuma notificação chega.",
   "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} declarou guerra a você. A guerra começa em {1}.",
   "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} declarou guerra a você. A guerra começa em {n} horas.",
-  "{u} sana barış teklif etti.": "{u} ofereceu paz a você."
+  "{u} sana barış teklif etti.": "{u} ofereceu paz a você.",
+  "{0} sınırına birlik yığıyor. Saldırıya kalan süre {1}.": "{0} está reunindo tropas na sua fronteira. Tempo até o ataque: {1}.",
+  "{0} teklif yanıtını bekliyor.": "Propostas aguardando sua resposta: {0}."
 }

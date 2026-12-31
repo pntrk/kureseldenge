@@ -643,7 +643,7 @@
   "Nükleer güç": "Puissance nucléaire",
   "Kredi": "Crédit",
   "İflas": "Faillite",
-  "Seçim": "Élection",
+  "Seçim": "Choix",
   "Sanayi ürünü": "Biens industriels",
   "Enerji": "Énergie",
   "Gıda": "Nourriture",
@@ -4023,7 +4023,7 @@
   "{0} ile enerji paktı imzalandı": "Pacte énergétique avec {0}",
   "{0} ile ittifak kuruldu": "Alliance conclue avec {0}",
   "{0} ile masaya otur": "Négocier avec {0}",
-  "{0} ile savaştasın.": "Vous êtes en guerre contre {0}.",
+  "{0} ile savaştasın.": "Vous êtes en guerre avec {0}.",
   "{0} ile {1} arasındaki savaş sona erdi.": "La guerre entre {0} et {1} est terminée.",
   "{0} ile {1} teknolojisi paylaşıldı.": "Technologie {1} partagée avec {0}.",
   "{0} ilhak edildi.": "{0} a été annexé.",
@@ -6207,5 +6207,7 @@
   "Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.": "Les déclarations de guerre, appels d'alliés et décisions du jour s'affichent toujours. En solo, la saison s'arrête quand l'application est fermée et aucune notification n'arrive.",
   "{0} sana savaş ilan etti. Savaş {1} sonra başlıyor.": "{0} vous a déclaré la guerre. La guerre commence dans {1}.",
   "{u} sana savaş ilan etti. Savaş {n} saat sonra başlıyor.": "{u} vous a déclaré la guerre. La guerre commence dans {n} heures.",
-  "{u} sana barış teklif etti.": "{u} vous a proposé la paix."
+  "{u} sana barış teklif etti.": "{u} vous a proposé la paix.",
+  "{0} sınırına birlik yığıyor. Saldırıya kalan süre {1}.": "{0} masse des troupes à votre frontière. Temps avant l'attaque : {1}.",
+  "{0} teklif yanıtını bekliyor.": "Propositions en attente de réponse : {0}."
 }
