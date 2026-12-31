@@ -145,6 +145,17 @@ export interface OccupiedTerritory {
 }
 
 /** Silah, lisans ya da teknoloji alımının süren bakım ve destek ödemesi. */
+/** Yapılmış bir silah ya da teknoloji alışverişi: kim aldı, kim verdi, karşılığında ne ödendi. Yalnız gösterim içindir, kuralı etkilemez. */
+export interface ArmsTrade {
+  day: number;
+  buyer: string;
+  seller: string;
+  kind: 'arms' | 'license' | 'tech' | 'gift' | 'supply'; // gift: bedelsiz teknoloji paylaşımı, supply: istek üzerine verilen savunma paketi
+  price: number;
+  unit?: UnitType;
+  item?: string; // model ya da teknoloji
+  count?: number;
+}
 export interface ArmsContract { payer: string; receiver: string; daily: number; untilDay: number }
 /** Barışta alınan toprağın ya da uydunun yönetimi (military/province.ts). */
 export interface Province {
@@ -879,6 +890,7 @@ export interface GameState {
   deployments: Record<string, number>; // anahtar frontKey(from, to): from'un to sınırındaki toplam konuşlandırılmış eşdeğer gücü
   armyGroups: ArmyGroup[]; // oyuncunun kurduğu bağımsız ordu/filo grupları
   wars: Record<string, War>; // anahtar warKey(a, b)
+  armsTrades?: ArmsTrade[]; // son alışverişler, eskiden yeniye (diplomacy/arms.ts)
   armsSold?: Record<string, Partial<Record<UnitType, number>>>; // sezon başından beri satılan silah: ülke kendi ordusunu eritemez
   warReactions?: Record<string, WarReactions>; // savaş → dünyanın süren tepkileri (eski kayıtlarda yok)
   annexed: Record<string, string>; // ilhak edilen → ilhak eden

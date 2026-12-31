@@ -66,6 +66,9 @@ const S = {
   cyber: '<circle cx="10" cy="10" r="2.2" fill="currentColor"/><ellipse cx="10" cy="10" rx="7.5" ry="3.2" transform="rotate(-30 10 10)" fill="none" stroke="currentColor" stroke-width="1.45"/><ellipse cx="10" cy="10" rx="7.5" ry="3.2" transform="rotate(30 10 10)" fill="none" stroke="currentColor" stroke-width="1.45"/>',
   society: '<circle cx="7.4" cy="7" r="2.3" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="1.5"/><circle cx="13.4" cy="7.8" r="1.9" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.4"/><path d="M3.2 16.4c.4-2.8 2.1-4.2 4.2-4.2s3.8 1.4 4.2 4.2M11.6 16.4c.2-2 1.3-3.2 2.9-3.2 1.4 0 2.4 1 2.7 3.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square"/>',
   olay: '<path d="M4 4.2h12v11.6H4V4.2Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.55"/><path d="M6.6 7.8h6.8M6.6 10.6h6.8M6.6 13.4h4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>',
+  // Alışverişin yönü: kutuya giren ok almak, kutudan çıkan ok satmak
+  gelen: '<path d="M10 2.6v8.6M6.6 8 10 11.4 13.4 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/><path d="M3 10.6v6h14v-6" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  giden: '<path d="M10 12.4V3.4M6.6 6.6 10 3.2l3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/><path d="M3 10.6v6h14v-6" fill="none" stroke="currentColor" stroke-width="1.6"/>',
   tamam: '<path d="M4 10.6 8.2 14.8 16.2 5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>',
   boz: '<path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>',
   // Taktik duruş ve birlik emir simgeleri

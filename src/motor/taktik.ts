@@ -15,6 +15,7 @@ import {
   evaluateLicense,
   exportArms,
   licensePrice,
+  recordTrade,
   sellableModels,
   TRADABLE_UNITS,
   armsPackagePrice,
@@ -23,7 +24,7 @@ import {
   techPrice,
   techsForSale,
 } from '../sim/diplomacy/arms';
-import { analyzeDiplomaticAction } from '../sim/diplomacy/geopolitics';
+import { analyzeDiplomaticAction, capitalCostFor } from '../sim/diplomacy/geopolitics';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning } from '../sim/diplomacy/relations';
 import { DEBT_REPAY_SHARE, stabilityOffset } from '../sim/economy';
 import { armyShortfall } from '../sim/military/armyBudget';
@@ -267,15 +268,20 @@ export interface SilahSatir {
   bedel: number;
   olur: boolean;
   engel: string;
-  alt: string;
+  model: string; // model adı; genel modelde boş
+  adet: number;
+  dip: number; // harcanacak diplomasi
+  gunluk: number; // alımda destek ödemesi, günde hazine
 }
 
 export interface LisansSatir {
   model: ModelId;
   ad: string;
   nesil: number;
+  kol: TradableUnit;
   bedel: number;
-  karsilik: string;
+  dip: number;
+  gunluk: number;
   olur: boolean;
   engel: string;
 }
@@ -289,7 +295,9 @@ export interface TekPaylasimDurum {
 
 export interface DestekGorunum {
   tepki: string[]; // bu ülkeden her alımda doğan diplomatik sonuçlar
-  satilik: { id: TechId; ad: string; ozet: string; bedel: number; karsilik: string; olur: boolean; engel: string }[];
+  tepkiSat: string[]; // bu ülkeye her satışta doğanlar
+  destekGun: number;
+  satilik: { id: TechId; ad: string; ozet: string; bedel: number; dip: number; gunluk: number; olur: boolean; engel: string }[];
   teslimGun: number;
   alim: SilahSatir[];
   ihrac: SilahSatir[];
@@ -315,40 +323,28 @@ export function destekGorunum(
   if (!me || !target || isAtWar(s, ben, hedefId)) return null;
 
   const para = (x: number) => Math.max(1, Math.round(x / paraBirim));
-  // Düğmede alımın bedeli yazar; satıcı kim olursa değişmeyen tepkiler tek yerde toplanır
-  const karsilik = (tutar: number) => { const t = dealTerms(s, ben, hedefId, tutar); return tx`${para(tutar)} hazine, ${t.capital} diplomasi, ${SERVICE_DAYS / 24} gün boyunca günde ${num(Math.round((t.daily / paraBirim) * 100) / 100, { maximumFractionDigits: 2 })} hazine`; };
-  const ulkeAdi = (x: string) => countryName(x, s.countries[x]?.name ?? x), soguyan = dealTerms(s, ben, hedefId, 0), etki = analyzeDiplomaticAction(s, ben, hedefId, 'armsBuy');
-  const tepki: string[] = [];
-  if (soguyan.foes.length) tepki.push(tx`İlişki ${soguyan.anger}: ${soguyan.foes.map(ulkeAdi).join(', ')}`);
-  for (const x of etki.secondarySanctioners) tepki.push(tx`${ulkeAdi(x.id)} ikincil yaptırım uygular, ilişki ${etki.reactions.find((r) => r.countryId === x.id)?.relationDelta ?? 0}`);
-  for (const b of etki.blocConflicts) tepki.push(tx`${b.blocShort} içinde sadakat ${b.loyaltyDelta}`);
-  if (etki.domesticSupportDelta) tepki.push(tx`Halk desteği ${num(etki.domesticSupportDelta, { maximumFractionDigits: 1 })}, istikrar ${num(etki.domesticStabilityDelta, { maximumFractionDigits: 1 })}`);
+  // Alımın üç bedeli ayrı yazılır; satıcı kim olursa değişmeyen tepkiler tek yerde toplanır
+  const karsilik = (tutar: number) => { const t = dealTerms(s, ben, hedefId, tutar); return { bedel: para(tutar), dip: t.capital, gunluk: Math.round((t.daily / paraBirim) * 100) / 100 }; };
+  const ulkeAdi = (x: string) => countryName(x, s.countries[x]?.name ?? x);
+  const tepkiler = (is: 'armsBuy' | 'armsExport'): string[] => {
+    const L: string[] = [], etki = analyzeDiplomaticAction(s, ben, hedefId, is), soguyan = is === 'armsBuy' ? dealTerms(s, ben, hedefId, 0) : null;
+    if (soguyan?.foes.length) L.push(tx`İlişki ${soguyan.anger}: ${soguyan.foes.map(ulkeAdi).join(', ')}`);
+    for (const x of etki.secondarySanctioners) L.push(tx`${ulkeAdi(x.id)} ikincil yaptırım uygular, ilişki ${etki.reactions.find((r) => r.countryId === x.id)?.relationDelta ?? 0}`);
+    for (const b of etki.blocConflicts) L.push(tx`${b.blocShort} içinde sadakat ${b.loyaltyDelta}`);
+    if (etki.domesticSupportDelta) L.push(tx`Halk desteği ${num(etki.domesticSupportDelta, { maximumFractionDigits: 1 })}, istikrar ${num(etki.domesticStabilityDelta, { maximumFractionDigits: 1 })}`);
+    return L;
+  };
+  const muttefik = hasTreaty(s, ben, hedefId, 'alliance'), satisDip = capitalCostFor(s, 'armsExport');
   const alim: SilahSatir[] = [];
   const ihrac: SilahSatir[] = [];
 
   for (const tip of TRADABLE_UNITS) {
     if (tip === 'navy' && (!me.coastal || !target.coastal)) continue;
-    const eAl = evaluateArmsBuy(s, ben, hedefId, tip);
-    const fAl = para(armsPackagePrice(target, tip, s.customModels, armsDeliveryModel(target, tip, s.customModels, hasTreaty(s, ben, hedefId, 'alliance'))));
-    alim.push({
-      tip,
-      ad: KOL_AD[tip],
-      bedel: fAl,
-      olur: eAl.accepted,
-      engel: nedenOzet(eAl),
-      alt: `${ARMS_PACKAGES[tip].label}: ${karsilik(armsPackagePrice(target, tip, s.customModels, armsDeliveryModel(target, tip, s.customModels, hasTreaty(s, ben, hedefId, 'alliance'))))}`,
-    });
-
-    const eSat = evaluateArmsExport(s, ben, hedefId, tip);
-    const fSat = para(armsPackagePrice(me, tip, s.customModels));
-    ihrac.push({
-      tip,
-      ad: KOL_AD[tip],
-      bedel: fSat,
-      olur: eSat.accepted,
-      engel: nedenOzet(eSat),
-      alt: tx`+${fSat} hazine, ilişki +6; silah ordundan çıkar`,
-    });
+    // Satışta da alımda da teslim edilecek model aynı kurala bağlıdır: 4. nesil yalnız müttefike
+    const satir = (satan: typeof me, e: ReturnType<typeof evaluateArmsBuy>) => { const m = armsDeliveryModel(satan, tip, s.customModels, muttefik), md = modelDef(m, s.customModels); return { tutar: armsPackagePrice(satan, tip, s.customModels, m), x: { tip, ad: KOL_AD[tip], olur: e.accepted, engel: nedenOzet(e), model: md && !md.generic ? md.name : '', adet: ARMS_PACKAGES[tip].count } }; };
+    const a = satir(target, evaluateArmsBuy(s, ben, hedefId, tip)), v = satir(me, evaluateArmsExport(s, ben, hedefId, tip));
+    alim.push({ ...a.x, ...karsilik(a.tutar) });
+    ihrac.push({ ...v.x, bedel: para(v.tutar), dip: satisDip, gunluk: 0 });
   }
 
   const lisans: LisansSatir[] = [];
@@ -356,12 +352,12 @@ export function destekGorunum(
     const ozel = sellableModels(target, tip, s.customModels).find((m) => !m.generic && !me.licenses?.includes(m.id));
     if (!ozel) continue;
     const eL = evaluateLicense(s, ben, hedefId, ozel.id);
-    const fL = para(licensePrice(target, ozel.id, s.customModels));
     lisans.push({
       model: ozel.id,
       ad: ozel.name,
       nesil: ozel.generation,
-      bedel: fL, karsilik: karsilik(licensePrice(target, ozel.id, s.customModels)),
+      kol: tip,
+      ...karsilik(licensePrice(target, ozel.id, s.customModels)),
       olur: eL.accepted,
       engel: nedenOzet(eL),
     });
@@ -384,11 +380,13 @@ export function destekGorunum(
 
   const satilik = techsForSale(s, ben, hedefId).slice(0, 4).map((id) => {
     const engel = techBuyBlock(s, ben, hedefId, id);
-    return { id, ad: TECHS[id].name, ozet: TECHS[id].summary, bedel: para(techPrice(me, id)), karsilik: karsilik(techPrice(me, id)), olur: !engel, engel: engel ?? '' };
+    return { id, ad: TECHS[id].name, ozet: TECHS[id].summary, ...karsilik(techPrice(me, id)), olur: !engel, engel: engel ?? '' };
   });
 
   return {
-    tepki,
+    tepki: tepkiler('armsBuy'),
+    tepkiSat: tepkiler('armsExport'),
+    destekGun: SERVICE_DAYS / 24,
     satilik,
     teslimGun: ARMS_DELIVERY_DAYS,
     alim,
@@ -443,7 +441,7 @@ export function teknolojiPaylas(
       [hedefId]: { ...target, techs: [...target.techs, techId] },
     },
   };
-  next = adjustRelation(next, ben, hedefId, getRelation(next, ben, hedefId) < 85 ? 12 : 6);
+  next = recordTrade(adjustRelation(next, ben, hedefId, getRelation(next, ben, hedefId) < 85 ? 12 : 6), { buyer: hedefId, seller: ben, kind: 'gift', price: 0, item: techId });
   tekPaylasSon[hedefId] = s.day;
   return { s: next, ok: true, ad: TECHS[techId].name };
 }

@@ -31,7 +31,7 @@ import { AID_COST, AID_DAYS, AID_WILL, aidBlock, chain, helpers, sendWarAid } fr
 import { OCCUPY_COST, willDaily, willOf, willReasons, willSide, yields } from '../sim/military/will';
 import { armyCost, retire, retireBlock, retireCount } from '../sim/military/armyBudget';
 import { ELITES, ELITE_IDS, diluted, eliteShare, graduate, trainBlock, trainCost, trainCount, trainDays, trainElite } from '../sim/military/elite';
-import { buyTech, techBuyBlock } from '../sim/diplomacy/arms';
+import { buyTech, recordTrade, techBuyBlock } from '../sim/diplomacy/arms';
 import type { EliteId } from '../sim/types';
 import { modernize, modernizeBlock, modernizeCost, modernizeTechs, MODERNIZE_DAYS } from '../sim/military/upkeep';
 import { settlePeace } from '../sim/military/combat';
@@ -87,6 +87,7 @@ import { cagriSecenek, type CagriSecenek, SOZ_PUAN, tepkiOnizle, tepkiSuren } fr
 import { CLASS_NAMES, classesOf, classShare, strongAgainst, weakAgainst } from '../sim/military/arsenal';
 import type { ClassId } from '../sim/types';
 import { envanter, odakSec, karsiHucum, casusBedel, casusluk, emirAd, ilerlemeKat, emirGorunum, emirPuan, emirVer, gucOrani, kayipPuan, savasHesap, zaferPuan } from './emir';
+import { silahBagi, silahDunya, silahFirsat, silahTicaret } from './silahTicaret';
 import { BUTCE_KADEME_AD, SILAH_PUAN, TEK_PAYLAS_AZALIS, TEK_PAYLAS_EN_AZ, TEK_PAYLAS_PUAN, VERGI_SECENEK, butceAyarla, cepheAnaliz, destekGorunum, icYonetimOzet, silahIhracEt, silahSatinAl, teknolojiPaylas, uretimLisansiAl, vergiAyarla, type ButceKademe, type VergiKademe } from './taktik';
 import { BM_PUAN, PARA_POL_SECENEK, TESIS_PUAN, YUKSELT_PUAN, bmAdayOl, bmDurum, bmHedefSecenekleri, bmKulisYap, bmOyVer, bmTasariGetir, borcOdeYap, finansOzet, imfBaslat, karneOkundu, karneOzet, krediAffetYap, krediIsteYap, krediKapatYap, krediVerYap, paraBasYap, paraPolAyarla, tahvilSat, tesisKurYap, ulkeFinansBag } from './kurum';
 import { DAGITMA_PUAN, sezonAyir, sezonBagla, sezonBaslat, sezonKur, type OrtakSezon, type SezonDurum } from './sezon';
@@ -761,6 +762,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
           s = { ...s, countries: { ...s.countries, [ben]: { ...a, gdp: a.gdp * 1.008 } } };
         }
       }
+      if (i.tur === 'satis' || i.tur === 'silah') s = recordTrade(s, { buyer: i.kim, seller: ben, kind: 'supply', price: PARA * (i.gelir ?? 0) });
       if (i.tur === 'yaptirim') s = imposeSanction(s, ben, i.hedef!);
       if (i.tur === 'ortakSaldiri') s = planKur(s, i.kim, ben, i.hedef!, 'toprak');
       if (i.tur === 'koruma') s = grantGuarantee(s, ben, i.kim); // istenen koruma diplomasi harcatmaz
@@ -1343,8 +1345,9 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
       if (!b) return sahipId === ben ? '#e0382c' : '#52656e';
       return hakimBolgeler.has(b.id) ? '#ffd76a' : (BOLGE_RENK[b.id] ?? '#6e8c8a');
     },
+    silahTicaret: (id?: string) => silahTicaret(s, ben, PARA, id), silahBagi: (id: string) => silahBagi(s, id), silahDunya: () => silahDunya(s, PARA), silahFirsat: () => silahFirsat(s, ben, PARA),
     silahAl(id: string, tip: TradableUnit) { let r = { ok: false, neden: '' as string | undefined }; yap(() => { const x = silahSatinAl(s, ben, id, tip); s = x.s; r = { ok: x.ok, neden: x.neden }; }); return r; },
-    silahSat(id: string, tip: TradableUnit) { let r = { ok: false, neden: '' as string | undefined }; yap(() => { const x = silahIhracEt(s, ben, id, tip); s = x.s; r = { ok: x.ok, neden: x.neden }; if (x.ok) say('silah', SILAH_PUAN, tx`${adi(id)} ülkesine silah paketi ihraç edildi.`, id); }); return r; },
+    silahSat(id: string, tip: TradableUnit) { let r = { ok: false, neden: '' as string | undefined }; yap(() => { const x = silahIhracEt(s, ben, id, tip); s = x.s; r = { ok: x.ok, neden: x.neden }; if (x.ok) say('silah', SILAH_PUAN, tx`${adi(id)} ülkesine silah sattın.`, id); }); return r; },
     yardimGonder(id: string) { const engel = aidBlock(s, ben, id) ?? ''; if (!engel) yap(() => { s = sendWarAid(s, ben, id); }); return { ok: !engel, neden: engel }; },
     tekAl(id: string, tek: TechId) { const engel = techBuyBlock(s, ben, id, tek) ?? ''; if (!engel) yap(() => { s = buyTech(s, ben, id, tek); }); return { ok: !engel, ad: TECHS[tek]?.name ?? '', neden: engel }; },
     lisansAl(id: string, model: ModelId) { let r = { ok: false, ad: '' as string | undefined, neden: '' as string | undefined }; yap(() => { const x = uretimLisansiAl(s, ben, id, model); s = x.s; r = { ok: x.ok, ad: x.ad, neden: x.neden }; if (x.ok) say('silah', SILAH_PUAN, tx`${adi(id)} ülkesinden ${x.ad} üretim lisansı alındı.`, id); }); return r; },

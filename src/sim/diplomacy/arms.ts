@@ -9,7 +9,7 @@ import { TECHS } from '../tech/catalog';
 import { canStartResearch, techScore } from '../tech/engine';
 import { techCost } from '../tech/catalog';
 import { LEVEL_TECHS } from '../military/levels';
-import type { Country, GameState, ModelDef, ModelId, Reason, TechId, UnitType } from '../types';
+import type { ArmsTrade, Country, GameState, ModelDef, ModelId, Reason, TechId, UnitType } from '../types';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning } from './relations';
 import { applyDiplomaticRipples, canAffordCapital, capitalCostFor, spendCapital } from './geopolitics';
 import type { ProposalResult } from './treaties';
@@ -22,6 +22,9 @@ export const TRADABLE_UNITS: readonly TradableUnit[] = ['armor', 'air', 'navy', 
 export const ARMS_DELIVERY_DAYS = 30;
 export const ARMS_COOLDOWN_DAYS = 120;
 const RELATION_ON_ARMS_DEAL = 6;
+const TRADES_KEPT = 240;
+/** Alışverişi kayda geçirir. Liste dolunca en eskisi düşer. */
+export const recordTrade = (state: GameState, t: Omit<ArmsTrade, 'day'>): GameState => ({ ...state, armsTrades: [...(state.armsTrades ?? []), { day: state.day, ...t }].slice(-TRADES_KEPT) });
 const STOCK_KEPT = 2; // satıcının elinde en az bu kadar paket olmalı
 export const ARMS_SHARE = 0.2; // yapay zekâ satıcı, bir sezonda bir koldaki silahının en çok bu kadarını satar
 /** Bu paketi de satarsa satıcı, elindekinin güvenli payını aşar mı? */
@@ -226,14 +229,14 @@ function executeArmsDeal(state: GameState, buyerId: string, sellerId: string, un
       [armsCooldownKey(buyerId, sellerId)]: state.day + ARMS_COOLDOWN_DAYS,
     },
   };
-  next = adjustRelation(next, buyerId, sellerId, RELATION_ON_ARMS_DEAL);
+  next = recordTrade(adjustRelation(next, buyerId, sellerId, RELATION_ON_ARMS_DEAL), { buyer: buyerId, seller: sellerId, kind: 'arms', price, unit: unitType, item: model, count: pkg.count });
   const def = modelDef(model, state.customModels);
   const label = def && !def.generic ? `${pkg.count} ${def.name}` : `${pkg.count} ${UNITS[unitType].unitLabel} (${UNITS[unitType].short})`;
   const text = (me: string | null) =>
     buyerId === me
-      ? tx`${seller.name} ülkesinden ${label} satın alındı (teslim ${zaman(30)})`
+      ? tx`${seller.name} ülkesinden ${label} satın aldın, ${zaman(ARMS_DELIVERY_DAYS)} sonra gelir`
       : sellerId === me
-        ? tx`${buyer.name} ülkesine ${label} ihraç edildi`
+        ? tx`${buyer.name} ülkesine ${label} sattın`
         : tx`${buyer.name}, ${seller.name} ülkesinden ${label} satın aldı`;
   return logForPlayer(next, [buyerId, sellerId], text);
 }
@@ -293,7 +296,7 @@ export function buyLicense(state: GameState, buyerId: string, sellerId: string, 
   const countries = { ...state.countries, [buyerId]: { ...buyer, treasury: buyer.treasury - price, licenses: [...(buyer.licenses ?? []), model] }, [sellerId]: { ...seller, treasury: seller.treasury + price } };
   const next = sealDeal(adjustRelation({ ...state, countries }, buyerId, sellerId, RELATION_ON_ARMS_DEAL), buyerId, sellerId, price, dealTerms(state, buyerId, sellerId, price));
   const name = modelDef(model, state.customModels)!.name;
-  return { state: logForPlayer(next, [buyerId, sellerId], tx`${buyer.name}, ${seller.name} ülkesinden ${name} üretim lisansı aldı`), result };
+  return { state: logForPlayer(recordTrade(next, { buyer: buyerId, seller: sellerId, kind: 'license', price, unit: modelDef(model, state.customModels)!.branch, item: model }), [buyerId, sellerId], tx`${buyer.name}, ${seller.name} ülkesinden ${name} üretim lisansı aldı`), result };
 }
 
 export const TECH_RELATION = 25;
@@ -336,5 +339,5 @@ export function buyTech(state: GameState, buyerId: string, sellerId: string, tec
   };
   const paid = { ...state, countries, cooldowns: { ...state.cooldowns, [techKey(buyerId, sellerId)]: state.day + TECH_WAIT } };
   const next = sealDeal(adjustRelation(paid, buyerId, sellerId, RELATION_ON_ARMS_DEAL), buyerId, sellerId, price, dealTerms(state, buyerId, sellerId, price));
-  return logForPlayer(next, [buyerId, sellerId], tx`${buyer.name}, ${seller.name} ülkesinden ${TECHS[tech].name} teknolojisini satın aldı`);
+  return logForPlayer(recordTrade(next, { buyer: buyerId, seller: sellerId, kind: 'tech', price, item: tech }), [buyerId, sellerId], tx`${buyer.name}, ${seller.name} ülkesinden ${TECHS[tech].name} teknolojisini satın aldı`);
 }
