@@ -6711,5 +6711,9 @@
   "onunla savaş hemen biter, {0} puan": "a guerra com ele acaba na hora, {0} pontos",
   "Yardıma gelebilecek {0} müttefikin var, onu çağır.": "Aliados que podem vir ajudar: {0}. Chame-os.",
   "Dünya bugün devreye giriyor.": "O mundo intervém hoje.",
-  "Bugün yardıma gelecek: {0}.": "Vêm ajudar hoje: {0}."
+  "Bugün yardıma gelecek: {0}.": "Vêm ajudar hoje: {0}.",
+  "Süren savaşları": "Guerras em andamento",
+  "karşı": "contra",
+  "{0} ilerliyor: {1} topraklarının %{2} kadarı işgalinde.": "{0} avança: ocupa {2}% de {1}.",
+  "Cephe sınırda, henüz kimse ilerlemedi.": "A frente está na fronteira, ninguém avançou ainda."
 }

@@ -6711,5 +6711,9 @@
   "onunla savaş hemen biter, {0} puan": "the war with them ends at once, {0} points",
   "Yardıma gelebilecek {0} müttefikin var, onu çağır.": "Allies who can come to help: {0}. Call them.",
   "Dünya bugün devreye giriyor.": "The world is stepping in today.",
-  "Bugün yardıma gelecek: {0}.": "Coming to help today: {0}."
+  "Bugün yardıma gelecek: {0}.": "Coming to help today: {0}.",
+  "Süren savaşları": "Ongoing wars",
+  "karşı": "vs",
+  "{0} ilerliyor: {1} topraklarının %{2} kadarı işgalinde.": "{0} is advancing: it occupies {2}% of {1}.",
+  "Cephe sınırda, henüz kimse ilerlemedi.": "The front is at the border, no one has advanced yet."
 }

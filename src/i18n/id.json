@@ -6711,5 +6711,9 @@
   "onunla savaş hemen biter, {0} puan": "perang dengannya langsung selesai, {0} poin",
   "Yardıma gelebilecek {0} müttefikin var, onu çağır.": "Sekutu yang bisa datang membantu: {0}. Panggil mereka.",
   "Dünya bugün devreye giriyor.": "Dunia turun tangan hari ini.",
-  "Bugün yardıma gelecek: {0}.": "Datang membantu hari ini: {0}."
+  "Bugün yardıma gelecek: {0}.": "Datang membantu hari ini: {0}.",
+  "Süren savaşları": "Perang yang berlangsung",
+  "karşı": "lawan",
+  "{0} ilerliyor: {1} topraklarının %{2} kadarı işgalinde.": "{0} maju: menduduki {2}% wilayah {1}.",
+  "Cephe sınırda, henüz kimse ilerlemedi.": "Garis depan di perbatasan, belum ada yang maju."
 }
