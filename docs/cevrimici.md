@@ -41,4 +41,4 @@ Planı `src/harita/haberci.js` hazırlar ve metinleri oyuncunun dilinde yazar; `
 
 Haber yalnız sunucunun doğruladığı son saatten okunur, bu yüzden birkaç saat geriden gelebilir. Ham defterden okunmaz: defterdeki hamle kural izin vermediği için boşa düşmüş olabilir (ilk üç gün savaş ilanı gibi) ve yanlış alarm verirdi. Oyuncular birbirine savaşı 24 saat önceden duyurduğu için gecikme tolere edilir.
 
-Sınama: `GIRIS=araclar/cevrim/haber_giris.ts CIKTI=araclar/cevrim/haber node_modules/.bin/vite build -c araclar/cevrim/motor.config.mjs`, ardından `node araclar/cevrim/haber_dene.mjs`; Android tarafı için `gradlew testDebugUnitTest`.
+Sınama: `GIRIS=araclar/cevrim/haber_giris.ts CIKTI=araclar/cevrim/haber node_modules/.bin/vite build -c araclar/cevrim/motor.config.mjs`, ardından `node araclar/cevrim/haber_dene.mjs`; oyuncular arası savaş duyurusu için `node araclar/cevrim/ilan_dene.mjs`; Android tarafı için `gradlew testDebugUnitTest`.
