@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Globales Gleichgewicht</string>
+    <string name="game_error_title">Karte konnte nicht gestartet werden</string>
+    <string name="game_error_body">Beim Laden der 3D-Karte ist ein Fehler aufgetreten. Bitte versuche es erneut.</string>
+    <string name="game_retry_action">Erneut versuchen</string>
+    <string name="game_webgl_warning">WebGL konnte nicht gestartet werden</string>
+</resources>

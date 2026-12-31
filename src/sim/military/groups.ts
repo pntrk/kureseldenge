@@ -14,6 +14,8 @@ import {
 import { canDeployTo, frontKey, quality } from './forces';
 import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, manpowerTotal, UNITS } from './units';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 export interface ArmyRoleDef {
   id: ArmyRole;
@@ -29,43 +31,43 @@ export interface ArmyRoleDef {
 export const ARMY_ROLES: Record<ArmyRole, ArmyRoleDef> = {
   assault: {
     id: 'assault',
-    label: 'Taarruz Kolordusu',
-    short: 'Taarruz',
+    label: tx('Taarruz Kolordusu'),
+    short: tx('Taarruz'),
     defaultStance: 'assault',
-    description: 'Zırhlı yarma ve yakın hava/SİHA destekli hücum birliği.',
+    description: tx('Zırhlı yarma ve yakın hava/SİHA destekli hücum birliği.'),
     templateShares: { infantry: 0.35, armor: 0.65, air: 0.35, navy: 0, drones: 0.45 },
   },
   defense: {
     id: 'defense',
-    label: 'Savunma Ordusu',
-    short: 'Savunma',
+    label: tx('Savunma Ordusu'),
+    short: tx('Savunma'),
     defaultStance: 'defense',
-    description: 'Sınır hattı tutma, piyade ağırlıklı derin savunma ve hava savunma.',
+    description: tx('Sınır hattı tutma, piyade ağırlıklı derin savunma ve hava savunma.'),
     templateShares: { infantry: 0.5, armor: 0.25, air: 0.2, navy: 0, drones: 0.5 },
   },
   airWing: {
     id: 'airWing',
-    label: 'Hava / SİHA Filosu',
-    short: 'Hava Filosu',
+    label: tx('Hava / SİHA Filosu'),
+    short: tx('Hava Filosu'),
     defaultStance: 'assault',
-    description: 'Hava üstünlüğü, hassas taarruz ve düşman zırhlı imha gücü.',
+    description: tx('Hava üstünlüğü, hassas taarruz ve düşman zırhlı imha gücü.'),
     templateShares: { infantry: 0.05, armor: 0, air: 0.75, navy: 0, drones: 0.75 },
   },
   fleet: {
     id: 'fleet',
-    label: 'Deniz Görev Gücü',
-    short: 'Donanma',
+    label: tx('Deniz Görev Gücü'),
+    short: tx('Donanma'),
     defaultStance: 'balanced',
-    description: 'Deniz hakimiyeti, kıyı ateşi ve denizaşırı çıkarma harekâtı.',
+    description: tx('Deniz hakimiyeti, kıyı ateşi ve denizaşırı çıkarma harekâtı.'),
     templateShares: { infantry: 0.2, armor: 0.15, air: 0.25, navy: 0.85, drones: 0.25 },
     coastalOnly: true,
   },
   mixed: {
     id: 'mixed',
-    label: 'Müşterek Ordu',
-    short: 'Müşterek',
+    label: tx('Müşterek Ordu'),
+    short: tx('Müşterek'),
     defaultStance: 'balanced',
-    description: 'Tüm kollardan dengeli müşterek harekât birliği.',
+    description: tx('Tüm kollardan dengeli müşterek harekât birliği.'),
     templateShares: { infantry: 0.45, armor: 0.45, air: 0.4, navy: 0.3, drones: 0.4 },
   },
 };
@@ -171,7 +173,7 @@ export function initialPlayerGroups(c: Country): ArmyGroup[] {
     groups.push({
       id: `${c.id}-grp-1`,
       ownerId: c.id,
-      name: '1. Müşterek Ordu',
+      name: tx('1. Müşterek Ordu'),
       role: 'mixed',
       forces: landForces,
       assignedTo: null,
@@ -189,7 +191,7 @@ export function initialPlayerGroups(c: Country): ArmyGroup[] {
     groups.push({
       id: `${c.id}-grp-2`,
       ownerId: c.id,
-      name: '1. Deniz Görev Gücü',
+      name: tx('1. Deniz Görev Gücü'),
       role: 'fleet',
       forces: fleetForces,
       assignedTo: null,
@@ -204,7 +206,7 @@ export function syncDeploymentsFromGroups(state: GameState, ownerId: string): Ga
   const owned = groupsOf(state, ownerId);
   if (owned.length === 0) {
     // Hiç grubu kalmadıysa (oyuncu tüm grupları dağıttıysa) eski grup konuşlandırmalarını temizle
-    if (ownerId !== state.playerId) return state;
+    if (!isHuman(state, ownerId)) return state;
     const deployments = { ...state.deployments };
     for (const k of Object.keys(deployments)) {
       if (k.startsWith(`${ownerId}>`)) delete deployments[k];
@@ -267,7 +269,7 @@ export function createArmyGroup(
   };
   let next: GameState = { ...state, armyGroups: [...(state.armyGroups ?? []), group] };
   next = syncDeploymentsFromGroups(next, ownerId);
-  return logForPlayer(next, [ownerId], `Yeni birlik kuruldu: ${group.name}`);
+  return logForPlayer(next, [ownerId], tx`Yeni birlik kuruldu: ${group.name}`);
 }
 
 export function updateArmyGroup(
@@ -310,7 +312,7 @@ export function dissolveArmyGroup(state: GameState, ownerId: string, groupId: st
   if (!target) return state;
   const armyGroups = state.armyGroups.filter((g) => g.id !== groupId);
   let next = syncDeploymentsFromGroups({ ...state, armyGroups }, ownerId);
-  return logForPlayer(next, [ownerId], `${target.name} dağıtıldı ve birlikler merkez yedeğe döndü`);
+  return logForPlayer(next, [ownerId], tx`${target.name} dağıtıldı ve birlikler merkez yedeğe döndü`);
 }
 
 /** Artık geçerli olmayan (barış veya ilhak sonrası) cephelerdeki grupları merkez yedeğe çeker. */

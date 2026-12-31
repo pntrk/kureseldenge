@@ -1,7 +1,20 @@
 node_modules
 dist
-.superpowers
-.aistudio
+
+# Derleme çıktıları ve bu bilgisayara özel dosyalar
+/build
+/app/build
+/app/release
+.gradle
+.kotlin
+.idea
+local.properties
+
+# İmza anahtarları geçmişe girmez
+*.keystore
+*.jks
 .env
-.env.local
-release
+
+/araclar/denge/motor
+/araclar/denge/sonuc
+araclar/gorsel/cikti/

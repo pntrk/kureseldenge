@@ -1,9 +1,13 @@
+import { PLANT_RESEARCH, plantsOf } from '../course';
+import { researchPace } from '../output';
 import { chipSpeed } from '../trade/effects';
 import { buildDiplomacyIndex, diplomaticResearchBonus, type DiplomacyIndex } from '../diplomacy/effects';
 import { logForPlayer } from '../log';
 import type { Country, GameState, TechId } from '../types';
 import { techCost, TECHS, type TechEffects } from './catalog';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 export interface AggregatedTechEffects {
   infantryBonus: number;
@@ -107,7 +111,7 @@ export function dailyResearchPoints(c: Country, dipBonus = 0): number {
   const scaleFactor = Math.min(1.5, Math.max(0.75, Math.log10(Math.max(c.gdp, 1e8)) / 9.2));
   const stabPenalty = c.stability < 30 ? 0.75 : 1;
   const techExporter = c.exports?.includes('tech') ? TECH_EXPORTER_RESEARCH : 1;
-  return eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed + dipBonus);
+  return researchPace(c) * eduFactor * devFactor * scaleFactor * stabPenalty * techExporter * (1 + effects.researchSpeed + dipBonus + PLANT_RESEARCH * plantsOf(c, 'chipFab'));
 }
 
 /** Bu kadar teknolojisi olan ülke öncüdür: ağaç geniştir, kimse hepsine yetişmez. */
@@ -133,13 +137,13 @@ export function initialTechsFor(gdp: number, population: number, militarySpendin
 
 export function canStartResearch(c: Country, techId: TechId): string | null {
   const def = TECHS[techId];
-  if (!def) return 'Bilinmeyen teknoloji';
-  if (c.techs.includes(techId)) return 'Zaten tamamlandı';
-  if (c.research.some((r) => r.techId === techId)) return 'Zaten araştırılıyor';
-  if (def.rival && (c.techs.includes(def.rival) || c.research.some((r) => r.techId === def.rival))) return `Yol seçildi: ${TECHS[def.rival].short}`;
-  if (def.prereq && !c.techs.includes(def.prereq)) return `Önkoşul gerekli: ${TECHS[def.prereq].short}`;
-  if (def.anyOf && !def.anyOf.some((t) => c.techs.includes(t))) return `Önkoşul gerekli: ${def.anyOf.map((t) => TECHS[t].short).join(' ya da ')}`;
-  if (c.research.length >= maxResearchSlots(c)) return 'Araştırma yuvası dolu';
+  if (!def) return tx('Bilinmeyen teknoloji');
+  if (c.techs.includes(techId)) return tx('Zaten tamamlandı');
+  if (c.research.some((r) => r.techId === techId)) return tx('Zaten araştırılıyor');
+  if (def.rival && (c.techs.includes(def.rival) || c.research.some((r) => r.techId === def.rival))) return tx`Yol seçildi: ${TECHS[def.rival].short}`;
+  if (def.prereq && !c.techs.includes(def.prereq)) return tx`Önkoşul gerekli: ${TECHS[def.prereq].short}`;
+  if (def.anyOf && !def.anyOf.some((t) => c.techs.includes(t))) return tx`Önkoşul gerekli: ${def.anyOf.map((t) => TECHS[t].short).join(tx(' ya da '))}`;
+  if (c.research.length >= maxResearchSlots(c)) return tx('Araştırma yuvası dolu');
   return null;
 }
 
@@ -158,7 +162,7 @@ export function startResearch(state: GameState, countryId: string, techId: TechI
     research: [...c.research, { techId, progress: 0, cost: techCost(c, techId) }],
   };
   const updated = { ...state, countries: { ...state.countries, [countryId]: next } };
-  return logForPlayer(updated, [countryId], `Ar-Ge başlatıldı: ${def.name}`);
+  return logForPlayer(updated, [countryId], tx`Ar-Ge başlatıldı: ${def.name}`);
 }
 
 export function cancelResearch(state: GameState, countryId: string, techId: TechId): GameState {
@@ -174,7 +178,7 @@ export function cancelResearch(state: GameState, countryId: string, techId: Tech
 /** Tüm ülkelerin aktif Ar-Ge projelerini 1 gün ilerletir. */
 export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameState {
   let countries: GameState['countries'] | null = null;
-  const completedPlayer: string[] = [];
+  const completedPlayer: [string, string][] = [];
   const idx = dipIndex ?? buildDiplomacyIndex(state);
 
   for (const id in state.countries) {
@@ -190,7 +194,7 @@ export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameS
         if (!techs.includes(r.techId)) {
           if (techs === c.techs) techs = [...c.techs];
           techs.push(r.techId);
-          if (id === state.playerId) completedPlayer.push(TECHS[r.techId].name);
+          if (isHuman(state, id)) completedPlayer.push([id, TECHS[r.techId].name]);
         }
       } else {
         remaining.push({ ...r, progress: nextProgress });
@@ -200,8 +204,8 @@ export function stepResearch(state: GameState, dipIndex?: DiplomacyIndex): GameS
   }
 
   let next = countries ? { ...state, countries } : state;
-  for (const name of completedPlayer) {
-    next = logForPlayer(next, [state.playerId!], `Teknoloji tamamlandı: ${name}`);
+  for (const [id, name] of completedPlayer) {
+    next = logForPlayer(next, [id], tx`Teknoloji tamamlandı: ${name}`);
   }
   return next;
 }

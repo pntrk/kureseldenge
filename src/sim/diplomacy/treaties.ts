@@ -1,3 +1,4 @@
+import { economicPull, TREATY_OUTPUT } from '../output';
 import { PERSONALITIES, personalityOf, treatyAttitude } from '../personality';
 import { hasResource, isEnergyExporter } from '../identity';
 import { logForPlayer } from '../log';
@@ -13,6 +14,8 @@ import {
 } from './geopolitics';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey, sanctionKey, treatyKey } from './relations';
 import { copyTable } from '../table';
+import { isHuman, needsConsent } from '../seats';
+import { tx } from '../../i18n';
 
 export interface ProposalResult {
   accepted: boolean;
@@ -35,102 +38,102 @@ export interface TreatySpec {
 export const TREATY_SPECS: Record<TreatyType, TreatySpec> = {
   trade: {
     id: 'trade',
-    name: 'ticaret anlaşması',
-    label: 'Ticaret anlaşması',
+    name: tx('ticaret anlaşması'),
+    label: tx('Ticaret anlaşması'),
     category: 'economy',
     threshold: 0,
     maxPartners: MAX_TRADE_PARTNERS,
-    summary: 'Ortağın GSYİH payına göre yıllık büyüme (+%1,5’e kadar; sanayi ülkelerinde ×1,5)',
+    summary: tx('Ortağın GSYİH payına göre sezonda büyüme (+%3’e kadar; sanayi ülkelerinde ×1,5)'),
   },
   customsUnion: {
     id: 'customsUnion',
-    name: 'gümrük birliği',
-    label: 'Gümrük birliği',
+    name: tx('gümrük birliği'),
+    label: tx('Gümrük birliği'),
     category: 'economy',
     threshold: 30,
     maxPartners: 3,
-    summary: 'Ticaret büyümesini ve vergi verimliliğini artırır (+%6 vergi) · bedel: yerli sanayide işsizlik baskısı',
+    summary: tx('Ticaret büyümesini ve vergi verimliliğini artırır (+%6 vergi) · bedel: yerli sanayide işsizlik baskısı'),
   },
   energyPact: {
     id: 'energyPact',
-    name: 'enerji tedarik anlaşması',
-    label: 'Enerji anlaşması',
+    name: tx('enerji tedarik anlaşması'),
+    label: tx('Enerji anlaşması'),
     category: 'economy',
     threshold: 15,
     maxPartners: 3,
-    summary: 'Enerji şokundan %45 koruma ve +%12 cephe yakıtı · bedel: tedarikçiyle gerilimde enerji satışının kısıtlanması riski',
+    summary: tx('Enerji şokundan %45 koruma ve +%12 cephe yakıtı · bedel: tedarikçiyle gerilimde enerji satışının kısıtlanması riski'),
   },
   investment: {
     id: 'investment',
-    name: 'ortak yatırım paktı',
-    label: 'Ortak yatırım paktı',
+    name: tx('ortak yatırım paktı'),
+    label: tx('Ortak yatırım paktı'),
     category: 'economy',
     threshold: 20,
     maxPartners: 4,
-    summary: 'Sanayi, teknoloji ve turizm odaklı karşılıklı büyüme ve istihdam desteği',
+    summary: tx('Sanayi, teknoloji ve turizm odaklı karşılıklı büyüme ve istihdam desteği'),
   },
   creditLine: {
     id: 'creditLine',
-    name: 'kredi ve swap hattı',
-    label: 'Kredi & swap hattı',
+    name: tx('kredi ve swap hattı'),
+    label: tx('Kredi & swap hattı'),
     category: 'economy',
     threshold: 15,
     maxPartners: 3,
-    summary: 'Borç faiz yükünü düşürür · bedel: büyük alacaklıya mali kaldıraç ve iç kamuoyu baskısı',
+    summary: tx('Borç faiz yükünü düşürür · bedel: büyük alacaklıya mali kaldıraç ve iç kamuoyu baskısı'),
   },
   nonAggression: {
     id: 'nonAggression',
-    name: 'saldırmazlık paktı',
-    label: 'Saldırmazlık paktı',
+    name: tx('saldırmazlık paktı'),
+    label: tx('Saldırmazlık paktı'),
     category: 'defense',
     threshold: 10,
     maxPartners: 0,
-    summary: 'Sürpriz saldırı riskini düşürür; bozan taraf −10 istikrar, itibar ve küresel ilişki cezası alır',
+    summary: tx('Sürpriz saldırı riskini düşürür; bozan taraf −10 istikrar, itibar ve küresel ilişki cezası alır'),
   },
   alliance: {
     id: 'alliance',
-    name: 'ittifak',
-    label: 'İttifak',
+    name: tx('ittifak'),
+    label: tx('İttifak'),
     category: 'defense',
     threshold: 40,
     maxPartners: 6,
-    summary: 'Karşılıklı savunma yükümlülüğü · bedel: müttefik çağrısını reddetmek itibarı çökertir',
+    summary: tx('Karşılıklı savunma yükümlülüğü · bedel: müttefik çağrısını reddetmek itibarı çökertir'),
   },
   militaryAccess: {
     id: 'militaryAccess',
-    name: 'askeri geçiş hakkı',
-    label: 'Askeri geçiş hakkı',
+    name: tx('askeri geçiş hakkı'),
+    label: tx('Askeri geçiş hakkı'),
     category: 'defense',
     threshold: 15,
     maxPartners: 6,
-    summary: 'Bölgesel konuşlanma ve cephe lojistik ikmalini (+%8) güçlendirir',
+    summary: tx('Bölgesel konuşlanma ve cephe lojistik ikmalini (+%8) güçlendirir'),
   },
   militaryBase: {
     id: 'militaryBase',
-    name: 'askeri üs anlaşması',
-    label: 'Askeri üs anlaşması',
+    name: tx('askeri üs anlaşması'),
+    label: tx('Askeri üs anlaşması'),
     category: 'defense',
     threshold: 35,
     maxPartners: 3,
-    summary: 'Cephe lojistiğini +%10 artırır · bedel: iç kamuoyu/egemenlik tepkisi ve nüfuz sürtüşmesi',
+    summary: tx('Cephe lojistiğini +%10 artırır · bedel: iç kamuoyu/egemenlik tepkisi ve nüfuz sürtüşmesi'),
   },
   intelSharing: {
     id: 'intelSharing',
-    name: 'istihbarat paylaşımı',
-    label: 'İstihbarat paylaşımı',
+    name: tx('istihbarat paylaşımı'),
+    label: tx('İstihbarat paylaşımı'),
     category: 'defense',
     threshold: 25,
     maxPartners: 4,
-    summary: 'Ordu komuta/keşif kalitesini +%6 artırır · bedel: zıt eksende blok sadakati kaybı',
+    summary: tx('Ordu komuta/keşif kalitesini +%6 artırır · bedel: zıt eksende blok sadakati kaybı'),
   },
   researchPact: {
     id: 'researchPact',
-    name: 'Ar-Ge ortaklığı',
-    label: 'Ar-Ge ortaklığı',
+    name: tx('Ar-Ge ortaklığı'),
+    label: tx('Ar-Ge ortaklığı'),
     category: 'science',
     threshold: 20,
     maxPartners: 3,
-    summary: 'Ortak başına +%12 Ar-Ge hızı; daha ileri ortaktan teknoloji yakalama bonusu',
+    summary: tx('Ortak başına +%12 Ar-Ge hızı; daha ileri ortaktan teknoloji yakalama bonusu'),
   },
 };
 
@@ -169,10 +172,10 @@ const MAX_AID_RELATION = 30;
 const AID_RELATION_FACTOR = 1000; // ilişki artışı = 1000 × yardım / alıcı GSYİH
 
 function invalidReason(state: GameState, from: string, to: string, type: TreatyType): string | null {
-  if (from === to) return 'Kendine teklif yapılamaz';
-  if (!state.countries[from] || !state.countries[to]) return 'Bilinmeyen ülke';
-  if (pairKey(from, to) in state.wars) return 'Savaştasınız';
-  if (hasTreaty(state, from, to, type)) return 'Bu anlaşma zaten var';
+  if (from === to) return tx('Kendine teklif yapılamaz');
+  if (!state.countries[from] || !state.countries[to]) return tx('Bilinmeyen ülke');
+  if (pairKey(from, to) in state.wars) return tx('Savaştasınız');
+  if (hasTreaty(state, from, to, type)) return tx('Bu anlaşma zaten var');
   return null;
 }
 
@@ -214,17 +217,17 @@ export function evaluateProposal(
 
   const cFrom = state.countries[from];
   const cTo = state.countries[to];
-  const reasons: Reason[] = [{ label: 'İlişki', amount: getRelation(state, from, to) }];
-  if (isSanctioning(state, from, to)) reasons.push({ label: 'Yaptırım uyguluyorsun', amount: -100 });
-  if (isSanctioning(state, to, from)) reasons.push({ label: 'Sana yaptırım uyguluyor', amount: -100 });
-  if (type === 'alliance' && hasTreaty(state, from, to, 'nonAggression')) reasons.push({ label: 'Saldırmazlık paktı var', amount: 10 });
-  if (type !== 'trade' && hasTreaty(state, from, to, 'trade')) reasons.push({ label: 'Ticaret ortağı', amount: 5 });
-  if (type === 'militaryBase' && hasTreaty(state, from, to, 'alliance')) reasons.push({ label: 'Savunma müttefiki', amount: 15 });
-  if (type === 'intelSharing' && hasTreaty(state, from, to, 'alliance')) reasons.push({ label: 'Savunma müttefiki', amount: 15 });
-  if (type === 'customsUnion' && (state.neighbors[from] ?? []).includes(to)) reasons.push({ label: 'Sınır komşusu', amount: 8 });
-  if (sharesAnyBloc(state, from, to)) reasons.push({ label: 'Aynı bölgesel blok üyesi', amount: 12 });
+  const reasons: Reason[] = [{ label: tx('İlişki'), amount: getRelation(state, from, to) }];
+  if (isSanctioning(state, from, to)) reasons.push({ label: tx('Yaptırım uyguluyorsun'), amount: -100 });
+  if (isSanctioning(state, to, from)) reasons.push({ label: tx('Sana yaptırım uyguluyor'), amount: -100 });
+  if (type === 'alliance' && hasTreaty(state, from, to, 'nonAggression')) reasons.push({ label: tx('Saldırmazlık paktı var'), amount: 10 });
+  if (type !== 'trade' && hasTreaty(state, from, to, 'trade')) reasons.push({ label: tx('Ticaret ortağı'), amount: 5 });
+  if (type === 'militaryBase' && hasTreaty(state, from, to, 'alliance')) reasons.push({ label: tx('Savunma müttefiki'), amount: 15 });
+  if (type === 'intelSharing' && hasTreaty(state, from, to, 'alliance')) reasons.push({ label: tx('Savunma müttefiki'), amount: 15 });
+  if (type === 'customsUnion' && (state.neighbors[from] ?? []).includes(to)) reasons.push({ label: tx('Sınır komşusu'), amount: 8 });
+  if (sharesAnyBloc(state, from, to)) reasons.push({ label: tx('Aynı bölgesel blok üyesi'), amount: 12 });
   const attitude = treatyAttitude(state, to, type);
-  if (attitude !== 0) reasons.push({ label: `Tutum: ${PERSONALITIES[personalityOf(state, to)].name}`, amount: attitude });
+  if (attitude !== 0) reasons.push({ label: tx`Tutum: ${PERSONALITIES[personalityOf(state, to)].name}`, amount: attitude });
 
   // Çok boyutlu ulusal çıkar uyumu / çatışması (eksen, rejim, ortak rakip, itibar, nüfuz)
   const interestReasons = interestCompatibilityReasons(state, from, to, type);
@@ -234,29 +237,51 @@ export function evaluateProposal(
   if (type === 'energyPact') {
     const fromExp = isEnergyExporter(cFrom);
     const toExp = isEnergyExporter(cTo);
-    if (fromExp !== toExp) reasons.push({ label: 'Enerji ihracatçı–ithalatçı uyumu', amount: 12 });
-    else if (fromExp && toExp) reasons.push({ label: 'Ortak boru hattı / transit sinerjisi', amount: 4 });
+    if (fromExp !== toExp) reasons.push({ label: tx('Enerji ihracatçı–ithalatçı uyumu'), amount: 12 });
+    else if (fromExp && toExp) reasons.push({ label: tx('Ortak boru hattı / transit sinerjisi'), amount: 4 });
   }
   if (type === 'investment') {
     const synergy =
       (hasResource(cFrom, 'industry') || hasResource(cFrom, 'tech')) &&
       (hasResource(cTo, 'industry') || hasResource(cTo, 'tech') || hasResource(cTo, 'tourism') || hasResource(cTo, 'agriculture'));
-    if (synergy) reasons.push({ label: 'Sektörel yatırım uyumu', amount: 10 });
+    if (synergy) reasons.push({ label: tx('Sektörel yatırım uyumu'), amount: 10 });
   }
   if (type === 'creditLine') {
     const strongCreditor = cFrom.gdp >= cTo.gdp * 1.15 || cTo.gdp >= cFrom.gdp * 1.15;
-    if (strongCreditor) reasons.push({ label: 'Finansal ölçek tamamlayıcılığı', amount: 8 });
+    if (strongCreditor) reasons.push({ label: tx('Finansal ölçek tamamlayıcılığı'), amount: 8 });
   }
   if (type === 'researchPact') {
     if (hasResource(cFrom, 'tech') || hasResource(cTo, 'tech')) {
-      reasons.push({ label: 'Teknoloji ekosistemi sinerjisi', amount: 8 });
+      reasons.push({ label: tx('Teknoloji ekosistemi sinerjisi'), amount: 8 });
     }
+  }
+
+  // Ticari ve kaynak bağımlılığı kaldıracı: hedef ülke kritik malda teklif edene bağımlıysa anlaşmaya daha yatkın olur
+  const toSupply = state.trade?.supply[to];
+  if (toSupply) {
+    let depShare = 0;
+    for (const good of Object.keys(toSupply) as (keyof typeof toSupply)[]) {
+      const slot = toSupply[good];
+      if (!slot) continue;
+      const share = slot.shares[from] ?? 0;
+      if (share > 0) depShare += (1 - slot.self) * share;
+    }
+    if (depShare >= 0.12) {
+      const leverage = Math.min(10, Math.round(depShare * 20));
+      reasons.push({ label: tx('Ticari tedarik bağımlılığı'), amount: leverage });
+    }
+  }
+
+  // Parlayan ekonomiyle anlaşmak cazip, batan ekonomiyle risklidir
+  if (TREATY_OUTPUT[type] !== undefined || type === 'researchPact') {
+    const pull = economicPull(cFrom);
+    if (pull !== 0) reasons.push({ label: tx('Ekonominin cazibesi'), amount: pull });
   }
 
   // Yüksek saldırganlık tehdidi yeni anlaşmaları zorlaştırır (30+ tehditte devreye girer)
   const threat = cFrom.threat ?? 0;
   if (threat >= 30 && type !== 'nonAggression') {
-    reasons.push({ label: 'Yüksek uluslararası tehdit', amount: -Math.round((threat - 25) * 0.6) });
+    reasons.push({ label: tx('Yüksek uluslararası tehdit'), amount: -Math.round((threat - 25) * 0.6) });
   }
 
   // Yapısal engeller
@@ -264,23 +289,23 @@ export function evaluateProposal(
   const cap = canAffordCapital(state, from, type);
   if (!cap.ok) {
     blocked = true;
-    reasons.push({ label: `Yetersiz diplomatik sermaye (${cap.have}/${cap.cost})`, amount: 0 });
+    reasons.push({ label: tx`Yetersiz diplomatik sermaye (${cap.have}/${cap.cost})`, amount: 0 });
   }
   if (type !== 'nonAggression' && (isSanctioning(state, from, to) || isSanctioning(state, to, from))) {
     blocked = true;
-    reasons.push({ label: 'Yaptırım varken anlaşma yapılamaz', amount: 0 });
+    reasons.push({ label: tx('Yaptırım varken anlaşma yapılamaz'), amount: 0 });
   }
   if (type === 'customsUnion' && !hasTreaty(state, from, to, 'trade')) {
     blocked = true;
-    reasons.push({ label: 'Önce ticaret anlaşması gerekir', amount: 0 });
+    reasons.push({ label: tx('Önce ticaret anlaşması gerekir'), amount: 0 });
   }
   if (type === 'energyPact' && !isEnergyExporter(cFrom) && !isEnergyExporter(cTo)) {
     blocked = true;
-    reasons.push({ label: 'Taraflardan en az biri enerji ihracatçısı olmalı', amount: 0 });
+    reasons.push({ label: tx('Taraflardan en az biri enerji ihracatçısı olmalı'), amount: 0 });
   }
   if (type === 'militaryBase' && !hasTreaty(state, from, to, 'alliance') && !hasTreaty(state, from, to, 'militaryAccess')) {
     blocked = true;
-    reasons.push({ label: 'Önce ittifak veya askeri geçiş hakkı gerekir', amount: 0 });
+    reasons.push({ label: tx('Önce ittifak veya askeri geçiş hakkı gerekir'), amount: 0 });
   }
 
   // Ortak üst sınırları
@@ -289,7 +314,7 @@ export function evaluateProposal(
     for (const id of [to, from]) {
       if ((counts[id] ?? 0) < MAX_TRADE_PARTNERS) continue;
       blocked = true;
-      reasons.push({ label: `Ticaret ortağı sınırı: ${state.countries[id].name} (${MAX_TRADE_PARTNERS}/${MAX_TRADE_PARTNERS})`, amount: 0 });
+      reasons.push({ label: tx`Ticaret ortağı sınırı: ${state.countries[id].name} (${MAX_TRADE_PARTNERS}/${MAX_TRADE_PARTNERS})`, amount: 0 });
     }
   } else if (spec.maxPartners > 0) {
     const idx = buildDiplomacyIndex(state);
@@ -298,7 +323,7 @@ export function evaluateProposal(
       if ((counts?.[id] ?? 0) < spec.maxPartners) continue;
       blocked = true;
       reasons.push({
-        label: `${spec.label} sınırı: ${state.countries[id].name} (${spec.maxPartners}/${spec.maxPartners})`,
+        label: tx`${spec.label} sınırı: ${state.countries[id].name} (${spec.maxPartners}/${spec.maxPartners})`,
         amount: 0,
       });
     }
@@ -314,11 +339,13 @@ export function proposeTreaty(state: GameState, from: string, to: string, type: 
   const result = evaluateProposal(state, from, to, type);
   if (invalidReason(state, from, to, type) || result.blocked) return { state, result };
 
-  const other = from === state.playerId ? to : from;
+  if (needsConsent(state, from, to)) return { state, result }; // öteki oyuncu kendi koltuğundan yanıtlar
+
+  const otherOf = (me: string | null) => nameOf(state, from === me ? to : from);
   if (!result.accepted) {
     let next = spendCapital(state, from, type);
     next = adjustRelation(next, from, to, RELATION_ON_REJECT);
-    next = logForPlayer(next, [from, to], `${nameOf(state, other)}: ${TREATY_NAMES[type]} teklifi reddedildi`);
+    next = logForPlayer(next, [from, to], (me) => tx`${otherOf(me)}: ${TREATY_NAMES[type]} teklifi reddedildi`);
     return { state: next, result };
   }
   const [a, b] = from < to ? [from, to] : [to, from];
@@ -329,7 +356,7 @@ export function proposeTreaty(state: GameState, from: string, to: string, type: 
   let next: GameState = { ...state, treaties };
   next = spendCapital(next, from, type);
   next = adjustRelation(next, from, to, RELATION_ON_ACCEPT);
-  next = logForPlayer(next, [from, to], `${nameOf(state, other)} ile ${TREATY_NAMES[type]} imzalandı`);
+  next = logForPlayer(next, [from, to], (me) => tx`${otherOf(me)} ile ${TREATY_NAMES[type]} imzalandı`);
   next = applyDiplomaticRipples(next, from, to, type);
   return { state: next, result };
 }
@@ -367,14 +394,14 @@ export function cancelTreaty(state: GameState, by: string, other: string, type: 
   let next = adjustRelation({ ...state, treaties }, by, other, RELATION_ON_CANCEL);
   // İttifak veya stratejik paktı erken feshetmek uluslararası itibarı zedeler
   const age = state.day - (treaty?.since ?? 0);
-  if (by === state.playerId && (type === 'alliance' || type === 'nonAggression' || age < 180)) {
+  if (isHuman(state, by) && (type === 'alliance' || type === 'nonAggression' || age < 180)) {
     const credLoss = Math.round((type === 'alliance' ? -8 : type === 'nonAggression' ? -6 : -3) * difficultyOf(state).credibilityPenaltyMult);
     next = adjustCredibility(next, by, credLoss);
   }
-  const partner = by === state.playerId ? other : by;
-  next = logForPlayer(next, [by, other], `${nameOf(state, partner)} ile ${TREATY_NAMES[type]} sona erdi`);
+  const partner = (me: string | null) => nameOf(state, by === me ? other : by);
+  next = logForPlayer(next, [by, other], (me) => tx`${partner(me)} ile ${TREATY_NAMES[type]} sona erdi`);
   for (const d of extraDropped) {
-    next = logForPlayer(next, [by, other], `${nameOf(state, partner)} ile ${TREATY_NAMES[d]} önkoşul kalktığı için sona erdi`);
+    next = logForPlayer(next, [by, other], (me) => tx`${partner(me)} ile ${TREATY_NAMES[d]} önkoşul kalktığı için sona erdi`);
   }
   return next;
 }
@@ -399,10 +426,9 @@ export function imposeSanction(state: GameState, by: string, target: string): Ga
   for (const type of dropped) delete treaties[treatyKey(type, by, target)];
   const sanctions = { ...state.sanctions, [sanctionKey(by, target)]: { by, target, since: state.day } };
   let next = adjustRelation({ ...state, treaties, sanctions }, by, target, RELATION_ON_SANCTION);
-  const text = by === state.playerId ? `${nameOf(state, target)} ülkesine yaptırım uygulandı` : `${nameOf(state, by)} sana yaptırım uyguladı`;
+  const text = (me: string | null) => by === me ? tx`${nameOf(state, target)} ülkesine yaptırım uygulandı` : tx`${nameOf(state, by)} sana yaptırım uyguladı`;
   next = logForPlayer(next, [by, target], text);
-  const other = by === state.playerId ? target : by;
-  for (const type of dropped) next = logForPlayer(next, [by, target], `${nameOf(state, other)} ile ${TREATY_NAMES[type]} yaptırım nedeniyle sona erdi`);
+  for (const type of dropped) next = logForPlayer(next, [by, target], (me) => tx`${nameOf(state, by === me ? target : by)} ile ${TREATY_NAMES[type]} yaptırım nedeniyle sona erdi`);
   return next;
 }
 
@@ -411,7 +437,7 @@ export function liftSanction(state: GameState, by: string, target: string): Game
   const sanctions = { ...state.sanctions };
   delete sanctions[sanctionKey(by, target)];
   const next = adjustRelation({ ...state, sanctions }, by, target, RELATION_ON_LIFT);
-  const text = by === state.playerId ? `${nameOf(state, target)} ülkesine yaptırım kaldırıldı` : `${nameOf(state, by)} sana uyguladığı yaptırımı kaldırdı`;
+  const text = (me: string | null) => by === me ? tx`${nameOf(state, target)} ülkesine yaptırım kaldırıldı` : tx`${nameOf(state, by)} sana uyguladığı yaptırımı kaldırdı`;
   return logForPlayer(next, [by, target], text);
 }
 
@@ -428,6 +454,6 @@ export function sendAid(state: GameState, from: string, to: string, amount: numb
   };
   const gain = Math.min(MAX_AID_RELATION, (AID_RELATION_FACTOR * sent) / receiver.gdp);
   const next = adjustRelation({ ...state, countries }, from, to, gain);
-  const text = from === state.playerId ? `${receiver.name} ülkesine yardım gönderildi` : `${giver.name} sana yardım gönderdi`;
+  const text = (me: string | null) => from === me ? tx`${receiver.name} ülkesine yardım gönderildi` : tx`${giver.name} sana yardım gönderdi`;
   return logForPlayer(next, [from, to], text);
 }

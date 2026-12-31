@@ -1,10 +1,10 @@
 import type { GameState, IncomingProposal } from '../types';
 
-export const OFFER_GAP_DAYS = 60; // oyuncuya gelen iki teklif arası
+export const OFFER_GAP_DAYS = 90; // oyuncuya gelen iki teklif arası
 export const REFUSED_DAYS = 365; // reddedilen konu ve ülke bu süre susar
 export const ACCEPTED_DAYS = 180;
-export const LAPSED_DAYS = 180; // yanıtsız kalan teklifin konusu ve göndereni
-const WEIGHTY_SHARE = 0.1; // komşu olmayan ülkenin ekonomisi oyuncununkinin en az bu kadarı
+export const LAPSED_DAYS = 240; // yanıtsız kalan teklifin konusu ve göndereni
+const WEIGHTY_SHARE = 0.18; // komşu olmayan ülkenin ekonomisi oyuncununkinin en az bu kadarı
 
 type Offer = Pick<IncomingProposal, 'from' | 'kind' | 'treatyType' | 'blocId' | 'against'>;
 
@@ -12,8 +12,10 @@ const ANY = 'offer:any';
 const URGENT = 'offer:urgent';
 const senderKey = (id: string) => `prop:${id}`;
 const topicKey = (p: Offer) => `offer:about:${p.kind === 'blocInvite' ? p.blocId : (p.treatyType ?? p.kind)}`;
-const free = (state: GameState, key: string) => (state.cooldowns[key] ?? -1) <= state.day;
-const rest = (state: GameState, days: number, ...keys: string[]): GameState['cooldowns'] => ({ ...state.cooldowns, ...Object.fromEntries(keys.map((k) => [k, state.day + days])) });
+/** Bekleme süreleri oyuncuya özeldir: çok oyunculu dünyada koltuğun adıyla tutulur. */
+const own = (state: GameState, key: string) => (state.seats ? `${key}@${state.playerId}` : key);
+const free = (state: GameState, key: string) => (state.cooldowns[own(state, key)] ?? -1) <= state.day;
+const rest = (state: GameState, days: number, ...keys: string[]): GameState['cooldowns'] => ({ ...state.cooldowns, ...Object.fromEntries(keys.map((k) => [own(state, k), state.day + days])) });
 
 /** Bekletilmeyen teklif: blok daveti, koruma isteği ve ortak rakibe karşı ittifak. */
 export const isUrgentOffer = (p: Offer): boolean => p.kind === 'blocInvite' || p.kind === 'protect' || Boolean(p.against);

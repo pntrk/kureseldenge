@@ -1,17 +1,23 @@
+import { WILL_GATE, willOf, willSide } from './will';
+import { LOOT_REPARATION } from './aim';
+import { sameSide } from '../diplomacy/consistency';
+import { economicStrain } from '../output';
 import { ceasefireCall, MONITORED_TRUCE_DAYS } from '../un/council';
+import { zaman } from '../clock';
 import { warDays } from './forces';
 import { fuelShortfall } from '../trade/effects';
 import { energyPactShield } from '../diplomacy/effects';
 import { isEnergyExporter } from '../identity';
-import { appendLog, logForPlayer } from '../log';
+import { appendLog, logForPlayer, privateEntry } from '../log';
 import { disarmed, isArmed, RED_LINES } from '../nuclear/shield';
-import { adjustRelation, getRelation, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
+import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey, RELATION_LIMITS, treatyKey } from '../diplomacy/relations';
 import { imposeSanction } from '../diplomacy/treaties';
 import { aggregateTechEffects } from '../tech/engine';
 import {
   clamp,
   LIMITS,
   UNIT_TYPES,
+  type ArmsContract,
   type Coalition,
   type Country,
   type Forces,
@@ -23,9 +29,13 @@ import {
   type TerrainKind,
   type War,
 } from '../types';
+import { isAtWar } from './war';
 import { manpowerTotal, UNITS } from './units';
 import { syncInventory } from './models';
+import { siteDamage } from '../sru/facilities';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
+import { num, tx } from '../../i18n';
 
 export interface TerrainDef {
   id: TerrainKind;
@@ -39,43 +49,43 @@ export interface TerrainDef {
 export const TERRAIN_DEFS: Record<TerrainKind, TerrainDef> = {
   mountain: {
     id: 'mountain',
-    label: 'Dağlık ve Engebeli',
+    label: tx('Dağlık ve Engebeli'),
     defenseBonus: 0.26,
     advanceResistance: 0.76,
     supplyDrag: 0.07,
-    summary: 'Savunma +%26 · taarruz ilerlemesi −%24 · lojistik zor',
+    summary: tx('Savunma +%26 · taarruz ilerlemesi −%24 · lojistik zor'),
   },
   island: {
     id: 'island',
-    label: 'Ada ve Kıyı Tahkimatı',
+    label: tx('Ada ve Kıyı Tahkimatı'),
     defenseBonus: 0.24,
     advanceResistance: 0.8,
     supplyDrag: 0.06,
-    summary: 'Kıyı savunması +%24 · çıkarma ilerlemesi −%20',
+    summary: tx('Kıyı savunması +%24 · çıkarma ilerlemesi −%20'),
   },
   urban: {
     id: 'urban',
-    label: 'Yoğun Şehirleşmiş',
+    label: tx('Yoğun Şehirleşmiş'),
     defenseBonus: 0.18,
     advanceResistance: 0.84,
     supplyDrag: 0.04,
-    summary: 'Meskûn mahal savunması +%18 · ilerleme −%16',
+    summary: tx('Meskûn mahal savunması +%18 · ilerleme −%16'),
   },
   vast: {
     id: 'vast',
-    label: 'Geniş Stratejik Derinlik',
+    label: tx('Geniş Stratejik Derinlik'),
     defenseBonus: 0.16,
     advanceResistance: 0.76,
     supplyDrag: 0.08,
-    summary: 'Derinlik savunması +%16 · ilerleme −%24 · ikmal hattı uzun',
+    summary: tx('Derinlik savunması +%16 · ilerleme −%24 · ikmal hattı uzun'),
   },
   plains: {
     id: 'plains',
-    label: 'Açık Ova ve Geçiş',
+    label: tx('Açık Ova ve Geçiş'),
     defenseBonus: 0,
     advanceResistance: 1.0,
     supplyDrag: 0,
-    summary: 'Standart savunma · zırhlı manevraya elverişli',
+    summary: tx('Standart savunma · zırhlı manevraya elverişli'),
   },
 };
 
@@ -123,33 +133,33 @@ export interface OccupationPolicyDef {
 export const OCCUPATION_POLICIES: Record<OccupationPolicy, OccupationPolicyDef> = {
   lenient: {
     id: 'lenient',
-    label: 'Yumuşak Yönetim',
+    label: tx('Yumuşak Yönetim'),
     garrisonMult: 0.65,
     resistanceDelta: -0.04,
     complianceDelta: 0.11,
     yieldMult: 0.9,
     stabilityHit: 0,
-    summary: 'Az garnizon · hızlı entegrasyon · yavaş direniş bastırma',
+    summary: tx('Az garnizon · hızlı entegrasyon · yavaş direniş bastırma'),
   },
   balanced: {
     id: 'balanced',
-    label: 'Sivil İdare',
+    label: tx('Sivil İdare'),
     garrisonMult: 1.0,
     resistanceDelta: -0.1,
     complianceDelta: 0.08,
     yieldMult: 1.0,
     stabilityHit: -0.004,
-    summary: 'Dengeli garnizon · düzenli uyum ve direniş kontrolü',
+    summary: tx('Dengeli garnizon · düzenli uyum ve direniş kontrolü'),
   },
   harsh: {
     id: 'harsh',
-    label: 'Sıkıyönetim',
+    label: tx('Sıkıyönetim'),
     garrisonMult: 1.55,
     resistanceDelta: -0.22,
     complianceDelta: 0.03,
     yieldMult: 0.72,
     stabilityHit: -0.015,
-    summary: 'Yüksek garnizon · hızlı bastırma · düşük vergi ve istikrar maliyeti',
+    summary: tx('Yüksek garnizon · hızlı bastırma · düşük vergi ve istikrar maliyeti'),
   },
 };
 
@@ -366,10 +376,10 @@ export function warExhaustionCombatMult(c: Country): number {
 
 /** Tehdit seviyesi etiketi (renk + metin birlikte). */
 export function threatLevelInfo(threat: number): { label: string; tone: 'pos' | '' | 'neg' } {
-  if (threat >= 75) return { label: 'Kritik (Koalisyon Riski)', tone: 'neg' };
-  if (threat >= 45) return { label: 'Yüksek (Yaptırım/Koalisyon)', tone: 'neg' };
-  if (threat >= 20) return { label: 'Tırmanıyor', tone: '' };
-  return { label: 'Düşük', tone: 'pos' };
+  if (threat >= 75) return { label: tx('Kritik (Koalisyon Riski)'), tone: 'neg' };
+  if (threat >= 45) return { label: tx('Yüksek (Yaptırım/Koalisyon)'), tone: 'neg' };
+  if (threat >= 20) return { label: tx('Tırmanıyor'), tone: '' };
+  return { label: tx('Düşük'), tone: 'pos' };
 }
 
 /** Hedef ülkeye savaş açmanın veya ilhak etmenin üreteceği tahmini tehdit artışı. */
@@ -392,6 +402,13 @@ export function estimateWarThreat(state: GameState, attackerId: string, defender
     demilitarizeThreat: 6,
   };
 }
+
+/** Saldırgana karşı koalisyon bu tehditte kurulur, bunun altına inince dağılır; yeni savaşa en çok bu kadar üyesi girer. */
+export const COALITION_FORMS = 50, COALITION_BREAKS = 28, COALITION_JOINERS = 4;
+/** Barışta günlük yatışma. Sezon 1440 adım: iki fetihten sonra dünya sezon bitmeden sakinleşebilmeli. */
+export const THREAT_DECAY = 0.35;
+const THREAT_DECAY_HOT = 0.1; // işgal ettiği yerde direniş sürüyorsa
+const EXHAUSTION_RECOVERY = 0.25;
 
 /** Ülkeye saldırganlık/tehdit ekler ve yüksek tehditte uluslararası tepki ilişkilerini düşürür. */
 export function addThreat(state: GameState, actorId: string, amount: number, applyRelationBacklash = true): GameState {
@@ -431,7 +448,7 @@ export function addThreat(state: GameState, actorId: string, amount: number, app
     else if (topPowers.has(otherId)) penalty = amount * 0.6;
     else if (
       nextThreat >= 35 &&
-      (actorId === next.playerId || otherId === next.playerId || twoHop.has(otherId) || pairKey(actorId, otherId) in relations)
+      (isHuman(next, actorId) || isHuman(next, otherId) || twoHop.has(otherId) || pairKey(actorId, otherId) in relations)
     ) {
       penalty = amount * 0.25;
     }
@@ -473,45 +490,45 @@ export interface PeaceOptionSpec {
 export const PEACE_OPTIONS: Record<PeaceOptionId, PeaceOptionSpec> = {
   whitePeace: {
     id: 'whitePeace',
-    label: 'Beyaz Barış',
+    label: tx('Beyaz Barış'),
     minScore: 0,
     truceDays: 1095,
-    summary: 'Sınırlar korunur, çatışma durur, 3 yıl ateşkes · tehdit artmaz',
+    summary: tx('Sınırlar korunur, çatışma durur, 3 yıl ateşkes · tehdit artmaz'),
   },
   reparations: {
     id: 'reparations',
-    label: 'Savaş Tazminatı',
+    label: tx('Savaş Tazminatı'),
     minScore: 25,
     truceDays: 1460,
-    summary: 'Rakibin hazinesinin %25’i + 3 yıl boyunca GSYİH’sinin %8’i sana aktarılır',
+    summary: tx('Rakibin hazinesinin %25’i + 3 yıl boyunca GSYİH’sinin %8’i sana aktarılır'),
   },
   demilitarize: {
     id: 'demilitarize',
-    label: 'Silahsızlandırma',
+    label: tx('Silahsızlandırma'),
     minScore: 40,
     truceDays: 1825,
-    summary: 'Rakibin ağır silahlarının %60’ı tasfiye edilir, 5 yıl savaş/ağır üretim kısıtlanır',
+    summary: tx('Rakibin ağır silahlarının %60’ı tasfiye edilir, 5 yıl savaş/ağır üretim kısıtlanır'),
   },
   vassal: {
     id: 'vassal',
-    label: 'Uydu Devlet Kur',
+    label: tx('Uydu Devlet Kur'),
     minScore: 65,
     truceDays: 1825,
-    summary: 'Rakip bağımlı müttefikin olur, GSYİH’sinin %5’i gelir aktarır · işgal direnişi yok',
+    summary: tx('Rakip bağımlı müttefikin olur, GSYİH’sinin %5’i gelir aktarır · işgal direnişi yok'),
   },
   annex: {
     id: 'annex',
-    label: 'Tam İlhak',
+    label: tx('Tam İlhak'),
     minScore: 95,
     truceDays: 0,
-    summary: 'Ülke tamamen bağlanır · yüksek tehdit puanı, işgal direnişi ve garnizon yükü doğurur',
+    summary: tx('Ülke tamamen bağlanır · yüksek tehdit puanı, işgal direnişi ve garnizon yükü doğurur'),
   },
 };
 
 export const REPARATION_DAYS = 1095;
 export const DEMILITARIZED_DAYS = 1825;
 
-export const PEACE_OPTION_IDS: readonly PeaceOptionId[] = ['whitePeace', 'reparations', 'demilitarize', 'vassal', 'annex'];
+export const PEACE_OPTION_IDS: readonly PeaceOptionId[] = ['whitePeace', 'reparations', 'demilitarize', 'vassal']; // ilhak savaşın sonucu değildir
 
 export interface PeaceOptionEval {
   barred?: boolean; // puan ne olursa olsun kapalı
@@ -526,11 +543,21 @@ export interface PeaceOptionEval {
 /** Silahlı ülke ilhak edilemez, uydu olmaz; silahından ancak son kırmızı çizgi aşılınca vazgeçer. */
 function nuclearBar(state: GameState, war: War, enemy: string, option: PeaceOptionId): string | null {
   if (!isArmed(state, enemy)) return null;
-  if (option === 'annex') return 'Nükleer güç ilhak edilemez';
-  if (option === 'vassal') return 'Nükleer güç uydu olmaz';
-  return option === 'demilitarize' && (war.redLine ?? 0) < RED_LINES.length ? 'Önce son kırmızı çizgi aşılmalı' : null;
+  if (option === 'annex') return tx('Nükleer güç ilhak edilemez');
+  if (option === 'vassal') return tx('Nükleer güç uydu olmaz');
+  return option === 'demilitarize' && (war.redLine ?? 0) < RED_LINES.length ? tx('Önce son kırmızı çizgi aşılmalı') : null;
 }
 
+const ATTACKER_HOLD = 72; // oyuncuya yeni saldıran ülke üç sezon günü dolmadan
+const ATTACKER_TIRED = 0.1; // ya da ordusunun onda birini yitirmeden
+const ATTACKER_PUSHED = 15; // ya da cephede bu kadar gerilemeden beyaz barışa razı olmaz
+/** Oyuncuya saldıran ülke savaşı ilk saatte bedelsiz bırakmaz: günü, yitirdiği asker ve cephe önceden yazar. Barışa açıksa null. */
+export function attackerHold(state: GameState, war: War, player: string, enemy: string): string | null {
+  if (war.attacker !== enemy || !isHuman(state, player) || ceasefireCall(state, player, enemy) > 0) return null;
+  const lost = war.attackerCasualties ?? 0, share = lost / Math.max(1, lost + (state.countries[enemy]?.troops ?? 0)), left = ATTACKER_HOLD - warDays(state, war);
+  if (left <= 0 || share >= ATTACKER_TIRED || -war.control >= ATTACKER_PUSHED + Math.round(25 * siteDamage(state, enemy, 'facility')) - economicStrain(state.countries[enemy])) return null;
+  return tx`Yeni saldırdı, hemen vazgeçmez. ${zaman(left)} sonra, ordusunun %${Math.round(ATTACKER_TIRED * 100)} kadarını yitirince (şimdi %${Math.floor(share * 100)}) ya da cephede ${ATTACKER_PUSHED} öne geçersen kabul eder.`;
+}
 const CALLED_ATTACKER_PEACE = -30; // çağrı saldıranı daha az korur
 const CALLED_WHITE_PEACE = -50; // BM ateşkes çağrısı varken rakip bu kadar öndeyken bile beyaz barışa razı olur
 
@@ -549,26 +576,34 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
             ? est.reparationsThreat
             : 0;
   if (!war) {
-    return { option, available: false, score: 0, required: PEACE_OPTIONS[option].minScore, threatGain, reason: 'Aktif savaş yok' };
+    return { option, available: false, score: 0, required: PEACE_OPTIONS[option].minScore, threatGain, reason: tx('Aktif savaş yok') };
   }
+  if (option === 'annex') return { option, available: false, score: 0, required: PEACE_OPTIONS[option].minScore, threatGain, reason: tx('Bir ülke haritadan silinemez') };
   const score = warScoreFor(state, war, winnerId);
   const adv = war.attacker === winnerId ? war.control : -war.control;
   const spec = PEACE_OPTIONS[option];
   if (option === 'whitePeace') {
-    const canWhite = adv >= (ceasefireCall(state, winnerId, enemyId) <= 0 ? -15 : war.attacker === winnerId ? CALLED_ATTACKER_PEACE : CALLED_WHITE_PEACE) || warDays(state, war) >= 180;
+    const need = ceasefireCall(state, winnerId, enemyId) <= 0 ? -15 : war.attacker === winnerId ? CALLED_ATTACKER_PEACE : CALLED_WHITE_PEACE;
+    const anger = Math.round(25 * siteDamage(state, enemyId, 'facility')); // sanayisi vurulan ülke dengedeyken masaya oturmaz
+    const strain = economicStrain(state.countries[enemyId]); // çarkları duran ülke öndeyken bile durmayı seçer
+    const hold = attackerHold(state, war, winnerId, enemyId);
+    if (hold) return { option, available: false, score, required: 0, threatGain: 0, reason: hold };
+    const canWhite = adv >= need + anger - strain || warDays(state, war) >= 180;
     return {
       option,
       available: canWhite,
       score,
       required: 0,
       threatGain: 0,
-      reason: canWhite ? 'Kabul edilebilir' : 'Rakip açık üstünlükte, beyaz barışı reddediyor',
+      reason: canWhite ? tx('Kabul edilebilir') : adv >= need ? tx('Sanayisini vurduğun için öfkeli. Cephede öne geç ya da onarılmasını bekle.') : tx('Rakip açık üstünlükte, beyaz barışı reddediyor'),
     };
   }
   const barred = nuclearBar(state, war, enemyId, option);
   if (barred) return { option, available: false, score, required: spec.minScore, threatGain, reason: barred, barred: true };
+  const will = willOf(war, willSide(war, enemyId)), gate = WILL_GATE[option];
+  if (will > gate) return { option, available: false, score, required: spec.minScore, threatGain, reason: tx`Savaş iradesi ${Math.round(will)}. Bu şart için ${gate} altına inmeli` };
   if (adv >= 99.5) {
-    return { option, available: true, score: 100, required: spec.minScore, threatGain, reason: 'Cephe tamamen çökertildi' };
+    return { option, available: true, score: 100, required: spec.minScore, threatGain, reason: tx('Cephe tamamen çökertildi') };
   }
   const available = score >= spec.minScore;
   return {
@@ -577,7 +612,7 @@ export function evaluatePeaceOption(state: GameState, winnerId: string, enemyId:
     score,
     required: spec.minScore,
     threatGain,
-    reason: available ? 'Zafer puanı yeterli' : `En az ${spec.minScore} zafer puanı gerekir (mevcut: ${score})`,
+    reason: available ? tx('Zafer puanı yeterli') : tx`En az ${spec.minScore} zafer puanı gerekir (mevcut: ${score})`,
   };
 }
 
@@ -595,7 +630,7 @@ export function strategicGrowthReasons(state: GameState, id: string, idx?: Strat
 
   const reasons: Reason[] = [];
   if (we >= 10) {
-    reasons.push({ label: 'Savaş yorgunluğu (ekonomi)', amount: -(we / 100) * 0.048 });
+    reasons.push({ label: tx('Savaş yorgunluğu (ekonomi)'), amount: -(we / 100) * 0.048 });
   }
   if (occs && occs.length > 0) {
     const coverage = garrisonCoverage(state, id, idx ? idx.garrisonNeedByOwner.get(id) : undefined);
@@ -609,14 +644,14 @@ export function strategicGrowthReasons(state: GameState, id: string, idx?: Strat
       netOcc += (gain - drag) * weight;
     }
     if (Math.abs(netOcc) > 1e-5) {
-      reasons.push({ label: netOcc >= 0 ? 'İşgal entegrasyonu' : 'İşgal sabotajı', amount: clamp(netOcc, -0.055, 0.03) });
+      reasons.push({ label: netOcc >= 0 ? tx('İşgal entegrasyonu') : tx('İşgal sabotajı'), amount: clamp(netOcc, -0.055, 0.03) });
     }
   }
   if (repShare > 0) {
-    reasons.push({ label: 'Savaş tazminatı', amount: -Math.min(0.18, repShare) * 0.25 });
+    reasons.push({ label: tx('Savaş tazminatı'), amount: -Math.min(0.18, repShare) * 0.25 });
   }
   if (hasOverlord) {
-    reasons.push({ label: 'Uydu haraç yükü', amount: -0.008 });
+    reasons.push({ label: tx('Uydu haraç yükü'), amount: -0.008 });
   }
   return reasons;
 }
@@ -631,7 +666,7 @@ export function strategicStabilityReasons(state: GameState, id: string, idx?: St
 
   const reasons: Reason[] = [];
   if (we >= 15) {
-    reasons.push({ label: 'Ağır savaş yıpranması', amount: -0.0022 * (we - 10) });
+    reasons.push({ label: tx('Ağır savaş yıpranması'), amount: -0.0022 * (we - 10) });
   }
   if (occs && occs.length > 0) {
     const coverage = garrisonCoverage(state, id, idx ? idx.garrisonNeedByOwner.get(id) : undefined);
@@ -645,11 +680,38 @@ export function strategicStabilityReasons(state: GameState, id: string, idx?: St
       }
     }
     if (occStab < -1e-5) {
-      reasons.push({ label: 'İşgal direnişi', amount: Math.max(-0.22, occStab) });
+      reasons.push({ label: tx('İşgal direnişi'), amount: Math.max(-0.22, occStab) });
     }
   }
   return reasons;
 }
+
+/** Destek ödemesi sürer mi: savaş ya da yaptırım sözleşmeyi bitirir. */
+export const contractRuns = (state: GameState, r: ArmsContract): boolean => r.untilDay > state.day && !!state.countries[r.payer] && !!state.countries[r.receiver] && !isAtWar(state, r.payer, r.receiver) && !isSanctioning(state, r.payer, r.receiver) && !isSanctioning(state, r.receiver, r.payer);
+
+/** Ülkenin bir günde aldığı ve ödediği tazminat ile uydu haracı; stepReparationsAndTribute ile aynı hesap. */
+export function tributeFlow(state: GameState, id: string): { gain: number; loss: number } {
+  let gain = 0, loss = 0;
+  for (const r of state.reparations ?? []) {
+    if (r.untilDay <= state.day || !state.countries[r.payer] || !state.countries[r.receiver]) continue;
+    const daily = (state.countries[r.payer].gdp * r.share) / 365;
+    if (r.receiver === id) gain += daily;
+    if (r.payer === id) loss += daily;
+  }
+  for (const r of state.contracts ?? []) {
+    if (!contractRuns(state, r)) continue;
+    if (r.receiver === id) gain += r.daily;
+    if (r.payer === id) loss += r.daily;
+  }
+  for (const k in state.countries) {
+    const c = state.countries[k], ov = c.overlordId;
+    if (!ov || !state.countries[ov] || (ov !== id && k !== id)) continue;
+    const daily = Math.min(c.treasury, (c.gdp * VASSAL_TRIBUTE) / 365);
+    if (ov === id) gain += daily; else loss += daily;
+  }
+  return { gain, loss };
+}
+export const VASSAL_TRIBUTE = 0.05; // uydunun yıllık gelirinden efendisine giden pay
 
 /** Günlük tazminat ve uydu haraç transferlerini hazinelere uygular. */
 export function stepReparationsAndTribute(state: GameState): GameState {
@@ -660,12 +722,14 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     const ov = state.countries[id].overlordId;
     if (ov && state.countries[ov]) vassals.push(id);
   }
-  if (!hasReps && vassals.length === 0) return state;
+  const contracts = (state.contracts ?? []).filter((r) => contractRuns(state, r));
+  if (contracts.length !== (state.contracts?.length ?? 0)) state = { ...state, contracts };
+  if (!hasReps && vassals.length === 0 && contracts.length === 0) return state;
 
   const activeReps = hasReps
     ? reps.filter((r) => r.untilDay > state.day && state.countries[r.payer] && state.countries[r.receiver])
     : [];
-  if (activeReps.length === 0 && vassals.length === 0) {
+  if (activeReps.length === 0 && vassals.length === 0 && contracts.length === 0) {
     return { ...state, reparations: [] };
   }
 
@@ -681,11 +745,16 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     countries[r.payer] = { ...payer, treasury: payer.treasury - paid, debt: payer.debt + short };
     countries[r.receiver] = { ...receiver, treasury: receiver.treasury + daily };
   }
+  for (const r of contracts) {
+    const payer = countries[r.payer], paid = Math.min(payer.treasury, r.daily);
+    countries[r.payer] = { ...payer, treasury: payer.treasury - paid, debt: payer.debt + r.daily - paid };
+    countries[r.receiver] = { ...countries[r.receiver], treasury: countries[r.receiver].treasury + r.daily };
+  }
   for (let i = 0; i < vassals.length; i++) {
     const c = countries[vassals[i]];
     const ovId = c?.overlordId;
     if (!c || !ovId || !countries[ovId]) continue;
-    const daily = (c.gdp * 0.05) / 365;
+    const daily = (c.gdp * VASSAL_TRIBUTE) / 365;
     const paid = Math.min(c.treasury, daily);
     countries[c.id] = { ...c, treasury: c.treasury - paid };
     const ov = countries[ovId];
@@ -757,18 +826,20 @@ export function stepStrategicDynamics(state: GameState): GameState {
         if (bd) {
           const loss = isAtt ? bd.attackerLoss : bd.defenderLoss;
           const relLoss = loss / Math.max(c.population * 0.0004, 150);
-          dailyWe += Math.min(0.14, relLoss * 0.05);
+          const mySup = isAtt ? bd.attackerSupply : bd.defenderSupply;
+          const supplyStress = mySup < 0.68 ? (0.68 - mySup) * 0.14 : 0;
+          dailyWe += Math.min(0.16, relLoss * 0.05 + supplyStress);
         }
       }
       const regimeMult = c.regime === 'democracy' ? 1.18 : c.regime === 'hybrid' ? 1.05 : 0.92;
       we = clamp(we + dailyWe * regimeMult, 0, 100);
     } else if (we > 0) {
-      const recovery = 0.1 + (c.stability >= 60 ? 0.05 : 0);
+      const recovery = EXHAUSTION_RECOVERY + (c.stability >= 72 ? 0.14 : c.stability >= 55 ? 0.07 : 0);
       we = Math.max(0, we - recovery);
     }
 
     if (threat > 0 && (!myWars || myWars.length === 0)) {
-      const decay = hotOccOwners.has(id) ? 0.015 : 0.042;
+      const decay = hotOccOwners.has(id) ? THREAT_DECAY_HOT : THREAT_DECAY;
       threat = Math.max(0, threat - decay);
     }
 
@@ -812,12 +883,8 @@ export function stepStrategicDynamics(state: GameState): GameState {
           if (partisanLoss >= 50) {
             const nextForces: Forces = { ...owner.forces, infantry: Math.max(0, owner.forces.infantry - partisanLoss) };
             owner = syncInventory({ ...owner, forces: nextForces, troops: manpowerTotal(nextForces) }, state.customModels);
-            if (ownerId === state.playerId) {
-              logs.push({
-                day: state.day,
-                countryId: ownerId,
-                text: `${o.originalName} işgal bölgesinde direniş sabotajı: −${Math.round(partisanLoss).toLocaleString('tr-TR')} piyade (direniş %${Math.round(nextRes)})`,
-              });
+            if (isHuman(state, ownerId)) {
+              logs.push(privateEntry(state, ownerId, tx`${o.originalName} işgal bölgesinde direniş sabotajı: −${num(Math.round(partisanLoss))} piyade (direniş %${Math.round(nextRes)})`));
             }
           }
         }
@@ -828,12 +895,8 @@ export function stepStrategicDynamics(state: GameState): GameState {
             stability: clamp(owner.stability - 6, ...LIMITS.stability),
             support: clamp(owner.support - 5, ...LIMITS.support),
           };
-          if (ownerId === state.playerId) {
-            logs.push({
-              day: state.day,
-              countryId: ownerId,
-              text: `${o.originalName} bölgesinde geniş çaplı ayaklanma! Garnizon yetersiz: istikrar −6, destek −5`,
-            });
+          if (isHuman(state, ownerId)) {
+            logs.push(privateEntry(state, ownerId, tx`${o.originalName} bölgesinde geniş çaplı ayaklanma! Garnizon yetersiz: istikrar −6, destek −5`));
           }
         }
 
@@ -890,11 +953,11 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
     const existing = coalitions[target.id];
 
     // Tehdit düştüyse koalisyon dağılır
-    if (threat < 28) {
+    if (threat < COALITION_BREAKS) {
       if (existing) {
         delete coalitions[target.id];
-        if (target.id === next.playerId) {
-          next = logForPlayer(next, [target.id], 'Uluslararası tehdit düştüğü için sana karşı kurulan koalisyon dağıldı');
+        if (isHuman(next, target.id)) {
+          next = logForPlayer(next, [target.id], tx('Uluslararası tehdit düştüğü için sana karşı kurulan koalisyon dağıldı'));
         }
       }
       continue;
@@ -914,15 +977,17 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
             pid !== target.id &&
             pid !== victim.id &&
             next.countries[pid] &&
+            !isHuman(next, pid) && // oyuncunun kasası ve ordusu sorulmadan harcanmaz
             next.countries[pid].overlordId !== target.id &&
             getRelation(next, pid, target.id) < -10 &&
             getRelation(next, pid, victim.id) > -35,
         );
         if (sponsorId) {
           const sponsor = next.countries[sponsorId];
-          const addArmor = Math.max(15, Math.round(25 + threat * 0.6));
-          const addDrones = Math.max(30, Math.round(40 + threat * 1.1));
-          const addAir = threat >= 45 ? 8 : 0;
+          const stock = (u: 'armor' | 'air' | 'drones', n: number) => Math.min(n, Math.floor(sponsor.forces[u] * 0.2)); // gönderenin kendi deposundan
+          const addArmor = stock('armor', Math.max(15, Math.round(25 + threat * 0.6)));
+          const addDrones = stock('drones', Math.max(30, Math.round(40 + threat * 1.1)));
+          const addAir = threat >= 45 ? stock('air', 8) : 0;
           const cash = Math.min(sponsor.treasury * 0.04, Math.max(2e8, victim.gdp * 0.015));
           const nextForces: Forces = {
             ...victim.forces,
@@ -939,27 +1004,29 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
             },
             next.customModels,
           );
+          const sentForces: Forces = { ...sponsor.forces, armor: sponsor.forces.armor - addArmor, drones: sponsor.forces.drones - addDrones, air: sponsor.forces.air - addAir };
+          const updatedSponsor = syncInventory({ ...sponsor, forces: sentForces, troops: manpowerTotal(sentForces), treasury: sponsor.treasury - cash }, next.customModels);
           next = {
             ...next,
-            countries: { ...next.countries, [victim.id]: updatedVictim },
+            countries: { ...next.countries, [sponsorId]: updatedSponsor, [victim.id]: updatedVictim },
             cooldowns: { ...next.cooldowns, [cdKey]: next.day + 90 },
           };
           next = logForPlayer(
             next,
             [target.id, victim.id],
-            `${sponsor.name}, ${victim.name} ülkesine acil savunma paketi (+${addArmor} zırhlı, +${addDrones} SİHA${addAir > 0 ? `, +${addAir} uçak` : ''}) gönderdi`,
+            tx`${sponsor.name}, ${victim.name} ülkesine acil savunma paketi (+${addArmor} zırhlı, +${addDrones} SİHA${addAir > 0 ? tx`, +${addAir} uçak` : ''}) gönderdi`,
           );
         }
       }
     }
 
     // 2) Tehdit ≥ 50: Komşular ve büyük güçler Savunma Koalisyonu kurar ve ortak yaptırım uygular
-    if (threat >= 50) {
+    if (threat >= COALITION_FORMS) {
       const neighbors = new Set(next.neighbors[target.id] ?? []);
       const eligible = allCountries
         .filter((c) => {
           // Oyuncu sorulmadan koalisyona yazılmaz (üyelik savaş ve yaptırım doğurur)
-          if (c.id === target.id || c.id === next.playerId || c.overlordId === target.id) return false;
+          if (c.id === target.id || isHuman(next, c.id) || sameSide(next, c.id, target.id)) return false;
           if ((c.demilitarizedUntil ?? 0) > next.day) return false;
           const isNear = neighbors.has(c.id);
           const isBig = topSet.has(c.id);
@@ -973,14 +1040,14 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
 
       if (eligible.length >= 2) {
         const wasFormed = Boolean(existing);
-        const members = [...new Set([...(existing?.members.filter((m) => m !== next.playerId && next.countries[m]) ?? []), ...eligible])].slice(0, 6);
+        const members = [...new Set([...(existing?.members.filter((m) => !isHuman(next, m) && next.countries[m]) ?? []), ...eligible])].slice(0, 6);
         coalitions[target.id] = {
           targetId: target.id,
           members,
           formedDay: existing?.formedDay ?? next.day,
           lastInterventionDay: existing?.lastInterventionDay ?? -1000,
         };
-        if (!wasFormed && target.id === next.playerId) {
+        if (!wasFormed && isHuman(next, target.id)) {
           const sampleNames = members
             .slice(0, 3)
             .map((m) => next.countries[m]?.name ?? m)
@@ -988,7 +1055,7 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
           next = logForPlayer(
             next,
             [target.id],
-            `Saldırgan büyümen nedeniyle ${sampleNames}${members.length > 3 ? ` ve ${members.length - 3} ülke` : ''} sana karşı Savunma Koalisyonu kurdu!`,
+            tx`Saldırgan büyümen nedeniyle ${sampleNames}${members.length > 3 ? tx` ve ${members.length - 3} ülke` : ''} sana karşı Savunma Koalisyonu kurdu!`,
           );
         }
 
@@ -1007,7 +1074,7 @@ export function stepCoalitionsAndProxyAid(state: GameState): GameState {
 export function coalitionAgainst(state: GameState, targetId: string): Coalition | null {
   const col = state.coalitions?.[targetId];
   if (!col) return null;
-  const live = col.members.filter((m) => m !== state.playerId && Boolean(state.countries[m])); // eski kayıtlarda oyuncu üye olabilir
+  const live = col.members.filter((m) => !isHuman(state, m) && Boolean(state.countries[m])); // eski kayıtlarda oyuncu üye olabilir
   return live.length >= 2 ? { ...col, members: live } : null;
 }
 
@@ -1032,11 +1099,11 @@ export function applyPeaceSettlement(
   const war = state.wars[key];
   const winner = state.countries[winnerId];
   const enemy = state.countries[enemyId];
-  if (!war || !winner || !enemy) return { state, ok: false, message: 'Geçersiz savaş' };
+  if (!war || !winner || !enemy) return { state, ok: false, message: tx('Geçersiz savaş') };
 
   if (option === 'annex') {
     const annexedState = annexFn(state, winnerId, enemyId);
-    return { state: annexedState, ok: true, message: `${enemy.name} tamamen ilhak edildi` };
+    return { state: annexedState, ok: true, message: tx`${enemy.name} tamamen ilhak edildi` };
   }
 
   // Savaşı kapat + ateşkes yaz + denizaşırı konuşlandırmaları temizle
@@ -1053,16 +1120,17 @@ export function applyPeaceSettlement(
 
   const curWinner = next.countries[winnerId];
   const curEnemy = next.countries[enemyId];
-  if (!curWinner || !curEnemy) return { state: next, ok: true, message: 'Barış imzalandı' };
+  if (!curWinner || !curEnemy) return { state: next, ok: true, message: tx('Barış imzalandı') };
 
   if (option === 'whitePeace') {
     next = adjustRelation(next, winnerId, enemyId, 12);
-    next = logForPlayer(next, [winnerId, enemyId], `${curEnemy.name} ile beyaz barış imzalandı (3 yıl ateşkes)`);
-    return { state: next, ok: true, message: `${curEnemy.name} ile beyaz barış imzalandı` };
+    next = logForPlayer(next, [winnerId, enemyId], tx`${curEnemy.name} ile beyaz barış imzalandı (3 yıl ateşkes)`);
+    return { state: next, ok: true, message: tx`${curEnemy.name} ile beyaz barış imzalandı` };
   }
 
   if (option === 'reparations') {
-    const lump = curEnemy.treasury * 0.25;
+    const held = state.wars[pairKey(winnerId, enemyId)], kat = held?.aim?.[held.attacker === winnerId ? 'a' : 'd']?.held.includes('facility') ? LOOT_REPARATION : 1; // sanayi bölgesini elinde tutan daha çok alır
+    const lump = curEnemy.treasury * 0.25 * kat;
     next = {
       ...next,
       countries: {
@@ -1076,7 +1144,7 @@ export function applyPeaceSettlement(
           id: `rep:${winnerId}:${enemyId}:${next.day}`,
           payer: enemyId,
           receiver: winnerId,
-          share: 0.08,
+          share: 0.08 * kat,
           untilDay: next.day + REPARATION_DAYS,
         },
       ],
@@ -1085,9 +1153,9 @@ export function applyPeaceSettlement(
     next = logForPlayer(
       next,
       [winnerId, enemyId],
-      `${curEnemy.name} savaş tazminatını kabul etti (3 yıl boyunca GSYİH’sinin %8’i + acil nakit)`,
+      tx`${curEnemy.name} savaş tazminatını kabul etti (3 yıl boyunca GSYİH’sinin %8’i + acil nakit)`,
     );
-    return { state: next, ok: true, message: `${curEnemy.name} savaş tazminatı ödeyecek` };
+    return { state: next, ok: true, message: tx`${curEnemy.name} savaş tazminatı ödeyecek` };
   }
 
   if (option === 'demilitarize') {
@@ -1116,9 +1184,9 @@ export function applyPeaceSettlement(
     next = logForPlayer(
       next,
       [winnerId, enemyId],
-      `${curEnemy.name} silahsızlandırma antlaşmasını imzaladı (ağır kuvvetler tasfiye edildi, 5 yıl kısıt)`,
+      tx`${curEnemy.name} silahsızlandırma antlaşmasını imzaladı (ağır kuvvetler tasfiye edildi, 5 yıl kısıt)`,
     );
-    return { state: next, ok: true, message: `${curEnemy.name} silahsızlandırıldı` };
+    return { state: next, ok: true, message: tx`${curEnemy.name} silahsızlandırıldı` };
   }
 
   // option === 'vassal'
@@ -1141,7 +1209,7 @@ export function applyPeaceSettlement(
   next = logForPlayer(
     next,
     [winnerId, enemyId],
-    `${curEnemy.name} uydu devletin oldu: yıllık GSYİH’sinin %5’ini aktarır ve ittifakına bağlandı`,
+    tx`${curEnemy.name} uydu devletin oldu: üretiminin %5’ini aktarır ve ittifakına bağlandı`,
   );
-  return { state: next, ok: true, message: `${curEnemy.name} uydu devlet kuruldu` };
+  return { state: next, ok: true, message: tx`${curEnemy.name} uydu devlet kuruldu` };
 }

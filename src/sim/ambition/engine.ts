@@ -15,6 +15,8 @@ import { exposures } from '../trade/selfReliance';
 import { clamp, type Ambition, type AmbitionKind, type AmbitionState, type GameState } from '../types';
 import { AMBITION_BIAS, AMBITION_DAYS, AMBITION_KINDS, CIRCLE_GAIN, CONTAIN_GAIN, GRATITUDE, GRUDGE, REST_DAYS, REWARD } from './catalog';
 import { containers, measure, protection, regionOf, regionPartners } from './measure';
+import { humans, isHuman } from '../seats';
+import { lower, tx } from '../../i18n';
 
 const DISLIKED = -25;
 const STABLE = 45;
@@ -35,7 +37,7 @@ type Candidate = Omit<Ambition, 'since'> & { score: number };
 const unit = (x: number) => clamp(x, 0, 1);
 
 /** Hedef güden ülke: yapay zekâ, bağımsız, tutumlar açık. */
-const hasWill = (state: GameState, id: string): boolean => Boolean(state.personalities) && id !== state.playerId && state.countries[id] !== undefined && !state.countries[id].overlordId;
+const hasWill = (state: GameState, id: string): boolean => Boolean(state.personalities) && !isHuman(state, id) && state.countries[id] !== undefined && !state.countries[id].overlordId;
 
 /** GSYİH sırası (0 = en büyük). */
 function rankOf(state: GameState, id: string): number {
@@ -104,7 +106,7 @@ export function chooseAmbition(state: GameState, id: string): Ambition | null {
   const bias = AMBITION_BIAS[personalityOf(state, id)];
   let best: Candidate | null = null;
   for (const c of candidates(state, id)) {
-    const score = c.score * (bias[c.kind] ?? 1) * (0.75 + 0.5 * hash01(state.day, id + c.kind));
+    const score = c.score * (bias[c.kind] ?? 1) * (0.75 + 0.5 * hash01(state.day + (state.fortune?.seed ?? 0), id + c.kind));
     if (score > 0 && (!best || score > best.score)) best = { ...c, score };
   }
   if (!best) return null;
@@ -129,31 +131,31 @@ function newsOf(state: GameState, id: string, a: Ambition): string {
   const target = a.target ? nameOf(state, a.target) : '';
   switch (a.kind) {
     case 'dominate':
-      return `${me} hedefine ulaştı: ${target} boyun eğdi`;
+      return tx`${me} hedefine ulaştı: ${target} boyun eğdi`;
     case 'contain':
-      return `${me} hedefine ulaştı: ${target} çevrelendi`;
+      return tx`${me} hedefine ulaştı: ${target} çevrelendi`;
     case 'shelter':
-      return `${me} kendine güçlü bir koruyucu buldu`;
+      return tx`${me} kendine güçlü bir koruyucu buldu`;
     case 'surpass':
-      return `${me} ekonomide ${target} ülkesini geçti`;
+      return tx`${me} ekonomide ${target} ülkesini geçti`;
     case 'selfRely':
-      return `${me} artık ${GOODS[a.good!].label.toLocaleLowerCase('tr')} için ${target} ülkesine muhtaç değil`;
+      return tx`${me} artık ${lower(GOODS[a.good!].label)} için ${target} ülkesine muhtaç değil`;
     case 'circle':
-      return `${me} çevresinde bir dost çemberi kurdu`;
+      return tx`${me} çevresinde bir dost çemberi kurdu`;
   }
 }
 
 /** Oyuncuyu ilgilendirecek kadar büyük, yakın ya da ona bağlı ülkenin başarısı haber olur. */
 function isNews(state: GameState, id: string, a: Ambition): boolean {
-  const player = state.playerId;
-  return a.backed === true || a.target === player || (state.neighbors[player ?? ''] ?? []).includes(id) || rankOf(state, id) < NEWS_POWERS;
+  return a.backed === true || humans(state).some((player) => a.target === player || (state.neighbors[player] ?? []).includes(id)) || rankOf(state, id) < NEWS_POWERS;
 }
 
 function fulfil(state: GameState, id: string, a: Ambition): GameState {
   const c = state.countries[id];
   let next = withState(state, id, null, state.day + REST_DAYS);
   next = { ...next, countries: { ...next.countries, [id]: { ...c, stability: clamp(c.stability + REWARD, 0, 100), support: clamp(c.support + REWARD, 0, 100) } } };
-  if (a.backed && state.playerId && state.countries[state.playerId]) next = adjustRelation(next, id, state.playerId, GRATITUDE);
+  const backer = a.backed ? (a.backedBy ?? state.playerId) : null;
+  if (backer && state.countries[backer]) next = adjustRelation(next, id, backer, GRATITUDE);
   if (a.target && (a.kind === 'surpass' || a.kind === 'contain')) next = adjustRelation(next, id, a.target, GRUDGE);
   return isNews(state, id, a) ? appendLog(next, [{ day: state.day, countryId: id, text: newsOf(state, id, a) }]) : next;
 }

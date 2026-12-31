@@ -8,6 +8,8 @@ import { isAtWar, PLAYER_GRACE_DAYS, warsOf } from '../military/war';
 import type { Ambition, GameState } from '../types';
 import { ambitionOf } from './engine';
 import { containers, isExposed, protection } from './measure';
+import { asSeat, inSeat, isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 const PRESSURE = -5; // boyun eğdirmek isteyenin her turda tırmandırdığı gerilim; ilişkinin olağan yerine dönüşünü yener
 const PRESSURE_FLOOR = -90;
@@ -44,7 +46,7 @@ function winNeighbor(state: GameState, id: string, rival: string): GameState {
   if (!free(state, key) || wardsOf(state, id) >= MAX_WARDS) return state;
   const won = new Set(containers(state, id, rival));
   const [best] = (state.neighbors[rival] ?? [])
-    .filter((n) => n !== id && n !== state.playerId && state.countries[n] && !state.countries[n].overlordId && !won.has(n) && !isAtWar(state, id, n))
+    .filter((n) => n !== id && !isHuman(state, n) && state.countries[n] && !state.countries[n].overlordId && !won.has(n) && !isAtWar(state, id, n))
     .filter((n) => getRelation(state, id, n) >= HOPELESS && getRelation(state, n, rival) < RIVALS_FRIEND && !hasTreaty(state, n, rival, 'alliance'))
     .sort((a, b) => getRelation(state, id, b) - getRelation(state, id, a) || (a < b ? -1 : 1));
   if (!best) return state;
@@ -53,16 +55,16 @@ function winNeighbor(state: GameState, id: string, rival: string): GameState {
 
 /** Tehdide karşı yanında duracak güçlü ülke, en iyi ilişkiden başlayarak. Şimdi sorulamayan oyuncu beklenmez, başkası aranır. */
 function protectorFor(state: GameState, id: string, threat: string): string | null {
-  const askPlayer = state.day < FIRST_OFFER_DAY || canOffer(state, { from: id, kind: 'protect' });
+  const canAsk = (player: string) => state.day < FIRST_OFFER_DAY || inSeat(state, player, (s) => canOffer(s, { from: id, kind: 'protect' }));
   const need = powerOf(state, threat) * 0.5;
   let best: string | null = null;
   for (const other in state.countries) {
-    if (other === id || other === threat || state.countries[other].overlordId || (other === state.playerId && !askPlayer)) continue;
+    if (other === id || other === threat || state.countries[other].overlordId || (isHuman(state, other) && !canAsk(other))) continue;
     const relation = getRelation(state, id, other);
     if (relation < TRUST || (best !== null && relation <= getRelation(state, id, best))) continue;
     if (isGuaranteeing(state, other, id) || hasTreaty(state, other, id, 'alliance')) continue;
     if (getRelation(state, other, threat) >= THREATS_FRIEND || hasTreaty(state, other, threat, 'alliance') || isAtWar(state, other, id)) continue;
-    if (other !== state.playerId && wardsOf(state, other) >= MAX_WARDS) continue;
+    if (!isHuman(state, other) && wardsOf(state, other) >= MAX_WARDS) continue;
     if (powerOf(state, other) >= need) best = other;
   }
   return best;
@@ -73,9 +75,9 @@ function seekProtector(state: GameState, id: string, threat: string): GameState 
   if (!free(state, key) || protection(state, id, threat) >= 1) return state;
   const protector = protectorFor(state, id, threat);
   if (!protector) return state;
-  if (protector !== state.playerId) return cool(guaranteeIndependence(state, protector, id), key);
-  if (state.day < FIRST_OFFER_DAY || (state.incomingProposals?.length ?? 0) >= MAX_INCOMING_PROPOSALS) return state;
-  const asked = enqueueIncomingProposal(state, { id: `prop:${id}:protect:${state.day}`, from: id, kind: 'protect', createdDay: state.day, expiresDay: state.day + PROPOSAL_TTL_DAYS, summary: 'Koruma isteği' });
+  if (!isHuman(state, protector)) return cool(guaranteeIndependence(state, protector, id), key);
+  if (state.day < FIRST_OFFER_DAY || inSeat(state, protector, (s) => s.incomingProposals?.length ?? 0) >= MAX_INCOMING_PROPOSALS) return state;
+  const asked = asSeat(state, protector, (s) => enqueueIncomingProposal(s, { id: `prop:${id}:protect:${state.day}`, from: id, kind: 'protect', createdDay: state.day, expiresDay: state.day + PROPOSAL_TTL_DAYS, summary: tx('Koruma isteği') }));
   return asked === state ? state : cool(asked, key);
 }
 
@@ -95,7 +97,7 @@ export function pursueAmbition(state: GameState, id: string): GameState {
   if (!a) return state;
   switch (a.kind) {
     case 'dominate':
-      if (a.target === state.playerId && state.day < PLAYER_GRACE_DAYS) return state;
+      if (isHuman(state, a.target) && state.day < PLAYER_GRACE_DAYS) return state;
       return getRelation(state, id, a.target!) > PRESSURE_FLOOR ? adjustRelation(state, id, a.target!, PRESSURE) : state;
     case 'contain':
       return winNeighbor(state, id, a.target!);

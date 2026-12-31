@@ -1,3 +1,4 @@
+import { courseOf, MAX_WARDS, WARD_CAPITAL } from '../course';
 import { hasResource, isEnergyExporter, REGIME_LABELS } from '../identity';
 import { logForPlayer } from '../log';
 import {
@@ -14,6 +15,8 @@ import {
 import { buildDiplomacyIndex, type DiplomacyIndex } from './effects';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning, pairKey } from './relations';
 import { copyTable } from '../table';
+import { humans, isHuman } from '../seats';
+import { num, tx } from '../../i18n';
 
 // ---------------------------------------------------------------------------
 // 1. Küresel Zorluk Profilleri
@@ -38,9 +41,9 @@ export interface DifficultyProfile {
 export const DIFFICULTY_PROFILES: Record<DifficultyId, DifficultyProfile> = {
   standard: {
     id: 'standard',
-    label: 'Standart',
-    short: 'Standart',
-    summary: 'Rahat diplomatik sermaye, ılımlı üçüncü taraf tepkisi ve hafif ekonomik ödünler.',
+    label: tx('Standart'),
+    short: tx('Standart'),
+    summary: tx('Rahat diplomatik sermaye, ılımlı üçüncü taraf tepkisi ve hafif ekonomik ödünler.'),
     startingCapital: 100,
     capitalCostMult: 0.7,
     capitalRegenMult: 1.25,
@@ -53,9 +56,9 @@ export const DIFFICULTY_PROFILES: Record<DifficultyId, DifficultyProfile> = {
   },
   realistic: {
     id: 'realistic',
-    label: 'Gerçekçi',
-    short: 'Gerçekçi',
-    summary: 'Kısıtlı sermaye, aktif ikincil yaptırımlar, blok sadakat krizleri ve çıkar odaklı yapay zekâ.',
+    label: tx('Gerçekçi'),
+    short: tx('Gerçekçi'),
+    summary: tx('Kısıtlı sermaye, aktif ikincil yaptırımlar, blok sadakat krizleri ve çıkar odaklı yapay zekâ.'),
     startingCapital: 68,
     capitalCostMult: 1.0,
     capitalRegenMult: 1.0,
@@ -68,9 +71,9 @@ export const DIFFICULTY_PROFILES: Record<DifficultyId, DifficultyProfile> = {
   },
   brutal: {
     id: 'brutal',
-    label: 'Acımasız',
-    short: 'Acımasız',
-    summary: 'Sıkı diplomatik sermaye, sert ikincil yaptırımlar, hızlı blok ihracı ve acımasız karşı dengeleme.',
+    label: tx('Acımasız'),
+    short: tx('Acımasız'),
+    summary: tx('Sıkı diplomatik sermaye, sert ikincil yaptırımlar, hızlı blok ihracı ve acımasız karşı dengeleme.'),
     startingCapital: 48,
     capitalCostMult: 1.35,
     capitalRegenMult: 0.75,
@@ -94,10 +97,10 @@ export function difficultyOf(state: GameState): DifficultyProfile {
 // ---------------------------------------------------------------------------
 
 export const AXIS_LABELS: Record<GeopoliticalAxis, string> = {
-  west: 'Batı Ekseni',
-  east: 'Doğu / Avrasya Ekseni',
-  regional: 'Özerk Bölgesel Güç',
-  nonAligned: 'Bağlantısız',
+  west: tx('Batı Ekseni'),
+  east: tx('Doğu / Avrasya Ekseni'),
+  regional: tx('Özerk Bölgesel Güç'),
+  nonAligned: tx('Bağlantısız'),
 };
 
 const WEST_ANCHORS = new Set([
@@ -180,7 +183,7 @@ export function nationalInterestProfile(state: GameState, countryId: string): Na
     axisLabel: AXIS_LABELS[axis],
     regimeLabel: c ? REGIME_LABELS[c.regime] : '—',
     energyRole,
-    energyLabel: energyRole === 'exporter' ? 'Enerji İhracatçısı' : 'Enerji İthalatçısı',
+    energyLabel: energyRole === 'exporter' ? tx('Enerji İhracatçısı') : tx('Enerji İthalatçısı'),
     rivals: rivals.slice(0, 4),
     blocLoyalty: c?.blocLoyalty ?? 85,
     credibility: c?.credibility ?? 75,
@@ -211,17 +214,17 @@ export function interestCompatibilityReasons(
   // 1) Stratejik eksen uyumu veya çatışması
   if (areAxesOpposing(axisFrom, axisTo)) {
     const pen = Math.round((isDefense ? -22 : -10) * w);
-    reasons.push({ label: 'Zıt jeopolitik eksen çatışması', amount: pen });
+    reasons.push({ label: tx('Zıt jeopolitik eksen çatışması'), amount: pen });
   } else if (axisFrom !== 'nonAligned' && axisFrom === axisTo && axisFrom !== 'regional') {
-    reasons.push({ label: 'Ortak stratejik eksen', amount: Math.round((isDefense ? 8 : 4) * w) });
+    reasons.push({ label: tx('Ortak stratejik eksen'), amount: Math.round((isDefense ? 8 : 4) * w) });
   } else if (isDefense && ((axisFrom === 'regional' && (axisTo === 'west' || axisTo === 'east')) || (axisTo === 'regional' && (axisFrom === 'west' || axisFrom === 'east')))) {
-    reasons.push({ label: 'Özerk dış politika temkini', amount: Math.round(-5 * w) });
+    reasons.push({ label: tx('Özerk dış politika temkini'), amount: Math.round(-5 * w) });
   }
 
   // 2) Rejim uyumu
   if ((cFrom.regime === 'democracy' && cTo.regime === 'authoritarian') || (cFrom.regime === 'authoritarian' && cTo.regime === 'democracy')) {
     const pen = Math.round((isDefense ? -13 : -7) * w);
-    reasons.push({ label: 'Rejim ve değerler çatışması', amount: pen });
+    reasons.push({ label: tx('Rejim ve değerler çatışması'), amount: pen });
   }
 
   // 3) Ortak güvenlik rakibi (en büyük 12 ekonomi veya komşular içinde ikisinin de <= -25 olduğu güç)
@@ -236,15 +239,15 @@ export function interestCompatibilityReasons(
     }
   }
   if (sharedRival && isDefense) {
-    reasons.push({ label: `Ortak güvenlik rakibi (${state.countries[sharedRival].name})`, amount: Math.round(10 * w) });
+    reasons.push({ label: tx`Ortak güvenlik rakibi (${state.countries[sharedRival].name})`, amount: Math.round(10 * w) });
   }
 
   // 4) Uluslararası itibar (düşük itibar tüm anlaşmaları zorlaştırır)
   const cred = cFrom.credibility ?? 75;
   if (cred < 65) {
-    reasons.push({ label: 'Zedelenmiş uluslararası itibar', amount: Math.round((cred - 65) * 0.55 * w) });
+    reasons.push({ label: tx('Zedelenmiş uluslararası itibar'), amount: Math.round((cred - 65) * 0.55 * w) });
   } else if (cred >= 88) {
-    reasons.push({ label: 'Yüksek uluslararası güvenilirlik', amount: 4 });
+    reasons.push({ label: tx('Yüksek uluslararası güvenilirlik'), amount: 4 });
   }
 
   // 5) Bölgesel güçler arası nüfuz rekabeti
@@ -254,7 +257,7 @@ export function interestCompatibilityReasons(
     cTo.gdp >= 3.5e11 &&
     (state.neighbors[from]?.includes(to) || (axisFrom === 'regional' && axisTo === 'regional'))
   ) {
-    reasons.push({ label: 'Bölgesel nüfuz rekabeti', amount: Math.round(-8 * w) });
+    reasons.push({ label: tx('Bölgesel nüfuz rekabeti'), amount: Math.round(-8 * w) });
   }
 
   // 6) Blok lideriyle çatışma (hedef, teklif edenin üye olmadığı rakip bloğun lideriyse veya rakibiyse)
@@ -266,7 +269,7 @@ export function interestCompatibilityReasons(
         const b = toBlocs[i];
         if (fromBlocs && fromBlocs.includes(b)) continue;
         if (getRelation(state, from, b.leaderId) <= -25) {
-          reasons.push({ label: `${b.short} lideri ile gerilim`, amount: Math.round(-10 * w) });
+          reasons.push({ label: tx`${b.short} lideri ile gerilim`, amount: Math.round(-10 * w) });
           break;
         }
       }
@@ -306,7 +309,9 @@ export type DiplomaticActionKind =
   | 'endorse'
   | 'lend'
   | 'askLoan'
-  | 'venture';
+  | 'venture'
+  | 'pressure'
+  | 'turnAlly';
 
 const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   trade: 8,
@@ -321,7 +326,7 @@ const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   alliance: 22,
   militaryBase: 22,
   envoy: 10,
-  guarantee: 16,
+  guarantee: 8,
   note: 10,
   ultimatum: 24,
   techTransfer: 14,
@@ -345,6 +350,8 @@ const BASE_CAPITAL_COSTS: Record<DiplomaticActionKind, number> = {
   lend: 5,
   askLoan: 8,
   venture: 8,
+  pressure: 8,
+  turnAlly: 14,
 };
 
 export function capitalCostFor(state: GameState, action: DiplomaticActionKind): number {
@@ -356,7 +363,7 @@ export function canAffordCapital(state: GameState, actorId: string, action: Dipl
   const cost = capitalCostFor(state, action);
   const have = Math.floor(state.countries[actorId]?.diplomaticCapital ?? 100);
   // Sermaye kısıtı oyuncu hamlelerinde sıkı uygulanır; YZ kendi 30 günlük döngüsüyle sınırlıdır
-  if (actorId !== state.playerId) return { ok: true, cost, have };
+  if (!isHuman(state, actorId)) return { ok: true, cost, have };
   return { ok: have >= cost, cost, have };
 }
 
@@ -368,7 +375,7 @@ export function refundCapital(state: GameState, action: DiplomaticActionKind): G
 }
 
 export function spendCapital(state: GameState, actorId: string, action: DiplomaticActionKind): GameState {
-  if (actorId !== state.playerId) return state;
+  if (!isHuman(state, actorId)) return state;
   const c = state.countries[actorId];
   if (!c) return state;
   const cost = capitalCostFor(state, action);
@@ -431,7 +438,7 @@ export interface ActionSideEffects {
   riskLevel: 'low' | 'medium' | 'high';
 }
 
-const MAJOR_GDP_THRESHOLD = 4.5e11;
+const MAJOR_GDP_THRESHOLD = 2.2e11;
 
 function isMajorPower(state: GameState, id: string): boolean {
   const c = state.countries[id];
@@ -528,7 +535,7 @@ export function analyzeDiplomaticAction(
         countryName: sc.name,
         relationDelta: relDelta,
         kind: 'secondarySanction',
-        label: `${sc.name}: İkincil yaptırım riski (ilişki ${relDelta})`,
+        label: tx`${sc.name}: İkincil yaptırım riski (ilişki ${relDelta})`,
       });
     }
   }
@@ -557,7 +564,7 @@ export function analyzeDiplomaticAction(
           countryName: leaderName,
           relationDelta: relDelta,
           kind: 'blocCrisis',
-          label: `${b.short} (${leaderName}): Sadakat ${loyaltyDelta}, ilişki ${relDelta}`,
+          label: tx`${b.short} (${leaderName}): Sadakat ${loyaltyDelta}, ilişki ${relDelta}`,
         });
       }
     }
@@ -583,7 +590,7 @@ export function analyzeDiplomaticAction(
           countryName: nb.name,
           relationDelta: relDelta,
           kind: 'sphereFriction',
-          label: `${nb.name}: Bölgesel nüfuz sürtüşmesi (ilişki ${relDelta})`,
+          label: tx`${nb.name}: Bölgesel nüfuz sürtüşmesi (ilişki ${relDelta})`,
         });
       }
     }
@@ -602,21 +609,21 @@ export function analyzeDiplomaticAction(
     const sHit = isDefenseOrStrategic ? -6 : -3;
     domesticSupportDelta += sHit;
     domesticStabilityDelta += sHit * 0.35;
-    domReasons.push('zıt rejim tepkisi');
+    domReasons.push(tx('zıt rejim tepkisi'));
   }
   if ((rel < -5 || (target.threat ?? 0) >= 35) && action !== 'note' && action !== 'ultimatum' && action !== 'nonAggression') {
     domesticSupportDelta += -5;
     domesticStabilityDelta += -2;
-    domReasons.push((target.threat ?? 0) >= 35 ? 'saldırgan ülkeyle işbirliği tepkisi' : 'rakip ülkeyle yakınlaşma tepkisi');
+    domReasons.push((target.threat ?? 0) >= 35 ? tx('saldırgan ülkeyle işbirliği tepkisi') : tx('rakip ülkeyle yakınlaşma tepkisi'));
   }
   if (action === 'militaryBase') {
     domesticSupportDelta += -4;
     domesticStabilityDelta += -1.5;
-    domReasons.push('yabancı askeri üs / egemenlik hassasiyeti');
+    domReasons.push(tx('yabancı askeri üs / egemenlik hassasiyeti'));
   }
   if (action === 'creditLine' && target.gdp > actor.gdp * 1.15) {
     domesticSupportDelta += -2.5;
-    domReasons.push('dış kredi bağımlılığı eleştirisi');
+    domReasons.push(tx('dış kredi bağımlılığı eleştirisi'));
   }
 
   domesticSupportDelta = Math.round(domesticSupportDelta * diff.backlashMult * 10) / 10;
@@ -627,23 +634,23 @@ export function analyzeDiplomaticAction(
   let economicTradeOff: string | null = null;
   if (action === 'customsUnion') {
     if (target.gdp > actor.gdp * 1.1 || hasResource(target, 'industry')) {
-      const unemp = (1.5 * diff.tradeOffMult).toFixed(1);
-      economicTradeOff = `Yerli sanayi rekabet baskısı: işsizlik hedefi +${unemp} puan yükselir`;
+      const unemp = num(1.5 * diff.tradeOffMult, { maximumFractionDigits: 1 });
+      economicTradeOff = tx`Yerli sanayi rekabet baskısı: işsizlik hedefi +${unemp} puan yükselir`;
     } else {
-      economicTradeOff = 'Gümrük uyumu nedeniyle sektörel rekabet baskısı (+0,6 işsizlik)';
+      economicTradeOff = tx('Gümrük uyumu nedeniyle sektörel rekabet baskısı (+0,6 işsizlik)');
     }
   } else if (action === 'energyPact') {
     if (!isEnergyExporter(actor) && isEnergyExporter(target)) {
-      economicTradeOff = `${target.name} enerji bağımlılığı: ilişkiler gerilirse satışı kısıtlayabilir`;
+      economicTradeOff = tx`${target.name} enerji bağımlılığı: ilişkiler gerilirse satışı kısıtlayabilir`;
     }
   } else if (action === 'creditLine') {
     if (target.gdp > actor.gdp * 1.1) {
-      economicTradeOff = `Mali kaldıraç: ${target.name} kredi şartlarıyla iç kamuoyu ve dış politika baskısı kurabilir`;
+      economicTradeOff = tx`Mali kaldıraç: ${target.name} kredi şartlarıyla iç kamuoyu ve dış politika baskısı kurabilir`;
     }
   } else if (action === 'alliance' || action === 'guarantee') {
-    economicTradeOff = `Savaş çağrısı yükümlülüğü: ${target.name} saldırıya uğrarsa savaşa girmek veya itibar çöküşü (−35) yaşamak zorunda kalırsın`;
+    economicTradeOff = tx`Savaş çağrısı yükümlülüğü: ${target.name} saldırıya uğrarsa savaşa girmek veya itibar çöküşü (−35) yaşamak zorunda kalırsın`;
   } else if (action === 'militaryBase') {
-    economicTradeOff = 'Sürekli egemenlik/halk desteği baskısı (−2 hedef destek) ve rakip eksen nezdinde tehdit artışı';
+    economicTradeOff = tx('Sürekli egemenlik/halk desteği baskısı (−2 hedef destek) ve rakip eksen nezdinde tehdit artışı');
   }
 
   const highRisk =
@@ -692,11 +699,11 @@ export function applyDiplomaticRipples(
           },
         },
       };
-      if (actorId === next.playerId && fx.domesticReason) {
+      if (isHuman(next, actorId) && fx.domesticReason) {
         next = logForPlayer(
           next,
           [actorId],
-          `İç kamuoyu tepkisi (${fx.domesticReason}): halk desteği ${fx.domesticSupportDelta.toFixed(1)}, istikrar ${fx.domesticStabilityDelta.toFixed(1)}`,
+          tx`İç kamuoyu tepkisi (${fx.domesticReason}): halk desteği ${num(fx.domesticSupportDelta, { maximumFractionDigits: 1 })}, istikrar ${num(fx.domesticStabilityDelta, { maximumFractionDigits: 1 })}`,
         );
       }
     }
@@ -732,7 +739,7 @@ export function applyDiplomaticRipples(
       next = logForPlayer(
         next,
         [actorId],
-        `İkincil yaptırım uyarısı: ${sc.name}, yaptırım uyguladığı ${next.countries[targetId]?.name ?? targetId} ile anlaşmanı cezalandırdı`,
+        tx`İkincil yaptırım uyarısı: ${sc.name}, yaptırım uyguladığı ${next.countries[targetId]?.name ?? targetId} ile anlaşmanı cezalandırdı`,
       );
     }
     next = { ...next, secondarySanctions: secMap };
@@ -753,7 +760,7 @@ export function applyDiplomaticRipples(
     next = logForPlayer(
       next,
       [actorId],
-      `${shorts} içi sadakat gerilimi: blok sadakati ${updatedLoyalty}/100 (${totalLoyalty})`,
+      tx`${shorts} içi sadakat gerilimi: blok sadakati ${updatedLoyalty}/100 (${totalLoyalty})`,
     );
   }
 
@@ -763,7 +770,7 @@ export function applyDiplomaticRipples(
     next = logForPlayer(
       next,
       [actorId],
-      `Bölgesel nüfuz sürtüşmesi: ${sr.name}, sınır komşusundaki hamlenize tepki gösterdi (ilişki ${sr.relationDelta})`,
+      tx`Bölgesel nüfuz sürtüşmesi: ${sr.name}, sınır komşusundaki hamlenize tepki gösterdi (ilişki ${sr.relationDelta})`,
     );
   }
 
@@ -861,7 +868,7 @@ export function geopoliticalGrowthPenalties(state: GameState, countryId: string)
   }
   if (secCount > 0) {
     out.push({
-      label: `İkincil yaptırım cezası (${secCount} büyük güç)`,
+      label: tx`İkincil yaptırım cezası (${secCount} büyük güç)`,
       amount: -Math.min(0.028, secCount * 0.0085 * diff.rippleMult),
     });
   }
@@ -891,6 +898,9 @@ function hasConflictingBlocPartner(state: GameState, countryId: string, index: D
   return null;
 }
 
+/** Bağımsızlığını güvence altına aldığı ülke sayısı. */
+export const wardCount = (state: GameState, id: string): number => Object.values(state.guarantees ?? {}).filter((g) => g.guarantor === id).length;
+
 /**
  * Günlük sermaye yenilenmesi, itibar/sadakat dengelemesi ve 30 günlük periyodik kriz denetimleri
  * (blok ihracı, ikincil yaptırım tırmanışı).
@@ -902,13 +912,12 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
   let next = state;
 
   // 1) Oyuncunun diplomatik sermaye yenilenmesi ve itibar/sadakat kayması (hızlı tek geçiş)
-  const playerId = next.playerId;
-  if (playerId && next.countries[playerId]) {
+  for (const playerId of humans(next)) {
     const p = next.countries[playerId];
     const cred = p.credibility ?? 75;
     const stabFactor = 0.65 + 0.35 * (p.stability / 100);
     const credFactor = 0.65 + 0.35 * (cred / 100);
-    const dailyRegen = 0.42 * diff.capitalRegenMult * stabFactor * credFactor;
+    const dailyRegen = 0.42 * diff.capitalRegenMult * stabFactor * credFactor * courseOf(p).capital + (WARD_CAPITAL / 24) * Math.min(MAX_WARDS, wardCount(next, playerId));
     const nextCap = clamp((p.diplomaticCapital ?? 100) + dailyRegen, 0, 100);
     const nextCred = cred < 70 ? clamp(cred + CREDIBILITY_HEAL, 0, 100) : cred;
 
@@ -939,7 +948,7 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
     const healed: Record<string, Country> = {};
     for (const id in next.countries) {
       const c = next.countries[id];
-      if (id !== playerId && (c.credibility ?? 75) < 70 && !fighting.has(id)) healed[id] = { ...c, credibility: Math.min(70, c.credibility + 15 * CREDIBILITY_HEAL) };
+      if (!isHuman(next, id) && (c.credibility ?? 75) < 70 && !fighting.has(id)) healed[id] = { ...c, credibility: Math.min(70, c.credibility + 15 * CREDIBILITY_HEAL) };
     }
     if (Object.keys(healed).length > 0) next = { ...next, countries: { ...next.countries, ...healed } };
   }
@@ -962,7 +971,7 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
   if (next.day === 0 || next.day % 30 !== 0) return next;
 
   // A) Oyuncu blok içi sadakat krizi / bloktan ihraç
-  if (playerId && next.countries[playerId]) {
+  for (const playerId of humans(next)) {
     const p = next.countries[playerId];
     const loyalty = p.blocLoyalty ?? 85;
     const conflictingBloc = hasConflictingBlocPartner(next, playerId, index);
@@ -987,13 +996,13 @@ export function stepGeopoliticalBalance(state: GameState, index = buildDiplomacy
       next = logForPlayer(
         next,
         [playerId],
-        `KRİZ: Çelişkili stratejik paktların nedeniyle ${conflictingBloc.name} üyeliğinden ihraç edildin!`,
+        tx`KRİZ: Çelişkili stratejik paktların nedeniyle ${conflictingBloc.name} üyeliğinden ihraç edildin!`,
       );
     } else if (conflictingBloc && loyalty < 40) {
       next = logForPlayer(
         next,
         [playerId],
-        `Blok uyarısı: ${conflictingBloc.short} sadakatin kritik (${Math.round(loyalty)}/100); rakip eksen anlaşmalarını kesmezsen ihraç riski var`,
+        tx`Blok uyarısı: ${conflictingBloc.short} sadakatin kritik (${Math.round(loyalty)}/100); rakip eksen anlaşmalarını kesmezsen ihraç riski var`,
       );
     }
 

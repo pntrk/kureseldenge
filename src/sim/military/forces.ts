@@ -1,8 +1,10 @@
+import { SQUEEZE_ARMY, SQUEEZE_HARD } from '../squeeze';
 import { aggregateTechEffects } from '../tech/engine';
 import { clamp, UNIT_TYPES, type Country, type GameState, type UnitType, type War } from '../types';
 import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, UNITS } from './units';
 import { copyTable } from '../table';
+import { PLANT_ARMY, plantsOf } from '../course';
 
 export const REFERENCE_SPENDING_PER_SOLDIER = 100_000;
 const QUALITY_LIMITS = [0.25, 4] as const;
@@ -38,12 +40,34 @@ export function frontTargets(state: GameState, id: string): string[] {
   return [...set].sort();
 }
 
-/** Kalite: asker başına savunma bütçesine ve istihbarat/komuta teknolojisine bağlı (100.000 $ = 1). */
+/** Savunma bütçesindeki en büyük artış orduya yedi sezon gününde yansır: eğitim ve bakım bir günde olmaz. */
+const DRILL_STEP = 0.03 / 168;
+export const drillOf = (c: Country): number => c.drill ?? c.spending.military;
+/** Yansımış payın `days` adım sonraki düzeyi. */
+export const drillAfter = (c: Country, days = 1): number => {
+  const now = drillOf(c), gap = c.spending.military - now, step = DRILL_STEP * days;
+  return Math.abs(gap) <= step ? c.spending.military : now + Math.sign(gap) * step;
+};
+/** Bütçenin orduya tam yansımasına kalan adım. */
+export const drillDays = (c: Country, target = c.spending.military): number => Math.ceil(Math.abs(target - drillOf(c)) / DRILL_STEP);
+
+/** Kalabalığın kazandırabileceği en çok pay ve ona yaklaşma hızı: iki kat asker gücü yaklaşık %40 artırır, dört kat ancak %58. */
+const CROWD_GAIN = 0.6;
+const CROWD_PACE = 0.9;
+/** Cepheye sığmayan asker yedekte bekler: ordu sezon başındaki mevcudun `r` katıysa asker başına düşen etki. */
+export const crowding = (r: number): number => (r <= 1 ? 1 : (1 + CROWD_GAIN * (1 - Math.exp(-(r - 1) / CROWD_PACE))) / r);
+
+/**
+ * Kalite: orduya yansımış savunma bütçesine ve istihbarat/komuta teknolojisine bağlı (asker başına 100.000 $ = 1). Bütçe
+ * sezon başındaki personele bölünür; böylece yeni birlik orduyu, verilen kayıp da kaliteyi ters yönde oynatmaz.
+ */
 export function quality(c: Country): number {
-  const perSoldier = (c.spending.military * c.gdp) / Math.max(c.troops, 1);
+  const perSoldier = (drillOf(c) * c.gdp) / Math.max(c.armyBase ?? c.troops, 1);
+  const crowd = crowding(c.troops / Math.max(1, c.armyBase ?? c.troops));
   const base = clamp(Math.sqrt(perSoldier / REFERENCE_SPENDING_PER_SOLDIER), ...QUALITY_LIMITS);
   const tech = aggregateTechEffects(c.techs);
-  return clamp(base * (1 + tech.intelBonus), 0.25, 4.8);
+  const squeezed = c.squeeze ? 1 - SQUEEZE_ARMY * Math.max(0, c.squeeze.v - SQUEEZE_HARD) : 1;
+  return clamp(base * (1 + tech.intelBonus) * (1 + PLANT_ARMY * plantsOf(c, 'armsFactory')), 0.25, 4.8) * squeezed * crowd;
 }
 
 /** Tek bir birlik kolunun teknoloji ve doktrin dahil ham muharebe gücü. */
@@ -77,9 +101,14 @@ export function airPower(c: Country, custom?: CustomModels): number {
 
 /** Ülkenin toplam bileşik askeri gücü (5 birlik kolu × kalite). */
 export function strength(c: Country, custom?: CustomModels): number {
-  const totalBranch = UNIT_TYPES.reduce((sum, u) => sum + branchPower(c, u, custom), 0);
-  return totalBranch * quality(c);
+  const known = powers.get(c);
+  if (known && known.custom === custom) return known.power;
+  const power = UNIT_TYPES.reduce((sum, u) => sum + branchPower(c, u, custom), 0) * quality(c);
+  powers.set(c, { custom, power });
+  return power;
 }
+/** Ülke nesnesi değişmedikçe gücü yeniden hesaplanmaz: bir adımda aynı ülkenin gücü yüzlerce kez sorulur. */
+const powers = new WeakMap<Country, { custom: CustomModels | undefined; power: number }>();
 
 export function deployedTotal(state: GameState, id: string): number {
   const prefix = `${id}>`;

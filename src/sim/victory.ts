@@ -1,6 +1,7 @@
 import { buildDiplomacyIndex } from './diplomacy/effects';
 import { appendLog } from './log';
 import type { GameState, VictoryPath, VictoryState } from './types';
+import { num, tx } from '../i18n';
 
 export type { VictoryPath, VictoryState } from './types';
 
@@ -13,15 +14,15 @@ export const PEACE_PARTNERS_TARGET = 10;
 const ECONOMIC_MAX_GAIN = 0.05; // büyük ekonomilerde hedef en fazla +5 puan
 
 export const VICTORY_NAMES: Record<VictoryPath, string> = {
-  economic: 'Ekonomik Yükseliş',
-  hegemony: 'Hegemonya',
-  peace: 'Barış Mimarı',
+  economic: tx('Ekonomik Yükseliş'),
+  hegemony: tx('Hegemonya'),
+  peace: tx('Barış Mimarı'),
 };
 
 export const VICTORY_RULES: Record<VictoryPath, string> = {
-  economic: 'Dünya ekonomisindeki payını hedefe çıkar ve bir yıl boyunca koru.',
-  hegemony: `Oyun içinde ilhak ettiğin ve sana bağlı (uydu) ülkelerin toplamı ${HEGEMONY_TARGET} olsun.`,
-  peace: `Oyunda kazandığın en az ${PEACE_PARTNERS_TARGET} yeni ortakla anlaşman yürürlükteyken bir yıl boyunca hiçbir savaşa girme.`,
+  economic: tx('Dünya ekonomisindeki payını hedefe çıkar ve bir yıl boyunca koru.'),
+  hegemony: tx`Oyun içinde ilhak ettiğin ve sana bağlı (uydu) ülkelerin toplamı ${HEGEMONY_TARGET} olsun.`,
+  peace: tx`Oyunda kazandığın en az ${PEACE_PARTNERS_TARGET} yeni ortakla anlaşman yürürlükteyken bir yıl boyunca hiçbir savaşa girme.`,
 };
 
 /** Hedef pay: küçük ekonomilerde başlangıcın 1,5 katı, büyüklerde en fazla +5 puan (kimse kendiliğinden kazanmasın). */
@@ -104,7 +105,7 @@ export function stepVictory(state: GameState): GameState {
           : null;
   if (!path && state.victory && streaks.economic === v.streaks.economic && streaks.peace === v.streaks.peace) return state;
   const next: GameState = { ...state, victory: { ...v, streaks, achieved: path ? { path, day: state.day } : null } };
-  return path ? appendLog(next, [{ day: state.day, countryId: id, text: `Zafer: ${VICTORY_NAMES[path]} tamamlandı` }]) : next;
+  return path ? appendLog(next, [{ day: state.day, countryId: id, text: tx`Zafer: ${VICTORY_NAMES[path]} tamamlandı` }]) : next;
 }
 
 export interface VictoryProgress {
@@ -118,7 +119,7 @@ export interface VictoryProgress {
 }
 
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
-const pct = (x: number) => `%${(x * 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pct = (x: number) => tx`%${num((x * 100), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Hedefler penceresi ve danışman için üç yolun ilerlemesi (zafer alanı olmayan eski kayıtta da çalışır). */
 export function victoryProgress(state: GameState): VictoryProgress[] {
@@ -142,7 +143,7 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
       met: economicMet,
       streak: v.streaks.economic,
       progress: won('economic') ? 1 : economicMet ? hold(v.streaks.economic) : 0.5 * shareGain,
-      detail: `Pay ${pct(share)} → hedef ${pct(target)} · Koruma ${v.streaks.economic}/${VICTORY_HOLD_DAYS} gün`,
+      detail: tx`Pay ${pct(share)} → hedef ${pct(target)} · Koruma ${Math.floor(v.streaks.economic / 24)}/${Math.round(VICTORY_HOLD_DAYS / 24)} gün`,
     },
     {
       path: 'hegemony',
@@ -151,7 +152,7 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
       met: heg >= HEGEMONY_TARGET,
       streak: 0,
       progress: won('hegemony') ? 1 : clamp01(heg / HEGEMONY_TARGET),
-      detail: `İlhak ve uydu ${heg}/${HEGEMONY_TARGET}`,
+      detail: tx`İlhak ve uydu ${heg}/${HEGEMONY_TARGET}`,
     },
     {
       path: 'peace',
@@ -160,7 +161,7 @@ export function victoryProgress(state: GameState): VictoryProgress[] {
       met: peaceMet,
       streak: v.streaks.peace,
       progress: won('peace') ? 1 : peaceMet ? hold(v.streaks.peace) : 0.5 * clamp01(partners / PEACE_PARTNERS_TARGET),
-      detail: `Yeni ortak ${partners}/${PEACE_PARTNERS_TARGET}${war ? ' · Savaştasın' : ''} · Koruma ${v.streaks.peace}/${VICTORY_HOLD_DAYS} gün`,
+      detail: tx`Yeni ortak ${partners}/${PEACE_PARTNERS_TARGET}${war ? tx(' · Savaştasın') : ''} · Koruma ${Math.floor(v.streaks.peace / 24)}/${Math.round(VICTORY_HOLD_DAYS / 24)} gün`,
     },
   ];
 }

@@ -4,6 +4,7 @@ import { terrainForCountry } from './strategy';
 import { initialTechsFor } from '../tech/engine';
 import { electionPeriod, exportsFor, firstElectionDay, INITIAL_SUPPORT, initialGovSince, regimeFor } from '../identity';
 import { clamp, LIMITS, type Country, type DoctrineId, type Forces, type FrontStance, type ModelDef, type ModelId, type RegimeId, type UnitType } from '../types';
+import { tx } from '../../i18n';
 
 export interface UnitSpec {
   id: UnitType;
@@ -23,22 +24,22 @@ export interface UnitSpec {
 export const UNITS: Record<UnitType, UnitSpec> = {
   infantry: {
     id: 'infantry',
-    label: 'Piyade',
-    short: 'Piyade',
-    unitLabel: 'asker',
+    label: tx('Piyade'),
+    short: tx('Piyade'),
+    unitLabel: tx('asker'),
     manpowerPerUnit: 1,
     powerPerUnit: 1,
-    costMultiplier: 0.45,
-    minUnitCostUsd: 1_500,
+    costMultiplier: 0.9,
+    minUnitCostUsd: 28_000,
     buildDays: 60,
     orderSizes: [10_000, 50_000, 100_000],
     role: 'Cephe ve toprak tutma, şehir savunması',
   },
   armor: {
     id: 'armor',
-    label: 'Zırhlı Birlikler',
-    short: 'Zırhlı',
-    unitLabel: 'araç',
+    label: tx('Zırhlı Birlikler'),
+    short: tx('Zırhlı'),
+    unitLabel: tx('araç'),
     manpowerPerUnit: 25,
     powerPerUnit: 55,
     costMultiplier: 120,
@@ -49,9 +50,9 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   },
   air: {
     id: 'air',
-    label: 'Hava Kuvvetleri',
-    short: 'Hava',
-    unitLabel: 'uçak',
+    label: tx('Hava Kuvvetleri'),
+    short: tx('Hava'),
+    unitLabel: tx('uçak'),
     manpowerPerUnit: 120,
     powerPerUnit: 340,
     costMultiplier: 1_100,
@@ -62,9 +63,9 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   },
   navy: {
     id: 'navy',
-    label: 'Deniz Kuvvetleri',
-    short: 'Deniz',
-    unitLabel: 'gemi',
+    label: tx('Deniz Kuvvetleri'),
+    short: tx('Deniz'),
+    unitLabel: tx('gemi'),
     manpowerPerUnit: 350,
     powerPerUnit: 950,
     costMultiplier: 3_600,
@@ -76,9 +77,9 @@ export const UNITS: Record<UnitType, UnitSpec> = {
   },
   drones: {
     id: 'drones',
-    label: 'SİHA ve Füze Savunma',
-    short: 'SİHA/Füze',
-    unitLabel: 'sistem',
+    label: tx('SİHA ve Füze Savunma'),
+    short: tx('SİHA/Füze'),
+    unitLabel: tx('sistem'),
     manpowerPerUnit: 18,
     powerPerUnit: 90,
     costMultiplier: 240,
@@ -99,56 +100,58 @@ export interface DoctrineDef {
   advanceSpeed: number;
   casualtyFactor: number;
   supplyFactor: number;
+  navalBonus?: number; // denizaşırı savaşta güce eklenen pay
   unitBonus: Partial<Record<UnitType, number>>;
 }
 
 export const DOCTRINES: Record<DoctrineId, DoctrineDef> = {
   maneuver: {
     id: 'maneuver',
-    label: 'Yıldırım Harekâtı',
-    short: 'Yıldırım',
-    summary: 'Zırhlı +%20, Hava +%15, ilerleme +%18 · lojistik baskısı +%12',
-    attackBonus: 0.12,
-    defenseBonus: -0.05,
+    label: tx('Yıldırım Harekâtı'),
+    short: tx('Yıldırım'),
+    summary: tx('Saldırıda en güçlüsü, ilerleme +%18 · savunması zayıf, kaybı ağır'),
+    attackBonus: 0.26,
+    defenseBonus: -0.04,
     advanceSpeed: 1.18,
     casualtyFactor: 1.1,
-    supplyFactor: 0.88,
+    supplyFactor: 0.95,
     unitBonus: { armor: 0.2, air: 0.15 },
   },
   defense: {
     id: 'defense',
-    label: 'Derin Savunma',
-    short: 'Derin Savunma',
-    summary: 'Savunma +%22, Piyade +%15, kendi kaybı −%20 · yavaş taarruz',
-    attackBonus: -0.08,
-    defenseBonus: 0.22,
+    label: tx('Derin Savunma'),
+    short: tx('Derin Savunma'),
+    summary: tx('Kendi toprağında en güçlüsü, kaybı −%20 · saldırısı zayıf, ilerlemesi yavaş'),
+    attackBonus: -0.12,
+    defenseBonus: 0.24,
     advanceSpeed: 0.88,
     casualtyFactor: 0.8,
-    supplyFactor: 1.12,
+    supplyFactor: 1.05,
     unitBonus: { infantry: 0.15, drones: 0.1 },
   },
   asymmetric: {
     id: 'asymmetric',
-    label: 'Asimetrik ve İnsansız Harp',
-    short: 'Asimetrik',
-    summary: 'SİHA/Füze +%30, düşük lojistik tüketimi, kayıp −%12',
-    attackBonus: 0.05,
-    defenseBonus: 0.08,
+    label: tx('Asimetrik ve İnsansız Harp'),
+    short: tx('Asimetrik'),
+    summary: tx('En az kayıp: −%30 · saldırıda da savunmada da orta güçte'),
+    attackBonus: 0,
+    defenseBonus: 0.04,
     advanceSpeed: 1.0,
-    casualtyFactor: 0.88,
-    supplyFactor: 1.18,
+    casualtyFactor: 0.7,
+    supplyFactor: 1.08,
     unitBonus: { drones: 0.3, infantry: 0.05 },
   },
   maritime: {
     id: 'maritime',
-    label: 'Deniz ve Küresel İntikal',
-    short: 'Deniz İntikali',
-    summary: 'Deniz +%30, Hava +%10, denizaşırı ikmal ve çıkarma +%20',
-    attackBonus: 0.08,
-    defenseBonus: 0.04,
+    label: tx('Deniz ve Küresel İntikal'),
+    short: tx('Deniz İntikali'),
+    summary: tx('Denizaşırı savaşta en güçlüsü: +%30 · kara sınırında bonusu yok'),
+    attackBonus: -0.02,
+    defenseBonus: -0.02,
+    navalBonus: 0.3,
     advanceSpeed: 1.08,
     casualtyFactor: 0.96,
-    supplyFactor: 1.15,
+    supplyFactor: 1.05,
     unitBonus: { navy: 0.3, air: 0.1 },
   },
 };
@@ -158,11 +161,11 @@ export const DOCTRINE_COOLDOWN_DAYS = 180;
 
 export const STANCE_DEFS: Record<
   FrontStance,
-  { label: string; attackMult: number; defenseMult: number; speedMult: number; casualtyMult: number; supplyMult: number }
+  { label: string; supplyMult: number }
 > = {
-  assault: { label: 'Taarruz', attackMult: 1.2, defenseMult: 0.9, speedMult: 1.25, casualtyMult: 1.3, supplyMult: 0.85 },
-  balanced: { label: 'Dengeli', attackMult: 1.0, defenseMult: 1.0, speedMult: 1.0, casualtyMult: 1.0, supplyMult: 1.0 },
-  defense: { label: 'Savunma', attackMult: 0.8, defenseMult: 1.15, speedMult: 0.75, casualtyMult: 0.75, supplyMult: 1.1 },
+  assault: { label: tx('Taarruz'), supplyMult: 0.85 },
+  balanced: { label: tx('Dengeli'), supplyMult: 1.0 },
+  defense: { label: tx('Savunma'), supplyMult: 1.1 },
 };
 
 /** 5 birlik kolunun toplam personel eşdeğerini hesaplar (country.troops ile senkron). */
@@ -262,6 +265,8 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     forces,
     inventory: raw.inventory ?? {},
     troops: finalTroops,
+    drill: raw.drill ?? raw.spending.military,
+    armyBase: raw.armyBase ?? finalTroops,
     techs,
     research,
     programs,
@@ -289,6 +294,8 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     modernized: raw.modernized,
     modernizing: raw.modernizing,
     army: raw.army,
+    elite: raw.elite,
+    kit: raw.kit,
   };
   if (!raw.inventory) return { ...base, inventory: initialInventory(base) };
   return syncInventory(base, customModels);

@@ -1,16 +1,21 @@
+import { zaman } from '../clock';
 import { logForPlayer } from '../log';
 import { clamp, type ArmyBooks, type Country, type GameState, type ModelId, type Reason } from '../types';
 import { applyCasualtiesToGroups, zeroForces } from './groups';
 import { modelDef, modelUnitCost, type CustomModels } from './models';
 import { manpowerTotal } from './units';
+import { eliteWage } from './elite';
 import { warsOf } from './war';
 import { copyTable } from '../table';
+import { humans, isHuman } from '../seats';
+import { num, tx } from '../../i18n';
 
 /** Ordunun yıllık gideri: maaş ve bakım. Savunma bütçesinin payını aşan bölüm hazineden çıkar, artan bölüm üretim ödeneği olur. */
 export const COVER = 0.65; // savunma bütçesinin maaş ve bakıma ayrılan payı; kalanı üs, Ar-Ge ve komutadır
 export const FUND_CAP = 0.25; // ödeneğin üst sınırı, savunma bütçesinin payı
 const CARE = 0.06; // aracın yıllık bakımı, fiyatının payı
-const WAR_CARE = 1.25;
+const WAR_CARE = 1.6; // savaşta yakıt, cephane ve onarım
+const STRETCH = 0.5; // sezon başındaki mevcudun her katı bütün gideri bu kadar pahalılaştırır: kışla, ikmal ve komuta da büyür
 const LEAN_CARE = 0.6;
 const MIN_RATE = 0.5;
 export const LEAN_WAIT = 90; // tam bakıma dönen ülke bu süre dolmadan yeniden kısamaz
@@ -35,6 +40,9 @@ const budgetOf = (c: Country): number => c.gdp * c.spending.military;
 export const coverOf = (c: Country): number => COVER * budgetOf(c) + (c.army?.base ?? 0) * c.gdp;
 const wage = (c: Country): number => c.gdp / Math.max(c.population, 1);
 
+/** Ordu büyüdükçe asker başına gider de artar. */
+const stretch = (c: Country): number => 1 + STRETCH * Math.max(0, c.troops / Math.max(1, c.armyBase ?? c.troops) - 1);
+
 function rawUpkeep(c: Country, custom?: CustomModels): number {
   let sum = 0;
   for (const model in c.inventory) sum += c.inventory[model] * modelUnitCost(c, model, custom);
@@ -42,7 +50,8 @@ function rawUpkeep(c: Country, custom?: CustomModels): number {
 }
 
 function refreshed(c: Country, b: ArmyBooks, war: boolean, custom?: CustomModels): ArmyBooks {
-  return { ...b, pay: b.rate * c.forces.infantry * wage(c), upkeep: b.rate * rawUpkeep(c, custom) * (war ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1) };
+  const k = b.rate * stretch(c);
+  return { ...b, pay: k * c.forces.infantry * wage(c) * eliteWage(c), upkeep: k * rawUpkeep(c, custom) * (war ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1) };
 }
 
 /** Bugünkü orduyu bütçenin payına denk sayan defter. */
@@ -52,6 +61,12 @@ function opened(c: Country, war: boolean, custom?: CustomModels): ArmyBooks {
   const rate = cost > 0 ? clamp((COVER * budgetOf(c)) / cost, MIN_RATE, MAX_RATE) : PLAIN_RATE;
   const base = Math.max(0, cost * rate - COVER * budgetOf(c)) / Math.max(c.gdp, 1);
   return { ...raw, rate, base, pay: raw.pay * rate, upkeep: raw.upkeep * rate };
+}
+
+/** Ordunun yıllık maaş ve bakımı; olmamış bir alımın sonucunu da ölçer. */
+export function armyCost(c: Country, war: boolean, custom?: CustomModels): { pay: number; upkeep: number; cover: number } {
+  const b = refreshed(c, booksOf(c), war, custom);
+  return { pay: b.pay, upkeep: b.upkeep, cover: coverOf(c) };
 }
 
 export const booksOf = (c: Country): ArmyBooks => c.army ?? opened(c, false);
@@ -70,8 +85,9 @@ export const armyShortfall = (c: Country): number => Math.max(0, armyGap(c));
 export function itemCost(state: GameState, id: string, item: ArmyItem): number {
   const c = state.countries[id];
   const b = booksOf(c);
-  if (item === 'infantry') return b.rate * wage(c);
-  return b.rate * modelUnitCost(c, item, state.customModels) * CARE * (warsOf(state, id).length > 0 ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1);
+  const k = b.rate * stretch(c);
+  if (item === 'infantry') return k * wage(c) * eliteWage(c);
+  return k * modelUnitCost(c, item, state.customModels) * CARE * (warsOf(state, id).length > 0 ? WAR_CARE : 1) * (b.lean ? LEAN_CARE : 1);
 }
 
 const sound = (b: ArmyBooks | undefined): boolean => Boolean(b) && b!.rate > 0 && [b!.rate, b!.share, b!.pay, b!.upkeep, b!.fund, b!.output, b!.fullSince, b!.base].every(Number.isFinite);
@@ -84,11 +100,11 @@ export function settleArmy(state: GameState): GameState {
 }
 
 /** Süren yerli araç üretiminin yıllık değeri. */
-function outputs(state: GameState, only: string | null): Record<string, number> {
+function outputs(state: GameState, only: readonly string[] | null): Record<string, number> {
   const out: Record<string, number> = {};
   for (const r of state.recruitment) {
     const c = state.countries[r.countryId];
-    if (!c || !r.modelId || r.waiting || r.source !== 'domestic' || (only !== null && r.countryId !== only)) continue;
+    if (!c || !r.modelId || r.waiting || r.source !== 'domestic' || (only !== null && !only.includes(r.countryId))) continue;
     out[r.countryId] = (out[r.countryId] ?? 0) + (r.count * modelUnitCost(c, r.modelId, state.customModels) * YEAR) / Math.max(1, r.arrives - (r.startedDay ?? r.arrives - YEAR));
   }
   return out;
@@ -108,11 +124,11 @@ function withBooks(state: GameState, c: Country, days: number, output: number): 
 /** Oyuncunun defteri her gün, ötekilerinki ayda bir yenilenir. */
 export function stepArmyBudget(state: GameState): GameState {
   const world = state.day % WORLD_STEP === 0;
-  const me = state.playerId;
-  if (!world && !(me && state.countries[me])) return state;
-  const made = outputs(state, world ? null : me);
+  const players = humans(state);
+  if (!world && players.length === 0) return state;
+  const made = outputs(state, world ? null : players);
   const countries = copyTable(state.countries);
-  for (const id of world ? Object.keys(countries) : [me!]) countries[id] = withBooks(state, countries[id], id === me ? 1 : WORLD_STEP, made[id] ?? 0);
+  for (const id of world ? Object.keys(countries) : players) countries[id] = withBooks(state, countries[id], isHuman(state, id) ? 1 : WORLD_STEP, made[id] ?? 0);
   return { ...state, countries };
 }
 
@@ -125,8 +141,8 @@ export function armyGrowth(c: Country): Reason[] {
   const drafted = c.troops / Math.max(c.population, 1) - b.share;
   if (industry === 0 && drafted <= NOISE) return NONE;
   const out: Reason[] = [];
-  if (industry > 0) out.push({ label: 'Savunma sanayii', amount: industry });
-  if (drafted > NOISE) out.push({ label: 'Silah altındaki nüfus', amount: -DRAFT_GROWTH * drafted });
+  if (industry > 0) out.push({ label: tx('Savunma sanayii'), amount: industry });
+  if (drafted > NOISE) out.push({ label: tx('Silah altındaki nüfus'), amount: -DRAFT_GROWTH * drafted });
   return out;
 }
 
@@ -141,7 +157,7 @@ const recount = (state: GameState, c: Country): GameState => putCountry(state, {
 export function leanBlock(state: GameState, id: string): string | null {
   const b = booksOf(state.countries[id]);
   const left = b.fullSince + LEAN_WAIT - state.day;
-  return !b.lean && left > 0 ? `${left} gün sonra` : null;
+  return !b.lean && left > 0 ? tx`${zaman(left)} sonra` : null;
 }
 
 export function setLean(state: GameState, id: string, lean: boolean): GameState {
@@ -161,8 +177,8 @@ export const retireCount = (c: Country, item: ArmyItem): number => Math.min(Math
 
 export function retireBlock(state: GameState, id: string, item: ArmyItem): string | null {
   const c = state.countries[id];
-  if (!c || heldOf(c, item) < 1) return 'Elde yok';
-  return warsOf(state, id).length > 0 ? 'Savaşta olmaz' : null;
+  if (!c || heldOf(c, item) < 1) return tx('Elde yok');
+  return warsOf(state, id).length > 0 ? tx('Savaşta olmaz') : null;
 }
 
 /** Birliğin onda birini terhis eder ya da hurdaya ayırır. */
@@ -184,6 +200,6 @@ export function retire(state: GameState, id: string, item: ArmyItem): GameState 
       ...(modern !== undefined && modern > left ? { modernized: { ...c.modernized, [item]: left } } : {}),
     };
   }
-  const name = item === 'infantry' ? 'asker terhis edildi' : `${modelDef(item, state.customModels)!.name} hizmetten çıktı`;
-  return logForPlayer(applyCasualtiesToGroups(recount(state, next), id, '', zeroForces()), [id], `${n.toLocaleString('tr-TR')} ${name}`);
+  const name = item === 'infantry' ? tx('asker terhis edildi') : tx`${modelDef(item, state.customModels)!.name} hizmetten çıktı`;
+  return logForPlayer(applyCasualtiesToGroups(recount(state, next), id, '', zeroForces()), [id], `${num(n)} ${name}`);
 }

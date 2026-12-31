@@ -1,3 +1,4 @@
+import { zaman } from '../clock';
 import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
 import { dares } from '../nuclear/shield';
 import { strength } from '../military/forces';
@@ -9,21 +10,31 @@ import { declareWar, isDigesting, PLAYER_GRACE_DAYS, warsOf } from '../military/
 import { appendLog } from '../log';
 import { pick } from '../rng';
 import { clamp, LIMITS, UNIT_TYPES, type Country, type EventKind, type GameState, type Reason } from '../types';
-import { borderRivals, EVENTS, pipelineBuyers, rapprochementPartners, refugeeSources } from './catalog';
+import { borderRivals, coldNeighbors, coldOnes, enemiesOf, EVENTS, pipelineBuyers, rapprochementPartners, refugeeSources, warmOnes, warringOthers } from './catalog';
+import { moodOf } from '../fortune/mood';
+import { hasResource } from '../identity';
 import { applyEffects } from './effects';
+import { isHuman } from '../seats';
+import { logConcerned } from '../events/effects';
+import { num, tx } from '../../i18n';
 
 const ESCALATION_RELATION = -70; // sınır olayından sonra ilişki bunun altındaysa
 const ESCALATION_STRENGTH = 1.8; // yapay zekâ en az bu kadar güçlüyse, yardıma gelecekler karşısında da zayıf kalmıyorsa savaş çıkar
 
-const pct = (n: number) => `%${Math.round(n * 1000) / 10}`.replace('.', ',');
+const pct = (n: number) => tx`%${num(Math.round(n * 1000) / 10)}`;
 
 /** Olayın karşı tarafını seçer (sınır olayı: komşu; mülteci: kaynak komşu). */
 export function eventOther(state: GameState, kind: EventKind, countryId: string, rng: number): { otherId: string | null; rng: number } {
   let pool: string[] = [];
   if (kind === 'border') pool = borderRivals(state, countryId);
   else if (kind === 'refugees') pool = refugeeSources(state, countryId);
-  else if (kind === 'rapprochement') pool = rapprochementPartners(state, countryId);
+  else if (kind === 'rapprochement' || kind === 'diplomaticSummit') pool = rapprochementPartners(state, countryId);
   else if (kind === 'pipelineDeal') pool = pipelineBuyers(state, countryId);
+  else if (kind === 'spyRing' || kind === 'defector') pool = coldOnes(state, countryId);
+  else if (kind === 'borderShow') pool = coldNeighbors(state, countryId);
+  else if (kind === 'mediation') pool = warringOthers(state, countryId);
+  else if (kind === 'allyPlea') pool = warmOnes(state, countryId);
+  else if (kind === 'frontRaid' || kind === 'corridor') pool = enemiesOf(state, countryId);
   else if (kind === 'cyberAttack') {
     // Saldırının izi en kötü ilişkideki ülkeye çıkar (eşitlikte alfabetik).
     const others = Object.keys(state.countries).filter((n) => n !== countryId).sort();
@@ -52,7 +63,7 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   let days = 0;
   const stab = (d: number) => {
     c.stability = clamp(c.stability + d, ...LIMITS.stability);
-    notes.push(`istikrar ${d > 0 ? '+' : ''}${d}`);
+    notes.push(tx`istikrar ${d > 0 ? '+' : ''}${d}`);
   };
   const pay = (amount: number) => {
     const paid = Math.min(c.treasury, amount);
@@ -62,14 +73,14 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   const relate = (other: string | null, d: number) => {
     if (!other) return;
     next = adjustRelation(next, countryId, other, d);
-    notes.push(`${next.countries[other]?.name ?? other} ile ilişki ${d > 0 ? '+' : ''}${d}`);
+    notes.push(tx`${next.countries[other]?.name ?? other} ile ilişki ${d > 0 ? '+' : ''}${d}`);
   };
   const neighbors = (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]);
 
   switch (kind) {
     case 'earthquake':
       c.gdp *= 0.98;
-      notes.push('GSYİH −%2');
+      notes.push(tx('GSYİH −%2'));
       stab(-5);
       growth = -0.03;
       days = 180;
@@ -111,7 +122,7 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       // Asker sayısı birlik kollarından türetilir: kesinti kollara ve envantere işlenmezse ertesi gün geri gelir
       for (const u of UNIT_TYPES) c.forces = { ...c.forces, [u]: c.forces[u] * 0.8 };
       c = syncInventory({ ...c, troops: manpowerTotal(c.forces) }, state.customModels);
-      notes.push('istikrar 25', 'ordu −%20');
+      notes.push(tx`istikrar ${25}`, tx('ordu −%20'));
       break;
     case 'border':
       relate(otherId, option === 1 ? -15 : -60);
@@ -124,7 +135,7 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       break;
     case 'refugees':
       c.unemployment = clamp(c.unemployment + 2, ...LIMITS.unemployment);
-      notes.push('işsizlik +2');
+      notes.push(tx('işsizlik +2'));
       stab(-5);
       if (option === 1) {
         relate(otherId, 15);
@@ -149,13 +160,9 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   if (kind === 'coup') next = applyCasualtiesToGroups(next, countryId, '', zeroForces()); // ordu grupları yeni mevcuda sığar
   if (days > 0 && (growth !== 0 || stabilityPerDay !== 0)) {
     next = { ...next, activeEvents: [...next.activeEvents, { kind, countryId, start: state.day, end: state.day + days, growth, stability: stabilityPerDay }] };
-    if (growth !== 0) notes.push(`büyüme ${growth > 0 ? '+' : '−'}${pct(Math.abs(growth))}/yıl, ${days} gün`);
+    if (growth !== 0) notes.push(tx`ekonomi ${growth > 0 ? '+' : '−'}${pct(Math.abs((growth * days) / 365))}, ${zaman(days)} içinde`);
   }
-  const player = state.playerId;
-  const concernsPlayer = player !== null && (countryId === player || otherId === player || (state.neighbors[player] ?? []).includes(countryId));
-  if (concernsPlayer) {
-    next = appendLog(next, [{ day: state.day, countryId, text: `${EVENTS[kind].label} (${base.name}): ${notes.join(', ')}` }]);
-  }
+  next = logConcerned(next, state, countryId, otherId, `${EVENTS[kind].label} (${base.name}): ${notes.join(', ')}`);
   // Sınır olayı tırmanabilir: düşmanca ilişki + yeterli üstünlük → yapay zekâ savaş ilan eder.
   // Yalnızca sert karşılıkta (seçenek 0); savaştaki, paktlı ya da gücü sıfır taraflar arasında tırmanmaz.
   if (kind === 'border' && option === 0 && otherId && next.countries[otherId] && getRelation(next, countryId, otherId) < ESCALATION_RELATION && !hasTreaty(next, countryId, otherId, 'nonAggression')) {
@@ -165,9 +172,9 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
         ? [countryId, otherId]
         : [otherId, countryId];
     const strongPower = strength(next.countries[strong], next.customModels);
-    const protectedPlayer = weak === player && state.day < PLAYER_GRACE_DAYS;
+    const protectedPlayer = isHuman(state, weak) && state.day < PLAYER_GRACE_DAYS;
     if (
-      strong !== player &&
+      !isHuman(state, strong) &&
       !protectedPlayer &&
       strongPower > 0 &&
       warsOf(next, strong).length === 0 &&
@@ -197,12 +204,17 @@ export function expireEvents(state: GameState): GameState {
 export function eventGrowth(state: GameState, id: string): Reason[] {
   const evs = state.activeEvents;
   const fallout = state.nuclear?.fallout;
-  let out: Reason[] | null = fallout !== undefined && fallout > state.day ? [{ label: 'Nükleer felaket', amount: -0.03 }] : null;
+  let out: Reason[] | null = fallout !== undefined && fallout > state.day ? [{ label: tx('Nükleer felaket'), amount: -0.03 }] : null;
+  const mood = moodOf(state);
+  if (mood) {
+    const amount = mood.growth + (mood.resource ? (hasResource(state.countries[id], mood.resource.id) ? mood.resource.have : mood.resource.lack) : 0);
+    if (amount !== 0) (out ??= []).push({ label: tx`Dünyanın hali: ${mood.label}`, amount });
+  }
   for (let i = 0; i < evs.length; i++) {
     const e = evs[i];
     if (e.countryId === id && e.growth !== 0) {
       if (!out) out = [];
-      out.push({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.growth });
+      out.push({ label: tx`Olay: ${EVENTS[e.kind].label}`, amount: e.growth });
     }
   }
   return out ?? [];
@@ -216,7 +228,7 @@ export function eventStability(state: GameState, id: string): Reason[] {
     const e = evs[i];
     if (e.countryId === id && e.stability !== 0) {
       if (!out) out = [];
-      out.push({ label: `Olay: ${EVENTS[e.kind].label}`, amount: e.stability });
+      out.push({ label: tx`Olay: ${EVENTS[e.kind].label}`, amount: e.stability });
     }
   }
   return out ?? [];

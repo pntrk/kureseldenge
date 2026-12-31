@@ -1,20 +1,21 @@
 import { REGIME_TABLE } from '../data/regimes';
 import { RESOURCE_TABLE } from '../data/resources';
 import type { Country, RegimeId, ResourceId } from './types';
+import { tx } from '../i18n';
 
 export const RESOURCE_LABELS: Record<ResourceId, string> = {
-  oil: 'Petrol',
-  gas: 'Doğalgaz',
-  agriculture: 'Tarım',
-  industry: 'Sanayi',
-  tech: 'Teknoloji',
-  tourism: 'Turizm',
+  oil: tx('Petrol'),
+  gas: tx('Doğalgaz'),
+  agriculture: tx('Tarım'),
+  industry: tx('Sanayi'),
+  tech: tx('Teknoloji'),
+  tourism: tx('Turizm'),
 };
 
 export const REGIME_LABELS: Record<RegimeId, string> = {
-  democracy: 'Demokrasi',
-  hybrid: 'Hibrit rejim',
-  authoritarian: 'Otoriter rejim',
+  democracy: tx('Demokrasi'),
+  hybrid: tx('Hibrit rejim'),
+  authoritarian: tx('Otoriter rejim'),
 };
 
 export const INITIAL_SUPPORT = 55;

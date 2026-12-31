@@ -12,6 +12,8 @@ import { techScore } from '../tech/engine';
 import { clamp, type Country, type GameState, type NuclearProgram } from '../types';
 import { FIRST_WARHEADS } from './catalog';
 import { isArmed, shieldOf } from './shield';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 export const PROGRAM_SHARE = 0.004; // yıllık bedel, GSYİH payı
 const MIN_GDP = 2e11;
@@ -49,13 +51,13 @@ export const revealPoint = (id: string, since: number): number => 0.25 + 0.5 * h
 /** Başlatmayı engelleyen neden; yoksa null. */
 export function programBlock(state: GameState, id: string): string | null {
   const c = state.countries[id];
-  if (!state.nuclear || !c) return 'Bu dünyada nükleer program yok';
-  if (isArmed(state, id)) return 'Zaten nükleer güçsün';
-  if (state.nuclear.programs[id]) return 'Program sürüyor';
-  if (c.overlordId) return 'Bağlı olduğun güç izin vermez';
-  if ((c.demilitarizedUntil ?? 0) > state.day) return 'Silahsızlandırma antlaşması sürüyor';
-  if ((state.cooldowns[restKey(id)] ?? 0) > state.day) return 'Program yeni bırakıldı';
-  return c.gdp < MIN_GDP ? 'En az 200 milyar $ GSYİH gerekir' : null;
+  if (!state.nuclear || !c) return tx('Bu dünyada nükleer program yok');
+  if (isArmed(state, id)) return tx('Zaten nükleer güçsün');
+  if (state.nuclear.programs[id]) return tx('Program sürüyor');
+  if (c.overlordId) return tx('Bağlı olduğun güç izin vermez');
+  if ((c.demilitarizedUntil ?? 0) > state.day) return tx('Silahsızlandırma antlaşması sürüyor');
+  if ((state.cooldowns[restKey(id)] ?? 0) > state.day) return tx('Program yeni bırakıldı');
+  return c.gdp < MIN_GDP ? tx('En az 200 milyar $ GSYİH gerekir') : null;
 }
 
 export const startNuclear = (state: GameState, id: string): GameState => (programBlock(state, id) ? state : withProgram(state, id, { since: state.day, progress: 0 }));
@@ -68,7 +70,7 @@ export function abandonNuclear(state: GameState, id: string): GameState {
   if (!p.known) return next;
   next = adjustCredibility(next, id, QUIT.credibility);
   for (const armed in next.nuclear!.arms) if (next.countries[armed]) next = adjustRelation(next, id, armed, QUIT.relation);
-  return appendLog(next, [{ day: state.day, countryId: id, text: `${nameOf(state, id)} nükleer programını bıraktı` }]);
+  return appendLog(next, [{ day: state.day, countryId: id, text: tx`${nameOf(state, id)} nükleer programını bıraktı` }]);
 }
 
 /** Oyuncu bu programı biliyor mu: kendisininki, ortaya çıkan, müttefikinin, istihbarat ortağının ve elçisi olan ülkenin programı. */
@@ -83,12 +85,12 @@ export function programKnown(state: GameState, id: string): boolean {
 /** `by` ülkesinin tesisi vurmasını engelleyen neden; sermayeyi saymaz. */
 export function strikeBlock(state: GameState, by: string, target: string): string | null {
   const p = state.nuclear?.programs[target];
-  if (!p || !(by === state.playerId ? programKnown(state, target) : p.known)) return 'Bilinen bir programı yok';
-  if (hasTreaty(state, by, target, 'alliance')) return 'Müttefikin';
-  if (getRelation(state, by, target) > FEAR) return 'İlişki −50 altında olmalı';
-  if (state.day - (state.nuclear!.strikes[target] ?? -STRIKE_DAYS) < STRIKE_DAYS) return 'Tesis yeni vuruldu';
+  if (!p || !(isHuman(state, by) ? programKnown(state, target) : p.known)) return tx('Bilinen bir programı yok');
+  if (hasTreaty(state, by, target, 'alliance')) return tx('Müttefikin');
+  if (getRelation(state, by, target) > FEAR) return tx('İlişki −50 altında olmalı');
+  if (state.day - (state.nuclear!.strikes[target] ?? -STRIKE_DAYS) < STRIKE_DAYS) return tx('Tesis yeni vuruldu');
   const air = (id: string) => airPower(state.countries[id], state.customModels);
-  return air(by) > air(target) ? null : 'Hava üstünlüğün yok';
+  return air(by) > air(target) ? null : tx('Hava üstünlüğün yok');
 }
 
 /** Tesise hava baskını: ilerlemenin yarısı yok olur. */
@@ -98,7 +100,7 @@ export function strikeSite(state: GameState, by: string, target: string): GameSt
   let next = withProgram(spendCapital(state, by, 'strikeSite'), target, { ...p, progress: p.progress * STRIKE.setback, known: true });
   next = { ...next, nuclear: { ...next.nuclear!, strikes: { ...next.nuclear!.strikes, [target]: state.day } } };
   next = addThreat(adjustRelation(next, by, target, STRIKE.relation), by, STRIKE.threat, true);
-  return appendLog(next, [{ day: state.day, countryId: by, text: `${nameOf(state, by)}, ${nameOf(state, target)} ülkesinin nükleer tesisini vurdu` }]);
+  return appendLog(next, [{ day: state.day, countryId: by, text: tx`${nameOf(state, by)}, ${nameOf(state, target)} ülkesinin nükleer tesisini vurdu` }]);
 }
 
 function reveal(state: GameState, id: string): GameState {
@@ -107,16 +109,16 @@ function reveal(state: GameState, id: string): GameState {
   for (const other of new Set([...armed, ...(state.neighbors[id] ?? [])])) {
     if (!next.countries[other] || hasTreaty(next, id, other, 'alliance')) continue;
     next = adjustRelation(next, id, other, REVEAL.relation);
-    if (other !== state.playerId && armed.includes(other) && getRelation(next, id, other) < REVEAL.sanction) next = imposeSanction(next, other, id);
+    if (!isHuman(state, other) && armed.includes(other) && getRelation(next, id, other) < REVEAL.sanction) next = imposeSanction(next, other, id);
   }
-  return appendLog(next, [{ day: state.day, countryId: id, text: `${nameOf(state, id)} ülkesinin gizli nükleer programı ortaya çıktı` }]);
+  return appendLog(next, [{ day: state.day, countryId: id, text: tx`${nameOf(state, id)} ülkesinin gizli nükleer programı ortaya çıktı` }]);
 }
 
 function finish(state: GameState, id: string): GameState {
   const next = withoutProgram(state, id);
   const arms = { ...next.nuclear!.arms, [id]: { base: FIRST_WARHEADS, since: state.day } };
   return appendLog(addThreat({ ...next, nuclear: { ...next.nuclear!, arms } }, id, FINISH_THREAT, false), [
-    { day: state.day, countryId: id, text: `${nameOf(state, id)} nükleer silaha sahip oldu` },
+    { day: state.day, countryId: id, text: tx`${nameOf(state, id)} nükleer silaha sahip oldu` },
   ]);
 }
 
@@ -131,7 +133,7 @@ export function stepNuclear(state: GameState): GameState {
     if (c.overlordId) {
       const told = programKnown(next, id);
       next = withoutProgram(next, id); // bağlı olduğu güç izin vermez
-      if (told) next = appendLog(next, [{ day: state.day, countryId: id, text: `${nameOf(state, id)} nükleer programını bıraktı` }]);
+      if (told) next = appendLog(next, [{ day: state.day, countryId: id, text: tx`${nameOf(state, id)} nükleer programını bıraktı` }]);
       continue;
     }
     const cost = (c.gdp * PROGRAM_SHARE) / 365;
@@ -159,11 +161,11 @@ export function nuclearAction(state: GameState, id: string): GameState {
   if (n.programs[id]) return shieldOf(state, id) ? abandonNuclear(state, id) : state;
   if (personalityOf(state, id) === 'pacifist') return state;
   for (const target in n.programs) {
-    if (!n.programs[target].known || n.programs[target].progress < STRIKE_WORTH || state.day - (n.strikes[target] ?? -Infinity) < 2 * STRIKE_DAYS || (target === state.playerId && state.day < PLAYER_GRACE_DAYS)) continue;
+    if (!n.programs[target].known || n.programs[target].progress < STRIKE_WORTH || state.day - (n.strikes[target] ?? -Infinity) < 2 * STRIKE_DAYS || (isHuman(state, target) && state.day < PLAYER_GRACE_DAYS)) continue;
     const near = isArmed(state, id) || (state.neighbors[id] ?? []).includes(target);
     if (near && !shieldOf(state, target, id) && !strikeBlock(state, id, target)) return strikeSite(state, id, target);
   }
-  const running = Object.keys(n.programs).filter((x) => x !== state.playerId).length;
+  const running = Object.keys(n.programs).filter((x) => !isHuman(state, x)).length;
   if (running >= MAX_AI_PROGRAMS || state.countries[id].population < AI_POPULATION || shieldOf(state, id) || programBlock(state, id) || !fears(state, id)) return state;
   return startNuclear(state, id);
 }

@@ -1,5 +1,6 @@
 {
   "name": "Küresel Denge",
-  "description": "Gerçek ülkeleri ekonomi, diplomasi, askeri model envanteri ve yerli savunma sanayii ile yönettiğin jeopolitik strateji simülasyonu.",
-  "requestFramePermissions": []
+  "description": "Three.js ile çizilen gerçek dünya haritası üzerinde oynanan Türkçe strateji oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

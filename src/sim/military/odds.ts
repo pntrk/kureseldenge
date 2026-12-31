@@ -1,34 +1,26 @@
-import { BLOC_DEFENDERS, defenseBlocAlliesOf } from '../diplomacy/actions';
-import { alliesIndex } from '../diplomacy/effects';
-import { hasTreaty } from '../diplomacy/relations';
+import { joinersOf, reactionPrice } from '../diplomacy/reactions';
 import type { GameState } from '../types';
 import { strength } from './forces';
 
-export const FAR_HELPER = 0.5; // uzaktaki garantör ya da blok üyesinin cepheye yetiştirebileceği güç payı
+const FAR_HELPER = 0.5; // saldırana komşu olmayan yardımcının cepheye yetiştirebileceği güç payı
 
-/** Hedefin yanında savaşacakların gücü: saldırana komşu müttefikleri, garantörleri ve savunma bloğu (uzaktaki garantör ve blok üyesi yarım sayılır). */
-function helpersStrength(state: GameState, attacker: string, target: string, allies: Record<string, string[]>, farAlly: number): number {
+/** Hedefin yanında gerçekten savaşa girecek olanların gücü; saldırana komşu olmayan yarım sayılır. */
+export function helpersStrength(state: GameState, attacker: string, target: string): number {
   const near = state.neighbors[attacker] ?? [];
-  const stands = (id: string) => id !== attacker && state.countries[id] !== undefined && !hasTreaty(state, attacker, id, 'alliance');
-  let total = 0;
-  const counted = new Set<string>();
-  const join = (id: string, share: number) => {
-    if (share === 0 || counted.has(id) || !stands(id)) return; // sayılmayan müttefik, garantör ya da blok üyesi olarak yine sayılabilir
-    counted.add(id);
-    total += strength(state.countries[id], state.customModels) * share;
-  };
-  const reach = (id: string) => (near.includes(id) ? 1 : FAR_HELPER);
-  for (const ally of allies[target] ?? []) join(ally, near.includes(ally) ? 1 : farAlly);
-  for (const key in state.guarantees) if (state.guarantees[key].target === target) join(state.guarantees[key].guarantor, reach(state.guarantees[key].guarantor));
-  for (const member of defenseBlocAlliesOf(state, target, attacker).slice(0, BLOC_DEFENDERS)) join(member, reach(member));
-  return total;
+  return joinersOf(state, attacker, target).joins.reduce((n, id) => n + strength(state.countries[id], state.customModels) * (near.includes(id) ? 1 : FAR_HELPER), 0);
 }
 
 /**
- * Saldıranın gücünün, hedefle yardımcılarının gücüne oranı; yapay zekâ savaşa buna bakarak girer. Kara savaşında uzaktaki
- * müttefik sayılmaz (`farAlly` 0); denizaşırı harekâtta o da yarım gücüyle sayılır.
+ * Saldıranın gücünün, hedefle yardımcılarının gücüne oranı; yapay zekâ savaşa buna bakarak girer.
+ * Yardımcılar, savaş ilan edilince uygulanacak tepki kuralından gelir.
  */
-export function attackOdds(state: GameState, attacker: string, target: string, allies = alliesIndex(state), farAlly = 0): number {
-  const defence = strength(state.countries[target], state.customModels) + helpersStrength(state, attacker, target, allies, farAlly);
+export function attackOdds(state: GameState, attacker: string, target: string): number {
+  const defence = strength(state.countries[target], state.customModels) + helpersStrength(state, attacker, target);
   return strength(state.countries[attacker], state.customModels) / Math.max(defence, 1);
+}
+
+/** Güç üstünlüğü, savaşın dünyada doğuracağı yaptırım ve kesintilerin bedelini de karşılıyor mu? */
+export function worthAttacking(state: GameState, attacker: string, target: string, ratio: number): boolean {
+  const odds = attackOdds(state, attacker, target);
+  return odds >= ratio && odds >= ratio * reactionPrice(state, attacker, target);
 }

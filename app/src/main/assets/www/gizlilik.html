@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Küresel Denge - Gizlilik Politikası</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<style>
+  :root {
+    --bg: #071e2d;
+    --card: #0d2b3e;
+    --text: #e2f0fb;
+    --muted: #8baac9;
+    --accent: #ffd76a;
+    --border: #1a445d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Saira Condensed', sans-serif;
+    font-size: 18px;
+    line-height: 1.6;
+    padding: 24px 16px;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 24px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  h1 {
+    font-size: 32px;
+    color: var(--accent);
+    margin-bottom: 8px;
+    letter-spacing: .5px;
+  }
+  .tarih {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    display: block;
+  }
+  h2 {
+    font-size: 22px;
+    color: var(--accent);
+    margin-top: 24px;
+    margin-bottom: 8px;
+  }
+  p, li {
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  ul {
+    margin-left: 20px;
+    margin-bottom: 12px;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  .geri {
+    display: inline-block;
+    margin-top: 24px;
+    background: rgba(255,215,106,0.15);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .dil {
+    float: right;
+    margin: 0 0 12px 12px;
+    min-height: 44px;
+    padding: 0 10px;
+    font: 600 16px/1.2 'Saira Condensed', sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Küresel Denge: Canlı Harita</h1>
+  <span class="tarih">Gizlilik Politikası · Son Güncelleme: 28 Aralık 2026</span>
+
+  <p id="giris"><strong>Küresel Denge</strong> mobil uygulaması ("Uygulama"), kullanıcılara çevrimdışı ve yerel olarak oynanabilen 3 boyutlu bir strateji simülasyon deneyimi sunmak amacıyla geliştirilmiştir. Bu gizlilik politikası, uygulamamızı kullandığınızda verilerinizin nasıl işlendiğini açıklamaktadır.</p>
+
+  <h2>1. Veri Toplama ve Kullanımı</h2>
+  <p>Uygulamamız hiçbir kişisel kullanıcı verisini (ad, e-posta, telefon numarası, konum, kişiler veya hassas bilgiler) <strong>toplamaz, kaydetmez veya üçüncü taraflarla paylaşmaz</strong>. Oyun deneyimi tamamen cihazınızın yerel belleğinde gerçekleştirilir.</p>
+
+  <h2>2. Yerel Veri Depolama (LocalStorage)</h2>
+  <p>Oyun ilerlemeniz, ayarlarınız ve kayıtlarınız yalnızca sizin cihazınızda (tarayıcı depolama alanı / LocalStorage) saklanır. Uygulamayı sildiğinizde veya verilerini temizlediğinizde bu kayıtlar cihazınızdan kaldırılır. Sunucularımızda hiçbir oyun veriniz tutulmaz. Yedek dosyası alırsanız dosya yalnızca seçtiğiniz yere yazılır.</p>
+
+  <h2>3. Reklam ve Üçüncü Taraf SDK'lar</h2>
+  <p>Uygulamamızda hiçbir reklam SDK'sı (Google AdMob vb.), analiz takipçisi veya pazarlama aracı bulunmamaktadır. Hiçbir reklam veya kullanıcı takip mekanizması içermez.</p>
+
+  <h2>4. İnternet İzni</h2>
+  <p>Uygulama yalnızca çevrimdışı çalışmak üzere tasarlanmıştır. Harita ve arazi varlıkları yerel uygulama paketinden (assets) yüklenir. İnternet izni WebView altyapısı ve yazı tipi için tanımlanmıştır: internet varken yazı tipi Google Fonts'tan indirilir ve bu sırada Google cihazınızın IP adresini görür. Oyun verileriniz hiçbir sunucuya gönderilmez.</p>
+
+  <h2>5. Çocukların Gizliliği</h2>
+  <p>Uygulamamız çocukların gizliliğine saygı duyar ve 13 yaş altı veya genel kullanıcılardan bilerek hiçbir kişisel veri toplamaz.</p>
+
+  <h2>6. İletişim</h2>
+  <p>Gizlilik politikamızla ilgili herhangi bir soru veya öneriniz için geliştirici ile iletişime geçebilirsiniz.</p>
+
+  <a href="index.html" class="geri">← Oyuna Dön</a>
+</div>
+<script>
+  // Sayfa önce Türkçe yazılıdır; oyunda seçili dil ya da cihazın dili başkaysa metinler değişir.
+  (function () {
+    var T = {"en": {"baslik": "Global Balance: Live Map", "tarih": "Privacy Policy · Last updated: 28 December 2026", "giris": "The <strong>Global Balance<\/strong> mobile app (the “App”) offers a 3D strategy simulation that you can play offline on your own device. This privacy policy explains how your data is handled when you use the App.", "b": [["1. Data collection and use", "The App <strong>does not collect, store or share with third parties<\/strong> any personal data (name, email, phone number, location, contacts or sensitive information). The game runs entirely in the local memory of your device."], ["2. Local data storage (LocalStorage)", "Your progress, settings and saves are kept only on your device (browser storage / LocalStorage). They are removed when you uninstall the App or clear its data. We keep no game data on any server. If you create a backup file, it is written only to the place you choose."], ["3. Advertising and third-party SDKs", "The App contains no advertising SDK (such as Google AdMob), analytics tracker or marketing tool. It has no advertising or user-tracking mechanism."], ["4. Internet permission", "The App is designed to work offline. Map and terrain files are loaded from the app package (assets). The internet permission is declared for the WebView and the typeface: when you are online, the typeface is downloaded from Google Fonts, and Google sees your device’s IP address. Your game data is never sent to any server."], ["5. Children’s privacy", "The App respects children’s privacy and does not knowingly collect personal data from children under 13 or from any user."], ["6. Contact", "You can contact the developer with any question or suggestion about this privacy policy."]], "geri": "← Back to the game"}, "es": {"baslik": "Equilibrio Global: Mapa en Vivo", "tarih": "Política de privacidad · Última actualización: 28 de diciembre de 2026", "giris": "La aplicación móvil <strong>Equilibrio Global<\/strong> (la «Aplicación») ofrece una simulación de estrategia en 3D que se juega sin conexión en tu propio dispositivo. Esta política de privacidad explica cómo se tratan tus datos cuando usas la Aplicación.", "b": [["1. Recopilación y uso de datos", "La Aplicación <strong>no recopila, guarda ni comparte con terceros<\/strong> ningún dato personal (nombre, correo, teléfono, ubicación, contactos o información sensible). El juego funciona por completo en la memoria local de tu dispositivo."], ["2. Almacenamiento local (LocalStorage)", "Tu progreso, tus ajustes y tus partidas se guardan solo en tu dispositivo (almacenamiento del navegador / LocalStorage). Se eliminan al desinstalar la Aplicación o borrar sus datos. No guardamos datos del juego en ningún servidor. Si creas una copia, el archivo se guarda solo donde tú elijas."], ["3. Publicidad y SDK de terceros", "La Aplicación no contiene ningún SDK publicitario (como Google AdMob), rastreador analítico ni herramienta de marketing. No tiene ningún mecanismo de publicidad ni de seguimiento de usuarios."], ["4. Permiso de internet", "La Aplicación está diseñada para funcionar sin conexión. Los archivos del mapa y del terreno se cargan desde el propio paquete (assets). El permiso de internet se declara por el WebView y la tipografía: cuando hay conexión, la tipografía se descarga de Google Fonts y Google ve la dirección IP de tu dispositivo. Los datos de tu juego nunca se envían a ningún servidor."], ["5. Privacidad de los niños", "La Aplicación respeta la privacidad de los niños y no recopila a sabiendas datos personales de menores de 13 años ni de ningún usuario."], ["6. Contacto", "Puedes ponerte en contacto con el desarrollador para cualquier pregunta o sugerencia sobre esta política de privacidad."]], "geri": "← Volver al juego"}, "pt": {"baslik": "Equilíbrio Global: Mapa ao Vivo", "tarih": "Política de privacidade · Última atualização: 28 de dezembro de 2026", "giris": "O aplicativo móvel <strong>Equilíbrio Global<\/strong> (o “Aplicativo”) oferece uma simulação de estratégia em 3D que pode ser jogada offline no seu próprio dispositivo. Esta política de privacidade explica como seus dados são tratados quando você usa o Aplicativo.", "b": [["1. Coleta e uso de dados", "O Aplicativo <strong>não coleta, armazena nem compartilha com terceiros<\/strong> nenhum dado pessoal (nome, e-mail, telefone, localização, contatos ou informações sensíveis). O jogo funciona inteiramente na memória local do seu dispositivo."], ["2. Armazenamento local (LocalStorage)", "Seu progresso, suas configurações e seus jogos salvos ficam apenas no seu dispositivo (armazenamento do navegador / LocalStorage). Eles são removidos quando você desinstala o Aplicativo ou limpa os dados dele. Não guardamos dados do jogo em nenhum servidor. Se você fizer um backup, o arquivo é gravado apenas no local que você escolher."], ["3. Publicidade e SDKs de terceiros", "O Aplicativo não contém nenhum SDK de publicidade (como o Google AdMob), rastreador de análise nem ferramenta de marketing. Não há nenhum mecanismo de publicidade ou rastreamento de usuários."], ["4. Permissão de internet", "O Aplicativo foi feito para funcionar offline. Os arquivos do mapa e do terreno são carregados do próprio pacote (assets). A permissão de internet é declarada por causa do WebView e da fonte do texto: quando há conexão, a fonte é baixada do Google Fonts, e o Google vê o endereço IP do seu dispositivo. Os dados do seu jogo nunca são enviados a nenhum servidor."], ["5. Privacidade das crianças", "O Aplicativo respeita a privacidade das crianças e não coleta conscientemente dados pessoais de menores de 13 anos nem de qualquer usuário."], ["6. Contato", "Você pode entrar em contato com o desenvolvedor para qualquer dúvida ou sugestão sobre esta política de privacidade."]], "geri": "← Voltar ao jogo"}, "fr": {"baslik": "Équilibre Mondial : Carte en Direct", "tarih": "Politique de confidentialité · Dernière mise à jour : 28 décembre 2026", "giris": "L’application mobile <strong>Équilibre Mondial<\/strong> (l’« Application ») propose une simulation de stratégie en 3D jouable hors ligne sur votre appareil. Cette politique de confidentialité explique comment vos données sont traitées lorsque vous utilisez l’Application.", "b": [["1. Collecte et utilisation des données", "L’Application <strong>ne collecte, n’enregistre et ne partage avec des tiers<\/strong> aucune donnée personnelle (nom, e-mail, téléphone, position, contacts ou informations sensibles). Le jeu fonctionne entièrement dans la mémoire locale de votre appareil."], ["2. Stockage local (LocalStorage)", "Votre progression, vos paramètres et vos sauvegardes sont conservés uniquement sur votre appareil (stockage du navigateur / LocalStorage). Ils sont supprimés lorsque vous désinstallez l’Application ou effacez ses données. Nous ne conservons aucune donnée de jeu sur un serveur. Si vous créez une copie, le fichier est écrit uniquement à l’endroit que vous choisissez."], ["3. Publicité et SDK tiers", "L’Application ne contient aucun SDK publicitaire (comme Google AdMob), aucun outil d’analyse ni de marketing. Elle ne comporte aucun mécanisme de publicité ou de suivi des utilisateurs."], ["4. Autorisation d’accès à Internet", "L’Application est conçue pour fonctionner hors ligne. Les fichiers de la carte et du terrain sont chargés depuis l’application elle-même (assets). L’autorisation d’accès à Internet est déclarée pour le WebView et la police de caractères : en ligne, la police est téléchargée depuis Google Fonts et Google voit l’adresse IP de votre appareil. Vos données de jeu ne sont jamais envoyées à un serveur."], ["5. Vie privée des enfants", "L’Application respecte la vie privée des enfants et ne collecte sciemment aucune donnée personnelle auprès d’enfants de moins de 13 ans ni d’aucun utilisateur."], ["6. Contact", "Vous pouvez contacter le développeur pour toute question ou suggestion concernant cette politique de confidentialité."]], "geri": "← Retour au jeu"}, "de": {"baslik": "Globales Gleichgewicht: Live-Karte", "tarih": "Datenschutzerklärung · Zuletzt aktualisiert: 28. Dezember 2026", "giris": "Die mobile App <strong>Globales Gleichgewicht<\/strong> (die „App“) bietet eine 3D-Strategiesimulation, die du offline auf deinem eigenen Gerät spielen kannst. Diese Datenschutzerklärung beschreibt, wie mit deinen Daten umgegangen wird, wenn du die App nutzt.", "b": [["1. Erhebung und Nutzung von Daten", "Die App <strong>erhebt und speichert keine personenbezogenen Daten und gibt keine an Dritte weiter<\/strong> (Name, E-Mail, Telefonnummer, Standort, Kontakte oder sensible Angaben). Das Spiel läuft vollständig im lokalen Speicher deines Geräts."], ["2. Lokale Speicherung (LocalStorage)", "Dein Fortschritt, deine Einstellungen und Spielstände liegen nur auf deinem Gerät (Browserspeicher / LocalStorage). Sie werden entfernt, wenn du die App deinstallierst oder ihre Daten löschst. Auf Servern speichern wir keine Spieldaten. Wenn du eine Sicherung speicherst, wird die Datei nur an den Ort geschrieben, den du auswählst."], ["3. Werbung und SDKs von Dritten", "Die App enthält kein Werbe-SDK (etwa Google AdMob), keinen Analyse-Tracker und kein Marketing-Werkzeug. Es gibt keinerlei Werbung oder Nutzerverfolgung."], ["4. Internetberechtigung", "Die App ist für die Nutzung ohne Internet ausgelegt. Karten- und Geländedateien werden aus dem App-Paket (Assets) geladen. Die Internetberechtigung ist für das WebView und die Schriftart angegeben: Bei bestehender Verbindung wird die Schriftart von Google Fonts geladen, dabei sieht Google die IP-Adresse deines Geräts. Deine Spieldaten werden nie an einen Server gesendet."], ["5. Datenschutz bei Kindern", "Die App achtet die Privatsphäre von Kindern und erhebt wissentlich keine personenbezogenen Daten von Kindern unter 13 Jahren oder von anderen Nutzern."], ["6. Kontakt", "Bei Fragen oder Anregungen zu dieser Datenschutzerklärung kannst du dich an den Entwickler wenden."]], "geri": "← Zurück zum Spiel"}, "id": {"baslik": "Keseimbangan Global: Peta Langsung", "tarih": "Kebijakan Privasi · Terakhir diperbarui: 28 Desember 2026", "giris": "Aplikasi seluler <strong>Keseimbangan Global<\/strong> (“Aplikasi”) menyajikan simulasi strategi 3D yang bisa dimainkan secara luring di perangkatmu sendiri. Kebijakan privasi ini menjelaskan bagaimana datamu ditangani saat kamu memakai Aplikasi.", "b": [["1. Pengumpulan dan penggunaan data", "Aplikasi <strong>tidak mengumpulkan, menyimpan, atau membagikan kepada pihak ketiga<\/strong> data pribadi apa pun (nama, email, nomor telepon, lokasi, kontak, atau informasi sensitif). Permainan berjalan sepenuhnya di memori lokal perangkatmu."], ["2. Penyimpanan data lokal (LocalStorage)", "Kemajuan, pengaturan, dan simpanan permainanmu hanya disimpan di perangkatmu (penyimpanan peramban / LocalStorage). Semuanya terhapus saat kamu mencopot Aplikasi atau menghapus datanya. Kami tidak menyimpan data permainan di server mana pun. Jika kamu membuat file cadangan, file itu hanya ditulis di tempat yang kamu pilih."], ["3. Iklan dan SDK pihak ketiga", "Aplikasi tidak memuat SDK iklan (seperti Google AdMob), pelacak analitik, atau alat pemasaran. Tidak ada mekanisme iklan atau pelacakan pengguna."], ["4. Izin internet", "Aplikasi dirancang untuk berjalan secara luring. File peta dan medan dimuat dari paket aplikasi (assets). Izin internet dicantumkan untuk WebView dan jenis huruf: saat daring, jenis huruf diunduh dari Google Fonts dan Google melihat alamat IP perangkatmu. Data permainanmu tidak pernah dikirim ke server mana pun."], ["5. Privasi anak", "Aplikasi menghormati privasi anak dan tidak dengan sengaja mengumpulkan data pribadi dari anak di bawah 13 tahun atau dari pengguna mana pun."], ["6. Kontak", "Kamu bisa menghubungi pengembang untuk pertanyaan atau saran tentang kebijakan privasi ini."]], "geri": "← Kembali ke permainan"}};
+    var AD = [['tr', 'Türkçe'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português (Brasil)'], ['fr', 'Français'], ['de', 'Deutsch'], ['id', 'Bahasa Indonesia']];
+    var $ = function (q) { return document.querySelector(q); }, asil = null, dil = '';
+    var kod = function (k) { k = String(k || '').slice(0, 2).toLowerCase(); return k === 'in' ? 'id' : k; };
+    var oku = function () { return { baslik: $('h1').innerHTML, tarih: $('.tarih').innerHTML, giris: $('#giris').innerHTML, b: [].map.call(document.querySelectorAll('h2'), function (h) { return [h.innerHTML, h.nextElementSibling.innerHTML]; }), geri: $('.geri').innerHTML }; };
+    asil = oku();
+    var yaz = function (d) {
+      var m = T[d] || asil; document.documentElement.lang = T[d] ? d : 'tr';
+      $('h1').innerHTML = m.baslik; $('.tarih').innerHTML = m.tarih; $('#giris').innerHTML = m.giris; $('.geri').innerHTML = m.geri; document.title = m.baslik;
+      [].forEach.call(document.querySelectorAll('h2'), function (h, i) { h.innerHTML = m.b[i][0]; h.nextElementSibling.innerHTML = m.b[i][1]; });
+    };
+    try { dil = kod(JSON.parse(localStorage.getItem('kuresel-denge:lang'))); } catch (e) {}
+    if (dil !== 'tr' && !T[dil]) dil = [].concat(navigator.languages || navigator.language).map(kod).filter(function (k) { return k === 'tr' || T[k]; })[0] || 'en';
+    var s = document.createElement('select'); s.className = 'dil'; s.setAttribute('aria-label', 'Language');
+    AD.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; o.lang = x[0]; s.appendChild(o); });
+    s.value = dil; s.onchange = function () { yaz(s.value); };
+    $('.container').insertBefore(s, $('h1')); yaz(dil);
+  })();
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ export const UNIT_TYPES: readonly UnitType[] = ['infantry', 'armor', 'air', 'nav
 
 export type Forces = Record<UnitType, number>;
 
+/** Kolların içindeki araç sınıfları; üstünlükleri `arsenal.ts` tablosundadır. */
+export type ClassId = 'infantry' | 'tank' | 'artillery' | 'airDefense' | 'fighter' | 'helicopter' | 'drone' | 'warship' | 'submarine';
 export type ModelBranch = Exclude<UnitType, 'infantry'>;
 
 export type TraitId =
@@ -142,6 +144,8 @@ export interface OccupiedTerritory {
   garrisonNeeded: number;
 }
 
+/** Silah, lisans ya da teknoloji alımının süren bakım ve destek ödemesi. */
+export interface ArmsContract { payer: string; receiver: string; daily: number; untilDay: number }
 export interface Reparation {
   id: string;
   payer: string;
@@ -176,6 +180,8 @@ export interface ArmyBooks {
   base: number; // bütçe payı yetmeyen ülkede başlangıçtan beri karşılanmış sayılan gider, GSYİH payı
 }
 
+export type EliteId = 'commando' | 'special';
+
 export interface Country {
   id: string; // ISO3, ör. 'TUR'
   name: string; // Türkçe ad
@@ -196,6 +202,7 @@ export interface Country {
   coastal: boolean; // denize açık kıyı var mı (donanma & denizaşırı harekât)
   techs: TechId[];
   research: ActiveResearch[]; // 1 veya 2 eşzamanlı Ar-Ge yuvası
+  techGoal?: TechId; // oyuncunun araştırma hedefi; önkoşullarıyla sırayla araştırılır
   programs: DefenseProgram[]; // yürüyen yerli savunma sanayii programları (en fazla 2)
   defenseStock?: DefenseStock; // ileri üretimin çip ve mineral stoku
   partBase?: number[]; // ilhakla gelen parça düzeyleri (gövde, motor, elektronik, mühimmat); yoksa başlangıç tablosu geçerlidir
@@ -205,6 +212,15 @@ export interface Country {
   modernized?: Record<ModelId, number>; // modernize edilmiş adet
   modernizing?: Modernization[];
   army?: ArmyBooks;
+  drill?: number; // savunma bütçesinin orduya yansımış payı; bütçe değişince günler içinde ona yaklaşır
+  kit?: Partial<Record<ClassId, number>>; // araç sınıflarının kendi kolundaki payı, 0–1
+  elite?: Partial<Record<EliteId, number>>; // piyade içinde komando ve özel kuvvet payı, 0–1
+  xp?: Partial<Record<UnitType, number>>; // kolların cephe deneyimi, 0–1
+  squeeze?: { v: number; kinds: PressureKind[] }; // üstündeki kuşatma: gösterge ve süren hamleler
+  course?: CourseId; // devletin yönü (kurallar course.ts içinde)
+  courseDay?: number; // yönün son değiştiği gün
+  plants?: Partial<Record<FacilityId, number>>; // sezon içinde kurulan, sağlam tesisler
+  armyBase?: number; // sezon başındaki personel: ordunun kalitesi bu sayıya düşen bütçeyle ölçülür
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
   support: number; // halk desteği, 0–100
@@ -218,7 +234,16 @@ export interface Country {
   diplomaticCapital: number; // harcanabilir diplomatik etki puanı, 0–100
   credibility: number; // uluslararası güvenilirlik / itibar, 0–100
   blocLoyalty: number; // üyesi olunan bloklara sadakat endeksi, 0–100
+  output?: number; // üretim düzeyi (1 = olağan); kuralları output.ts içinde
+  unpaid?: number; // geciken maaş ve ödemeler, 0–1
 }
+
+/** Savaşmadan köşeye sıkıştırma hamleleri (siege.ts). */
+export type PressureKind = 'blockade' | 'energy' | 'cyber' | 'airspace' | 'hoard';
+export interface Pressure { kind: PressureKind; by: string; target: string; since: number; start: number }
+export interface SiegeState { moves: Record<string, Pressure>; gauge: Record<string, { v: number; by: string | null; yielded?: number; rest?: number }> }
+
+export type CourseId = 'steady' | 'growth' | 'war' | 'trade' | 'fortress';
 
 /** Merkez bankasının tutumu ve vergi yükünün kime bindiği. */
 export type MoneyStance = 'loose' | 'neutral' | 'tight';
@@ -256,6 +281,7 @@ export interface Loan {
 
 /** Oyuncunun başka ülkedeki ortak tesisi. */
 export interface Venture {
+  by?: string; // kuran ülke (yoksa oyuncu)
   to: string;
   good: GoodId;
   cost: number;
@@ -412,6 +438,7 @@ export interface UnDraft {
   voteDay: number;
   lobbied: Record<string, 1 | -1>; // oyuncunun kulis yaptığı üyeler
   myVote?: UnVote;
+  votes?: Record<string, UnVote>; // koltuk → seçtiği oy (çok oyunculu dünyada)
 }
 
 export interface UnResult {
@@ -436,6 +463,7 @@ export interface UnitedNations {
   raised: Record<string, number>; // konu → gündeme geldiği gün
   calls: Record<string, number>; // savaş → ateşkes çağrısının bittiği gün
   candidate?: true; // oyuncu bir sonraki seçime aday
+  candidates?: string[]; // aday koltuklar (çok oyunculu dünyada)
 }
 
 export interface Reason {
@@ -453,6 +481,7 @@ export interface LogEntry {
   day: number;
   countryId: string;
   text: string;
+  to?: string; // yalnız bu koltuğun göreceği kayıt (çok oyunculu dünyada)
 }
 
 export type TreatyType =
@@ -512,7 +541,7 @@ export interface DiplomaticBloc {
 
 export type UltimatumDemand = 'liftSanctions' | 'openTrade' | 'reparations' | 'vassalize' | 'endProgram';
 
-export type IncomingProposalKind = 'treaty' | 'blocInvite' | 'guarantee' | 'protect'; // protect: gönderen, oyuncunun garantisini ister
+export type IncomingProposalKind = 'treaty' | 'blocInvite' | 'guarantee' | 'protect' | 'peace'; // peace: savaştaki öteki oyuncunun barış teklifi; protect: gönderen, oyuncunun garantisini ister
 
 export interface IncomingProposal {
   id: string;
@@ -542,9 +571,11 @@ export interface DefenseStock {
 export type PartId = 'hull' | 'engine' | 'electronics' | 'munitions';
 
 export interface Recruitment {
+  elite?: EliteId; // erlerden yetişen seçkin birlik: asker sayısı değişmez
   countryId: string;
   unitType: UnitType;
   modelId?: ModelId;
+  cls?: ClassId; // sipariş edilen araç sınıfı
   count: number;
   arrives: number; // gün
   startedDay?: number;
@@ -564,17 +595,35 @@ export interface CombatBreakdown {
   defenderSupply: number; // 0.35..1.0
   attackerFuel?: number; // 0.45..1.0 yakıt/enerji ikmal yeterliliği
   defenderFuel?: number; // 0.45..1.0
+  attackerAmmo?: number; // 0.35..1.0 cephane yeterliliği
+  defenderAmmo?: number; // 0.35..1.0
   terrainBonus?: number; // savunan tarafın arazi savunma çarpanı (ör. 0.25 = +%25)
+  supplyStretch?: number; // derin ilerleyişte uzayan ikmal hattı baskısı (0..0.18)
+  entrenchmentBonus?: number; // cephede kazılan mevzi/tahkimat savunma bonusu (0..0.22)
   attackerExhaustion?: number; // 0..100
   defenderExhaustion?: number; // 0..100
+  attackerPincer?: boolean; // iki cephede birden sıkışan taraf
+  defenderPincer?: boolean;
   dailyDelta: number; // cephe günlük kontrol değişimi
   attackerLoss: number; // günlük saldıran kaybı (personel eşd.)
   defenderLoss: number; // günlük savunan kaybı (personel eşd.)
   attackerBranches: Forces; // cephede aktif saldıran 5 kol dağılımı
+  attackerHits?: Partial<Record<ClassId, number>>; // o adımda yitirilen araç, sınıf sınıf
+  defenderHits?: Partial<Record<ClassId, number>>;
   defenderBranches: Forces; // cephede aktif savunan 5 kol dağılımı
 }
 
+/** Cephede yürünen hedef: ikmal merkezi, hava üssü ya da sanayi bölgesi. */
+export type AimGoal = 'supply' | 'airbase' | 'facility';
+export interface AimSide {
+  goal: AimGoal; // karşı toprakta yürüdüğü yer
+  since: number;
+  held: AimGoal[]; // karşı toprakta elinde tuttukları
+  forts: AimGoal[]; // kendi toprağında tahkim ettikleri
+}
+
 export interface War {
+  aim?: { a?: AimSide; d?: AimSide };
   attacker: string;
   defender: string;
   since: number;
@@ -588,7 +637,58 @@ export interface War {
   defenderCasualties: number;
   lastBreakdown?: CombatBreakdown;
   trenches?: number; // oyundan önce kazılmış siperler: cephenin hız çarpanı (0–1); yoksa 1
+  entrenchment?: number; // savaş boyunca savunmada biriken mevzi tahkimatı (0..0.22)
   redLine?: number; // atlatılan nükleer kriz sayısı (kırmızı çizgi sırası)
+  round?: WarRound; // bugünün açılmış emirleri
+  next?: { a?: FrontOrder; d?: FrontOrder }; // sonraki sezon gününün gizli emirleri
+  past?: [FrontOrder, FrontOrder][]; // son emirler: saldıran, savunan
+  spied?: { by: string; order: FrontOrder }; // öğrenilen emir
+  spies?: Record<string, number>; // bu savaşta kaç kez casusluk yapıldı
+  pact?: Pact; // ortak harekâtın parçası
+  focus?: { a?: ClassId; d?: ClassId }; // oyuncunun seçtiği öncelikli hedef; yoksa kurmay seçer
+  aid?: { a?: Record<string, number>; d?: Record<string, number> }; // yardım eden ülke ve yardımın biteceği gün
+  will?: { a: number; d: number }; // iki tarafın savaş iradesi, 0–100
+  stake?: { a: number; d: number }; // savaş açılırken iki tarafın gücü; puanı bu belirler
+}
+
+/** Savaş ilanına verilen tepkinin basamağı: savaşa girer, boğazı kapatır, silah gönderir, yaptırım uygular, ticareti keser, kınar. */
+export type WarReactionLevel = 'join' | 'strait' | 'arms' | 'sanction' | 'trade' | 'condemn';
+/** Bir ülkenin aldığı önlem; savaş bitince yalnız burada yazılanlar geri alınır. */
+export interface WarReaction {
+  level: WarReactionLevel;
+  strait?: StraitId;
+  sanction?: boolean;
+  good?: GoodId;
+  late?: boolean; // cephe yarıyı geçerse savaşa girer
+}
+export interface WarReactions {
+  attacker: string;
+  defender: string;
+  since: number;
+  until?: number; // savunan düştüyse önlemlerin kalkacağı gün
+  by: Record<string, WarReaction>;
+}
+
+export type FrontOrder = 'breach' | 'flank' | 'hold' | 'counter' | 'raid';
+export interface WarRound {
+  a: FrontOrder;
+  d: FrontOrder;
+  win: -1 | 0 | 1; // 1 = saldıranın emri üstün
+  edge: number; // log2 güç oranına eklenen toplam; artı = saldıran
+  run?: number; // aynı taraf kaç gündür üst üste yeniyor, bugün dahil
+  day: number;
+}
+
+export type MoodId = 'calm' | 'energy' | 'arms' | 'trade' | 'coldWar' | 'famine' | 'debt';
+/** Sezonun talihi: tohum, dünyanın hali ve oyuncuya son sorulan konular. */
+export interface Fortune {
+  seed: number;
+  mood: MoodId;
+  since: number;
+  until: number;
+  feuds?: { by: string; target: string; day: number }[]; // oyuncunun rakiplerinin husumet krizi günleri
+  asked: Record<string, EventKind[]>; // ülke → son sorular (tekrar etmesin)
+  last?: { countryId: string; kind: EventKind; won: boolean; day: number; text: string }; // son riskli seçimin sonucu
 }
 
 export type EventKind =
@@ -597,8 +697,12 @@ export type EventKind =
   | 'opecCut' | 'shaleBoom' | 'pipelineDeal' | 'energyCrisis' | 'drought' | 'goodHarvest' | 'tourismBoom' | 'touristFlight'
   | 'factoryStrike' | 'techGiant' | 'cyberAttack' | 'investmentWave' | 'scandal' | 'protests' | 'electionPromises'
   | 'corruptionRing' | 'reformMovement' | 'nationalPride' | 'brainDrain'
+  // dinamik ekonomi, cephe ve diplomasi olayları
+  | 'costOfLiving' | 'warWeariness' | 'armsExportBoom' | 'diplomaticSummit'
+  // duruma bağlı, riskli seçenekli kararlar (yalnız oyuncuya sorulur)
+  | 'spyRing' | 'borderShow' | 'mediation' | 'defector' | 'oreTender' | 'officers' | 'frontRaid' | 'corridor' | 'worldFair' | 'offshoreDrill' | 'allyPlea' | 'smugglers'
   // zincir olayları (yalnızca bir kararın sonucu olarak gelir)
-  | 'opecRetaliation' | 'subsidyBill' | 'strikeWave' | 'scandalGrows' | 'unrestReturns' | 'billsArrive';
+  | 'opecRetaliation' | 'subsidyBill' | 'strikeWave' | 'scandalGrows' | 'unrestReturns' | 'billsArrive' | 'costOfLivingCrisis' | 'mineDisaster';
 
 export interface ActiveEvent {
   kind: EventKind;
@@ -696,10 +800,47 @@ export interface NuclearState {
   standoff?: Standoff;
 }
 
+/** Çok oyunculu dünyada bir insan ülkesinin kendine ait alanları; adları `GameState`'tekilerle aynıdır. */
+export interface Seat extends Pick<GameState, 'lastChanges' | 'pendingDecision' | 'pendingWarCall' | 'warCallQueue' | 'lastDecisionDay' | 'incomingProposals' | 'priorities' | 'auto' | 'moves' | 'elections' | 'yearbook' | 'victory'> {
+  standoff?: Standoff;
+  alerts?: TradeState['alerts'];
+  away?: true; // oyuncu uzakta: ülkeyi danışman yürütür
+}
+
+/** Bir oyuncunun ötekine duyurduğu savaş; günü gelince başlar. */
+export interface WarNotice {
+  attacker: string;
+  defender: string;
+  day: number;
+}
+
+/** Koalisyonun ya da iddialı bir ülkenin duyurulan saldırısı; günü gelince güç yeterliyse savaşa döner. */
+/** Ortak saldırının anlaşması: kuran, ortağı ve ona sözü verilen karşılık. */
+export interface Pact {
+  lead: string;
+  ally: string;
+  pay: 'land' | 'money' | 'none';
+  since: number;
+  split?: boolean; // hedef ortağı ayırdı
+  alone?: boolean; // kuran, ortağı ayrıldıktan sonra yalnız sürdürüyor
+}
+
+export interface PlannedAttack {
+  pact?: Pact;
+  target: string;
+  by: string[];
+  day: number;
+  joint?: boolean; // koalisyonunki
+}
+
 export interface GameState {
   day: number; // 0 = START_DATE
   countries: Record<string, Country>;
-  playerId: string | null;
+  playerId: string | null; // tek kişilik oyunun oyuncusu; koltuklu dünyada yalnız `asSeat` içinde dolu
+  seats?: Record<string, Seat>; // çok oyunculu dünya: insan ülkeleri
+  warNotices?: WarNotice[];
+  plannedAttacks?: PlannedAttack[]; // günü belli saldırılar: saldıranlar o güne kadar sınıra yığılır
+  wonSince?: Record<string, number>; // savaş → tam zaferin barış masasını beklediği ilk gün
   difficulty: DifficultyId;
   lastChanges: Change[]; // oyuncu ülkesinin son günkü değişimleri
   log: LogEntry[]; // en yeni sonda, en fazla 200
@@ -712,9 +853,12 @@ export interface GameState {
   deployments: Record<string, number>; // anahtar frontKey(from, to): from'un to sınırındaki toplam konuşlandırılmış eşdeğer gücü
   armyGroups: ArmyGroup[]; // oyuncunun kurduğu bağımsız ordu/filo grupları
   wars: Record<string, War>; // anahtar warKey(a, b)
+  armsSold?: Record<string, Partial<Record<UnitType, number>>>; // sezon başından beri satılan silah: ülke kendi ordusunu eritemez
+  warReactions?: Record<string, WarReactions>; // savaş → dünyanın süren tepkileri (eski kayıtlarda yok)
   annexed: Record<string, string>; // ilhak edilen → ilhak eden
   cooldowns: Record<string, number>; // yaptırım / silah ticareti soğuma günleri
   rng: number; // tohumlu rastgelelik durumu
+  fortune?: Fortune; // sezonun talihi (küçük test dünyalarında yok)
   activeEvents: ActiveEvent[];
   pendingDecision: PendingDecision | null; // oyuncunun karar vermesi beklenen olay
   pendingWarCall: PendingWarCall | null; // oyuncunun yanıtlaması gereken acil müttefik savaş çağrısı
@@ -726,6 +870,7 @@ export interface GameState {
   scheduledEvents: ScheduledEvent[];
   customModels: Record<ModelId, ModelDef>; // yerli savunma sanayii programlarıyla üretilen modeller
   occupations: Record<string, OccupiedTerritory>; // anahtar: ilhak edilen bölge ID
+  contracts?: ArmsContract[]; // alımların günlük destek ödemeleri
   reparations: Reparation[]; // aktif savaş tazminatları
   truces: Record<string, number>; // anahtar: pairKey(a, b) → ateşkes bitiş günü
   coalitions: Record<string, Coalition>; // anahtar: tehdit hedef ülke ID
@@ -743,9 +888,90 @@ export interface GameState {
   un?: UnitedNations; // Güvenlik Konseyi (eski kayıtlarda yok; ilk günde kurulur)
   victory?: VictoryState; // oyuncunun zafer yolları (eski kayıtlarda yok; ilk günde kurulur)
   personalities?: Record<string, PersonalityId>; // yapay zekâ tutumları (yoksa herkes dengeli)
+  siege?: SiegeState; // savaşmadan sıkıştırma hamleleri ve göstergeleri
   trade?: TradeState; // ticaret ağı (eski kayıtlarda yok; yüklenirken kurulur)
   ambitions?: AmbitionState; // yapay zekâ ülkelerinin hedefleri (eski kayıtlarda yok; ilk ay içinde kurulur)
   nuclear?: NuclearState; // silahlar, programlar ve bekleyen kriz (küçük test dünyalarında yok)
+  facilities?: FacilitiesState; // ulusal tesisler ve inşaat kuyruğu (Supreme Ruler dinamikleri)
+  market?: WorldMarketState; // dinamik dünya pazarı fiyatları ve spot hacmi
+  logistics?: LogisticsState; // cephane/yakıt stokları, ikmal sağlığı ve stratejik füzeler
+}
+
+export type FacilityId =
+  | 'energyPlant'
+  | 'agriComplex'
+  | 'heavyIndustry'
+  | 'chipFab'
+  | 'armsFactory'
+  | 'supplyDepot'
+  | 'missileSilo';
+
+export interface FacilityBuild {
+  type: FacilityId;
+  startedDay: number;
+  untilDay: number;
+  totalDays: number;
+}
+
+export interface CountryFacilities {
+  counts: Record<FacilityId, number>;
+  start?: Record<FacilityId, number>; // sezon başındaki tesisler
+  building: FacilityBuild[];
+  inflationHeat: number;
+}
+
+export interface FacilitiesState {
+  byCountry: Record<string, CountryFacilities>;
+}
+
+export interface MarketGoodState {
+  price: number;
+  prevPrice: number;
+  trend: number;
+  history: number[];
+  shock: number;
+  globalBalance: number;
+}
+
+export interface WorldMarketState {
+  goods: Record<GoodId, MarketGoodState>;
+  lastSpotDay: Record<string, number>;
+  dailyVolume: Record<string, number>;
+}
+
+export type MissileTargetKind = 'defense' | 'silo' | 'airbase' | 'supply' | 'facility' | 'front';
+
+export interface MissileStrikeEvent {
+  id: number;
+  day: number;
+  from: string;
+  to: string;
+  target: MissileTargetKind;
+  intercepted: boolean; // hiçbiri isabet etmedi
+  // Aşağıdakiler eski kayıtlardaki vuruşlarda yoktur
+  fired?: number;
+  hits?: number;
+  before?: number; // hedefin vurulmadan önceki ve sonraki değeri (kalkan, hazır füze, cephane…)
+  after?: number;
+  days?: number; // onarımın kaç gün süreceği
+}
+
+export interface CountryLogistics {
+  ammoDays: number; // 0..100
+  fuelDays: number; // 0..100
+  ammoNet: number; // günlük net değişim
+  fuelNet: number; // günlük net değişim
+  missiles: number; // hazır stratejik füze adedi
+  missileProgress: number; // 0..1 yeni füze ilerlemesi
+  lastStrikeDay: number;
+  strikeCarry?: number; // önceki salvodan kalan isabet küsuratı (0–1)
+  damage?: Partial<Record<MissileTargetKind, number>>; // füze hasarı (yüzde), her gün onarılır
+}
+
+export interface LogisticsState {
+  byCountry: Record<string, CountryLogistics>;
+  recentStrikes: MissileStrikeEvent[];
+  nextStrikeId: number;
 }
 
 /** Bir ülkenin peşinde olduğu hedef: boyun eğdirmek, çevrelemek, korunmak, öne geçmek, kendine yetmek, dost çemberi. */
@@ -760,6 +986,9 @@ export interface Ambition {
   known?: true; // oyuncu gizli niyeti öğrendi
   exposed?: number; // oyuncunun ifşa ettiği gün
   backed?: true; // oyuncu destekliyor
+  knownTo?: string[]; // niyeti öğrenen koltuklar (çok oyunculu dünyada)
+  backedBy?: string; // destekleyen koltuk
+  hidden?: true; // çevrimiçi istemcide: hedefi olduğu bilinir, ne olduğu bilinmez
 }
 
 export interface AmbitionState {
@@ -811,6 +1040,7 @@ export interface StraitClosure {
   by: string;
   targets: Record<string, 'war' | 'peace'> | null; // 'war': savaş bitince kendiliğinden kalkar
   since: number;
+  until?: number; // dünya krizi: bu güne dek savaşsız da kapalı tutulur, sonra kendiliğinden açılır
 }
 
 /** Savaşta düşmanın bütün deniz ticaretini kesen abluka. */
@@ -818,6 +1048,7 @@ export interface Blockade {
   by: string;
   target: string;
   since: number;
+  peace?: true; // savaş açmadan kurulan abluka (siege.ts yönetir)
 }
 
 /** Zorla açılan geçit: `until` gününe dek yeniden kapatılamaz. */

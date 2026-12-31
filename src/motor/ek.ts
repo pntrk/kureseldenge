@@ -1,0 +1,10 @@
+// Ana oyunun ülke listesinde olmayan ülkeler (yalnız bu denemede). Değerler yaklaşık.
+import type { CountryFile } from '../data/normalize';
+const KKTC = { id: 'CYN', name: 'Kuzey Kıbrıs Türk Cumhuriyeti', population: 390_000, gdp: 5e9, unemployment: 6, stability: 60, taxRate: 0.25, spending: { health: 0.06, education: 0.05, infrastructure: 0.04, military: 0.016 }, treasury: 1e8, debt: 1e9, troops: 5000 };
+export const ekle = <F extends CountryFile>(f: F): F => ({ ...f, countries: [...f.countries, KKTC], numericToId: { ...f.numericToId, 'name:N. Cyprus': 'CYN' } });
+/** Ek ülkelerin başlangıç ilişkileri. */
+export const EK_ILISKI: Record<string, Record<string, number>> = { CYN: { TUR: 95, AZE: 60, PAK: 45, CYP: -60, GRC: -50, GBR: 10, ISR: 5 } };
+export const EK_BASKENT = { CYN: { name: 'Lefkoşa', coords: [33.36, 35.24] as [number, number], tier: 2 as const } };
+/** Deniz komşuları: motor yalnız kara sınırını komşu sayar; ada ve kıyı ülkeleri rakipsiz kalmasın. */
+export const DENIZ = 'JPN KOR,JPN CHN,JPN RUS,JPN PRK,KOR CHN,PHL VNM,PHL IDN,PHL CHN,PHL MYS,TWN CHN,TWN PHL,TWN JPN,IDN AUS,IDN SGP,IDN THA,IDN VNM,AUS PNG,AUS NZL,NZL FJI,GBR FRA,GBR NLD,GBR BEL,GBR NOR,GBR DEU,GBR ISL,SWE DNK,SWE POL,SWE DEU,FIN EST,ITA TUN,ITA ALB,ITA HRV,ITA GRC,ITA LBY,ITA MLT,ESP MAR,ESP DZA,MAR MRT,EGY SAU,EGY JOR,EGY GRC,TUR CYN,TUR CYP,GRC CYP,CYP LBN,CYP SYR,CYP EGY,CUB USA,CUB MEX,CUB HTI,CUB JAM,CUB BHS,BHS USA,DOM VEN,CAN RUS,LKA IND,MDV LKA,MDV IND,MDG MOZ,MDG COM,MDG MUS,MUS SYC,BHR SAU,BHR QAT,QAT IRN,ARE IRN,YEM DJI,YEM SOM,YEM ERI,SAU SDN,SAU ERI,TTO VEN,CPV SEN,STP GAB,JAM COL,DZA FRA,USA RUS,BGD LKA,AZE KAZ,AZE TKM'.split(',').map((x) => x.split(' '));
+export const denizEkle = (k: Record<string, string[]>) => { const o = Object.fromEntries(Object.entries(k).map(([a, b]) => [a, new Set(b)])) as Record<string, Set<string>>; for (const [a, b] of DENIZ) { (o[a] ??= new Set()).add(b); (o[b] ??= new Set()).add(a); } return Object.fromEntries(Object.entries(o).map(([a, b]) => [a, [...b].sort()])); };

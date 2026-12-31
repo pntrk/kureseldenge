@@ -2,13 +2,14 @@ import { hasResource, isEnergyExporter } from '../identity';
 import { clamp, type GameState, type Reason, type TreatyType } from '../types';
 import { customsUnemploymentPressure, geopoliticalGrowthPenalties } from './geopolitics';
 import { pairKey, RELATION_LIMITS } from './relations';
+import { tx } from '../../i18n';
 
 const TRADE_GROWTH_PER_WORLD_SHARE = 0.06; // ortakların dünya GSYİH payı × 0,06
 const MAX_TRADE_GROWTH = 0.015;
 export const MAX_TRADE_PARTNERS = 10;
 const SANCTION_IMPACT = 0.1; // yaptırım uygulayanların dünya GSYİH payı başına büyüme kaybı; asıl zarar kesilen mallardan doğar
 const MAX_SANCTION_LOSS = 0.015;
-export const SANCTION_LOSS_LABEL = 'Maruz kalınan yaptırımlar';
+export const SANCTION_LOSS_LABEL = tx('Maruz kalınan yaptırımlar');
 const INDUSTRY_TRADE_MULT = 1.5; // sanayi ülkesi ticaretten daha çok kazanır
 const ENERGY_SANCTION_MULT = 1.5; // enerji ithalatçısına enerji ihracatçısının yaptırımı daha çok acıtır
 const DRIFT_RATE = 0.01;
@@ -354,7 +355,7 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
     for (let i = 0; i < partners.length; i++) shareSum += state.countries[partners[i]]?.gdp ?? 0;
     const share = shareSum / worldGdp;
     const mult = me && hasResource(me, 'industry') ? INDUSTRY_TRADE_MULT : 1;
-    reasons.push({ label: 'Ticaret anlaşmaları', amount: mult * Math.min(MAX_TRADE_GROWTH, TRADE_GROWTH_PER_WORLD_SHARE * share) });
+    reasons.push({ label: tx('Ticaret anlaşmaları'), amount: mult * Math.min(MAX_TRADE_GROWTH, TRADE_GROWTH_PER_WORLD_SHARE * share) });
   }
 
   if (customs && customs.length > 0 && worldGdp > 0) {
@@ -362,7 +363,7 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
     for (let i = 0; i < customs.length; i++) shareSum += state.countries[customs[i]]?.gdp ?? 0;
     const share = shareSum / worldGdp;
     const sectorMult = me && (hasResource(me, 'industry') || hasResource(me, 'agriculture')) ? 1.25 : 1;
-    reasons.push({ label: 'Gümrük birliği', amount: Math.min(0.014, (0.0025 * customs.length + share * 0.04) * sectorMult) });
+    reasons.push({ label: tx('Gümrük birliği'), amount: Math.min(0.014, (0.0025 * customs.length + share * 0.04) * sectorMult) });
   }
 
   if (energy && energy.length > 0 && me) {
@@ -375,7 +376,7 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
       else if (!meExp && isEnergyExporter(p)) bonus += 0.0025;
       else bonus += 0.0012;
     }
-    if (bonus > 0) reasons.push({ label: 'Enerji anlaşmaları', amount: Math.min(0.01, bonus) });
+    if (bonus > 0) reasons.push({ label: tx('Enerji anlaşmaları'), amount: Math.min(0.01, bonus) });
   }
 
   if (invest && invest.length > 0 && me) {
@@ -386,7 +387,7 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
       const synergy = hasResource(me, 'industry') || hasResource(me, 'tech') || hasResource(p, 'industry') || hasResource(p, 'tech') ? 1.3 : 1;
       bonus += 0.0022 * synergy;
     }
-    if (bonus > 0) reasons.push({ label: 'Ortak yatırımlar', amount: Math.min(0.011, bonus) });
+    if (bonus > 0) reasons.push({ label: tx('Ortak yatırımlar'), amount: Math.min(0.011, bonus) });
   }
 
   if (credit && credit.length > 0 && me) {
@@ -395,11 +396,11 @@ export function diplomaticGrowth(state: GameState, countryId: string, worldGdp: 
       const p = state.countries[credit[i]];
       if (p && me.gdp > p.gdp) creditorGain += 0.0015;
     }
-    if (creditorGain > 0) reasons.push({ label: 'Kredi hattı getirisi', amount: Math.min(0.0045, creditorGain) });
+    if (creditorGain > 0) reasons.push({ label: tx('Kredi hattı getirisi'), amount: Math.min(0.0045, creditorGain) });
   }
 
   if (blocEconomicBonus > 0) {
-    reasons.push({ label: 'Bölgesel ekonomik blok', amount: Math.min(0.01, blocEconomicBonus) });
+    reasons.push({ label: tx('Bölgesel ekonomik blok'), amount: Math.min(0.01, blocEconomicBonus) });
   }
 
   if (sanctioners && sanctioners.length > 0 && worldGdp > 0) {

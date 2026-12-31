@@ -1,4 +1,5 @@
 import type { AmbitionKind, PersonalityId } from '../types';
+import { tx } from '../../i18n';
 
 export interface AmbitionSpec {
   name: string;
@@ -7,12 +8,12 @@ export interface AmbitionSpec {
 }
 
 export const AMBITIONS: Record<AmbitionKind, AmbitionSpec> = {
-  dominate: { name: 'Boyun eğdirmek', secret: true, summary: 'Zayıf komşusunu ilhak etmek ya da uydusu yapmak istiyor.' },
-  contain: { name: 'Çevrelemek', secret: true, summary: 'Rakibinin komşularını yanına çekip onu yalnız bırakmak istiyor.' },
-  shelter: { name: 'Korunmak', secret: false, summary: 'Güçlü komşusundan çekiniyor, bir koruyucu arıyor.' },
-  surpass: { name: 'Öne geçmek', secret: false, summary: 'Ekonomide bir üst sıradaki ülkeyi geçmek istiyor.' },
-  selfRely: { name: 'Kendine yetmek', secret: false, summary: 'Arasının soğuk olduğu satıcıya bağımlılığını kırmak istiyor.' },
-  circle: { name: 'Dost çemberi', secret: false, summary: 'Bölgesinde yeni anlaşma ortakları arıyor.' },
+  dominate: { name: tx('Boyun eğdirmek'), secret: true, summary: tx('Zayıf komşusunu ilhak etmek ya da uydusu yapmak istiyor.') },
+  contain: { name: tx('Çevrelemek'), secret: true, summary: tx('Rakibinin komşularını yanına çekip onu yalnız bırakmak istiyor.') },
+  shelter: { name: tx('Korunmak'), secret: false, summary: tx('Güçlü komşusundan çekiniyor, bir koruyucu arıyor.') },
+  surpass: { name: tx('Öne geçmek'), secret: false, summary: tx('Ekonomide bir üst sıradaki ülkeyi geçmek istiyor.') },
+  selfRely: { name: tx('Kendine yetmek'), secret: false, summary: tx('Arasının soğuk olduğu satıcıya bağımlılığını kırmak istiyor.') },
+  circle: { name: tx('Dost çemberi'), secret: false, summary: tx('Bölgesinde yeni anlaşma ortakları arıyor.') },
 };
 export const AMBITION_KINDS = Object.keys(AMBITIONS) as AmbitionKind[];
 

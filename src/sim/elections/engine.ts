@@ -5,6 +5,7 @@ import { hash01, personalityOf } from '../personality';
 import { clamp } from '../types';
 import type { ElectionResult, ElectionsState, GameState, PersonalityId, RegimeId } from '../types';
 import { allied } from '../un/vote';
+import { eachSeat, humans, isHuman } from '../seats';
 
 export const ELECTION_WIN = { democracy: 45, hybrid: 40 } as const;
 export const SWING = 5; // anketle sandık arasındaki en büyük fark
@@ -74,14 +75,13 @@ export const gratitude = ({ share, needed }: Pick<ElectionResult, 'share' | 'nee
 
 /** Yapay zekâ ülkesinde iktidar değişti: yeni tutum, bırakılan hedef, oyuncuyla yeni sayfa. */
 function turnover(state: GameState, id: string): GameState {
-  const me = state.playerId;
   const { [id]: _, ...active } = state.ambitions?.active ?? {};
   const next: GameState = {
     ...state,
     personalities: { ...state.personalities, [id]: newTemper(state, id) },
     ...(state.ambitions ? { ambitions: { ...state.ambitions, active } } : {}),
   };
-  return me && state.countries[me] ? adjustRelation(next, id, me, -NEW_PAGE * getRelation(state, id, me)) : next;
+  return humans(state).reduce((s, me) => adjustRelation(s, id, me, -NEW_PAGE * getRelation(state, id, me)), next);
 }
 
 /** Bugün yapılan seçimlerin dünyaya etkisi. Tutumsuz dünyada hiçbir şey değişmez. */
@@ -89,11 +89,20 @@ export function settleElections(state: GameState, results: ElectionResult[]): Ga
   if (!state.personalities) return state;
   let next = state;
   for (const r of results) {
-    const mine = r.id === state.playerId;
-    if (!r.won && !mine) next = turnover(next, r.id);
+    if (!r.won && !isHuman(state, r.id)) next = turnover(next, r.id);
+    next = eachSeat(next, (s) => noteElection(s, r));
+  }
+  return next;
+}
+
+/** Oyuncunun o seçimdeki payı: taraf tuttuysa sonucu, ilgilendiriyorsa kaydı, kendi seçimiyse sözü. */
+function noteElection(state: GameState, r: ElectionResult): GameState {
+  let next = state;
+  const mine = r.id === state.playerId;
+  {
     const { [r.id]: mark, ...backed } = electionsOf(next).backed;
     if (mark) next = adjustRelation(next, r.id, next.playerId!, (mark.side === 1) === r.won ? gratitude(r) : GRUDGE);
-    if (!mark && !concerns(next, r.id)) continue;
+    if (!mark && !concerns(next, r.id)) return next;
     const { promise, ...list } = electionsOf(next);
     const result: ElectionResult = { ...r, ...(r.won || mine ? {} : { temper: personalityOf(next, r.id) }), ...(mark ? { backed: mark.side } : {}) };
     // Kazanılan seçimin sözü bir yıl sonra sorulur; kaybedeninki düşer.

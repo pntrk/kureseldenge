@@ -1,4 +1,5 @@
 import type { Country, GoodId, ResourceId, StraitId } from '../types';
+import { tx } from '../../i18n';
 
 export interface GoodSpec {
   label: string;
@@ -12,20 +13,20 @@ export interface GoodSpec {
 export const GOOD_IDS: readonly GoodId[] = ['energy', 'food', 'industry', 'chips'];
 
 export const GOODS: Record<GoodId, GoodSpec> = {
-  energy: { label: 'Enerji', startStock: 45, importShare: 0.06, distanceScale: 3, mainExports: ['oil', 'gas'], domesticMax: 0.25 },
-  food: { label: 'Gıda', startStock: 45, importShare: 0.03, distanceScale: 3, mainExports: ['agriculture'], domesticMax: 0.25 },
-  industry: { label: 'Sanayi ürünü', startStock: 30, importShare: 0.08, distanceScale: 7, mainExports: ['industry'], domesticMax: 0.25 },
-  chips: { label: 'Çip', startStock: 30, importShare: 0.015, distanceScale: 20, mainExports: ['tech'], domesticMax: 0.15 },
+  energy: { label: tx('Enerji'), startStock: 45, importShare: 0.06, distanceScale: 3, mainExports: ['oil', 'gas'], domesticMax: 0.25 },
+  food: { label: tx('Gıda'), startStock: 45, importShare: 0.03, distanceScale: 3, mainExports: ['agriculture'], domesticMax: 0.25 },
+  industry: { label: tx('Sanayi ürünü'), startStock: 30, importShare: 0.08, distanceScale: 7, mainExports: ['industry'], domesticMax: 0.25 },
+  chips: { label: tx('Çip'), startStock: 30, importShare: 0.015, distanceScale: 20, mainExports: ['tech'], domesticMax: 0.15 },
 };
 
 export const STRAIT_NAMES: Record<StraitId, string> = {
-  bosphorus: 'Türk Boğazları',
-  hormuz: 'Hürmüz',
-  suez: 'Süveyş',
-  mandeb: 'Babülmendep',
-  malacca: 'Malakka',
-  gibraltar: 'Cebelitarık',
-  panama: 'Panama',
+  bosphorus: tx('Türk Boğazları'),
+  hormuz: tx('Hürmüz'),
+  suez: tx('Süveyş'),
+  mandeb: tx('Babülmendep'),
+  malacca: tx('Malakka'),
+  gibraltar: tx('Cebelitarık'),
+  panama: tx('Panama'),
 };
 
 // Kesinti ve telafi

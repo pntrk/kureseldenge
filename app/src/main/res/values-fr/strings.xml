@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Équilibre Mondial</string>
+    <string name="game_error_title">Impossible de lancer la carte</string>
+    <string name="game_error_body">Un problème est survenu pendant le chargement de la carte 3D. Réessaie.</string>
+    <string name="game_retry_action">Réessayer</string>
+    <string name="game_webgl_warning">Impossible de lancer WebGL</string>
+</resources>

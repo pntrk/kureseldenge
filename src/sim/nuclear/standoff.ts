@@ -8,6 +8,8 @@ import { warKey } from '../military/war';
 import { nextRandom } from '../rng';
 import { clamp, UNIT_TYPES, type Country, type GameState, type Reason, type Standoff, type War } from '../types';
 import { isArmed, RED_LINES } from './shield';
+import { asSeat, inSeat, isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 const RISKS = [0.12, 0.25, 0.4];
 export const PRESS_THREAT = 8; // krizi tırmandıran oyuncunun tehdidi
@@ -33,14 +35,18 @@ export function nextRedLine(state: GameState, war: War, armed: string): number |
 export function checkRedLine(state: GameState, war: War, peace: (state: GameState, winner: string, enemy: string) => GameState): GameState | null {
   const [winner, enemy, front] = war.control >= 0 ? [war.attacker, war.defender, war.control] : [war.defender, war.attacker, -war.control];
   if (front < RED_LINES[0] || !isArmed(state, enemy)) return null;
-  if (winner !== state.playerId) {
-    const text = `${state.countries[winner].name}, ${state.countries[enemy].name} ülkesinin nükleer eşiğinde durdu`;
+  if (!isHuman(state, winner)) {
+    const text = tx`${state.countries[winner].name}, ${state.countries[enemy].name} ülkesinin nükleer eşiğinde durdu`;
     return appendLog(peace(state, winner, enemy), [{ day: state.day, countryId: winner, text }]);
   }
-  if (standoffOf(state)) return state;
+  if (inSeat(state, winner, standoffOf)) return state;
   const line = RED_LINES.filter((x) => x <= front).length - 1;
   if (line < (war.redLine ?? 0)) return null;
-  return { ...state, nuclear: { ...state.nuclear!, standoff: { enemy, line, day: state.day, since: war.since } } };
+  return asSeat(state, winner, (s) => openStandoff(s, enemy, line, war.since));
+}
+
+function openStandoff(state: GameState, enemy: string, line: number, since: number): GameState {
+  return { ...state, nuclear: { ...state.nuclear!, standoff: { enemy, line, day: state.day, since } } };
 }
 
 /** Riskin nedenleri; toplamı olasılıktır (0–1). */
@@ -49,10 +55,10 @@ export function standoffReasons(state: GameState, enemy: string): Reason[] {
   const war = state.wars[warKey(me, enemy)];
   const line = standoffOf(state)?.line ?? war?.redLine ?? 0;
   const at = Math.min(line, RISKS.length - 1);
-  const out: Reason[] = [{ label: `Cephe %${RED_LINES[at]} çizgisinde`, amount: RISKS[at] }];
-  if (state.countries[enemy].regime === 'authoritarian') out.push({ label: 'Otoriter yönetim', amount: 0.05 });
-  if (war?.attacker === enemy) out.push({ label: 'Savaşı o başlattı', amount: -0.04 });
-  if (isArmed(state, me)) out.push({ label: 'Senin de nükleer silahın var', amount: -out.reduce((sum, r) => sum + r.amount, 0) / 3 });
+  const out: Reason[] = [{ label: tx`Cephe %${RED_LINES[at]} çizgisinde`, amount: RISKS[at] }];
+  if (state.countries[enemy].regime === 'authoritarian') out.push({ label: tx('Otoriter yönetim'), amount: 0.05 });
+  if (war?.attacker === enemy) out.push({ label: tx('Savaşı o başlattı'), amount: -0.04 });
+  if (isArmed(state, me)) out.push({ label: tx('Senin de nükleer silahın var'), amount: -out.reduce((sum, r) => sum + r.amount, 0) / 3 });
   return out;
 }
 
@@ -72,7 +78,7 @@ export function resolveStandoff(state: GameState, press: boolean, peace: (state:
   if (roll.value < standoffRisk(state, s.enemy)) return catastrophe(peace(rolled, s.enemy, 'whitePeace'), s.enemy, me);
   const key = warKey(me, s.enemy);
   const next = addThreat({ ...rolled, wars: { ...rolled.wars, [key]: { ...rolled.wars[key], redLine: s.line + 1 } } }, me, PRESS_THREAT, true);
-  return appendLog(next, [{ day: state.day, countryId: me, text: `Nükleer kriz atlatıldı: ${state.countries[s.enemy].name} geri adım attı, savaş sürüyor` }]);
+  return appendLog(next, [{ day: state.day, countryId: me, text: tx`Nükleer kriz atlatıldı: ${state.countries[s.enemy].name} geri adım attı, savaş sürüyor` }]);
 }
 
 function ruined(state: GameState, c: Country): Country {
@@ -98,6 +104,6 @@ function catastrophe(state: GameState, user: string, other: string): GameState {
   let next: GameState = { ...state, countries, nuclear: { ...state.nuclear!, fallout: state.day + FALLOUT_DAYS } };
   for (const id in countries) if (id !== user) next = adjustRelation(next, user, id, -LOSS.relation);
   next = applyCasualtiesToGroups(next, other, '', zeroForces()); // ordu grupları yeni mevcuda sığar
-  const text = `${countries[user].name} nükleer silah kullandı. İki ülke de ağır yıkıma uğradı, savaş durdu`;
+  const text = tx`${countries[user].name} nükleer silah kullandı. İki ülke de ağır yıkıma uğradı, savaş durdu`;
   return appendLog(next, [{ day: state.day, countryId: user, text }]);
 }

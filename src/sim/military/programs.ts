@@ -16,6 +16,8 @@ import type {
 import { modelDef, modelsOfOrigin, type CustomModels } from './models';
 import { UNITS } from './units';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 export const MAX_ACTIVE_PROGRAMS = 2;
 export const MAX_PROGRAM_NAME_LEN = 24;
@@ -31,9 +33,9 @@ export interface ProgramTierSpec {
 }
 
 export const PROGRAM_TIERS: Record<ProgramGeneration, ProgramTierSpec> = {
-  2: { generation: 2, minGdp: 1e11, years: 3, gdpCostShare: 0.01 },
-  3: { generation: 3, minGdp: 4e11, years: 4.5, gdpCostShare: 0.02 },
-  4: { generation: 4, minGdp: 1e12, years: 6, gdpCostShare: 0.035 },
+  2: { generation: 2, minGdp: 1e11, years: .45, gdpCostShare: 0.01 },
+  3: { generation: 3, minGdp: 1e11, years: .7, gdpCostShare: 0.02 },
+  4: { generation: 4, minGdp: 2.5e11, years: 1, gdpCostShare: 0.035 },
 };
 
 /** 3. nesil yerli program için kol bazında gereken ek teknoloji. */
@@ -53,14 +55,14 @@ export const BRANCH_TRAITS: Record<ModelBranch, readonly TraitId[]> = {
 };
 
 const DEFAULT_MODEL_NOUN: Record<ModelBranch, string> = {
-  armor: 'Yerli Tankı',
-  air: 'Yerli Savaş Uçağı',
-  navy: 'Yerli Savaş Gemisi',
-  drones: 'Yerli SİHA Sistemi',
+  armor: tx('Yerli Tankı'),
+  air: tx('Yerli Savaş Uçağı'),
+  navy: tx('Yerli Savaş Gemisi'),
+  drones: tx('Yerli SİHA Sistemi'),
 };
 
 export function defaultProgramModelName(c: Pick<Country, 'name'>, branch: ModelBranch, generation: ProgramGeneration): string {
-  return `${c.name} ${DEFAULT_MODEL_NOUN[branch]} (${generation}. nesil)`;
+  return tx`${c.name} ${DEFAULT_MODEL_NOUN[branch]} (${generation}. nesil)`;
 }
 
 /** Ana ihracatı Sanayi ya da Teknoloji olan ülkede geliştirme süresi %20 kısalır. */
@@ -97,8 +99,8 @@ export function hasOwnModelAtGen(c: Country, branch: ModelBranch, generation: Pr
 }
 
 function formatGdpReq(minGdp: number): string {
-  if (minGdp >= 1e12) return `${minGdp / 1e12} trilyon $`;
-  return `${minGdp / 1e9} milyar $`;
+  if (minGdp >= 1e12) return tx`${minGdp / 1e12} trilyon $`;
+  return tx`${minGdp / 1e9} milyar $`;
 }
 
 /**
@@ -112,27 +114,27 @@ export function canStartProgram(
   trait?: TraitId,
   custom?: CustomModels,
 ): string | null {
-  if (!PROGRAM_TIERS[generation]) return 'Geçersiz nesil';
-  if (branch === 'navy' && !c.coastal) return 'Kıyı gerekli';
-  if (trait !== undefined && !BRANCH_TRAITS[branch].includes(trait)) return 'Bu kol için uygun olmayan özellik';
+  if (!PROGRAM_TIERS[generation]) return tx('Geçersiz nesil');
+  if (branch === 'navy' && !c.coastal) return tx('Kıyı gerekli');
+  if (trait !== undefined && !BRANCH_TRAITS[branch].includes(trait)) return tx('Bu kol için uygun olmayan özellik');
 
   const programs = c.programs ?? [];
-  if (programs.some((p) => p.branch === branch)) return `Bu kolda zaten aktif bir program var (${UNITS[branch].short})`;
-  if (programs.length >= MAX_ACTIVE_PROGRAMS) return `Aynı anda en fazla ${MAX_ACTIVE_PROGRAMS} program yürütülebilir`;
+  if (programs.some((p) => p.branch === branch)) return tx`Bu kolda zaten aktif bir program var (${UNITS[branch].short})`;
+  if (programs.length >= MAX_ACTIVE_PROGRAMS) return tx`Aynı anda en fazla ${MAX_ACTIVE_PROGRAMS} program yürütülebilir`;
 
   const tier = PROGRAM_TIERS[generation];
-  if (c.gdp < tier.minGdp) return `GSYİH en az ${formatGdpReq(tier.minGdp)} olmalı`;
+  if (c.gdp < tier.minGdp) return tx`GSYİH en az ${formatGdpReq(tier.minGdp)} olmalı`;
 
   if (generation === 2) {
-    if (!c.techs.includes('ind_modular')) return `${TECHS.ind_modular.name} gerekir`;
+    if (!c.techs.includes('ind_modular')) return tx`${TECHS.ind_modular.name} gerekir`;
   } else if (generation === 3) {
-    if (!c.techs.includes('ind_automation')) return `${TECHS.ind_automation.name} gerekir`;
+    if (!c.techs.includes('ind_automation')) return tx`${TECHS.ind_automation.name} gerekir`;
     const branchTech = GEN3_BRANCH_TECH[branch];
-    if (!c.techs.includes(branchTech)) return `${TECHS[branchTech].name} gerekir`;
+    if (!c.techs.includes(branchTech)) return tx`${TECHS[branchTech].name} gerekir`;
   } else if (generation === 4) {
-    if (!hasOwnGen3Model(c, branch, custom)) return `Bu kolda kendi 3. nesil modelin olmalı`;
+    if (!hasOwnGen3Model(c, branch, custom)) return tx`Bu kolda kendi 3. nesil modelin olmalı`;
     if (!c.techs.includes('ind_logistics') && !c.techs.includes('mil_hypersonic')) {
-      return `${TECHS.ind_logistics.short} ya da ${TECHS.mil_hypersonic.short} gerekir`;
+      return tx`${TECHS.ind_logistics.short} ya da ${TECHS.mil_hypersonic.short} gerekir`;
     }
   }
   return null;
@@ -150,13 +152,13 @@ export function upgradeableModels(c: Country, custom?: CustomModels): ModelDef[]
 /** Mevcut bir yerli modeli (×0,9 → ×1,0) geliştirme programı başlatılabilir mi? */
 export function canStartUpgradeProgram(c: Country, modelId: ModelId, custom?: CustomModels): string | null {
   const def = modelDef(modelId, custom);
-  if (!def || !def.custom || !def.origins.includes(c.id)) return 'Yalnızca kendi yerli modellerin geliştirilebilir';
-  if ((def.powerScale ?? 1) >= 1) return 'Bu model zaten tam kapasiteye (×1,0) ulaştı';
-  if (def.branch === 'navy' && !c.coastal) return 'Kıyı gerekli';
+  if (!def || !def.custom || !def.origins.includes(c.id)) return tx('Yalnızca kendi yerli modellerin geliştirilebilir');
+  if ((def.powerScale ?? 1) >= 1) return tx('Bu model zaten tam kapasiteye (×1,0) ulaştı');
+  if (def.branch === 'navy' && !c.coastal) return tx('Kıyı gerekli');
 
   const programs = c.programs ?? [];
-  if (programs.some((p) => p.branch === def.branch)) return `Bu kolda zaten aktif bir program var (${UNITS[def.branch].short})`;
-  if (programs.length >= MAX_ACTIVE_PROGRAMS) return `Aynı anda en fazla ${MAX_ACTIVE_PROGRAMS} program yürütülebilir`;
+  if (programs.some((p) => p.branch === def.branch)) return tx`Bu kolda zaten aktif bir program var (${UNITS[def.branch].short})`;
+  if (programs.length >= MAX_ACTIVE_PROGRAMS) return tx`Aynı anda en fazla ${MAX_ACTIVE_PROGRAMS} program yürütülebilir`;
   return null;
 }
 
@@ -205,7 +207,7 @@ export function startProgram(
   };
   const nextCountry: Country = { ...c, programs: [...(c.programs ?? []), program] };
   const updated: GameState = { ...state, countries: { ...state.countries, [countryId]: nextCountry } };
-  return logForPlayer(updated, [countryId], `Savunma sanayii programı başlatıldı: ${program.name}`);
+  return logForPlayer(updated, [countryId], tx`Savunma sanayii programı başlatıldı: ${program.name}`);
 }
 
 export function startUpgradeProgram(state: GameState, countryId: string, modelId: ModelId): GameState {
@@ -230,7 +232,7 @@ export function startUpgradeProgram(state: GameState, countryId: string, modelId
   };
   const nextCountry: Country = { ...c, programs: [...(c.programs ?? []), program] };
   const updated: GameState = { ...state, countries: { ...state.countries, [countryId]: nextCountry } };
-  return logForPlayer(updated, [countryId], `Model geliştirme programı başlatıldı: ${def.name}`);
+  return logForPlayer(updated, [countryId], tx`Model geliştirme programı başlatıldı: ${def.name}`);
 }
 
 export function cancelProgram(state: GameState, countryId: string, programId: string): GameState {
@@ -248,7 +250,7 @@ export function stepPrograms(state: GameState): GameState {
   let countries: GameState['countries'] | null = null;
   let customModels = state.customModels ?? {};
   let customChanged = false;
-  const playerLogs: string[] = [];
+  const playerLogs: [string, string][] = [];
 
   for (const id in state.countries) {
     const c = state.countries[id];
@@ -277,8 +279,8 @@ export function stepPrograms(state: GameState): GameState {
         if (p.kind === 'upgrade' && p.targetModelId && customModels[p.targetModelId]) {
           const prev = customModels[p.targetModelId];
           customModels[p.targetModelId] = { ...prev, powerScale: 1 };
-          if (id === state.playerId) {
-            playerLogs.push(`Yerli model geliştirildi: ${prev.name} tam kapasiteye (×1,0) ulaştı`);
+          if (isHuman(state, id)) {
+            playerLogs.push([id, tx`Yerli model geliştirildi: ${prev.name} tam kapasiteye (×1,0) ulaştı`]);
           }
         } else {
           const newId = nextCustomModelId(id, p.branch, p.generation, customModels);
@@ -294,8 +296,8 @@ export function stepPrograms(state: GameState): GameState {
             custom: true,
             powerScale: INITIAL_CUSTOM_POWER_SCALE,
           };
-          if (id === state.playerId) {
-            playerLogs.push(`Yerli savunma sanayii programı tamamlandı: ${p.name} üretime hazır`);
+          if (isHuman(state, id)) {
+            playerLogs.push([id, tx`Yerli savunma sanayii programı tamamlandı: ${p.name} üretime hazır`]);
           }
         }
       } else {
@@ -314,10 +316,6 @@ export function stepPrograms(state: GameState): GameState {
     countries,
     ...(customChanged ? { customModels } : {}),
   };
-  if (state.playerId) {
-    for (const msg of playerLogs) {
-      next = logForPlayer(next, [state.playerId], msg);
-    }
-  }
+  for (const [id, msg] of playerLogs) next = logForPlayer(next, [id], msg);
   return next;
 }

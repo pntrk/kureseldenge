@@ -7,6 +7,8 @@ import { clamp, type Book, type Country, type FinanceState, type GameState, type
 import { bookOf, createFinance, creditScore, deficitShare, MAX_SOCIAL, MIXES, nextBook, STANCES, YEAR } from './books';
 import { auditProgram, loanAmount, mixBlock, openLoan, pay, PROGRAM, programBlock, putFinance, restructure, restructureBlock, sellBonds, setMix, setSocial, setStance, stanceBlock, startProgram, ventureIncome } from './moves';
 import { copyTable } from '../table';
+import { humans, isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 const MONTH = 30;
 const REFRESH_DAYS = 5; // yabancı ülkenin defteri bu sıklıkta işlenir
@@ -78,16 +80,15 @@ const broken = (state: GameState, a: string, b: string): boolean => !state.count
 function flows(state: GameState): GameState {
   const f = state.finance!;
   if (f.loans.length === 0 && f.ventures.length === 0) return state;
-  const me = state.playerId;
   const countries: Record<string, Country> = copyTable(state.countries);
   const move = (id: string, amount: number) => {
     countries[id] = { ...countries[id], ...pay(countries[id], amount) };
   };
   const loans: Loan[] = [];
-  const lost: string[] = [];
+  const lost: [string, string][] = [];
   for (const l of f.loans) {
     if (broken(state, l.from, l.to)) {
-      if (l.from === me && state.countries[l.from]) lost.push(`Alacak yandı: ${state.countries[l.to]?.name ?? l.to}`);
+      if (isHuman(state, l.from) && state.countries[l.from]) lost.push([l.from, tx`Alacak yandı: ${state.countries[l.to]?.name ?? l.to}`]);
       continue;
     }
     const principal = l.left / Math.max(1, l.due - state.day + 1);
@@ -98,15 +99,16 @@ function flows(state: GameState): GameState {
   }
   const ventures: Venture[] = [];
   for (const v of f.ventures) {
+    const me = v.by ?? state.playerId;
     if (!me || broken(state, me, v.to) || isSanctioning(state, me, v.to) || isSanctioning(state, v.to, me)) {
-      if (me) lost.push(`Tesis yitirildi: ${state.countries[v.to]?.name ?? v.to}`);
+      if (me) lost.push([me, tx`Tesis yitirildi: ${state.countries[v.to]?.name ?? v.to}`]);
       continue;
     }
-    move(me, ventureIncome(state, v.cost, v.to) / YEAR);
+    move(me, ventureIncome(state, v.cost, v.to, me) / YEAR);
     ventures.push(v);
   }
   let next = putFinance({ ...state, countries }, { loans, ventures: ventures.length === f.ventures.length ? f.ventures : ventures });
-  for (const text of lost) next = logForPlayer(next, [me!], text);
+  for (const [id, text] of lost) next = logForPlayer(next, [id], text);
   return next;
 }
 
@@ -117,12 +119,11 @@ export function stepFinance(state: GameState): GameState {
   let i = 0;
   for (const id in state.countries) if (state.finance.books[id]) {
     const due = (state.day + i++) % REFRESH_DAYS === 0;
-    books[id] = id === state.playerId ? nextBook(state, id) : due ? nextBook(state, id, REFRESH_DAYS) : state.finance.books[id];
+    books[id] = isHuman(state, id) ? nextBook(state, id) : due ? nextBook(state, id, REFRESH_DAYS) : state.finance.books[id];
   }
   let next = flows(putFinance(state, { books }));
   if (state.day % MONTH === 0) next = takePulse(next);
-  const me = next.playerId;
-  if (me && state.day % MONTH === 0) next = auditProgram(next, me);
+  if (state.day % MONTH === 0) for (const me of humans(next)) next = auditProgram(next, me);
   return next;
 }
 
@@ -173,7 +174,7 @@ function foreignCredit(state: GameState, id: string, score: number): GameState {
   let best: string | null = null;
   let worst = 55;
   for (const other in state.countries) {
-    if (other === id || other === state.playerId || state.countries[other].gdp > c.gdp / 4 || getRelation(state, id, other) < 35 || isAtWar(state, id, other)) continue;
+    if (other === id || isHuman(state, other) || state.countries[other].gdp > c.gdp / 4 || getRelation(state, id, other) < 35 || isAtWar(state, id, other)) continue;
     if (loans.some((l) => l.from === id && l.to === other)) continue;
     const s = creditScore(state, other);
     if (s > 12 && s < worst) [best, worst] = [other, s];

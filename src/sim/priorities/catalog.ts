@@ -13,6 +13,7 @@ import { NON_MEMBERS } from '../../data/un2025';
 import { hasResource } from '../identity';
 import { stepEconomy } from '../economy';
 import { councilOf, nextVacancy } from '../un/council';
+import { tx } from '../../i18n';
 
 export type PriorityArea = 'foreign' | 'economy' | 'defense' | 'society';
 
@@ -76,7 +77,7 @@ const ratio = (state: GameState, me: Country, other: Country): number => {
 
 export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
   endWar: {
-    name: 'Savaşı bitir',
+    name: tx('Savaşı bitir'),
     area: 'foreign',
     reward: { capital: 20, support: 6 },
     find: (state, me) =>
@@ -91,7 +92,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
       (me.overlordId !== p.target && (me.demilitarizedUntil ?? 0) <= state.day && !state.reparations.some((r) => r.payer === me.id && r.receiver === p.target)),
   },
   sanctions: {
-    name: 'Yaptırımları azalt',
+    name: tx('Yaptırımları azalt'),
     area: 'foreign',
     reward: { capital: 15 },
     find: (state, me) => {
@@ -101,7 +102,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     measure: (state, me) => sanctioners(state, me.id),
   },
   mend: {
-    name: 'Komşuyla arayı düzelt',
+    name: tx('Komşuyla arayı düzelt'),
     area: 'foreign',
     reward: { capital: 15 },
     find: (state, me) =>
@@ -115,7 +116,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     valid: friendly,
   },
   befriend: {
-    name: 'Güçlü bir dost edin',
+    name: tx('Güçlü bir dost edin'),
     area: 'foreign',
     reward: { capital: 10, credibility: 3 },
     find: (state, me) => {
@@ -133,7 +134,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     valid: friendly,
   },
   partners: {
-    name: 'Yeni ticaret ortakları',
+    name: tx('Yeni ticaret ortakları'),
     area: 'foreign',
     reward: { capital: 10 },
     find: (state, me) => {
@@ -143,14 +144,14 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     measure: (state, me) => tradePartners(state, me.id),
   },
   council: {
-    name: "Güvenlik Konseyi'ne seçil",
+    name: tx("Güvenlik Konseyi'ne seçil"),
     area: 'foreign',
     reward: { capital: 10, credibility: 5 },
     find: (state, me) => one(!state.un || NON_MEMBERS.has(me.id) || me.overlordId || councilOf(state).includes(me.id) || (nextVacancy(state, me.id) ?? Infinity) > state.day + HORIZON ? null : { from: 0, goal: 1, weight: 22 }),
     measure: (state, me) => (councilOf(state).includes(me.id) ? 1 : 0),
   },
   debt: {
-    name: 'Borcu azalt',
+    name: tx('Borcu azalt'),
     area: 'economy',
     reward: { capital: 10, support: 3 },
     find: (state, me) => {
@@ -162,7 +163,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     measure: totalDebt,
   },
   diversify: {
-    name: 'Tek satıcıya bağımlılığı azalt',
+    name: tx('Tek satıcıya bağımlılığı azalt'),
     area: 'economy',
     reward: { capital: 10, support: 3 },
     find: (state, me) => {
@@ -181,14 +182,14 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     valid: friendly,
   },
   science: {
-    name: 'Bilimde ilerle',
+    name: tx('Bilimde ilerle'),
     area: 'economy',
     reward: { capital: 10 },
     find: (_, me) => one(me.techs.length + 4 > TECH_MAX ? null : { from: me.techs.length, goal: me.techs.length + 3, weight: 28 }),
     measure: (_, me) => me.techs.length,
   },
   rank: {
-    name: 'Ekonomide öne geç',
+    name: tx('Ekonomide öne geç'),
     area: 'economy',
     reward: { capital: 10, support: 4 },
     find: (state, me) => {
@@ -200,7 +201,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     measure: (state, me, p) => me.gdp / Math.max(1, state.countries[p.target!].gdp),
   },
   army: {
-    name: 'Komşuya denk ordu',
+    name: tx('Komşuya denk ordu'),
     area: 'defense',
     reward: { support: 5, credibility: 5 },
     find: (state, me) =>
@@ -213,7 +214,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     valid: apart,
   },
   shield: {
-    name: 'Nükleer güvence bul',
+    name: tx('Nükleer güvence bul'),
     area: 'defense',
     reward: { capital: 15 },
     find: (state, me) =>
@@ -224,14 +225,14 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     valid: (state, _, p) => isArmed(state, p.target!),
   },
   ally: {
-    name: 'Bir müttefik kazan',
+    name: tx('Bir müttefik kazan'),
     area: 'defense',
     reward: { support: 4, credibility: 5 },
     find: (state, me) => one(allies(state, me.id) > 0 ? null : { from: 0, goal: 1, weight: 33 }),
     measure: (state, me) => Math.min(1, allies(state, me.id)),
   },
   reserve: {
-    name: 'Stok kur',
+    name: tx('Stok kur'),
     area: 'defense',
     reward: { capital: 5 },
     find: (state, me) => {
@@ -247,7 +248,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     measure: (state, me, p) => state.trade?.supply[me.id]?.[p.good!].stock ?? 0,
   },
   stability: {
-    name: 'İstikrarı yükselt',
+    name: tx('İstikrarı yükselt'),
     area: 'society',
     reward: { capital: 10, support: 4 },
     find: (state, me) => {
@@ -257,7 +258,7 @@ export const PRIORITIES: Record<PriorityKind, PrioritySpec> = {
     measure: (_, me) => me.stability,
   },
   support: {
-    name: 'Halk desteğini kazan',
+    name: tx('Halk desteğini kazan'),
     area: 'society',
     reward: { capital: 10 },
     find: (_, me) => one(me.support >= 50 ? null : { from: me.support, goal: me.support + 12, weight: 40 + (50 - me.support) / 2 }),

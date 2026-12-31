@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Global Balance</string>
+    <string name="game_error_title">The map could not start</string>
+    <string name="game_error_body">Something went wrong while loading the 3D map. Please try again.</string>
+    <string name="game_retry_action">Try again</string>
+    <string name="game_webgl_warning">WebGL could not start</string>
+</resources>

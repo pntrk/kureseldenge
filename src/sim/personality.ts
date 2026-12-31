@@ -1,4 +1,7 @@
 import type { GameState, PersonalityId, TreatyType } from './types';
+import { isHuman } from './seats';
+import { moodTreatyBias } from './fortune/mood';
+import { tx } from '../i18n';
 
 export type { PersonalityId } from './types';
 
@@ -14,32 +17,32 @@ export interface Personality {
 /** Yapay zekâ tutumları. Dengeli, kişilik sisteminden önceki sabitlerle aynıdır. */
 export const PERSONALITIES: Record<PersonalityId, Personality> = {
   balanced: {
-    name: 'Dengeli',
-    description: 'Çıkarına göre davranır: ne kavga arar ne de her teklife koşar.',
-    warHate: -70,
-    warRatio: 3,
+    name: tx('Dengeli'),
+    description: tx('Çıkarına göre davranır: ne kavga arar ne de her teklife koşar.'),
+    warHate: -55,
+    warRatio: 1.35,
     treatyBias: 0,
     tradeBias: 0,
   },
   expansionist: {
-    name: 'Yayılmacı',
-    description: 'Zayıf komşularda fırsat kollar; daha az öfkeyle ve daha küçük güç üstünlüğüyle savaşa girer, anlaşmalara mesafelidir.',
-    warHate: -55,
-    warRatio: 2.2,
+    name: tx('Yayılmacı'),
+    description: tx('Zayıf komşularda fırsat kollar; daha az öfkeyle ve daha küçük güç üstünlüğüyle savaşa girer, anlaşmalara mesafelidir.'),
+    warHate: -38,
+    warRatio: 0.98,
     treatyBias: -10,
     tradeBias: 0,
   },
   pacifist: {
-    name: 'Barışsever',
-    description: 'Savaştan sonuna kadar kaçınır, anlaşma tekliflerine sıcak bakar.',
-    warHate: -85,
-    warRatio: 4,
+    name: tx('Barışsever'),
+    description: tx('Savaştan sonuna kadar kaçınır, anlaşma tekliflerine sıcak bakar.'),
+    warHate: -80,
+    warRatio: 3,
     treatyBias: 10,
     tradeBias: 0,
   },
   mercantile: {
-    name: 'Tüccar',
-    description: 'Ticaret, yatırım ve enerji anlaşmalarına çok açıktır.',
+    name: tx('Tüccar'),
+    description: tx('Ticaret, yatırım ve enerji anlaşmalarına çok açıktır.'),
     warHate: -70,
     warRatio: 3,
     treatyBias: 0,
@@ -83,7 +86,9 @@ export function personalityOf(state: GameState, id: string): PersonalityId {
 
 /** Alıcı yapay zekânın tutumundan gelen anlaşma eğilimi (oyuncu alıcıysa 0). */
 export function treatyAttitude(state: GameState, to: string, type: TreatyType): number {
-  if (to === state.playerId || MILITARY_TREATIES.has(type)) return 0;
+  if (isHuman(state, to)) return 0;
+  const mood = moodTreatyBias(state, type, ECONOMIC_TREATIES.has(type));
+  if (MILITARY_TREATIES.has(type)) return mood;
   const p = PERSONALITIES[personalityOf(state, to)];
-  return p.treatyBias + (ECONOMIC_TREATIES.has(type) ? p.tradeBias : 0);
+  return p.treatyBias + (ECONOMIC_TREATIES.has(type) ? p.tradeBias : 0) + mood;
 }

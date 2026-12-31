@@ -1,34 +1,87 @@
 <!DOCTYPE html>
-<html lang="tr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Küresel Denge</title>
-    <meta
-      name="description"
-      content="Gerçek ülkeleri ekonomi, diplomasi ve askeri güçle yönettiğin, dünya olaylarıyla canlanan jeopolitik strateji oyunu."
-    />
-    <meta property="og:title" content="Küresel Denge" />
-    <meta
-      property="og:description"
-      content="Gerçek ülkeleri ekonomi, diplomasi ve askeri güçle yönettiğin, dünya olaylarıyla canlanan jeopolitik strateji oyunu."
-    />
-    <meta property="og:type" content="website" />
-    <link rel="stylesheet" href="/src/style.css" />
-    <link rel="stylesheet" href="/src/shell.css" />
-    <link rel="stylesheet" href="/src/panels.css" />
-    <link rel="stylesheet" href="/src/un.css" />
-    <link rel="stylesheet" href="/src/priorities.css" />
-    <link rel="stylesheet" href="/src/yearbook.css" />
-    <link rel="stylesheet" href="/src/elections.css" />
-    <link rel="stylesheet" href="/src/finance.css" />
-    <link rel="stylesheet" href="/src/clarity.css" />
-    <link rel="stylesheet" href="/src/flow.css" />
-    <link rel="stylesheet" href="/src/parts.css" />
-    <link rel="stylesheet" href="/src/motion.css" />
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
-</html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Küresel Denge: Canlı Harita</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/src/harita/stil.css">
+</head><body>
+<canvas id="c" aria-label="Üç boyutlu dünya haritası"></canvas><div id="sis"></div><div id="etiketler"></div>
+<div id="ust"><div class="hud-kutu"><div class="sira"><button id="ulke"><span class="ad-sat"><span id="adBayrak"></span><b id="ad"></b></span><span id="gun"></span></button>
+<div class="ust-sag"><div id="hiz" role="group" aria-label="Zaman"><button data-h="0" aria-pressed="false" title="Duraklat"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="4" width="3.8" height="12" fill="currentColor"/><rect x="11.7" y="4" width="3.8" height="12" fill="currentColor"/></svg><span>Dur</span></button><button data-h="1" aria-pressed="true" title="Normal hız"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4.2 16 10 5.5 15.8V4.2Z" fill="currentColor"/></svg><span>1×</span></button><button data-h="2" aria-pressed="false" title="Orta hız"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.2 4.6 10.6 10l-7.4 5.4V4.6Zm8 0L17.4 10l-6.2 5.4V4.6Z" fill="currentColor"/></svg><span>2×</span></button><button data-h="3" aria-pressed="false" title="Hızlı"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4.8 7.8 10 2 15.2V4.8Zm5.6 0L13.4 10l-5.8 5.2V4.8Zm5.6 0L19 10l-5.8 5.2V4.8Z" fill="currentColor"/></svg><span>3×</span></button></div><button id="ayarBt" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.6 2.4h2.8l.5 2.2 1.6.9 2.1-.7 1.4 2.4-1.6 1.5v1.8l1.6 1.5-1.4 2.4-2.1-.7-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.7L3 12l1.6-1.5V8.7L3 7.2l1.4-2.4 2.1.7 1.6-.9.5-2.2Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></button></div></div>
+<div id="cetvel" class="cetvel" aria-hidden="true"><i></i><u></u></div>
+<div id="kaynaklar"></div></div>
+<div id="uyariBar" role="alert" hidden><div class="ub-sol"><i class="ub-led"></i><div class="ub-metin"><b id="ubBas"></b><span id="ubAlt"></span></div></div><div class="ub-aks"><button id="ubIncele" class="ub-bt ana">İncele</button><button id="ubDevam" class="ub-bt">Devam et</button><button id="ubKapat" class="ub-kapat" aria-label="Uyarıyı kapat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button></div></div>
+<div class="harita-satir"><div class="harita-sol"><div id="katmanHizli" role="group" aria-label="Harita katmanı seç"><button data-k="siyasi" aria-pressed="true">Siyasi</button><button data-k="iliski" aria-pressed="false">İlişkiler</button><button data-k="guc" aria-pressed="false">Güç</button><button data-k="bolge" aria-pressed="false">Bölgeler</button><button data-k="ikmal" aria-pressed="false">İkmal</button></div><div id="katmanNot" hidden></div></div><div id="haritaArac" role="group" aria-label="Harita araçları"><button id="savasBt" title="Cephe komutası" aria-label="Cephe komutası" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 16.8 4.8v5.1c0 4.1-2.8 6.8-6.8 8-4-1.2-6.8-3.9-6.8-8V4.8L10 2.2Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6"/><path d="M10 5.8 12.8 9l-2.8 1.5L7.2 9 10 5.8Zm0 4.7v4" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width="1.45"/></svg><span id="savasAd">Cephe</span></button><button id="ulkemHizli" title="Ülkeme odaklan" aria-label="Ülkeme odaklan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.2" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="10" r="1.7" fill="currentColor"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg></button><button id="kuzey" title="Kuzeye dön" aria-label="Kuzeye dön" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.5 4.2 14.2L10 13.8l-4.2 2.9L10 2.5Z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="1.55" stroke-linejoin="miter"/></svg></button><button id="birlikHizliBt" aria-pressed="false" title="Askeri birlikleri yönet"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.2 11.4h11.6l1.4 2.2v2H2.8v-2l1.4-2.2Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.55"/><path d="M6.5 11.4 7.8 7.8h4.4l1.3 3.6M12.2 9h5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square"/></svg><span id="birlikHizliAd">Birlik</span></button><button id="birlikCikBt" aria-label="Birlik seçiminden çık" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span>Bitti</span></button><button id="aracBt" aria-expanded="false" aria-controls="haritaMenu" title="Harita araçlarını aç"><svg class="arac-ikon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.1 17.2 6.8 10 10.5 2.8 6.8 10 3.1Z" fill="currentColor" fill-opacity=".26" stroke="currentColor" stroke-width="1.55"/><path d="M3.4 10.4 10 13.8l6.6-3.4M3.4 13.7 10 17.1l6.6-3.4" fill="none" stroke="currentColor" stroke-width="1.55"/></svg><span id="aracEtiket">Harita</span><i id="aracNokta" hidden></i><svg class="arac-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/></svg></button></div><div id="haritaMenu" role="region" aria-label="Harita ve birlik kontrolleri" hidden><div class="hm-bol"><span class="hm-bas">Katman</span><div id="katmanMenu" class="hm-iki" role="group" aria-label="Harita katmanı seç"><button data-k="siyasi" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 17V3.2h11L13.2 7l2.3 3.8h-11" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6"/></svg><span>Siyasi</span></button><button data-k="iliski" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.55"/><ellipse cx="10" cy="10" rx="3.2" ry="6.8" fill="none" stroke="currentColor" stroke-width="1.3"/><line x1="3.4" y1="10" x2="16.6" y2="10" stroke="currentColor" stroke-width="1.3"/></svg><span>İlişkiler</span></button><button data-k="guc" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 16.5 5v5c0 3.7-2.6 6.2-6.5 7.4-3.9-1.2-6.5-3.7-6.5-7.4V5L10 2.5Z" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.6"/></svg><span>Güç</span></button><button data-k="bolge" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="3" width="6" height="6" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="11" width="6" height="6" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="6" height="6" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="1.5"/></svg><span>Bölgeler</span></button><button data-k="ikmal" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.2h14v9.6H3V6.2Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.6"/><path d="M7.5 6.2V4.2h5v2M3 10.2h14M9.2 10.2v2.2h1.6v-2.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>İkmal</span></button></div></div><div class="hm-bol"><span class="hm-bas">Görünüm</span><div id="bakis" class="hm-iki" role="group" aria-label="Kamera görünümü"><button data-b="dikey" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.2" y="3.2" width="13.6" height="13.6" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.55"/><path d="M3.2 10h13.6M10 3.2v13.6" stroke="currentColor" stroke-width="1.35"/></svg><span>Dikey</span></button><button data-b="yandan" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 15.2 6.8 9.2l3.8 4 2.4-2.8 4.4 4.8H2.6Z" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="1.55"/><path d="M2.6 6.2h14.8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2.5"/></svg><span>Yandan</span></button></div></div><div class="hm-grup hm-iki hm-son"><button id="dunyaBt"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.55"/><path d="M3.5 10h13M10 3.2c2.2 2.2 2.2 11.4 0 13.6M10 3.2c-2.2 2.2-2.2 11.4 0 13.6" fill="none" stroke="currentColor" stroke-width="1.25"/></svg><span>Dünya</span></button><button id="geceBt" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.8 12.9A5.9 5.9 0 0 1 7.1 6.2c0-.9.2-1.8.6-2.6a6.8 6.8 0 1 0 8.7 8.7c-.8.4-1.7.6-2.6.6Z" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/></svg><span>Gece</span></button></div><div class="hm-bol"><button id="sesBt" class="hm-tam" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.6h3L10.4 4v12L6 12.4H3Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/><path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Ses ve müzik</span></button><button id="hudGizle" class="hm-tam" title="Haritayı tam ekran gör"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/><rect x="7" y="7" width="6" height="6" fill="currentColor" fill-opacity=".22"/></svg><span>Tam ekran</span></button></div></div></div>
+</div>
+<button id="hudGoster" aria-label="Arayüzü göster"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3v4.5H3M17 7.5h-4.5V3M12.5 17v-4.5H17M3 12.5h4.5V17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span>Arayüzü göster</span></button>
+<div id="kutu"></div>
+<div id="hedefOnizle" hidden aria-hidden="true"></div>
+<div id="alt"><div id="secili" aria-live="polite"></div><div id="isler"></div><div id="birlik" role="group" aria-label="Birlikler"></div><div id="komuta" role="region" aria-label="Cephe komutası"></div><nav id="menu" aria-label="Yönetim">
+  <button data-t="ordu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 16.8 4.8v5.1c0 4.1-2.8 6.8-6.8 8-4-1.2-6.8-3.9-6.8-8V4.8L10 2.2Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.7" stroke-linejoin="miter"/><path d="M10 5.8 12.8 9l-2.8 1.5L7.2 9 10 5.8Zm0 4.7v4" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg><span>Ordu</span><i class="rozet" hidden></i></button>
+  <button data-t="diplomasi"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="1.6"/><ellipse cx="10" cy="10" rx="3.5" ry="7.2" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M3.2 7.5h13.6M3.2 12.5h13.6" stroke="currentColor" stroke-width="1.25"/><circle cx="15.6" cy="4.4" r="1.7" fill="currentColor"/></svg><span>Diplomasi</span><i class="rozet" hidden></i></button>
+  <button data-t="kaynak"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.3 17 6.2v7.6L10 17.7 3 13.8V6.2L10 2.3Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.65" stroke-linejoin="miter"/><path d="M3.3 6.4 10 10.1l6.7-3.7M10 10.1v7.4M6.6 4.4l6.7 3.7" fill="none" stroke="currentColor" stroke-width="1.45"/></svg><span>Ekonomi</span><i class="rozet" hidden></i></button>
+  <button data-t="arastirma"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.4 2.8h5.2M8.4 2.8v4.7L3.9 15.1A1.4 1.4 0 0 0 5.1 17h9.8a1.4 1.4 0 0 0 1.2-1.9l-4.5-7.6V2.8" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square"/><path d="M5.7 12.2h8.6l1.4 2.7a.8.8 0 0 1-.7 1.2H5a.8.8 0 0 1-.7-1.2l1.4-2.7Z" fill="currentColor" fill-opacity=".28"/><circle cx="9.2" cy="10.2" r="1" fill="currentColor"/><circle cx="11.6" cy="8.7" r=".85" fill="currentColor"/></svg><span>Bilim</span><i class="rozet" hidden></i></button>
+  <button data-t="siralama"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16.8v-6.3h3.8v6.3M8.1 16.8V5.2h3.8v11.6M13.2 16.8V8.4H17v8.4" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/><path d="M2 16.8h16M10 2.2l1.1 1.7H8.9L10 2.2Z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linecap="square"/></svg><span>Sıralama</span><i class="rozet" hidden></i></button>
+  <button data-t="sezon"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.2 17.5V2.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/><path d="M4.2 3.4h11.6l-2.3 3.9 2.3 3.9H4.2Z" fill="currentColor" fill-opacity=".24" stroke="currentColor" stroke-width="1.65" stroke-linejoin="miter"/><path d="M8.7 5.5 9.3 6.8l1.4.2-1 1 .2 1.4-1.2-.7-1.2.7.2-1.4-1-1 1.4-.2.6-1.3Z" fill="currentColor"/></svg><span>Sezon</span><i class="rozet" hidden></i></button>
+</nav></div>
+<aside id="panel" aria-labelledby="pbas"><header><h2 id="pbas"></h2><div class="p-aks"><button id="pOdak" aria-label="Haritada göster" title="Haritada göster" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg></button><button id="pkapat" aria-label="Paneli kapat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span>Kapat</span></button></div></header><div id="pic"></div></aside>
+<div id="basla">
+  <header class="giris-ust">
+    <strong>KÜRESEL DENGE</strong>
+    <div class="giris-sag">
+    <label class="giris-dil" for="dilSec">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.55"/><ellipse cx="10" cy="10" rx="3.4" ry="7.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.2 7.5h13.6M3.2 12.5h13.6" stroke="currentColor" stroke-width="1.2"/></svg>
+      <select id="dilSec" aria-label="Dil seç"></select>
+    </label>
+    <button id="girisAyar" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.6 2.4h2.8l.5 2.2 1.6.9 2.1-.7 1.4 2.4-1.6 1.5v1.8l1.6 1.5-1.4 2.4-2.1-.7-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.7L3 12l1.6-1.5V8.7L3 7.2l1.4-2.4 2.1.7 1.6-.9.5-2.2Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></button>
+    </div>
+  </header>
+  <div class="giris-alt">
+    <div id="bdevam"></div>
+    <div class="giris-baslik"><h1>Hangi ülkeyi yöneteceksin?</h1><p>Herkes aynı güç, ekonomi ve orduyla başlar. Farkı büyük hedefin ve komşuların yaratır.</p></div>
+    <div class="giris-filtre">
+      <div class="giris-ara-kutu"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13.4 13.4 3.8 3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg><input id="bara" type="search" placeholder="Ülke ara" aria-label="Ülke ara"></div>
+      <div id="bfiltre" class="bfiltre-serit" role="group" aria-label="Karakter filtresi"></div>
+    </div>
+    <div id="blist"></div>
+    <div id="bozet"></div>
+    <div class="giris-aks"><button id="brast" aria-label="Rastgele ülke seç" title="Rastgele ülke seç"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h3.2l7.6 8H17M14.5 11.5 17 14l-2.5 2.5M3 14h3.2l2.6-2.7M11.6 8.3 13.8 6H17M14.5 3.5 17 6l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter"/></svg><span>Rastgele</span></button><button id="bbas">Sezona başla</button></div>
+    <div class="giris-alt-alt"><a href="gizlilik.html">Gizlilik Politikası</a></div>
+  </div>
+</div>
+<div id="ayarlar" role="dialog" aria-modal="true" aria-labelledby="ayBas"><div class="ay-kart"><header><h2 id="ayBas">Ayarlar</h2><button class="ay-kapat" aria-label="Ayarları kapat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button></header><div class="ay-sek" role="tablist" aria-labelledby="ayBas"></div><div id="ayIc" class="ay-ic" role="tabpanel"></div><footer class="ay-alt"></footer><input type="file" accept=".json,application/json" hidden></div></div>
+<div id="soru" role="dialog" aria-modal="true"><div class="soru-kart"><div class="soru-ust" hidden><span class="soru-etiket"></span><em class="soru-sure"></em></div><h2></h2><div class="soru-meta" hidden></div><p></p><div class="soru-not" hidden></div><div class="iki"></div></div></div>
+<div id="yukle" role="status" aria-live="polite">
+  <div class="y-kart">
+    <div class="y-amblem" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <defs>
+          <radialGradient id="ygGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#4fd0c4" stop-opacity=".35"/><stop offset="100%" stop-color="#4fd0c4" stop-opacity="0"/></radialGradient>
+          <linearGradient id="ygSweep" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f8f4e9" stop-opacity=".65"/><stop offset="100%" stop-color="#4fd0c4" stop-opacity="0"/></linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="56" fill="url(#ygGlow)"/>
+        <g class="y-dis"><circle cx="60" cy="60" r="52" fill="none" stroke="#4fd0c4" stroke-opacity=".42" stroke-width="1.2" stroke-dasharray="3 5"/><circle cx="60" cy="60" r="46" fill="none" stroke="#f8f4e9" stroke-opacity=".32" stroke-width="1" stroke-dasharray="18 10 4 10"/></g>
+        <g class="y-tarama"><path d="M60 60 L60 16 A44 44 0 0 1 98 38 Z" fill="url(#ygSweep)"/></g>
+        <circle cx="60" cy="60" r="34" fill="#08202b" stroke="#4fd0c4" stroke-width="1.6"/>
+        <ellipse cx="60" cy="60" rx="18" ry="34" fill="none" stroke="#4fd0c4" stroke-opacity=".55" stroke-width="1.1"/>
+        <ellipse cx="60" cy="60" rx="34" ry="13" fill="none" stroke="#4fd0c4" stroke-opacity=".45" stroke-width="1.1"/>
+        <line x1="26" y1="60" x2="94" y2="60" stroke="#4fd0c4" stroke-opacity=".4" stroke-width="1"/>
+        <line x1="60" y1="26" x2="60" y2="94" stroke="#4fd0c4" stroke-opacity=".4" stroke-width="1"/>
+        <circle class="y-nokta" cx="48" cy="49" r="3" fill="#f8f4e9"/>
+        <circle class="y-nokta n2" cx="73" cy="54" r="3.4" fill="#ee4b3c"/>
+        <circle class="y-nokta n3" cx="62" cy="72" r="2.6" fill="#4fd0c4"/>
+      </svg>
+    </div>
+    <h2>KÜRESEL DENGE</h2>
+    <div class="y-telemetri">
+      <div class="y-ust"><span class="y-sinyal"><span id="ydurum">Uydu bağlantısı kuruluyor</span></span><b id="yyuzde">0%</b></div>
+      <div class="y-ray" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="yprog">
+        <i id="cubuk"></i>
+      </div>
+      <div class="y-olcek" aria-hidden="true"><span>180°B</span><span>90°B</span><span>0°</span><span>90°D</span><span>180°D</span></div>
+    </div>
+    <p class="y-kaynak">Yükseklik: Terrain Tiles (AWS) · Uydu görüntüleri: NASA GIBS</p>
+  </div>
+</div>
+<script type="module" src="/src/boot.ts"></script>
+</body></html>

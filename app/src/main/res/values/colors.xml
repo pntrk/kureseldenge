@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ocean_bg">#FF0A2A45</color>
+    <color name="panel_bg">#FF0D2B2E</color>
+    <color name="tactical_teal">#FF46C7BD</color>
+    <color name="strategic_crimson">#FFD8322A</color>
+    <color name="command_gold">#FFFFD76A</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

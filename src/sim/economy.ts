@@ -1,16 +1,30 @@
+import { SQUEEZE_HARD, SQUEEZE_STABILITY } from './squeeze';
+import { courseOf, PLANT_STABILITY, plantsOf } from './course';
+import { drillAfter } from './military/forces';
 import { aggregateTechEffects } from './tech/engine';
 import { clamp, LIMITS, type Change, type Country, type Reason, type StatKey } from './types';
+import { tx } from '../i18n';
 
 const DAYS_PER_YEAR = 365;
+const OUTPUT_GROWTH = 0.2; // üretim düzeyinin olağandan farkının yıllık büyümeye geçen payı
+const OUTPUT_JOBS = 12; // üretim %100 düşse işsizlik hedefine eklenecek puan
 const DEBT_INTEREST = 0.03; // yıllık temel faiz
 const UNEMPLOYMENT_ADJUST = 0.01; // günlük, hedefe yaklaşma oranı
 const STABILITY_ADJUST = 0.02; // günlük, hedefe yaklaşma oranı
-const DEBT_REPAY_SHARE = 0.5; // bütçe fazlasının borca giden payı
+export const DEBT_REPAY_SHARE = 0.5; // bütçe fazlasının borca giden payı
 const MAX_INFRA_GROWTH = 0.02;
 const MAX_EDUCATION_GROWTH = 0.015;
 const MAX_HEALTH_STABILITY = 15;
 /** Sağlık payının istikrara katkısının durduğu yer. */
 export const FULL_HEALTH = 0.06 + MAX_HEALTH_STABILITY / 300;
+
+/** Vergi oranının yıllık büyümeye etkisi: %30 olağandır; altı ekonomiyi hızlandırır, üstü yavaşlatır. */
+const taxGrowth = (rate: number): number => (rate > 0.3 ? -0.15 * (rate - 0.3) : 0.35 * Math.min(0.1, 0.3 - rate));
+const NORMAL_ARMS = 0.03; // bunun üstündeki savunma payı yatırımdan ve halktan kısılır
+/** Yüksek savunma bütçesinin yıllık büyümeye etkisi. */
+const armsGrowth = (share: number): number => -Math.min(0.015, 0.5 * Math.max(0, share - NORMAL_ARMS));
+/** Tarım tesislerinin ve devletin yönünün istikrar düzeyine kattığı puan. */
+const homeStability = (c: Country): number => PLANT_STABILITY * plantsOf(c, 'agriComplex') + courseOf(c).stability - (c.squeeze ? SQUEEZE_STABILITY * Math.max(0, c.squeeze.v - SQUEEZE_HARD) : 0) - Math.min(4, 150 * Math.max(0, c.spending.military - NORMAL_ARMS));
 
 /** Nedenleri toplar, sonucu sınırlara kırpar; kırpma farkını "Sınır" nedeniyle ekler. */
 function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, hi: number): { value: number; change: Change | null } {
@@ -18,7 +32,7 @@ function settle(stat: StatKey, current: number, reasons: Reason[], lo: number, h
   const unclamped = current + sum;
   const value = clamp(unclamped, lo, hi);
   const delta = value === unclamped ? sum : value - current;
-  const limit = value !== unclamped ? [{ label: 'Sınır', amount: delta - sum }] : [];
+  const limit = value !== unclamped ? [{ label: tx('Sınır'), amount: delta - sum }] : [];
   const all = [...reasons, ...limit].filter((r) => r.amount !== 0);
   if (all.length === 0) return { value: current, change: null };
   return { value, change: { stat, delta, reasons: all } };
@@ -35,6 +49,7 @@ export function stabilityOffset(c: Country): number {
   const debtRatio = c.debt / Math.max(c.gdp, 1);
   return (
     aggregateTechEffects(c.techs).stabilityBonus +
+    homeStability(c) +
     Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) -
     1.5 * (c.unemployment - 5) -
     80 * Math.max(0, c.taxRate - 0.3) -
@@ -61,15 +76,20 @@ export function stepEconomy(
   const interestCut = fiscalMods?.interestCut ?? 0;
   const unempPressure = fiscalMods?.unemploymentPressure ?? 0;
   const importUnemp = fiscalMods?.importUnemployment ?? 0;
-  const jobs = (fiscalMods?.jobs ?? 0) + industryJobs - tech.jobsBonus; // işsizlik hedefine eklenen puan
+  const output = c.output ?? 1; // üretim düzeyi: vergi gelirini, büyümeyi ve işi birlikte oynatır
+  const idle = OUTPUT_JOBS * (1 - output);
+  const jobs = (fiscalMods?.jobs ?? 0) + industryJobs + idle - tech.jobsBonus; // işsizlik hedefine eklenen puan
 
   if (!recordChanges) {
     let annualGrowth =
       0.02 +
+      OUTPUT_GROWTH * (output - 1) +
       Math.min(MAX_INFRA_GROWTH, 0.4 * (c.spending.infrastructure - 0.04)) +
       Math.min(MAX_EDUCATION_GROWTH, 0.3 * (c.spending.education - 0.05)) +
       (tech.gdpGrowth > 0 ? tech.gdpGrowth : 0) +
-      -0.15 * Math.max(0, c.taxRate - 0.3) +
+      armsGrowth(c.spending.military) +
+      courseOf(c).growth +
+      taxGrowth(c.taxRate) +
       -0.03 * Math.max(0, (50 - c.stability) / 50) +
       -0.05 * Math.max(0, debtRatio - 0.9);
     for (let i = 0; i < extraGrowth.length; i++) annualGrowth += extraGrowth[i].amount;
@@ -77,7 +97,7 @@ export function stepEconomy(
 
     const effInterest = Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut);
     const flow =
-      (c.gdp * c.taxRate * (1 + tech.taxEfficiency + taxBonus) - c.gdp * totalSpending - army - c.debt * effInterest) / DAYS_PER_YEAR;
+      (c.gdp * output * c.taxRate * (1 + tech.taxEfficiency + taxBonus + courseOf(c).tax) - c.gdp * totalSpending - army - c.debt * effInterest) / DAYS_PER_YEAR;
     const raw = c.treasury + flow;
     const borrowed = raw < 0 ? -raw : 0;
     const repaid = flow > 0 ? Math.min(c.debt, flow * DEBT_REPAY_SHARE) : 0;
@@ -93,7 +113,7 @@ export function stepEconomy(
 
     const s = STABILITY_ADJUST;
     let stabDelta =
-      s * ((c.baseStability ?? NORMAL_STABILITY) + tech.stabilityBonus - c.stability) +
+      s * ((c.baseStability ?? NORMAL_STABILITY) + tech.stabilityBonus + homeStability(c) - c.stability) +
       s * Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) +
       s * -1.5 * (c.unemployment - 5) +
       s * -80 * Math.max(0, c.taxRate - 0.3) +
@@ -110,6 +130,7 @@ export function stepEconomy(
         unemployment: unempVal,
         stability: stabVal,
         ...settling(c),
+    drill: drillAfter(c), // savunma bütçesi orduya kademeli yansır
       },
       changes: [],
     };
@@ -118,13 +139,16 @@ export function stepEconomy(
   const perDay = (annual: number) => annual / DAYS_PER_YEAR;
   // GSYİH: yıllık büyüme oranının bileşenleri
   const growth: Reason[] = [
-    { label: 'Temel büyüme', amount: 0.02 },
-    { label: 'Altyapı yatırımı', amount: Math.min(MAX_INFRA_GROWTH, 0.4 * (c.spending.infrastructure - 0.04)) },
-    { label: 'Eğitim', amount: Math.min(MAX_EDUCATION_GROWTH, 0.3 * (c.spending.education - 0.05)) },
-    ...(tech.gdpGrowth > 0 ? [{ label: 'Teknoloji verimliliği', amount: tech.gdpGrowth }] : []),
-    { label: 'Vergi yükü', amount: -0.15 * Math.max(0, c.taxRate - 0.3) },
-    { label: 'Siyasi istikrarsızlık', amount: -0.03 * Math.max(0, (50 - c.stability) / 50) },
-    { label: 'Borç yükü', amount: -0.05 * Math.max(0, debtRatio - 0.9) },
+    { label: tx('Temel büyüme'), amount: 0.02 },
+    { label: tx('Üretim düzeyi'), amount: OUTPUT_GROWTH * (output - 1) },
+    { label: tx('Altyapı yatırımı'), amount: Math.min(MAX_INFRA_GROWTH, 0.4 * (c.spending.infrastructure - 0.04)) },
+    { label: tx('Eğitim'), amount: Math.min(MAX_EDUCATION_GROWTH, 0.3 * (c.spending.education - 0.05)) },
+    ...(tech.gdpGrowth > 0 ? [{ label: tx('Teknoloji verimliliği'), amount: tech.gdpGrowth }] : []),
+    { label: c.taxRate < 0.3 ? tx('Düşük vergi') : tx('Vergi yükü'), amount: taxGrowth(c.taxRate) },
+    ...(armsGrowth(c.spending.military) !== 0 ? [{ label: tx('Savunma harcaması'), amount: armsGrowth(c.spending.military) }] : []),
+    ...(courseOf(c).growth !== 0 ? [{ label: tx('Devletin yönü'), amount: courseOf(c).growth }] : []),
+    { label: tx('Siyasi istikrarsızlık'), amount: -0.03 * Math.max(0, (50 - c.stability) / 50) },
+    { label: tx('Borç yükü'), amount: -0.05 * Math.max(0, debtRatio - 0.9) },
     ...extraGrowth,
   ].map((r) => ({ label: r.label, amount: perDay(c.gdp * r.amount) }));
   const gdp = settle('gdp', c.gdp, growth, Number.MIN_VALUE, Number.MAX_VALUE);
@@ -132,25 +156,25 @@ export function stepEconomy(
   // Hazine ve borç
   const effInterest = Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut);
   const budget: Reason[] = [
-    { label: 'Vergi geliri', amount: perDay(c.gdp * c.taxRate * (1 + tech.taxEfficiency + taxBonus)) },
-    { label: 'Kamu harcamaları', amount: -perDay(c.gdp * (totalSpending - social)) },
-    ...(social > 0 ? [{ label: 'Sosyal harcama', amount: -perDay(c.gdp * social) }] : []),
-    ...(army > 0 ? [{ label: 'Ordu açığı', amount: -perDay(army) }] : []),
-    { label: 'Borç faizi', amount: -perDay(c.debt * effInterest) },
+    { label: tx('Vergi geliri'), amount: perDay(c.gdp * output * c.taxRate * (1 + tech.taxEfficiency + taxBonus + courseOf(c).tax)) },
+    { label: tx('Kamu harcamaları'), amount: -perDay(c.gdp * (totalSpending - social)) },
+    ...(social > 0 ? [{ label: tx('Sosyal harcama'), amount: -perDay(c.gdp * social) }] : []),
+    ...(army > 0 ? [{ label: tx('Ordu açığı'), amount: -perDay(army) }] : []),
+    { label: tx('Borç faizi'), amount: -perDay(c.debt * effInterest) },
   ];
   const flow = budget.reduce((s, r) => s + r.amount, 0);
   const raw = c.treasury + flow;
   const borrowed = raw < 0 ? -raw : 0;
   const repaid = flow > 0 ? Math.min(c.debt, flow * DEBT_REPAY_SHARE) : 0;
-  if (borrowed > 0) budget.push({ label: 'Borçlanma', amount: borrowed });
-  if (repaid > 0) budget.push({ label: 'Borç geri ödemesi', amount: -repaid });
+  if (borrowed > 0) budget.push({ label: tx('Borçlanma'), amount: borrowed });
+  if (repaid > 0) budget.push({ label: tx('Borç geri ödemesi'), amount: -repaid });
   const treasury = settle('treasury', c.treasury, budget, 0, Number.MAX_VALUE);
   const debt = settle(
     'debt',
     c.debt,
     [
-      { label: 'Bütçe açığı', amount: borrowed },
-      { label: 'Borç geri ödemesi', amount: -repaid },
+      { label: tx('Bütçe açığı'), amount: borrowed },
+      { label: tx('Borç geri ödemesi'), amount: -repaid },
     ],
     0,
     Number.MAX_VALUE,
@@ -162,14 +186,15 @@ export function stepEconomy(
     'unemployment',
     c.unemployment,
     [
-      { label: 'Doğal eğilim', amount: k * (5 - c.unemployment) },
-      { label: 'Vergi yükü', amount: k * 30 * (c.taxRate - 0.25) },
-      { label: 'Altyapı yatırımı', amount: k * -40 * (c.spending.infrastructure - 0.04) },
-      { label: 'Para politikası ve vergi düzeni', amount: k * (fiscalMods?.jobs ?? 0) },
-      { label: 'Nitelikli işgücü', amount: -k * tech.jobsBonus },
-      ...(industryJobs !== 0 ? [{ label: 'Savunma sanayii', amount: k * industryJobs }] : []),
-      ...(unempPressure > 0 ? [{ label: 'Gümrük / sanayi rekabeti', amount: k * unempPressure }] : []),
-      ...(importUnemp > 0 ? [{ label: 'Sanayi girdisi eksiği', amount: k * importUnemp }] : []),
+      { label: tx('Doğal eğilim'), amount: k * (5 - c.unemployment) },
+      { label: tx('Vergi yükü'), amount: k * 30 * (c.taxRate - 0.25) },
+      { label: tx('Altyapı yatırımı'), amount: k * -40 * (c.spending.infrastructure - 0.04) },
+      { label: tx('Para politikası ve vergi düzeni'), amount: k * (fiscalMods?.jobs ?? 0) },
+      { label: tx('Nitelikli işgücü'), amount: -k * tech.jobsBonus },
+      { label: tx('Üretim düzeyi'), amount: k * idle },
+      ...(industryJobs !== 0 ? [{ label: tx('Savunma sanayii'), amount: k * industryJobs }] : []),
+      ...(unempPressure > 0 ? [{ label: tx('Gümrük / sanayi rekabeti'), amount: k * unempPressure }] : []),
+      ...(importUnemp > 0 ? [{ label: tx('Sanayi girdisi eksiği'), amount: k * importUnemp }] : []),
     ],
     LIMITS.unemployment[0],
     LIMITS.unemployment[1],
@@ -181,11 +206,11 @@ export function stepEconomy(
     'stability',
     c.stability,
     [
-      { label: 'Denge eğilimi', amount: s * ((c.baseStability ?? NORMAL_STABILITY) + tech.stabilityBonus - c.stability) },
-      { label: 'Sağlık hizmetleri', amount: s * Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) },
-      { label: 'İşsizlik', amount: s * -1.5 * (c.unemployment - 5) },
-      { label: 'Vergi yükü', amount: s * -80 * Math.max(0, c.taxRate - 0.3) },
-      { label: 'Borç yükü', amount: s * -15 * Math.max(0, debtRatio - 1) },
+      { label: tx('Denge eğilimi'), amount: s * ((c.baseStability ?? NORMAL_STABILITY) + tech.stabilityBonus + homeStability(c) - c.stability) },
+      { label: tx('Sağlık hizmetleri'), amount: s * Math.min(MAX_HEALTH_STABILITY, 300 * (c.spending.health - 0.06)) },
+      { label: tx('İşsizlik'), amount: s * -1.5 * (c.unemployment - 5) },
+      { label: tx('Vergi yükü'), amount: s * -80 * Math.max(0, c.taxRate - 0.3) },
+      { label: tx('Borç yükü'), amount: s * -15 * Math.max(0, debtRatio - 1) },
       ...extraStability,
     ],
     LIMITS.stability[0],
@@ -201,6 +226,7 @@ export function stepEconomy(
     unemployment: unemployment.value,
     stability: stability.value,
     ...settling(c),
+    drill: drillAfter(c), // savunma bütçesi orduya kademeli yansır
   };
   const changes = [gdp, treasury, debt, unemployment, stability].flatMap((x) => (x.change ? [x.change] : []));
   return { next, changes };

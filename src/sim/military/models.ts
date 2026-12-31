@@ -3,24 +3,27 @@ import { TECHS } from '../tech/catalog';
 import type { Country, Forces, ModelBranch, ModelDef, ModelId, TraitId, UnitType } from '../types';
 import { unitBuildDays, unitCost } from './recruit';
 import { UNITS } from './units';
+import { levelMult } from './levels';
+import { eliteMult } from './elite';
+import { tx } from '../../i18n';
 
-export const GEN_POWER: Record<1 | 2 | 3 | 4, number> = { 1: 0.7, 2: 1.0, 3: 1.35, 4: 1.8 };
-export const GEN_COST: Record<1 | 2 | 3 | 4, number> = { 1: 0.6, 2: 1.0, 3: 1.6, 4: 2.6 };
+export const GEN_POWER: Record<1 | 2 | 3 | 4, number> = { 1: 0.55, 2: 1.0, 3: 1.7, 4: 2.8 };
+export const GEN_COST: Record<1 | 2 | 3 | 4, number> = { 1: 0.6, 2: 1.0, 3: 1.5, 4: 2.2 };
 export const GEN_DAYS: Record<1 | 2 | 3 | 4, number> = { 1: 0.85, 2: 1.0, 3: 1.15, 4: 1.3 };
 
 export const LICENSE_DAYS = 1.2; // lisanslı üretimin süre çarpanı
 export const MODERN_POWER = 0.15; // modernize edilen birimin güç artışı
 
 export const TRAIT_LABELS: Record<TraitId, string> = {
-  armored: 'Ağır zırh',
-  mobile: 'Hareketli',
-  defensive: 'Savunmacı',
-  antiArmor: 'Tanksavar',
-  antiAir: 'Hava savunma',
-  antiShip: 'Gemisavar',
-  stealth: 'Hayalet',
-  carrier: 'Uçak/SİHA gemisi',
-  cheap: 'Ekonomik',
+  armored: tx('Ağır zırh'),
+  mobile: tx('Hareketli'),
+  defensive: tx('Savunmacı'),
+  antiArmor: tx('Tanksavar'),
+  antiAir: tx('Hava savunma'),
+  antiShip: tx('Gemisavar'),
+  stealth: tx('Hayalet'),
+  carrier: tx('Uçak/SİHA gemisi'),
+  cheap: tx('Ekonomik'),
 };
 
 export type CustomModels = Record<ModelId, ModelDef>;
@@ -76,13 +79,13 @@ export function modelPowerFactor(def: ModelDef): number {
 
 export function canBuildModel(c: Country, id: ModelId, custom?: CustomModels): { ok: boolean; reason?: string } {
   const def = modelDef(id, custom);
-  if (!def) return { ok: false, reason: 'Bilinmeyen model' };
-  if (def.branch === 'navy' && !c.coastal) return { ok: false, reason: 'Kıyı gerekli' };
+  if (!def) return { ok: false, reason: tx('Bilinmeyen model') };
+  if (def.branch === 'navy' && !c.coastal) return { ok: false, reason: tx('Kıyı gerekli') };
   if (!def.generic && !def.origins.includes(c.id) && !c.licenses?.includes(id)) {
-    return { ok: false, reason: `Yalnızca ${def.origins.join(', ')} üretir — satın alınabilir` };
+    return { ok: false, reason: tx`Yalnızca ${def.origins.join(', ')} üretir — satın alınabilir` };
   }
   if (def.requires && !c.techs.includes(def.requires)) {
-    return { ok: false, reason: `${TECHS[def.requires].name} gerekir` };
+    return { ok: false, reason: tx`${TECHS[def.requires].name} gerekir` };
   }
   return { ok: true };
 }
@@ -240,7 +243,7 @@ export function branchCondition(c: Country, branch: UnitType, custom?: CustomMod
 }
 
 /** Kolun birim başına güç çarpanı: modellerin karışımı × durumları. */
-export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels): number => branchProfile(c, branch, custom).powerMult * branchCondition(c, branch, custom);
+export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels): number => (branch === 'infantry' ? eliteMult(c) : 1) * levelMult(c, branch, custom) * branchProfile(c, branch, custom).powerMult * branchCondition(c, branch, custom);
 
 const FRONT_BRANCHES: readonly UnitType[] = ['infantry', ...PROFILE_BRANCHES];
 

@@ -1,7 +1,8 @@
+import { zaman } from '../clock';
 import { STRAITS } from '../../data/trade';
 import { adjustCredibility, canAffordCapital, spendCapital } from '../diplomacy/geopolitics';
 import { adjustRelation } from '../diplomacy/relations';
-import { appendLog, logForPlayer } from '../log';
+import { appendLog, logForPlayer, publicText } from '../log';
 import { MIN_NAVY_FOR_OVERSEAS, navalPower } from '../military/forces';
 import { addThreat } from '../military/strategy';
 import { isAtWar, warsOf } from '../military/war';
@@ -9,6 +10,8 @@ import type { Blockade, GameState, GoodId, StraitClosure, StraitId } from '../ty
 import { blockadeKey, closureKey, GOOD_IDS, STRAIT_NAMES } from './goods';
 import { needFrom } from './network';
 import { peaceRoute } from './routes';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 /** Yolu geçitten geçen ihtiyacı bundan az olan ülke, tam kapatmayı sorun etmez. */
 export const DEPENDENT_NEED = 0.05;
@@ -24,8 +27,8 @@ const FORCE_RATIO = 1.5;
 const RELATION_ON_FORCE = -40;
 export const FORCED_DAYS = 90;
 const AI_CLOSURE_DAYS = 180; // yapay zekâ geçidi en çok bu kadar kapalı tutar
-const BLOCKADE_RATIO = 2; // kurmak için
-const HOLD_RATIO = 1.5; // sürdürmek için
+export const BLOCKADE_RATIO = 1.5; // kurmak için
+export const HOLD_RATIO = 1.2; // sürdürmek için
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
 /** Oran aşağı yuvarlanır: yetmeyen güç, gerekenle aynı görünmesin. */
@@ -85,15 +88,15 @@ function withoutClosure(state: GameState, key: string): GameState {
 
 /** Geçidin bu ülkeye (`target` null ise herkese) neden kapatılamayacağı; kapatılabiliyorsa null. */
 export function closeBlock(state: GameState, strait: StraitId, by: string, target: string | null): string | null {
-  if (!state.trade || !canControl(state, strait, by)) return 'Bu geçidi sen denetlemiyorsun';
-  if (target !== null && (target === by || !state.countries[target])) return 'Geçersiz hedef';
+  if (!state.trade || !canControl(state, strait, by)) return tx('Bu geçidi sen denetlemiyorsun');
+  if (target !== null && (target === by || !state.countries[target])) return tx('Geçersiz hedef');
   const forced = state.trade.forced?.[strait];
-  if (forced && forced.until > state.day) return `Geçidi ${nameOf(state, forced.by)} açık tutuyor (${forced.until - state.day} gün)`;
+  if (forced && forced.until > state.day) return tx`Geçidi ${nameOf(state, forced.by)} açık tutuyor (${zaman(forced.until - state.day)})`;
   const mine = state.trade.closures?.[closureKey(strait, by)];
-  if (mine?.targets === null) return 'Geçit zaten kapalı';
-  if (target !== null) return mine?.targets && target in mine.targets ? 'Geçit bu ülkeye zaten kapalı' : null;
+  if (mine?.targets === null) return tx('Geçit zaten kapalı');
+  if (target !== null) return mine?.targets && target in mine.targets ? tx('Geçit bu ülkeye zaten kapalı') : null;
   const capital = canAffordCapital(state, by, 'closeStrait');
-  return capital.ok ? null : `Diplomatik sermaye yetersiz (${capital.have}/${capital.cost})`;
+  return capital.ok ? null : tx`Diplomatik sermaye yetersiz (${capital.have}/${capital.cost})`;
 }
 
 /** Geçidi bir ülkeye ya da (`target` null) herkese kapatır. Engel varsa durum değişmez. */
@@ -107,10 +110,10 @@ export function closeStrait(state: GameState, strait: StraitId, by: string, targ
     const closure: StraitClosure = { strait, by, targets: { ...mine?.targets, [target]: kind }, since: mine?.since ?? state.day };
     let next = withClosures(state, { ...closures, [key]: closure });
     if (kind === 'peace') next = adjustCredibility(adjustRelation(next, by, target, RELATION_ON_NAMED), by, CREDIBILITY_ON_NAMED);
-    const text =
-      by === state.playerId
-        ? `${STRAIT_NAMES[strait]} geçidini ${nameOf(state, target)} gemilerine kapattın`
-        : `${nameOf(state, by)} ${STRAIT_NAMES[strait]} geçidini ${target === state.playerId ? 'sana' : `${nameOf(state, target)} gemilerine`} kapattı`;
+    const text = (me: string | null) =>
+      by === me
+        ? tx`${STRAIT_NAMES[strait]} geçidini ${nameOf(state, target)} gemilerine kapattın`
+        : tx`${nameOf(state, by)} ${STRAIT_NAMES[strait]} geçidini ${target === me ? tx('sana') : tx`${nameOf(state, target)} gemilerine`} kapattı`;
     return logForPlayer(next, [by, target], text);
   }
   let next = withClosures(state, { ...closures, [key]: { strait, by, targets: null, since: state.day } });
@@ -120,14 +123,14 @@ export function closeStrait(state: GameState, strait: StraitId, by: string, targ
   }
   next = adjustCredibility(next, by, closureCredibility(state, strait, by));
   next = spendCapital(addThreat(next, by, THREAT_ON_CLOSE, false), by, 'closeStrait');
-  const text = by === state.playerId ? `${STRAIT_NAMES[strait]} geçidini herkese kapattın` : `${nameOf(state, by)} ${STRAIT_NAMES[strait]} geçidini herkese kapattı`;
+  const text = publicText(state, (me) => (by === me ? tx`${STRAIT_NAMES[strait]} geçidini herkese kapattın` : tx`${nameOf(state, by)} ${STRAIT_NAMES[strait]} geçidini herkese kapattı`));
   return announce(next, by, text);
 }
 
 /** Geçidi (`targets` verilirse o ülkelerden birine) kapalı tutmayı sürdüren öteki denetleyiciler; kimse yoksa boş. */
 function stillShut(state: GameState, strait: StraitId, by: string, targets: string[] | null = null): string {
   const others = rivalClosers(state, strait, by).filter((c) => c.targets === null || targets?.some((id) => id !== c.by && id in c.targets!));
-  return others.length > 0 ? `; ${others.map((c) => nameOf(state, c.by)).join(', ')} hâlâ kapalı tutuyor` : '';
+  return others.length > 0 ? tx`; ${others.map((c) => nameOf(state, c.by)).join(', ')} hâlâ kapalı tutuyor` : '';
 }
 
 /** Kapatmayı kaldırır; `target` verilirse yalnız o ülkeye açar. */
@@ -136,9 +139,9 @@ export function openStrait(state: GameState, strait: StraitId, by: string, targe
   const mine = state.trade?.closures?.[key];
   if (!mine) return state;
   const rest = stillShut(state, strait, by, target !== undefined ? [target] : mine.targets && Object.keys(mine.targets));
-  const own = by === state.playerId;
+  const own = by === state.playerId && !state.seats;
   const name = STRAIT_NAMES[strait];
-  const done = rest ? (own ? `${name} geçidindeki kapatmanı kaldırdın` : `${nameOf(state, by)} ${name} geçidindeki kapatmasını kaldırdı`) : own ? `${name} geçidini açtın` : `${nameOf(state, by)} ${name} geçidini açtı`;
+  const done = rest ? (own ? tx`${name} geçidindeki kapatmanı kaldırdın` : tx`${nameOf(state, by)} ${name} geçidindeki kapatmasını kaldırdı`) : own ? tx`${name} geçidini açtın` : tx`${nameOf(state, by)} ${name} geçidini açtı`;
   const who = done + rest;
   if (!mine.targets) return target === undefined ? announce(withoutClosure(state, key), by, who) : state;
   if (target === undefined) return logForPlayer(withoutClosure(state, key), [by, ...Object.keys(mine.targets)], who);
@@ -164,9 +167,9 @@ function strongestCloser(state: GameState, closures: readonly StraitClosure[]): 
 
 /** Geçidin neden zorla açılamayacağı; açılabiliyorsa null. */
 export function forceBlock(state: GameState, strait: StraitId, by: string): string | null {
-  if (closuresAgainst(state, strait, by).length === 0) return closureKey(strait, by) in (state.trade?.closures ?? {}) ? 'Bu geçidi sen kapattın' : 'Geçit sana açık';
+  if (closuresAgainst(state, strait, by).length === 0) return closureKey(strait, by) in (state.trade?.closures ?? {}) ? tx('Bu geçidi sen kapattın') : tx('Geçit sana açık');
   const ratio = seaPower(state, by) / Math.max(1, seaPower(state, strongestCloser(state, rivalClosers(state, strait, by))));
-  return ratio >= FORCE_RATIO ? null : `Donanman yetersiz (${ratioText(ratio)} · gereken ${ratioText(FORCE_RATIO)})`;
+  return ratio >= FORCE_RATIO ? null : tx`Donanman yetersiz (${ratioText(ratio)} · gereken ${ratioText(FORCE_RATIO)})`;
 }
 
 /** Geçidi donanmayla herkese açar: bütün kapatmalar kalkar, kapatanlarla ilişki bozulur, 90 gün yeniden kapatılamaz. */
@@ -177,10 +180,10 @@ export function forceOpen(state: GameState, strait: StraitId, by: string): GameS
   let next = withClosures(state, Object.fromEntries(Object.entries(state.trade!.closures!).filter(([, c]) => c.strait !== strait)));
   for (const { by: closer } of rivals) next = adjustRelation(next, by, closer, RELATION_ON_FORCE);
   next = { ...next, trade: { ...next.trade!, forced: { ...next.trade!.forced, [strait]: { by, against: strongest, until: state.day + FORCED_DAYS } } } };
-  const text =
-    by === state.playerId
-      ? `${STRAIT_NAMES[strait]} geçidini donanmanla açtın: ${FORCED_DAYS} gün kapatılamaz`
-      : `${nameOf(state, by)} ${STRAIT_NAMES[strait]} geçidini donanmasıyla açtı (kapatan: ${nameOf(state, strongest)})`;
+  const text = publicText(state, (me) =>
+    by === me
+      ? tx`${STRAIT_NAMES[strait]} geçidini donanmanla açtın: ${zaman(FORCED_DAYS)} kapatılamaz`
+      : tx`${nameOf(state, by)} ${STRAIT_NAMES[strait]} geçidini donanmasıyla açtı (kapatan: ${nameOf(state, strongest)})`);
   return announce(next, by, text);
 }
 
@@ -193,19 +196,19 @@ export function blockadeRatio(state: GameState, by: string, target: string): num
 }
 
 /** Ablukanın neden kurulamayacağı; kurulabiliyorsa null. */
-export function blockadeBlock(state: GameState, by: string, target: string): string | null {
-  if (!state.trade || !isAtWar(state, by, target)) return 'Savaşta değilsiniz';
-  if (blockadeKey(by, target) in (state.trade.blockades ?? {})) return 'Abluka sürüyor';
-  if (!state.countries[by].coastal) return 'Kıyın yok';
-  if (!state.countries[target].coastal) return 'Hedefin kıyısı yok';
-  if ((state.countries[by].forces.navy ?? 0) < MIN_NAVY_FOR_OVERSEAS) return `En az ${MIN_NAVY_FOR_OVERSEAS} savaş gemisi gerekir`;
+export function blockadeBlock(state: GameState, by: string, target: string, peace = false): string | null {
+  if (!state.trade || (!peace && !isAtWar(state, by, target))) return tx('Savaşta değilsiniz');
+  if (blockadeKey(by, target) in (state.trade.blockades ?? {})) return tx('Abluka sürüyor');
+  if (!state.countries[by].coastal) return tx('Kıyın yok');
+  if (!state.countries[target].coastal) return tx('Hedefin kıyısı yok');
+  if ((state.countries[by].forces.navy ?? 0) < MIN_NAVY_FOR_OVERSEAS) return tx`En az ${MIN_NAVY_FOR_OVERSEAS} savaş gemisi gerekir`;
   const ratio = blockadeRatio(state, by, target);
-  return ratio >= BLOCKADE_RATIO ? null : `Donanman yetersiz (${ratioText(ratio)} · gereken ${ratioText(BLOCKADE_RATIO)})`;
+  return ratio >= BLOCKADE_RATIO ? null : tx`Donanman yetersiz (${ratioText(ratio)} · gereken ${ratioText(BLOCKADE_RATIO)})`;
 }
 
 function withoutBlockade(state: GameState, { by, target }: Blockade): GameState {
   const { [blockadeKey(by, target)]: _over, ...blockades } = state.trade!.blockades!;
-  return logForPlayer({ ...state, trade: { ...state.trade!, blockades } }, [by, target], `${nameOf(state, by)} → ${nameOf(state, target)}: abluka kalktı`);
+  return logForPlayer({ ...state, trade: { ...state.trade!, blockades } }, [by, target], tx`${nameOf(state, by)} → ${nameOf(state, target)}: abluka kalktı`);
 }
 
 /** Savaştaki düşmanın kıyılarını ablukaya alır (`on`) ya da ablukayı kaldırır. Engel varsa durum değişmez. */
@@ -215,14 +218,14 @@ export function setBlockade(state: GameState, by: string, target: string, on: bo
   if (!on) return current ? withoutBlockade(state, current) : state;
   if (blockadeBlock(state, by, target)) return state;
   const next: GameState = { ...state, trade: { ...state.trade!, blockades: { ...state.trade!.blockades, [key]: { by, target, since: state.day } } } };
-  return logForPlayer(next, [by, target], by === state.playerId ? `${nameOf(state, target)} kıyılarını ablukaya aldın` : `${nameOf(state, by)} sana deniz ablukası kurdu`);
+  return logForPlayer(next, [by, target], (me) => by === me ? tx`${nameOf(state, target)} kıyılarını ablukaya aldın` : tx`${nameOf(state, by)} sana deniz ablukası kurdu`);
 }
 
 /** Savaşı biten ablukalar kalkar; gücü yetmeyen ülke önce en zor tuttuğunu bırakır, kalanlar için güç yeniden bölünür. */
 export function stepBlockades(state: GameState): GameState {
   const blockades = Object.values(state.trade?.blockades ?? {});
   let next = state;
-  for (const b of blockades) if (!isAtWar(next, b.by, b.target)) next = withoutBlockade(next, b);
+  for (const b of blockades) if (!b.peace && !isAtWar(next, b.by, b.target)) next = withoutBlockade(next, b);
   for (const by of new Set(blockades.map((b) => b.by))) {
     for (;;) {
       const held = blockadesBy(next, by).map((b) => ({ b, ratio: blockadeRatio(next, by, b.target) }));
@@ -255,18 +258,19 @@ export function stepStraits(state: GameState): GameState {
   const closures = Object.entries(state.trade?.closures ?? {});
   let next = stepBlockades(expireForced(state));
   for (const [key, closure] of closures) {
-    const { strait, by, targets, since } = closure;
+    const { strait, by, targets, since, until } = closure;
     if (!canControl(next, strait, by)) {
       const rest = stillShut(next, strait, by);
       next = withoutClosure(next, key);
-      if (!targets) next = announce(next, by, rest ? `${STRAIT_NAMES[strait]} geçidindeki bir kapatma kalktı${rest}` : `${STRAIT_NAMES[strait]} geçidi yeniden açıldı`);
+      if (!targets) next = announce(next, by, rest ? tx`${STRAIT_NAMES[strait]} geçidindeki bir kapatma kalktı${rest}` : tx`${STRAIT_NAMES[strait]} geçidi yeniden açıldı`);
       continue;
     }
     if (targets) {
       next = dropTargets(next, key, closure);
       continue;
     }
-    if (by !== next.playerId) {
+    if (until !== undefined && next.day < until) continue;
+    if (!isHuman(next, by)) {
       if (next.day - since >= AI_CLOSURE_DAYS || warsOf(next, by).length === 0) next = openStrait(next, strait, by);
       continue;
     }
@@ -274,7 +278,7 @@ export function stepStraits(state: GameState): GameState {
     const rest = stillShut(next, strait, by);
     next = canAffordCapital(next, by, 'holdStrait').ok
       ? spendCapital(next, by, 'holdStrait')
-      : announce(withoutClosure(next, key), by, `Diplomatik sermaye bitti: ${STRAIT_NAMES[strait]} ${rest ? `geçidindeki kapatman kalktı${rest}` : 'yeniden açıldı'}`);
+      : announce(withoutClosure(next, key), by, tx`Diplomatik sermaye bitti: ${STRAIT_NAMES[strait]} ${rest ? tx`geçidindeki kapatman kalktı${rest}` : tx('yeniden açıldı')}`);
   }
   return next;
 }

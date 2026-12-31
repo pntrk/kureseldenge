@@ -7,11 +7,13 @@ import { buildableModels, canBuildModel, modelBuildDays, modelDef, modelUnitCost
 import { isAtWar } from './war';
 import { GENERIC_MODEL } from '../../data/models';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
+import { lower, tx } from '../../i18n';
 
 /** Her modelin istediği dört parça. Yerli düzey yetmiyorsa parça bir tedarikçi ülkeden gelir. */
 export const PART_IDS: readonly PartId[] = ['hull', 'engine', 'electronics', 'munitions'];
 
-export const PART_NAMES: Record<PartId, string> = { hull: 'Gövde', engine: 'Motor', electronics: 'Elektronik', munitions: 'Mühimmat' };
+export const PART_NAMES: Record<PartId, string> = { hull: tx('Gövde'), engine: tx('Motor'), electronics: tx('Elektronik'), munitions: tx('Mühimmat') };
 
 export const PART_TECHS: Record<PartId, Record<3 | 4, TechId>> = {
   hull: { 3: 'mil_armor', 4: 'def_composite' },
@@ -51,16 +53,16 @@ function computeLevel(c: PartMaker, part: PartId): number {
 /** Parçanın bu ülkeden neden alınamayacağı; alınabiliyorsa `null`. `running`: süren teslimat küçük dalgalanmadan etkilenmez. */
 export function supplierBlock(state: GameState, buyer: string, seller: string, part: PartId, need: number, running = false): string | null {
   const s = state.countries[seller];
-  if (!s) return 'ülke artık yok';
-  if (seller === buyer) return 'kendi ülken';
-  if (partLevel(s, part) < need) return 'üretemiyor';
-  if (isAtWar(state, buyer, seller)) return 'savaş';
-  if (isSanctioning(state, buyer, seller) || isSanctioning(state, seller, buyer)) return 'yaptırım';
+  if (!s) return tx('ülke artık yok');
+  if (seller === buyer) return tx('kendi ülken');
+  if (partLevel(s, part) < need) return tx('üretemiyor');
+  if (isAtWar(state, buyer, seller)) return tx('savaş');
+  if (isSanctioning(state, buyer, seller) || isSanctioning(state, seller, buyer)) return tx('yaptırım');
   const relation = getRelation(state, buyer, seller);
-  if (running) return relation < CUT_RELATION ? 'ilişki soğuk' : null;
+  if (running) return relation < CUT_RELATION ? tx('ilişki soğuk') : null;
   if (hasTreaty(state, buyer, seller, 'alliance')) return null;
   const wanted = need >= TOP_GENERATION ? TOP_RELATION : START_RELATION;
-  return relation < wanted ? `ilişki en az ${wanted} olmalı` : null;
+  return relation < wanted ? tx`ilişki en az ${wanted} olmalı` : null;
 }
 
 export interface SupplierChoice {
@@ -128,7 +130,7 @@ export function canProduce(state: GameState, id: string, modelId: ModelId): { ok
   const right = canBuildModel(c, modelId, state.customModels);
   if (!right.ok) return right;
   const missing = lackingPart(state, c, modelDef(modelId, state.customModels)!);
-  return missing ? { ok: false, reason: `${PART_NAMES[missing]} yok`, missing } : { ok: true };
+  return missing ? { ok: false, reason: tx`${PART_NAMES[missing]} yok`, missing } : { ok: true };
 }
 
 /** Bu kolda bugün üretilebilen en iyi model; parça bulunamazsa bir alt nesle iner. */
@@ -188,7 +190,7 @@ function withoutParts({ parts, waiting, ...order }: Recruitment, rest: Recruitme
 /** Parçası kesilen yerli siparişler bekler; yerlileşen parça siparişten düşer. Yapay zekâ kesilen parçayı başka ülkeden bulur. */
 export function stepPartOrders(state: GameState): GameState {
   let changed = false;
-  const notes: string[] = [];
+  const notes: [string, string][] = [];
   const recruitment = state.recruitment.map((r) => {
     const c = r.parts && state.countries[r.countryId];
     const def = r.parts && r.modelId ? modelDef(r.modelId, state.customModels) : undefined;
@@ -203,14 +205,14 @@ export function stepPartOrders(state: GameState): GameState {
       }
       const why = supplierBlock(state, c.id, seller, part, def.generation, true);
       if (why === null) continue;
-      const other = c.id === state.playerId ? null : supplierChoices(state, c.id, part, def.generation)[0]?.id;
+      const other = isHuman(state, c.id) ? null : supplierChoices(state, c.id, part, def.generation)[0]?.id;
       if (other) {
         parts[part] = other;
         arrives += SWITCH_DAYS;
         continue;
       }
       cut ??= part;
-      if (cut === part && r.waiting !== part && c.id === state.playerId) notes.push(`${def.name} üretimi bekliyor: ${PART_NAMES[part].toLocaleLowerCase('tr')} gelmiyor (${state.countries[seller]?.name ?? seller}, ${why})`);
+      if (cut === part && r.waiting !== part && isHuman(state, c.id)) notes.push([c.id, tx`${def.name} üretimi bekliyor: ${lower(PART_NAMES[part])} gelmiyor (${state.countries[seller]?.name ?? seller}, ${why})`]);
     }
     if (cut) arrives += 1;
     if (arrives === r.arrives && cut === r.waiting && entries(parts).length === entries(r.parts).length) return r;
@@ -218,7 +220,7 @@ export function stepPartOrders(state: GameState): GameState {
     return { ...withoutParts(r, parts, cut), arrives };
   });
   if (!changed) return state;
-  return notes.reduce((s, text) => logForPlayer(s, [state.playerId!], text), { ...state, recruitment });
+  return notes.reduce((s, [id, text]) => logForPlayer(s, [id], text), { ...state, recruitment });
 }
 
 /** İlhakta fabrikalar da el değiştirir: ilhak eden iki ülkenin yüksek düzeyini alır. */

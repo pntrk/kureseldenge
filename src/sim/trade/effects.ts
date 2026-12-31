@@ -3,6 +3,8 @@ import { barriersOf } from './barriers';
 import { closedOnWay, cutNote } from './cuts';
 import { needCut, shortage, substitution, unsettledCountries } from './flow';
 import { GOOD_IDS, GOODS, REROUTE_COST, sellerWeight, SHOCK_CAP, STRAIT_NAMES } from './goods';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 // Eksikliğin (ihtiyacın karşılanamayan payı, 0–1) tam eksikteki etkileri
 const ENERGY_GROWTH = 0.1; // yıllık büyüme
@@ -24,7 +26,7 @@ export function cutLabel(state: GameState, id: string, good: GoodId): string {
   const g = state.trade!.supply[id][good];
   let top: string | null = null;
   for (const seller of g.blocked) if (top === null || (g.shares[seller] ?? 0) > (g.shares[top] ?? 0)) top = seller;
-  if (top === null) return `${GOODS[good].label} kesintisi`;
+  if (top === null) return tx`${GOODS[good].label} kesintisi`;
   const note = cutNote(state, top, id, good);
   return `${GOODS[good].label} kesintisi: ${state.countries[top]?.name ?? top}${note ? `, ${note}` : ''}`;
 }
@@ -45,8 +47,8 @@ function detourLabel(state: GameState, id: string): string {
       if (strait) around.add(STRAIT_NAMES[strait]);
     }
   }
-  if (around.size > 0) return `Uzayan yol: ${[...around].sort().join(', ')} kapalı`;
-  return barriersOf(state)?.sealed.size ? 'Uzayan yol: abluka' : 'Uzayan yol';
+  if (around.size > 0) return tx`Uzayan yol: ${[...around].sort().join(', ')} kapalı`;
+  return barriersOf(state)?.sealed.size ? tx('Uzayan yol: abluka') : tx('Uzayan yol');
 }
 
 const NONE: Reason[] = [];
@@ -75,7 +77,7 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
   const cut = unsettledCountries(trade.supply).has(id);
   const longer = detourNeed(state, id);
   if (!cut && !losses && longer === 0) return NONE;
-  const full = id === state.playerId;
+  const full = isHuman(state, id);
   const reasons: Reason[] = [];
   let total = 0;
   const add = (label: string, amount: number) => {
@@ -87,10 +89,10 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
     if (growth < 0) add(full ? cutLabel(state, id, good) : GOODS[good].label, growth);
     const loss = losses?.[good];
     if (loss) {
-      add(full ? `${GOODS[good].label} ihracat kaybı` : GOODS[good].label, -sellerWeight(state.countries[id], good) * loss.lost * (1 - substitution({ cut: loss.lost, adapt: loss.adapt })));
+      add(full ? tx`${GOODS[good].label} ihracat kaybı` : GOODS[good].label, -sellerWeight(state.countries[id], good) * loss.lost * (1 - substitution({ cut: loss.lost, adapt: loss.adapt })));
     }
   }
-  if (longer > 0) add(full ? detourLabel(state, id) : 'Uzayan yol', -REROUTE_COST * longer);
+  if (longer > 0) add(full ? detourLabel(state, id) : tx('Uzayan yol'), -REROUTE_COST * longer);
   const room = Math.max(0, SHOCK_CAP + sanctionLoss);
   if (-total <= room) return reasons;
   const scale = room / -total;
@@ -100,7 +102,7 @@ export function tradeGrowth(state: GameState, id: string, sanctionLoss = 0): Rea
 /** Gıda eksiğinin günlük istikrar etkisi. */
 export function tradeStability(state: GameState, id: string): Reason[] {
   const missing = shortageOf(state, id, 'food');
-  return missing > 0 ? [{ label: id === state.playerId ? cutLabel(state, id, 'food') : GOODS.food.label, amount: -FOOD_STABILITY * missing }] : NONE;
+  return missing > 0 ? [{ label: isHuman(state, id) ? cutLabel(state, id, 'food') : GOODS.food.label, amount: -FOOD_STABILITY * missing }] : NONE;
 }
 
 /** Gıda eksiğinin halk desteği hedefine etkisi (≤ 0). */

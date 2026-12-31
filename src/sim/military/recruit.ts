@@ -1,30 +1,35 @@
+import { unitCostMult, unitDaysMult } from '../course';
+import { buildPace } from '../output';
 import { GENERIC_MODEL } from '../../data/models';
 import { logForPlayer } from '../log';
 import { aggregateTechEffects } from '../tech/engine';
-import type { Country, GameState, ModelBranch, ModelId, UnitType } from '../types';
+import type { ClassId, Country, EliteId, GameState, ModelBranch, ModelId, UnitType } from '../types';
 import { addToInventory, modelDef } from './models';
 import { bestProducible, buyParts, canProduce, productionCost, productionDays } from './parts';
 import { armsMoney, payForArms } from './fund';
 import { manpowerTotal, UNITS } from './units';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
+import { diluted, graduate } from './elite';
+import { CLASS_BRANCH, mixIn } from './arsenal';
+import { num, tx } from '../../i18n';
 
 export const RECRUIT_DAYS = 60;
 const MAX_ORDER_SHARE = 0.01; // tek siparişte nüfusun en fazla %1'i personel eşdeğeri
-const MAX_ARMY_SHARE = 0.05; // toplam personel eşdeğeri (bekleyenler dahil) nüfusun en fazla %5'i
-const countFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+const MAX_ARMY_SHARE = 0.03; // toplam personel eşdeğeri (bekleyenler dahil) nüfusun en fazla %5'i
 
 export function unitCost(c: Country, unitType: UnitType = 'infantry'): number {
   const spec = UNITS[unitType];
   const gdpPerCap = c.gdp / Math.max(c.population, 1);
   const raw = Math.max(spec.minUnitCostUsd, gdpPerCap * spec.costMultiplier);
   const discount = Math.min(0.4, aggregateTechEffects(c.techs).productionCostCut);
-  return raw * (1 - discount);
+  return raw * (1 - discount) * unitCostMult(c);
 }
 
 export function unitBuildDays(c: Country, unitType: UnitType): number {
   const spec = UNITS[unitType];
   const cut = Math.min(0.4, aggregateTechEffects(c.techs).productionTimeCut);
-  return Math.max(20, Math.round(spec.buildDays * (1 - cut)));
+  return Math.max(20, Math.round((spec.buildDays * (1 - cut) * unitDaysMult(c)) / buildPace(c)));
 }
 
 export function recruitCost(c: Country, count: number, unitType: UnitType = 'infantry'): number {
@@ -32,7 +37,7 @@ export function recruitCost(c: Country, count: number, unitType: UnitType = 'inf
 }
 
 export function pendingTroops(state: GameState, id: string): number {
-  return state.recruitment.reduce((s, r) => (r.countryId === id ? s + r.count * UNITS[r.unitType].manpowerPerUnit : s), 0);
+  return state.recruitment.reduce((s, r) => (r.countryId === id && !r.elite ? s + r.count * UNITS[r.unitType].manpowerPerUnit : s), 0);
 }
 
 /** Bir kolun ya da modelin üretim hedefi: piyade modelsizdir; kol adı verilirse en iyi üretilebilir model seçilir. */
@@ -83,9 +88,13 @@ export function orderModel(state: GameState, id: string, modelId: ModelId, count
   };
 }
 
-export function orderUnits(state: GameState, id: string, unitType: UnitType, count: number): GameState {
+export function orderUnits(state: GameState, id: string, unitType: UnitType, count: number, cls?: ClassId): GameState {
   const c = state.countries[id];
   if (!c) return state;
+  if (cls && CLASS_BRANCH[cls] === unitType) {
+    const next = orderUnits(state, id, unitType, count);
+    return next === state ? state : { ...next, recruitment: next.recruitment.map((r, i) => (i === next.recruitment.length - 1 ? { ...r, cls } : r)) };
+  }
   if (unitType !== 'infantry') return orderModel(state, id, bestProducible(state, id, unitType as ModelBranch), count);
   const actual = recruitableCount(state, id, count, unitType);
   if (actual < 1) return state;
@@ -110,13 +119,17 @@ export function orderTroops(state: GameState, id: string, count: number): GameSt
 export function processRecruitment(state: GameState): GameState {
   if (!state.recruitment.some((r) => r.arrives <= state.day)) return state;
   const countries = copyTable(state.countries);
-  const playerArrived: Record<string, { unitType: UnitType; modelId?: ModelId; n: number }> = {};
+  const playerArrived: Record<string, Record<string, { unitType: UnitType; modelId?: ModelId; n: number }>> = {};
 
+  const trained: [string, EliteId, number][] = [];
   const custom = state.customModels;
   const recruitment = state.recruitment.filter((r) => {
     if (r.arrives > state.day) return true;
     const c = countries[r.countryId];
-    if (c) {
+    if (c && r.elite) {
+      countries[r.countryId] = graduate(c, r.elite, r.count);
+      if (isHuman(state, r.countryId)) trained.push([r.countryId, r.elite, r.count]);
+    } else if (c) {
       // modelsiz ya da bilinmeyen model kimliği: kolun genel modeli
       const modelId =
         r.unitType === 'infantry'
@@ -125,28 +138,32 @@ export function processRecruitment(state: GameState): GameState {
             ? r.modelId
             : GENERIC_MODEL[r.unitType as ModelBranch];
       if (modelId) {
-        countries[r.countryId] = addToInventory(c, modelId, r.count, custom); // forces'u da günceller
+        countries[r.countryId] = addToInventory({ ...c, kit: mixIn(c, r.unitType, r.cls, r.count) }, modelId, r.count, custom); // forces'u da günceller
       } else {
         const nextForces = { ...c.forces, [r.unitType]: (c.forces[r.unitType] ?? 0) + r.count };
-        countries[r.countryId] = { ...c, forces: nextForces, troops: manpowerTotal(nextForces) };
+        countries[r.countryId] = { ...c, forces: nextForces, troops: manpowerTotal(nextForces), elite: r.unitType === 'infantry' ? diluted(c, r.count) : c.elite };
       }
-      if (r.countryId === state.playerId) {
+      if (isHuman(state, r.countryId)) {
+        const mine = (playerArrived[r.countryId] ??= {});
         const key = modelId ?? r.unitType;
-        const prev = playerArrived[key];
-        playerArrived[key] = { unitType: r.unitType, modelId, n: (prev?.n ?? 0) + r.count };
+        const prev = mine[key];
+        mine[key] = { unitType: r.unitType, modelId, n: (prev?.n ?? 0) + r.count };
       }
     }
     return false;
   });
 
   let next: GameState = { ...state, countries, recruitment };
-  const player = state.playerId;
-  if (player) {
-    const parts = Object.values(playerArrived)
+  for (const [who, e, n] of trained) {
+    const say = num(n, { maximumFractionDigits: 0 });
+    next = logForPlayer(next, [who], e === 'commando' ? tx`${say} asker komando eğitimini bitirdi` : tx`${say} asker özel kuvvet eğitimini bitirdi`);
+  }
+  for (const player in playerArrived) {
+    const parts = Object.values(playerArrived[player])
       .filter((a) => a.n > 0)
-      .map((a) => `${countFormat.format(a.n)} ${UNITS[a.unitType].unitLabel} (${(a.modelId && modelDef(a.modelId, custom)?.name) || UNITS[a.unitType].short})`);
+      .map((a) => `${num(a.n, { maximumFractionDigits: 0 })} ${UNITS[a.unitType].unitLabel} (${(a.modelId && modelDef(a.modelId, custom)?.name) || UNITS[a.unitType].short})`);
     if (parts.length > 0) {
-      next = logForPlayer(next, [player], `Birlik teslimatı tamamlandı: ${parts.join(', ')}`);
+      next = logForPlayer(next, [player], tx`Birlik teslimatı tamamlandı: ${parts.join(', ')}`);
     }
   }
   return next;

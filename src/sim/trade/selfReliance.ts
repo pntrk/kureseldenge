@@ -4,6 +4,7 @@ import { TECHS } from '../tech/catalog';
 import type { GameState, GoodId, GoodSupply, TechId, TradeState } from '../types';
 import { ALERT_NEED, DOMESTIC_COST, DOMESTIC_DAYS, DOMESTIC_STEP, GOOD_IDS, GOODS, MAX_PREFERRED } from './goods';
 import { dependency, needFrom, productionOf } from './network';
+import { lower, num, tx } from '../../i18n';
 
 /** Dışa bağımlılığı azaltan kararlar: yerli üretim, öncelikli tedarikçi ve teknolojinin payı. */
 
@@ -11,7 +12,7 @@ const RISKY_SHARE = 0.4; // ithalattaki payı bunu aşan satıcıya, ilişki de 
 export const COLD_RELATION = 10;
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
-const goodName = (good: GoodId) => GOODS[good].label.toLocaleLowerCase('tr');
+const goodName = (good: GoodId) => lower(GOODS[good].label);
 
 /** Öz yeterliliği artırır; ihtiyaç kalmayınca tedarikçi, kesinti ve yıldız kayıtları da kalkar. */
 export function raiseSelf(g: GoodSupply, by: number): GoodSupply {
@@ -41,6 +42,15 @@ export function setPreferred(state: GameState, id: string, good: GoodId, seller:
   return withGood(state, id, good, left.length > 0 ? { ...rest, preferred: left } : rest);
 }
 
+/** Satıcıyı öne alır; öne alınanların yeri doluysa yolu kesik olanın yerine geçer. Bir şey değişmiyorsa durumu olduğu gibi döndürür. */
+export function preferSeller(state: GameState, id: string, good: GoodId, seller: string): GameState {
+  const direct = setPreferred(state, id, good, seller, true);
+  const g = state.trade?.supply[id]?.[good], dead = g?.preferred?.find((x) => g.blocked.includes(x));
+  if (direct !== state || !dead) return direct;
+  const freed = setPreferred(state, id, good, dead, false), next = setPreferred(freed, id, good, seller, true);
+  return next === freed ? state : next;
+}
+
 export function domesticCost(state: GameState, id: string): number {
   return DOMESTIC_COST * (state.countries[id]?.gdp ?? 0);
 }
@@ -54,10 +64,10 @@ export function domesticGain(state: GameState, id: string, good: GoodId): number
 /** Yerli üretim programının neden başlatılamayacağı; başlatılabiliyorsa null. */
 export function domesticBlock(state: GameState, id: string, good: GoodId): string | null {
   const c = state.countries[id];
-  if (!c || !state.trade?.supply[id] || dependency(state, id, good) <= 0) return 'Kendine yetiyor';
-  if (state.trade.programs?.[id]) return 'Başka bir program sürüyor';
-  if (domesticGain(state, id, good) <= 0) return 'Üretim sınırına ulaştın';
-  return c.treasury < domesticCost(state, id) ? 'Hazine yetersiz' : null;
+  if (!c || !state.trade?.supply[id] || dependency(state, id, good) <= 0) return tx('Kendine yetiyor');
+  if (state.trade.programs?.[id]) return tx('Başka bir program sürüyor');
+  if (domesticGain(state, id, good) <= 0) return tx('Üretim sınırına ulaştın');
+  return c.treasury < domesticCost(state, id) ? tx('Hazine yetersiz') : null;
 }
 
 /** Bedeli peşin alır ve programı başlatır; engel varsa durum değişmez. */
@@ -69,7 +79,7 @@ export function startDomestic(state: GameState, id: string, good: GoodId): GameS
     countries: { ...state.countries, [id]: { ...c, treasury: c.treasury - domesticCost(state, id) } },
     trade: { ...state.trade!, programs: { ...state.trade!.programs, [id]: { good, since: state.day, until: state.day + DOMESTIC_DAYS } } },
   };
-  return logForPlayer(next, [id], `Yerli üretim başladı: ${goodName(good)}`);
+  return logForPlayer(next, [id], tx`Yerli üretim başladı: ${goodName(good)}`);
 }
 
 /** Süresi dolan programlar biter ve bağımlılığı düşürür; ihtiyacı kalmayan malınki beklemeden kapanır. */
@@ -85,14 +95,14 @@ export function finishDomestic(state: GameState): GameState {
     const trade: TradeState = Object.keys(left).length > 0 ? { ...rest, programs: left } : rest;
     next = { ...next, trade };
     if (idle) {
-      next = logForPlayer(next, [id], `Yerli üretim programı kapandı: ${goodName(good)} artık tümüyle kendi üretiminden`);
+      next = logForPlayer(next, [id], tx`Yerli üretim programı kapandı: ${goodName(good)} artık tümüyle kendi üretiminden`);
       continue;
     }
     const g = trade.supply[id]?.[good];
     const gain = domesticGain(next, id, good);
     if (!g || gain <= 0) continue;
     next = withGood(next, id, good, { ...raiseSelf(g, gain), built: round((g.built ?? 0) + gain) });
-    next = logForPlayer(next, [id], `Yerli üretim tamamlandı: ${goodName(good)} bağımlılığın ${Math.round(gain * 1000) / 10} puan azaldı`.replace('.', ','));
+    next = logForPlayer(next, [id], tx`Yerli üretim tamamlandı: ${goodName(good)} bağımlılığın ${num(Math.round(gain * 1000) / 10)} puan azaldı`);
   }
   return next;
 }

@@ -1,5 +1,6 @@
 import { clamp, type GameState, type TreatyType } from '../types';
 import { copyTable } from '../table';
+import { tx } from '../../i18n';
 
 export const RELATION_LIMITS = [-100, 100] as const;
 
@@ -69,11 +70,11 @@ export function adjustRelation(state: GameState, a: string, b: string, delta: nu
 }
 
 export function relationLabel(value: number): string {
-  if (value < -50) return 'Düşmanca';
-  if (value < -10) return 'Gergin';
-  if (value <= 10) return 'Nötr';
-  if (value < 50) return 'Dostane';
-  return 'Çok yakın';
+  if (value < -50) return tx('Düşmanca');
+  if (value < -10) return tx('Gergin');
+  if (value <= 10) return tx('Nötr');
+  if (value < 50) return tx('Dostane');
+  return tx('Çok yakın');
 }
 
 export function hasTreaty(state: GameState, a: string, b: string, type: TreatyType): boolean {

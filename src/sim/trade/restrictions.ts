@@ -5,6 +5,7 @@ import type { GameState, GoodId } from '../types';
 import { cutNote } from './cuts';
 import { GOOD_IDS, GOODS, restrictionKey, sellerWeight } from './goods';
 import { importValue, needFrom } from './network';
+import { lower, tx } from '../../i18n';
 
 export { restrictionKey } from './goods';
 
@@ -16,19 +17,19 @@ const MIN_LEVERAGE = 0.15; // yapay zekâ, ihtiyacının bu kadarından fazlası
 const BUYER_WEIGHT: Record<GoodId, number> = { energy: 0.1, food: 0.06, industry: 0.04, chips: 0.03 };
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;
-const goodName = (good: GoodId) => GOODS[good].label.toLocaleLowerCase('tr');
+const goodName = (good: GoodId) => lower(GOODS[good].label);
 
 /** Kısıtlamanın neden konamayacağı; konabiliyorsa null. */
 export function restrictionBlock(state: GameState, by: string, target: string, good: GoodId): string | null {
   const trade = state.trade;
   if (!trade || !state.countries[by] || !state.countries[target] || !trade.supply[target]?.[good].shares[by]) {
-    return `${nameOf(state, target)} bu malı senden almıyor`;
+    return tx`${nameOf(state, target)} bu malı senden almıyor`;
   }
-  if (restrictionKey(by, target, good) in trade.restrictions) return 'Bu mal zaten kısıtlı';
+  if (restrictionKey(by, target, good) in trade.restrictions) return tx('Bu mal zaten kısıtlı');
   const note = cutNote(state, by, target, good);
-  if (note) return `Akış zaten kesik (${note})`;
+  if (note) return tx`Akış zaten kesik (${note})`;
   const capital = canAffordCapital(state, by, 'exportRestriction');
-  return capital.ok ? null : `Diplomatik sermaye yetersiz (${capital.have}/${capital.cost})`;
+  return capital.ok ? null : tx`Diplomatik sermaye yetersiz (${capital.have}/${capital.cost})`;
 }
 
 /** Hedefe bu malın satışını durdurur; `until` verilmezse kaldırılana dek sürer. Engel varsa durum değişmez. */
@@ -40,12 +41,12 @@ export function restrictExport(state: GameState, by: string, target: string, goo
   next = logForPlayer(
     next,
     [by, target],
-    by === state.playerId ? `${nameOf(state, target)} ülkesine ${goodName(good)} ihracatını kısıtladın` : `${nameOf(state, by)} sana ${goodName(good)} satışını kısıtladı`,
+    (me) => by === me ? tx`${nameOf(state, target)} ülkesine ${goodName(good)} ihracatını kısıtladın` : tx`${nameOf(state, by)} sana ${goodName(good)} satışını kısıtladı`,
   );
   const pact = treatyKey('energyPact', by, target);
   if (good === 'energy' && pact in next.treaties) {
     const { [pact]: _ended, ...treaties } = next.treaties;
-    next = logForPlayer({ ...next, treaties }, [by, target], `${nameOf(state, by === state.playerId ? target : by)} ile enerji paktı kısıtlama nedeniyle sona erdi`);
+    next = logForPlayer({ ...next, treaties }, [by, target], (me) => tx`${nameOf(state, by === me ? target : by)} ile enerji paktı kısıtlama nedeniyle sona erdi`);
   }
   return next;
 }
@@ -58,7 +59,7 @@ export function liftRestriction(state: GameState, by: string, target: string, go
   return logForPlayer(
     next,
     [by, target],
-    by === state.playerId ? `${nameOf(state, target)} ülkesine ${goodName(good)} kısıtlamasını kaldırdın` : `${nameOf(state, by)} ${goodName(good)} kısıtlamasını kaldırdı`,
+    (me) => by === me ? tx`${nameOf(state, target)} ülkesine ${goodName(good)} kısıtlamasını kaldırdın` : tx`${nameOf(state, by)} ${goodName(good)} kısıtlamasını kaldırdı`,
   );
 }
 
@@ -102,7 +103,7 @@ export function expireRestrictions(state: GameState): GameState {
     next = logForPlayer(
       { ...next, trade: { ...next.trade!, restrictions } },
       [r.by, r.target],
-      `${nameOf(state, r.by)} → ${nameOf(state, r.target)}: ${goodName(r.good)} kısıtlamasının süresi doldu`,
+      tx`${nameOf(state, r.by)} → ${nameOf(state, r.target)}: ${goodName(r.good)} kısıtlamasının süresi doldu`,
     );
   }
   return next;

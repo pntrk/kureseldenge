@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Keseimbangan Global</string>
+    <string name="game_error_title">Peta tidak dapat dimulai</string>
+    <string name="game_error_body">Terjadi masalah saat memuat peta 3D. Silakan coba lagi.</string>
+    <string name="game_retry_action">Coba lagi</string>
+    <string name="game_webgl_warning">WebGL tidak dapat dimulai</string>
+</resources>

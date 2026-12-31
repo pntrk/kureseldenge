@@ -4,16 +4,17 @@ import type { ExportRestriction, GameState, GoodId, Sanction, StraitId, War } fr
 import { barriersOf, closedStraits } from './barriers';
 import { restrictionKey, STRAIT_NAMES } from './goods';
 import { routeBetween } from './routes';
+import { tx } from '../../i18n';
 
 export type CutCause = 'war' | 'sanction' | 'restriction' | 'strait' | 'blockade' | 'route';
 
 export const CUT_CAUSE_NAMES: Record<CutCause, string> = {
-  war: 'savaş',
-  sanction: 'yaptırım',
-  restriction: 'ihracat kısıtlaması',
-  strait: 'geçit kapalı',
-  blockade: 'abluka',
-  route: 'yol kapalı',
+  war: tx('savaş'),
+  sanction: tx('yaptırım'),
+  restriction: tx('ihracat kısıtlaması'),
+  strait: tx('geçit kapalı'),
+  blockade: tx('abluka'),
+  route: tx('yol kapalı'),
 };
 
 /** Satıcıdan alıcıya bu malın akışını bugün kesen neden; akış açıksa null. */
@@ -40,7 +41,7 @@ export function closedOnWay(state: GameState, seller: string, buyer: string): St
 export function cutNote(state: GameState, seller: string, buyer: string, good: GoodId): string | null {
   const cause = cutCause(state, seller, buyer, good);
   const strait = cause === 'strait' ? closedOnWay(state, seller, buyer) : null;
-  return strait ? `${STRAIT_NAMES[strait]} kapalı` : cause && CUT_CAUSE_NAMES[cause];
+  return strait ? tx`${STRAIT_NAMES[strait]} kapalı` : cause && CUT_CAUSE_NAMES[cause];
 }
 
 /** Ülke → ilişkili ülkeler. Günlük adım her çifti tek tek sorgulamak yerine bu dizinlere bakar. */

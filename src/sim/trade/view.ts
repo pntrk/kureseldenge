@@ -1,3 +1,4 @@
+import { zaman } from '../clock';
 import { STRAITS } from '../../data/trade';
 import { capitalCostFor } from '../diplomacy/geopolitics';
 import { getRelation, isSanctioning, RELATION_LIMITS } from '../diplomacy/relations';
@@ -12,6 +13,7 @@ import { restrictionBlock } from './restrictions';
 import { routeBetween, survivesWithout } from './routes';
 import { COLD_RELATION, domesticBlock, domesticCost, domesticGain } from './selfReliance';
 import { blockadeBlock, blockadeRatio, canControl, closeBlock, closureCredibility, closureRelationLoss, closuresAgainst, controllersOf, forceBlock, straitNeed, THREAT_ON_CLOSE } from './straits';
+import { locale, tx } from '../../i18n';
 
 /** Arayüzün okuduğu ticaret özetleri. Bütün paylar ihtiyacın payıdır (0–1). */
 
@@ -71,10 +73,10 @@ const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id
 function routeText(state: GameState, buyer: string, seller: string, good: GoodId): string {
   const usual = routeBetween(state, buyer, seller, 'chips'); // engelsiz yol
   const route = routeBetween(state, buyer, seller, good) ?? usual;
-  if (!route) return 'yol yok';
-  if (good === 'chips' && !route.land) return 'hava'; // çip uçakla taşınır: geçitler onu ilgilendirmez
-  const way = route.land ? 'kara' : route.straits.length > 0 ? [...route.straits].reverse().map((s) => STRAIT_NAMES[s]).join(', ') : 'deniz';
-  const extra = [...(route.via ? [nameOf(state, route.via)] : []), ...(route !== usual ? ['uzayan yol'] : [])];
+  if (!route) return tx('yol yok');
+  if (good === 'chips' && !route.land) return tx('hava'); // çip uçakla taşınır: geçitler onu ilgilendirmez
+  const way = route.land ? tx('kara') : route.straits.length > 0 ? [...route.straits].reverse().map((s) => STRAIT_NAMES[s]).join(', ') : tx('deniz');
+  const extra = [...(route.via ? [nameOf(state, route.via)] : []), ...(route !== usual ? [tx('uzayan yol')] : [])];
   return extra.length > 0 ? `${way} (${extra.join(', ')})` : way;
 }
 
@@ -97,14 +99,14 @@ export function routeRisk(state: GameState, buyer: string, seller: string, good:
   if (!route) return null;
   const tense = (id: string) => getRelation(state, buyer, id) < TENSE_RELATION;
   const transit = route.transits.find((id) => tense(id) && !survivesWithout(state, buyer, seller, good, { transit: id }));
-  if (transit) return { note: `${nameOf(state, transit)} ile ilişki gergin`, strait: null };
+  if (transit) return { note: tx`${nameOf(state, transit)} ile ilişki gergin`, strait: null };
   if (good === 'chips') return null; // uçakla taşınır
   for (const strait of route.straits) {
     const threats = closersOf(state, strait).filter((id) => id !== buyer && (tense(id) || losing(state, id)));
     if (threats.length === 0 || survivesWithout(state, buyer, seller, good, { strait })) continue;
     for (const id of threats) {
-      if (tense(id)) return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} ile ilişki gergin`, strait };
-      return { note: `${STRAIT_NAMES[strait]}: ${nameOf(state, id)} savaşı kaybediyor`, strait };
+      if (tense(id)) return { note: tx`${STRAIT_NAMES[strait]}: ${nameOf(state, id)} ile ilişki gergin`, strait };
+      return { note: tx`${STRAIT_NAMES[strait]}: ${nameOf(state, id)} savaşı kaybediyor`, strait };
     }
   }
   return null;
@@ -112,14 +114,14 @@ export function routeRisk(state: GameState, buyer: string, seller: string, good:
 
 function supplierRow(state: GameState, buyer: string, seller: string, good: GoodId): SupplierRow {
   const cause = cutCause(state, seller, buyer, good);
-  const risk = cause ? null : getRelation(state, buyer, seller) < TENSE_RELATION ? 'ilişki gergin' : (routeRisk(state, buyer, seller, good)?.note ?? null);
+  const risk = cause ? null : getRelation(state, buyer, seller) < TENSE_RELATION ? tx('ilişki gergin') : (routeRisk(state, buyer, seller, good)?.note ?? null);
   return {
     id: seller,
     name: nameOf(state, seller),
     need: needFrom(state, buyer, seller, good),
     route: routeText(state, buyer, seller, good),
     status: cause ? 'cut' : risk ? 'risk' : 'open',
-    note: cause ? cutNote(state, seller, buyer, good)! : (risk ?? 'açık'),
+    note: cause ? cutNote(state, seller, buyer, good)! : (risk ?? tx('açık')),
     preferred: state.trade?.supply[buyer][good].preferred?.includes(seller) ?? false,
   };
 }
@@ -165,7 +167,7 @@ export function supplyRows(state: GameState, id: string): SupplyRow[] {
     const sellers = Object.keys(g.shares).sort((a, b) => g.shares[b] - g.shares[a] || (a < b ? -1 : 1));
     const suppliers = need > 0 ? sellers.slice(0, MAX_ROWS).map((seller) => supplierRow(state, id, seller, good)) : [];
     const extra = Math.max(0, g.target - GOODS[good].startStock);
-    const day = importValue(state, id, good) / 365;
+    const day = (importValue(state, id, good) / 365) * (state.market?.goods[good].price ?? 1);
     return {
       good,
       label: GOODS[good].label,
@@ -231,7 +233,7 @@ export function domesticView(state: GameState, id: string, good: GoodId): Domest
     gain: domesticGain(state, id, good),
     done: Math.round((state.trade?.supply[id]?.[good].built ?? 0) / DOMESTIC_STEP),
     steps: Math.round(GOODS[good].domesticMax / DOMESTIC_STEP),
-    block: block && program ? `${GOODS[program.good].label} programı sürüyor` : block,
+    block: block && program ? tx`${GOODS[program.good].label} programı sürüyor` : block,
     running: program ? { good: program.good, progress: clamp((state.day - program.since) / (program.until - program.since), 0, 1), daysLeft: Math.max(0, program.until - state.day) } : null,
   };
 }
@@ -404,7 +406,7 @@ const STRAIT_IDS = Object.keys(STRAITS) as StraitId[];
 const MIN_TARGET_NEED = 0.005;
 const WORST_SHOWN = 5;
 const NAMES_IN_NOTE = 3;
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'tr');
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, locale());
 
 export function straitStatus(state: GameState, strait: StraitId): StraitStatus {
   if ((state.trade?.forced?.[strait]?.until ?? 0) > state.day) return 'forced';
@@ -418,15 +420,15 @@ function straitNote(state: GameState, strait: StraitId, id: string, status: Stra
   const names = (ids: string[]) => [...new Set(ids)].map((x) => nameOf(state, x)).join(', ');
   if (status === 'forced') {
     const { by, until } = state.trade!.forced![strait]!;
-    return `${nameOf(state, by)} açık tutuyor (${until - state.day} gün)`;
+    return tx`${nameOf(state, by)} açık tutuyor (${zaman(until - state.day)})`;
   }
-  if (status === 'closed') return `herkese kapalı (${names(closures.filter((c) => !c.targets).map((c) => c.by))})`;
-  if (status === 'open') return 'açık';
+  if (status === 'closed') return tx`herkese kapalı (${names(closures.filter((c) => !c.targets).map((c) => c.by))})`;
+  if (status === 'open') return tx('açık');
   const againstMe = closures.filter((c) => c.targets && id in c.targets);
-  if (againstMe.length > 0) return `sana kapalı (${names(againstMe.map((c) => c.by))})`;
+  if (againstMe.length > 0) return tx`sana kapalı (${names(againstMe.map((c) => c.by))})`;
   const barred = [...new Set(closures.flatMap((c) => Object.keys(c.targets ?? {})))].sort();
   const rest = barred.length - NAMES_IN_NOTE;
-  return `${names(barred.slice(0, NAMES_IN_NOTE))}${rest > 0 ? ` ve ${rest} ülkenin` : ''} gemilerine kapalı`;
+  return tx`${names(barred.slice(0, NAMES_IN_NOTE))}${rest > 0 ? tx` ve ${rest} ülkenin` : ''} gemilerine kapalı`;
 }
 
 /** Yedi geçidin bu ülke için durumu ve verebileceği kararlar. */
@@ -448,7 +450,7 @@ export function straitRows(state: GameState, id: string): StraitRow[] {
       shut: own !== undefined && own.targets === null,
       targets: targets.sort(byName),
       closeBlock: closeBlock(state, strait, id, null),
-      namedBlock: other ? closeBlock(state, strait, id, other) : 'Geçersiz hedef',
+      namedBlock: other ? closeBlock(state, strait, id, other) : tx('Geçersiz hedef'),
       against: closuresAgainst(state, strait, id).length > 0,
       forceBlock: forceBlock(state, strait, id),
     };

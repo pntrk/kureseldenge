@@ -1,8 +1,10 @@
+import { zaman } from '../clock';
 import { adjustCredibility } from '../diplomacy/geopolitics';
 import { appendLog } from '../log';
 import { GOOD_IDS } from '../trade/goods';
 import { clamp, type Country, type GameState, type PrioritiesState, type Priority, type PriorityKind } from '../types';
 import { PRIORITIES, PRIORITY_KINDS, type Candidate } from './catalog';
+import { tx } from '../../i18n';
 
 export const MAX_PRIORITIES = 3;
 export const SWAP_DAYS = 90;
@@ -57,7 +59,7 @@ function reward(state: GameState, me: Country, p: Priority): GameState {
   const { capital = 0, support = 0, credibility = 0 } = PRIORITIES[p.kind].reward;
   const paid: Country = { ...me, diplomaticCapital: clamp(me.diplomaticCapital + capital, 0, 100), support: clamp(me.support + support, 0, 100) };
   const next = adjustCredibility({ ...state, countries: { ...state.countries, [me.id]: paid } }, me.id, credibility);
-  return appendLog(next, [{ day: state.day, countryId: me.id, text: `Öncelik tamamlandı: ${PRIORITIES[p.kind].name}` }]);
+  return appendLog(next, [{ day: state.day, countryId: me.id, text: tx`Öncelik tamamlandı: ${PRIORITIES[p.kind].name}` }]);
 }
 
 /** Günlük adım: tamamlananı ödüllendirir, anlamı kalmayanı düşürür, boş yeri doldurur. Rastgelelik kullanmaz. */
@@ -98,10 +100,10 @@ function without(state: GameState, list: PrioritiesState, index: number): Priori
 export function swapBlock(state: GameState, kind: PriorityKind): string | null {
   const list = state.priorities;
   const index = list?.active.findIndex((p) => p.kind === kind) ?? -1;
-  if (!list || index < 0 || !state.countries[state.playerId ?? '']) return 'Öncelik yok';
+  if (!list || index < 0 || !state.countries[state.playerId ?? '']) return tx('Öncelik yok');
   const wait = (list.swappedAt ?? -Infinity) + SWAP_DAYS - state.day;
-  if (wait > 0) return `${wait} gün sonra`;
-  return without(state, list, index).active.length < list.active.length ? 'Başka aday yok' : null;
+  if (wait > 0) return tx`${zaman(wait)} sonra`;
+  return without(state, list, index).active.length < list.active.length ? tx('Başka aday yok') : null;
 }
 
 /** Oyuncu önceliği bırakır; yerine sıradaki aday gelir. */

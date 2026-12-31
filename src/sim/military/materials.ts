@@ -4,6 +4,7 @@ import type { Country, DefenseStock, GameState, GoodId, ModelBranch, UnitType } 
 import { buildableModels, modelDef } from './models';
 import { isAtWar } from './war';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
 
 export type MaterialId = GoodId | 'minerals';
 
@@ -107,7 +108,7 @@ function stepStocks(state: GameState, eaters: ReadonlyMap<string, number>): Game
   let countries: GameState['countries'] | null = null;
   for (const id in state.countries) {
     const c = state.countries[id];
-    const span = id === state.playerId ? 1 : STOCK_STEP;
+    const span = isHuman(state, id) ? 1 : STOCK_STEP;
     if (!c.defenseStock || state.day % span !== 0) continue;
     const { days, target } = c.defenseStock;
     const missing = eaters.get(id) ?? 0;

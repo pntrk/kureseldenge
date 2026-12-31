@@ -1,6 +1,14 @@
+import { resistance, WILL_GATE, willOf, willSide } from './will';
+import { frontContext, type FrontContext, PINCER_MULT } from './aim';
+import { CUT_AIR } from '../squeeze';
+import type { ClassId } from '../types';
+import { bestFocus, classesOf, classPowers, classShare, hitRates, matchEdge, underFlak, volley } from './arsenal';
+import { payCombatMult } from '../output';
 import { mergedBooks } from './armyBudget';
+import { courseOf, PLANT_SUPPLY, plantsOf } from '../course';
+import { skillOf } from './levels';
 import { buildDiplomacyIndex, diplomaticIntelBonus, diplomaticSupplyBonus } from '../diplomacy/effects';
-import { appendLog } from '../log';
+import { appendLog, publicText } from '../log';
 import { isArmed } from '../nuclear/shield';
 import { checkRedLine, resolveStandoff } from '../nuclear/standoff';
 import { aggregateTechEffects, mergeTechs } from '../tech/engine';
@@ -32,16 +40,22 @@ import {
   TERRAIN_DEFS,
   warExhaustionCombatMult,
 } from './strategy';
+import { recoil, ROUND_DAYS, orderAdvance, lockOrders, ORDERS, raidStock } from './orders';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
 import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warKey, warsOf } from './war';
 import { mergeTrade } from '../trade/network';
 import { copyTable } from '../table';
+import { isHuman } from '../seats';
+import { depotSupplyMitigation, siteDamage } from '../sru/facilities';
+import { strikeCombatMult } from '../sru/strikes';
+import { ammoCombatFactor, fuelReserveFactor } from '../sru/logistics';
+import { tx } from '../../i18n';
 
 const DEFENDER_BONUS = 1.1; // çatışma hangi tarafın topraklarındaysa o tarafa
 const RESERVE_SHARE = 0.25;
-const CONTROL_RATE = 0.28; // arazi ve derinlik faktörleriyle gerçekçi cephe temposu
+const CONTROL_RATE = 0.6; // arazi ve derinlik faktörleriyle gerçekçi cephe temposu
 const MAX_LOG_RATIO = 2; // 4:1 üstü fark hızı artırmaz
-const CASUALTY_RATE = 0.0022;
+const CASUALTY_RATE = 0.0045;
 const ANNEX_INITIAL_GDP_SHARE = 0.25; // ilhakta hemen %25 GSYİH; kalan %55 entegrasyon/uyumla açılır
 
 /** Konuşlandırmalar toplamı personel eşdeğerini aşarsa orantılı küçültür. */
@@ -85,7 +99,7 @@ function supplyEfficiency(
   const tech = aggregateTechEffects(c.techs);
   const doc = DOCTRINES[c.doctrine];
   const st = STANCE_DEFS[stance];
-  const budgetBase = 0.68 + c.spending.infrastructure * 3.5 + c.spending.military * 2.4 + tech.supplyBonus + diplomaticSupply - terrainSupplyDrag;
+  const budgetBase = 0.68 + c.spending.infrastructure * 3.5 + c.spending.military * 2.4 + tech.supplyBonus + diplomaticSupply + PLANT_SUPPLY * plantsOf(c, 'supplyDepot') - terrainSupplyDrag;
   const base = budgetBase * doc.supplyFactor * st.supplyMult * (0.45 + 0.55 * fuelFactor);
   if (!isNaval) return clamp(base, 0.38, 1.0);
   const seaBridge = 0.35 + 0.65 * navalRatio;
@@ -104,32 +118,7 @@ function combinedArmsSynergy(shares: Record<UnitType, number>): number {
   return 0;
 }
 
-/**
- * Birlik karşılaştırma matrisi (−0.30..+0.30); model özellikleri (tanksavar, hava savunma) iki terim ekler.
- * Hava savunma, hayalet modellere yarım uygulanır: traits.stealth hava+SİHA içindeki hayalet payıdır.
- */
-export function counterAdvantage(
-  mine: Record<UnitType, number>,
-  enemy: Record<UnitType, number>,
-  mineTraits: Record<TraitId, number>,
-  enemyTraits: Record<TraitId, number>,
-): number {
-  const advantage =
-    mine.armor * enemy.infantry * 0.48 +
-    mine.air * enemy.armor * 0.58 +
-    mine.drones * (enemy.air * 0.55 + enemy.armor * 0.42) +
-    mine.infantry * enemy.drones * 0.25 +
-    mineTraits.antiArmor * enemy.armor * 0.3 +
-    mineTraits.antiAir * (enemy.air + enemy.drones) * (1 - 0.5 * enemyTraits.stealth) * 0.3;
-  const vulnerability =
-    enemy.armor * mine.infantry * 0.48 +
-    enemy.air * mine.armor * 0.58 +
-    enemy.drones * (mine.air * 0.55 + mine.armor * 0.42) +
-    enemy.infantry * mine.drones * 0.25 +
-    enemyTraits.antiArmor * mine.armor * 0.3 +
-    enemyTraits.antiAir * (mine.air + mine.drones) * (1 - 0.5 * mineTraits.stealth) * 0.3;
-  return clamp(advantage - vulnerability, -0.3, 0.3);
-}
+const scale = (p: Record<UnitType, number>, n: number): Record<UnitType, number> => ({ infantry: p.infantry * n, armor: p.armor * n, air: p.air * n, navy: p.navy * n, drones: p.drones * n });
 
 function unitPowerFromForces(c: Country, forces: Forces, unit: UnitType, custom?: CustomModels): number {
   const count = Math.max(0, forces[unit] ?? 0);
@@ -174,10 +163,11 @@ function applyBranchCasualties(
   fightingForces: Forces,
   lostManpower: number,
   includeNavy: boolean,
+  rates: Record<ClassId, number>,
   custom?: CustomModels,
-): { forces: Forces; troops: number; losses: Forces; inventory: Record<ModelId, number> } {
+): { forces: Forces; troops: number; losses: Forces; inventory: Record<ModelId, number>; kit: Country['kit']; hits: Partial<Record<ClassId, number>> } {
   const losses = zeroForces();
-  if (lostManpower <= 0 || c.troops <= 0) return { forces: c.forces, troops: c.troops, losses, inventory: c.inventory };
+  if (lostManpower <= 0 || c.troops <= 0) return { forces: c.forces, troops: c.troops, losses, inventory: c.inventory, kit: c.kit, hits: {} };
   const fightingMp = Math.max(1, manpowerTotal(fightingForces));
   const lossRatio = clamp(lostManpower / fightingMp, 0, 0.25);
 
@@ -191,11 +181,17 @@ function applyBranchCasualties(
 
   const forces: Forces = { ...c.forces };
   const inventory: Record<ModelId, number> = { ...c.inventory };
+  const hits: Partial<Record<ClassId, number>> = {};
+  let kit = c.kit;
   for (const u of UNIT_TYPES) {
     // Ağır zırhlı modeller kolun kayıp ağırlığını düşürür (kolun kendi özellik payı)
     const armoredShare = branchProfile(c, u, custom).traitShare.armored;
-    const rawLoss = (fightingForces[u] ?? 0) * lossRatio * weights[u] * (1 - 0.25 * armoredShare);
-    const actualLoss = Math.min(forces[u] ?? 0, Math.max(0, rawLoss));
+    // Her sınıf üstüne düşen ateş kadar kaybeder; kolun kaybı sınıflarının toplamıdır
+    const L = classesOf(u), base = (fightingForces[u] ?? 0) * lossRatio * weights[u] * (1 - 0.25 * armoredShare), have = forces[u] ?? 0;
+    const want = L.map((k) => Math.min(have * classShare(c, k), Math.max(0, base * classShare(c, k) * rates[k])));
+    const actualLoss = Math.min(have, want.reduce((a, b) => a + b, 0));
+    L.forEach((k, n) => { hits[k] = want[n]; });
+    if (L.length > 1 && actualLoss > 0 && have > actualLoss) { kit = { ...kit }; L.forEach((k, n) => { kit![k] = Math.max(0, have * classShare(c, k) - want[n]) / (have - actualLoss); }); }
     losses[u] = actualLoss;
     forces[u] = Math.max(0, (forces[u] ?? 0) - actualLoss);
     if (u !== 'infantry' && actualLoss > 0) {
@@ -203,7 +199,7 @@ function applyBranchCasualties(
     }
   }
   const synced = syncInventory({ ...c, forces, inventory }, custom);
-  return { forces, troops: manpowerTotal(forces), losses, inventory: synced.inventory };
+  return { forces, troops: manpowerTotal(forces), losses, inventory: synced.inventory, kit, hits };
 }
 
 /** Günün savaşlarının ortak kullandığı kopyalar: her savaşta 211 ülkelik tabloyu yeniden kopyalamamak için. */
@@ -212,7 +208,15 @@ interface DayTables {
   deployments: GameState['deployments'] | null;
 }
 
-function fight(state: GameState, key: string, war: War, day: DayTables): GameState {
+function fight(state: GameState, key: string, war: War, day: DayTables, { pinned, held: taken }: FrontContext): GameState {
+  // Oyuncunun önündeki ordu çöktüyse çatışma da emir karşılaşması da biter: sıra barış masasındadır
+  if ((war.control >= 100 && isHuman(state, war.attacker)) || (war.control <= -100 && isHuman(state, war.defender))) return state;
+  const locked = lockOrders(state, key, war);
+  if (locked !== war) {
+    war = locked;
+    state = raidStock({ ...state, wars: { ...state.wars, [key]: war } }, war);
+  }
+  const round = war.round!;
   const att = state.countries[war.attacker];
   const def = state.countries[war.defender];
   if (!att || !def || !canDeployTo(state, war.attacker, war.defender)) return state;
@@ -221,7 +225,7 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   if (held) return held;
 
   // Oyuncunun %100 zafer kazandığı cephede Barış Masası kararını bekle (otomatik zorunlu ilhak yok)
-  if ((war.control >= 100 && war.attacker === state.playerId) || (war.control <= -100 && war.defender === state.playerId)) {
+  if ((war.control >= 100 && isHuman(state, war.attacker)) || (war.control <= -100 && isHuman(state, war.defender))) {
     return state;
   }
 
@@ -242,8 +246,8 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   const defTech = aggregateTechEffects(def.techs);
   const attDoc = DOCTRINES[att.doctrine];
   const defDoc = DOCTRINES[def.doctrine];
-  const attStance = STANCE_DEFS[war.attackerStance ?? 'balanced'];
-  const defStance = STANCE_DEFS[war.defenderStance ?? 'defense'];
+  const attOrder = ORDERS[round.a];
+  const defOrder = ORDERS[round.d];
 
   // Elektronik harp, düşmanın Hava + SİHA etkinliğini kırar
   const attEwSuppress = clamp(attTech.electronicWarfare * (1 - defTech.cyberDefense), 0, 0.25);
@@ -253,17 +257,28 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   const aTraits = combatTraitShares(att, attFrontForces, custom);
   const dTraits = combatTraitShares(def, defFrontForces, custom);
 
+  const aShares = branchSharesFromForces(att, attFrontForces, isNaval || coastalShared, custom);
+  const dShares = branchSharesFromForces(def, defFrontForces, isNaval || coastalShared, custom);
+  const aTotal = forcesPower(att, attFrontForces, custom), dTotal = forcesPower(def, defFrontForces, custom);
+  const aClass = classPowers(att, scale(aShares, aTotal)), dClass = classPowers(def, scale(dShares, dTotal));
+
   const aAirEff =
     (unitPowerFromForces(att, attFrontForces, 'air', custom) + unitPowerFromForces(att, attFrontForces, 'drones', custom) * 0.5) *
     quality(att) *
     (1 + 0.15 * aTraits.stealth) *
-    (1 - defEwSuppress);
+    (1 - defEwSuppress) *
+    (att.squeeze?.kinds.includes('cyber') ? 1 - CUT_AIR : 1) *
+    (1 - 0.6 * siteDamage(state, war.attacker, 'airbase'));
   const dAirEff =
     (unitPowerFromForces(def, defFrontForces, 'air', custom) + unitPowerFromForces(def, defFrontForces, 'drones', custom) * 0.5) *
     quality(def) *
     (1 + 0.15 * dTraits.stealth) *
-    (1 - attEwSuppress);
-  const airRatio = aAirEff + dAirEff > 0 ? aAirEff / (aAirEff + dAirEff) : 0.5;
+    (1 - attEwSuppress) *
+    (def.squeeze?.kinds.includes('cyber') ? 1 - CUT_AIR : 1) *
+    (1 - 0.6 * siteDamage(state, war.defender, 'airbase'));
+  // Uçaksavar karşı tarafın hava gücünü kırar
+  const aAir = aAirEff * underFlak(aClass.fighter + aClass.helicopter + aClass.drone, dClass.airDefense * (1 + 0.5 * dTraits.antiAir)), dAir = dAirEff * underFlak(dClass.fighter + dClass.helicopter + dClass.drone, aClass.airDefense * (1 + 0.5 * aTraits.antiAir));
+  const airRatio = aAir + dAir > 0 ? aAir / (aAir + dAir) : 0.5;
   const airAdvantage = (airRatio - 0.5) * 2; // -1..+1
 
   // Deniz üstünlüğü (cepheye atanan filo + ulusal kıyı savunma desteği)
@@ -280,18 +295,25 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   const navalRatio = aNav + dNav > 0 ? aNav / (aNav + dNav) : att.coastal ? 0.5 : 0;
   const navalSupport = coastalShared || isNaval ? (navalRatio - 0.5) * 2 : 0;
 
-  const aShares = branchSharesFromForces(att, attFrontForces, isNaval || coastalShared, custom);
-  const dShares = branchSharesFromForces(def, defFrontForces, isNaval || coastalShared, custom);
-  const counterBonus = counterAdvantage(aShares, dShares, aTraits, dTraits);
+  // Envanter karşılaşması: kim kimi ne kadar vuruyor
+  const aFire = volley(aClass, dClass, war.focus?.a ?? bestFocus(aClass, dClass), aTraits, dTraits), dFire = volley(dClass, aClass, war.focus?.d ?? bestFocus(dClass, aClass), dTraits, aTraits);
+  const counterBonus = matchEdge(aFire, dFire);
   const aSynergy = combinedArmsSynergy(aShares);
   const dSynergy = combinedArmsSynergy(dShares);
   const synergyBonus = aSynergy - dSynergy;
 
-  // Cephe çizgisi hangi ülkenin topraklarındaysa arazi savunması ve ikmal hattı baskısı ona göre işler
+  // Cephe çizgisi hangi ülkenin topraklarındaysa arazi savunması, ikmal uzaması ve mevzi tahkimatı ona göre işler
   const attAdvancing = war.control >= 0;
   const soilCountry = attAdvancing ? def : att;
   const soilTerrain = TERRAIN_DEFS[soilCountry.terrain ?? 'plains'];
   const depthFactor = Math.abs(war.control) / 100; // düşman içine ilerledikçe ikmal hattı uzar
+
+  // Derin ilerleyişte ikmal hattı uzar; altyapı bütçesi, ikmal depoları ve lojistik teknolojileri bunu hafifletir
+  const advCountry = attAdvancing ? att : def;
+  const advTech = attAdvancing ? attTech : defTech;
+  const advDepotMit = depotSupplyMitigation(state, advCountry.id);
+  const logisticsMitigation = clamp(advCountry.spending.infrastructure * 3.5 + advTech.supplyBonus * 1.4 + advDepotMit, 0, 0.72);
+  const supplyStretch = depthFactor > 0.35 ? clamp((depthFactor - 0.35) * 0.28 * (1 - logisticsMitigation), 0, 0.18) : 0;
 
   const dipIndex = buildDiplomacyIndex(state);
   const attDipSupply = diplomaticSupplyBonus(state, war.attacker, dipIndex);
@@ -299,25 +321,35 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   const attDipIntel = diplomaticIntelBonus(state, war.attacker, dipIndex);
   const defDipIntel = diplomaticIntelBonus(state, war.defender, dipIndex);
 
-  const attFuel = fuelSupplyFactor(state, war.attacker, attFrontForces);
-  const defFuel = fuelSupplyFactor(state, war.defender, defFrontForces);
-  const attSupply = supplyEfficiency(
-    att,
-    war.attackerStance ?? 'balanced',
-    isNaval,
-    navalRatio,
-    attFuel,
-    attAdvancing ? soilTerrain.supplyDrag * (0.5 + 0.5 * depthFactor) : 0,
-    attDipSupply,
+  const attFuel = clamp(fuelSupplyFactor(state, war.attacker, attFrontForces) * 0.55 + fuelReserveFactor(state, war.attacker) * 0.45, 0.42, 1);
+  const defFuel = clamp(fuelSupplyFactor(state, war.defender, defFrontForces) * 0.55 + fuelReserveFactor(state, war.defender) * 0.45, 0.42, 1);
+  const attAmmo = ammoCombatFactor(state, war.attacker);
+  const defAmmo = ammoCombatFactor(state, war.defender);
+  const attSupply = clamp(
+    supplyEfficiency(
+      att,
+      war.attackerStance ?? 'balanced',
+      isNaval,
+      navalRatio,
+      attFuel,
+      attAdvancing ? soilTerrain.supplyDrag * (0.5 + 0.5 * depthFactor) + supplyStretch : 0,
+      attDipSupply,
+    ) * (0.35 + 0.65 * attAmmo),
+    0.32,
+    1.0,
   );
-  const defSupply = supplyEfficiency(
-    def,
-    war.defenderStance ?? 'defense',
-    false,
-    1 - navalRatio,
-    defFuel,
-    !attAdvancing ? soilTerrain.supplyDrag * (0.5 + 0.5 * depthFactor) : 0,
-    defDipSupply,
+  const defSupply = clamp(
+    supplyEfficiency(
+      def,
+      war.defenderStance ?? 'defense',
+      false,
+      1 - navalRatio,
+      defFuel,
+      !attAdvancing ? soilTerrain.supplyDrag * (0.5 + 0.5 * depthFactor) + supplyStretch : 0,
+      defDipSupply,
+    ) * (0.35 + 0.65 * defAmmo),
+    0.32,
+    1.0,
   );
 
   const attWeMult = warExhaustionCombatMult(att);
@@ -329,51 +361,83 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   const hasCarrier = isNaval && Object.entries(att.inventory ?? {}).some(([id, n]) => n >= 1 && modelDef(id, custom)?.traits.includes('carrier'));
   const seaAttackFactor =
     (isNaval ? (att.forces.navy >= 1 ? 0.4 + 0.85 * navalRatio : 0.15) : 1 + Math.max(0, navalSupport) * 0.12) + (hasCarrier ? 0.1 : 0);
+  // Füzeyle vurulan depo, mevzi ve hava üssü cephedeki gücü düşürür
+  const airPart = (c: Country, f: Forces, base: number) => (base > 0 ? clamp((unitPowerFromForces(c, f, 'air', custom) + unitPowerFromForces(c, f, 'drones', custom)) / base, 0, 1) : 0);
+  const attPin = pinned.has(war.attacker), defPin = pinned.has(war.defender);
+  const attStruck = (attPin ? PINCER_MULT : 1) * payCombatMult(att) * strikeCombatMult(state, war.attacker, airPart(att, attFrontForces, attBasePower), taken.get(war.attacker));
+  const defStruck = (defPin ? PINCER_MULT : 1) * payCombatMult(def) * strikeCombatMult(state, war.defender, airPart(def, defFrontForces, defBasePower), taken.get(war.defender));
+
   const seaDefenseFactor = isNaval ? 1.15 + Math.max(0, -navalSupport) * 0.25 : 1 + Math.max(0, -navalSupport) * 0.12;
 
-  // Vatan savunması + arazi çarpanı (açık ova baz 1.1x; dağlık/ada/şehir güçlü savunma)
-  const homeDefenseMult = DEFENDER_BONUS * (1 + soilTerrain.defenseBonus);
+  // Vatan savunması + arazi çarpanı + cephede zamanla kazılan mevzi tahkimatı
+  const maxEntrench = soilTerrain.id === 'plains' ? 0.16 : 0.22;
+  const entrenchmentBonus = clamp(war.entrenchment ?? 0, 0, maxEntrench);
+  const homeDefenseMult = DEFENDER_BONUS * (1 + soilTerrain.defenseBonus) * (1 + entrenchmentBonus);
 
   const sA =
     attBasePower *
+    attStruck *
     attSupply *
     attWeMult *
     (1 + attDipIntel) *
-    (attAdvancing ? 1 : homeDefenseMult * (1 + 0.12 * aTraits.defensive)) *
-    (attAdvancing ? (1 + attDoc.attackBonus) * attStance.attackMult : (1 + attDoc.defenseBonus) * attStance.defenseMult) *
-    (1 + aSynergy + Math.max(0, counterBonus) + Math.max(0, airAdvantage) * 0.16) *
+    (attAdvancing ? 1 : homeDefenseMult * (1 + 0.08 * skillOf(att, 'infantry', custom)) * (1 + 0.12 * aTraits.defensive)) *
+    (1 + (attAdvancing ? attDoc.attackBonus : attDoc.defenseBonus) + (isNaval ? (attDoc.navalBonus ?? 0) : 0)) *
+    (attAdvancing ? courseOf(att).attack : courseOf(att).defense) *
+    (1 + aSynergy + Math.max(0, counterBonus) + Math.max(0, airAdvantage) * (skillOf(att, 'air', custom) === 2 ? 0.24 : 0.16)) *
     seaAttackFactor;
 
   const sD =
     defBasePower *
+    defStruck *
     defSupply *
     defWeMult *
     (1 + defDipIntel) *
-    (attAdvancing ? homeDefenseMult * (1 + 0.12 * dTraits.defensive) : 1) *
-    (attAdvancing ? (1 + defDoc.defenseBonus) * defStance.defenseMult : (1 + defDoc.attackBonus) * defStance.attackMult) *
-    (1 + dSynergy + Math.max(0, -counterBonus) + Math.max(0, -airAdvantage) * 0.16) *
+    (attAdvancing ? homeDefenseMult * (1 + 0.08 * skillOf(def, 'infantry', custom)) * (1 + 0.12 * dTraits.defensive) : 1) *
+    (1 + (attAdvancing ? defDoc.defenseBonus : defDoc.attackBonus) + (isNaval ? (defDoc.navalBonus ?? 0) : 0)) *
+    (attAdvancing ? courseOf(def).defense : courseOf(def).attack) *
+    (1 + dSynergy + Math.max(0, -counterBonus) + Math.max(0, -airAdvantage) * (skillOf(def, 'air', custom) === 2 ? 0.24 : 0.16)) *
     seaDefenseFactor;
 
   if (sA + sD <= 0) return state;
 
   const r = sA / (sA + sD);
-  const [winnerFront, loser] = r >= 0.5 ? [sA, def] : [sD, att];
+  const [winnerFront, loser] = sA > 0 && (sD <= 0 || Math.log2(sA / sD) + round.edge >= 0) ? [sA, def] : [sD, att];
+  // Günün emirleri güç oranının logaritmasına eklenir; yenen emir yaklaşık 1,7 kat güce denktir
+  const rawLog = sA > 0 && sD > 0 ? clamp(Math.log2(sA / sD), -MAX_LOG_RATIO, MAX_LOG_RATIO) : sA > 0 ? MAX_LOG_RATIO : -MAX_LOG_RATIO;
+  const logRatio = clamp(rawLog + round.edge, -MAX_LOG_RATIO, MAX_LOG_RATIO);
+  const attPushes = logRatio >= 0;
   const reach = clamp(winnerFront / Math.max(strength(loser, custom), 1), 0, 1) ** 2;
   const speedMult =
-    (r >= 0.5
-      ? attDoc.advanceSpeed * attStance.speedMult * (1 + 0.1 * aTraits.mobile)
-      : defDoc.advanceSpeed * defStance.speedMult * (1 + 0.1 * dTraits.mobile)) *
+    (attPushes
+      ? attDoc.advanceSpeed * attOrder.speed * (1 + 0.15 * skillOf(att, 'armor', custom)) * (1 + 0.1 * aTraits.mobile)
+      : defDoc.advanceSpeed * defOrder.speed * (1 + 0.15 * skillOf(def, 'armor', custom)) * (1 + 0.1 * dTraits.mobile)) *
     soilTerrain.advanceResistance;
   // İlerleme güç oranının logaritmasıyla: 1,25:1 yavaş, 2:1 belirgin, 4:1 ve üstü en hızlı.
-  const logRatio = sA > 0 && sD > 0 ? clamp(Math.log2(sA / sD), -MAX_LOG_RATIO, MAX_LOG_RATIO) : sA > 0 ? MAX_LOG_RATIO : -MAX_LOG_RATIO;
-  const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult * (war.trenches ?? 1);
+  // Karşı hücum: gerideki tarafın emri tuttuysa cephe ona döner
+  const geri = round.win * war.control < 0 ? recoil(Math.abs(war.control), round.run ?? 1, round.win * rawLog, plantsOf(attAdvancing ? att : def, 'supplyDepot')) : 0;
+  const dailyDelta = CONTROL_RATE * logRatio * reach * speedMult * (war.trenches ?? 1) * (logRatio * war.control > 0 ? resistance(war) : 1) * orderAdvance(round.win, logRatio, rawLog) + (round.win * Math.min(geri, Math.abs(war.control))) / ROUND_DAYS;
+
+  // Mevzi tahkimatı güncellenir: savunan taraf hattı tutarsa kazınır; hava üstünlüğü ve hızlı taarruz mevziyi kırar
+  const nextControl = clamp(war.control + dailyDelta, -100, 100);
+  const defenderStanceNow = attAdvancing ? (war.defenderStance ?? 'defense') : (war.attackerStance ?? 'defense');
+  const attackerAirEdge = attAdvancing ? airAdvantage : -airAdvantage;
+  let nextEntrench = entrenchmentBonus;
+  if ((war.control > 0 && nextControl < 0) || (war.control < 0 && nextControl > 0)) {
+    nextEntrench = 0;
+  } else if (Math.abs(dailyDelta) >= 0.85) {
+    nextEntrench = Math.max(0, nextEntrench - (0.018 + Math.max(0, attackerAirEdge) * 0.015));
+  } else {
+    const digRate = defenderStanceNow === 'defense' ? 0.008 : defenderStanceNow === 'balanced' ? 0.003 : -0.006;
+    const airErosion = attackerAirEdge > 0.25 ? (attackerAirEdge - 0.25) * 0.012 : 0;
+    nextEntrench = clamp(nextEntrench + digRate - airErosion, 0, maxEntrench);
+  }
 
   // Kayıplar çatışma genişliğine (küçük tarafın cephesi) ve karşı tarafın güç payına bağlıdır.
   const attAttrition = 1 + (1 - attSupply) * 0.85;
   const defAttrition = 1 + (1 - defSupply) * 0.85;
   const engaged = Math.min(aFront, dFront + dReserve);
-  const lossA = Math.min(aFront, 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attStance.casualtyMult * attAttrition);
-  const lossD = Math.min(dFront + dReserve, 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defStance.casualtyMult * defAttrition);
+  const lossA = Math.min(aFront, 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attOrder.casualty * (skillOf(att, 'drones', custom) === 2 ? 0.85 : 1) * (1 - 0.2 * round.win) * attAttrition);
+  const lossD = Math.min(dFront + dReserve, 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defOrder.casualty * (skillOf(def, 'drones', custom) === 2 ? 0.85 : 1) * (1 + 0.2 * round.win) * defAttrition);
 
   const fromFront = Math.min(dFront, lossD);
   // Tablo bugün bu adımda kopyalandıysa üstüne yazılır; değilse (ilk savaş ya da ilhak sonrası) kopyalanır
@@ -383,8 +447,8 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   if (aFront > 0) setFront(frontKey(war.attacker, war.defender), aFront - lossA);
   if (dFront > 0) setFront(frontKey(war.defender, war.attacker), dFront - fromFront);
 
-  const nextAttForces = applyBranchCasualties(att, attFrontForces, lossA, isNaval || coastalShared, custom);
-  const nextDefForces = applyBranchCasualties(def, defFrontForces, lossD, isNaval || coastalShared, custom);
+  const nextAttForces = applyBranchCasualties(att, attFrontForces, lossA, isNaval || coastalShared, hitRates(att, attFrontForces, aClass, dFire), custom);
+  const nextDefForces = applyBranchCasualties(def, defFrontForces, lossD, isNaval || coastalShared, hitRates(def, defFrontForces, dClass, aFire), custom);
 
   const lastBreakdown: CombatBreakdown = {
     attackerPower: sA,
@@ -397,18 +461,26 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
     defenderSupply: defSupply,
     attackerFuel: attFuel,
     defenderFuel: defFuel,
+    attackerAmmo: attAmmo,
+    defenderAmmo: defAmmo,
     terrainBonus: soilTerrain.defenseBonus,
+    supplyStretch,
+    entrenchmentBonus: nextEntrench,
     attackerExhaustion: att.warExhaustion ?? 0,
     defenderExhaustion: def.warExhaustion ?? 0,
+    ...(attPin ? { attackerPincer: true } : {}),
+    ...(defPin ? { defenderPincer: true } : {}),
     dailyDelta,
     attackerLoss: lossA,
     defenderLoss: lossD,
     attackerBranches: attFrontForces,
     defenderBranches: defFrontForces,
+    attackerHits: nextAttForces.hits,
+    defenderHits: nextDefForces.hits,
   };
 
-  countries[war.attacker] = { ...att, forces: nextAttForces.forces, troops: nextAttForces.troops, inventory: nextAttForces.inventory };
-  countries[war.defender] = { ...def, forces: nextDefForces.forces, troops: nextDefForces.troops, inventory: nextDefForces.inventory };
+  countries[war.attacker] = { ...att, forces: nextAttForces.forces, troops: nextAttForces.troops, inventory: nextAttForces.inventory, kit: nextAttForces.kit };
+  countries[war.defender] = { ...def, forces: nextDefForces.forces, troops: nextDefForces.troops, inventory: nextDefForces.inventory, kit: nextDefForces.kit };
   let next: GameState = {
     ...state,
     deployments,
@@ -417,7 +489,8 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
       ...state.wars,
       [key]: {
         ...war,
-        control: clamp(war.control + dailyDelta, -100, 100),
+        control: nextControl,
+        entrenchment: nextEntrench,
         attackerCasualties: (war.attackerCasualties ?? 0) + lossA,
         defenderCasualties: (war.defenderCasualties ?? 0) + lossD,
         lastBreakdown,
@@ -426,49 +499,51 @@ function fight(state: GameState, key: string, war: War, day: DayTables): GameSta
   };
 
   if (next.armyGroups && next.armyGroups.length > 0) {
-    if (war.attacker === next.playerId) next = applyCasualtiesToGroups(next, war.attacker, war.defender, nextAttForces.losses);
-    if (war.defender === next.playerId) next = applyCasualtiesToGroups(next, war.defender, war.attacker, nextDefForces.losses);
+    if (isHuman(next, war.attacker)) next = applyCasualtiesToGroups(next, war.attacker, war.defender, nextAttForces.losses);
+    if (isHuman(next, war.defender)) next = applyCasualtiesToGroups(next, war.defender, war.attacker, nextDefForces.losses);
   }
   next = fitDeployments(fitDeployments(next, war.attacker), war.defender);
   const control = next.wars[key].control;
   if (control >= 100) {
     // Oyuncu kazandıysa kendiliğinden sonuç yerine Barış Masası kararını açmasına izin ver
-    if (war.attacker === next.playerId) return next;
+    if (isHuman(next, war.attacker)) return next;
     return concludeVictory(next, war.attacker, war.defender);
   }
   if (control <= -100) {
-    if (war.defender === next.playerId) return next;
+    if (isHuman(next, war.defender)) return next;
     return concludeVictory(next, war.defender, war.attacker);
   }
   return next;
 }
 
-const SWALLOW_SHARE = 0.4; // galibin GSYİH'sine oranı bundan büyük ülke ilhak edilemez, uydu olur
 const MENACE = 40; // tehdidi buna varan yenilen silahsızlandırılır
 
-/** Yapay zekânın tam zaferden sonra isteyeceği barış: yalnız boyun eğdirmek isteyen ilhak eder ya da uydu yapar. */
+/** Yapay zekânın tam zaferden sonra isteyeceği barış: yalnız boyun eğdirmek isteyen, iradesi kırılmış rakibi uydu yapar; ilhak yoktur. */
 export function victoryAim(state: GameState, winner: string, loser: string): PeaceOptionId {
-  if (!state.ambitions) return 'annex';
+  const broken = willOf(state.wars[warKey(winner, loser)], willSide(state.wars[warKey(winner, loser)], loser)) <= WILL_GATE.vassal;
+  if (!state.ambitions) return broken ? 'vassal' : 'reparations';
   const a = state.ambitions.active[winner];
-  const { gdp, threat } = state.countries[loser];
-  if (a?.kind === 'dominate' && a.target === loser) return loser === state.playerId || gdp <= SWALLOW_SHARE * state.countries[winner].gdp ? 'annex' : 'vassal';
+  const { threat } = state.countries[loser];
+  if (a?.kind === 'dominate' && a.target === loser && broken) return 'vassal';
   const aggressor = state.wars[warKey(winner, loser)]?.attacker === loser;
   return aggressor || (threat ?? 0) >= MENACE ? 'demilitarize' : 'reparations';
 }
 
-function concludeVictory(state: GameState, winner: string, loser: string): GameState {
+export function concludeVictory(state: GameState, winner: string, loser: string): GameState {
   const settled = settlePeace(state, winner, loser, victoryAim(state, winner, loser));
   if (settled.ok) return settled.state;
-  return isArmed(state, loser) ? settlePeace(state, winner, loser, 'whitePeace').state : annex(state, winner, loser); // silahlı ülke haritadan silinmez
+  for (const o of ['demilitarize', 'reparations'] as const) { const r = settlePeace(state, winner, loser, o); if (r.ok) return r.state; }
+  return state; // iradesi kırılmayan ülke teslim olmaz: başkenti düşse de direniş sürer
 }
 
 /** Tüm savaşlar için bir günlük çatışma; cephe ±100'e ulaşırsa yapay zekâ barışı kendi hedefine göre dikte eder. */
-export function resolveCombat(state: GameState): GameState {
+/** `front`: kıskaç ve ele geçmiş hedefler; verilmezse dünyanın bugünkü cephelerinden bulunur. */
+export function resolveCombat(state: GameState, front: FrontContext = frontContext(state)): GameState {
   let next = state;
   const day: DayTables = { countries: null, deployments: null };
   for (const key of Object.keys(state.wars).sort()) {
     const war = next.wars[key];
-    if (war) next = fight(next, key, war, day);
+    if (war) next = fight(next, key, war, day, front);
   }
   return next;
 }
@@ -479,7 +554,7 @@ const unique = (ids: string[]) => [...new Set(ids)].sort();
 export function annex(state: GameState, conqueror: string, victim: string): GameState {
   const winner = state.countries[conqueror];
   const loser = state.countries[victim];
-  if (!winner || !loser || conqueror === victim) return state;
+  if (!winner || !loser || conqueror === victim || state.seats?.[victim]) return state; // oyuncunun ülkesi haritadan silinmez
 
   const est = estimateWarThreat(state, conqueror, victim);
   const countries = copyTable(state.countries);
@@ -565,12 +640,12 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   const attackers = new Set(Object.values(next.wars).filter((w) => w.allyOf === victim).map((w) => w.attacker));
   for (const attacker of attackers) next = endAllyWars(next, attacker, victim);
   next = recallInvalidGroups(next);
-  const text =
-    victim === state.playerId
-      ? `Ülken ${winner.name} tarafından ilhak edildi`
-      : conqueror === state.playerId
-        ? `${loser.name} ülkesini ilhak ettin (tehdit +${est.annexThreat}, işgal direnişi ve garnizon yükü başladı)`
-        : `${winner.name}, ${loser.name} ülkesini ilhak etti`;
+  const text = publicText(state, (me) =>
+    victim === me
+      ? tx`Ülken ${winner.name} tarafından ilhak edildi`
+      : conqueror === me
+        ? tx`${loser.name} ülkesini ilhak ettin (tehdit +${est.annexThreat}, işgal direnişi ve garnizon yükü başladı)`
+        : tx`${winner.name}, ${loser.name} ülkesini ilhak etti`);
   return appendLog(next, [{ day: state.day, countryId: conqueror, text }]);
 }
 

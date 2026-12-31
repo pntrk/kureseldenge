@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Equilibrio Global</string>
+    <string name="game_error_title">No se pudo iniciar el mapa</string>
+    <string name="game_error_body">Hubo un problema al cargar el mapa 3D. Inténtalo de nuevo.</string>
+    <string name="game_retry_action">Reintentar</string>
+    <string name="game_webgl_warning">No se pudo iniciar WebGL</string>
+</resources>

@@ -1,3 +1,4 @@
+import { zaman } from '../clock';
 import { adjustCredibility, canAffordCapital, spendCapital, type DiplomaticActionKind } from '../diplomacy/geopolitics';
 import { adjustRelation, getRelation, isSanctioning } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
@@ -7,6 +8,7 @@ import { importValue } from '../trade/network';
 import { GOOD_IDS } from '../trade/goods';
 import { clamp, LIMITS, type Book, type Country, type FinanceState, type GameState, type GoodId, type Loan, type MoneyStance, type TaxMix } from '../types';
 import { bookOf, creditScore, deficitShare, MAX_SOCIAL, MIXES, rateFor, STANCES, YEAR } from './books';
+import { tx } from '../../i18n';
 
 export const STANCE_DAYS = 90;
 export const MIX_DAYS = 180;
@@ -27,7 +29,7 @@ const CRISES = 12;
 export const putBook = (state: GameState, id: string, change: Partial<Book>): GameState => ({ ...state, finance: { ...state.finance!, books: { ...state.finance!.books, [id]: { ...state.finance!.books[id], ...change } } } });
 export const putFinance = (state: GameState, change: Partial<FinanceState>): GameState => ({ ...state, finance: { ...state.finance!, ...change } });
 export const putCountry = (state: GameState, id: string, change: Partial<Country>): GameState => ({ ...state, countries: { ...state.countries, [id]: { ...state.countries[id], ...change } } });
-const wait = (state: GameState, day: number | undefined, days: number): string | null => (day !== undefined && day + days > state.day ? `${day + days - state.day} gün sonra` : null);
+const wait = (state: GameState, day: number | undefined, days: number): string | null => (day !== undefined && day + days > state.day ? tx`${zaman(day + days - state.day)} sonra` : null);
 const ready = (state: GameState, id: string) => Boolean(state.finance?.books[id] && state.countries[id]);
 const crisis = (state: GameState, id: string, kind: FinanceState['crises'][number]['kind']): GameState => putFinance(state, { crises: [{ id, day: state.day, kind }, ...state.finance!.crises].slice(0, CRISES) });
 
@@ -38,19 +40,19 @@ export function pay(c: Country, amount: number): Pick<Country, 'treasury' | 'deb
 }
 
 export function stanceBlock(state: GameState, id: string): string | null {
-  return ready(state, id) ? wait(state, bookOf(state, id)!.stanceDay, STANCE_DAYS) : 'Ülke yok';
+  return ready(state, id) ? wait(state, bookOf(state, id)!.stanceDay, STANCE_DAYS) : tx('Ülke yok');
 }
 export function setStance(state: GameState, id: string, stance: MoneyStance): GameState {
   if (stanceBlock(state, id) !== null || bookOf(state, id)!.stance === stance) return state;
-  return logForPlayer(putBook(state, id, { stance, stanceDay: state.day }), [id], `Para politikası: ${STANCES[stance].name}`);
+  return logForPlayer(putBook(state, id, { stance, stanceDay: state.day }), [id], tx`Para politikası: ${STANCES[stance].name}`);
 }
 
 export function mixBlock(state: GameState, id: string): string | null {
-  return ready(state, id) ? wait(state, bookOf(state, id)!.mixDay, MIX_DAYS) : 'Ülke yok';
+  return ready(state, id) ? wait(state, bookOf(state, id)!.mixDay, MIX_DAYS) : tx('Ülke yok');
 }
 export function setMix(state: GameState, id: string, mix: TaxMix): GameState {
   if (mixBlock(state, id) !== null || bookOf(state, id)!.mix === mix) return state;
-  return logForPlayer(putBook(state, id, { mix, mixDay: state.day }), [id], `Vergi düzeni: ${MIXES[mix].name}`);
+  return logForPlayer(putBook(state, id, { mix, mixDay: state.day }), [id], tx`Vergi düzeni: ${MIXES[mix].name}`);
 }
 
 /** Sosyal harcama payı; istenen an değişir, halk farkı hisseder. */
@@ -59,8 +61,8 @@ export function setSocial(state: GameState, id: string, social: number): GameSta
 }
 
 export function bondBlock(state: GameState, id: string): string | null {
-  if (!ready(state, id)) return 'Ülke yok';
-  return creditScore(state, id) < BOND.score ? 'Kimse almıyor: not düşük' : wait(state, bookOf(state, id)!.bondDay, BOND.days);
+  if (!ready(state, id)) return tx('Ülke yok');
+  return creditScore(state, id) < BOND.score ? tx('Kimse almıyor: not düşük') : wait(state, bookOf(state, id)!.bondDay, BOND.days);
 }
 /** Tahvil: peşin para, borca yazılır. */
 export function sellBonds(state: GameState, id: string): GameState {
@@ -72,9 +74,9 @@ export function sellBonds(state: GameState, id: string): GameState {
 
 export const repayAmount = (c: Country): number => Math.min(c.debt, c.treasury, c.gdp * REPAY_SHARE);
 export function repayBlock(state: GameState, id: string): string | null {
-  if (!ready(state, id)) return 'Ülke yok';
+  if (!ready(state, id)) return tx('Ülke yok');
   const c = state.countries[id];
-  return c.debt <= 0 ? 'Borç yok' : c.treasury <= 0 ? 'Hazine boş' : null;
+  return c.debt <= 0 ? tx('Borç yok') : c.treasury <= 0 ? tx('Hazine boş') : null;
 }
 export function repayDebt(state: GameState, id: string): GameState {
   if (repayBlock(state, id) !== null) return state;
@@ -84,8 +86,8 @@ export function repayDebt(state: GameState, id: string): GameState {
 }
 
 export function printBlock(state: GameState, id: string): string | null {
-  if (!ready(state, id)) return 'Ülke yok';
-  return bookOf(state, id)!.program ? 'IMF programı yasaklıyor' : wait(state, bookOf(state, id)!.printDay, PRINT.days);
+  if (!ready(state, id)) return tx('Ülke yok');
+  return bookOf(state, id)!.program ? tx('IMF programı yasaklıyor') : wait(state, bookOf(state, id)!.printDay, PRINT.days);
 }
 /** Art arda basılan para her seferinde daha çok yakar; iki yıl basmayan sıfırdan başlar. */
 const printsOf = (state: GameState, id: string): number => {
@@ -98,37 +100,37 @@ export function printMoney(state: GameState, id: string): GameState {
   const c = state.countries[id];
   const b = bookOf(state, id)!;
   const next = putBook(putCountry(state, id, { treasury: c.treasury + c.gdp * PRINT.share }), id, { printDay: state.day, prints: printsOf(state, id) + 1, inflation: b.inflation + printJump(state, id) });
-  return logForPlayer(adjustCredibility(next, id, -PRINT.credibility), [id], 'Merkez bankası hazineye para bastı');
+  return logForPlayer(adjustCredibility(next, id, -PRINT.credibility), [id], tx('Merkez bankası hazineye para bastı'));
 }
 
 export function programBlock(state: GameState, id: string): string | null {
-  if (!ready(state, id)) return 'Ülke yok';
+  if (!ready(state, id)) return tx('Ülke yok');
   const { program, programWait } = bookOf(state, id)!;
-  if (program) return 'Program sürüyor';
-  if (programWait !== undefined && programWait > state.day) return `${programWait - state.day} gün sonra`;
-  return creditScore(state, id) >= PROGRAM.score ? 'Notun iyi, gerek yok' : null;
+  if (program) return tx('Program sürüyor');
+  if (programWait !== undefined && programWait > state.day) return tx`${zaman(programWait - state.day)} sonra`;
+  return creditScore(state, id) >= PROGRAM.score ? tx('Notun iyi, gerek yok') : null;
 }
 export function startProgram(state: GameState, id: string): GameState {
   if (programBlock(state, id) !== null) return state;
   const c = state.countries[id];
   const amount = c.gdp * PROGRAM.share;
   const next = putBook(putCountry(state, id, { treasury: c.treasury + amount, debt: c.debt + amount }), id, { program: { since: state.day, until: state.day + PROGRAM.days } });
-  return logForPlayer(crisis(next, id, 'program'), [id], 'IMF programı başladı: faiz düşük, bütçe açığı sınırlı');
+  return logForPlayer(crisis(next, id, 'program'), [id], tx('IMF programı başladı: faiz düşük, bütçe açığı sınırlı'));
 }
 /** Programın aylık denetimi: süresi dolar ya da açık sınırı aşılınca bozulur. */
 export function auditProgram(state: GameState, id: string): GameState {
   const program = bookOf(state, id)?.program;
   if (!program) return state;
-  if (state.day >= program.until) return logForPlayer(putBook(state, id, { program: undefined }), [id], 'IMF programı tamamlandı');
+  if (state.day >= program.until) return logForPlayer(putBook(state, id, { program: undefined }), [id], tx('IMF programı tamamlandı'));
   if (state.day - program.since < PROGRAM.grace || deficitShare(state, id) <= PROGRAM.deficit) return state;
-  return logForPlayer(adjustCredibility(crisis(putBook(state, id, { program: undefined, programWait: state.day + PROGRAM.retry }), id, 'broken'), id, -PROGRAM.credibility), [id], 'IMF programı bozuldu: bütçe açığı sınırı aşıldı');
+  return logForPlayer(adjustCredibility(crisis(putBook(state, id, { program: undefined, programWait: state.day + PROGRAM.retry }), id, 'broken'), id, -PROGRAM.credibility), [id], tx('IMF programı bozuldu: bütçe açığı sınırı aşıldı'));
 }
 
 export function restructureBlock(state: GameState, id: string): string | null {
-  if (!ready(state, id)) return 'Ülke yok';
+  if (!ready(state, id)) return tx('Ülke yok');
   const c = state.countries[id];
-  if (c.debt < RESTRUCTURE.debt * c.gdp) return `Borç %${RESTRUCTURE.debt * 100} altında`;
-  if (creditScore(state, id) >= RESTRUCTURE.score) return 'Ödeyebiliyorsun';
+  if (c.debt < RESTRUCTURE.debt * c.gdp) return tx`Borç %${RESTRUCTURE.debt * 100} altında`;
+  if (creditScore(state, id) >= RESTRUCTURE.score) return tx('Ödeyebiliyorsun');
   return wait(state, bookOf(state, id)!.defaulted, RESTRUCTURE.days);
 }
 /** Temerrüt: borcun bir bölümü ve dış krediler silinir; alacaklılar darılır. */
@@ -139,14 +141,14 @@ export function restructure(state: GameState, id: string): GameState {
   for (const l of state.finance!.loans) if (l.to === id) next = adjustRelation(next, id, l.from, RESTRUCTURE.relation);
   next = putFinance(next, { loans: next.finance!.loans.filter((l) => l.to !== id) });
   next = adjustCredibility(crisis(putBook(next, id, { defaulted: state.day, program: undefined }), id, 'default'), id, -RESTRUCTURE.credibility);
-  return logForPlayer(next, [id], `${c.name} borcunu ödeyemedi: %${RESTRUCTURE.cut * 100} silindi`);
+  return logForPlayer(next, [id], tx`${c.name} borcunu ödeyemedi: %${RESTRUCTURE.cut * 100} silindi`);
 }
 
 const broke = (state: GameState, me: string, action: DiplomaticActionKind): string | null => {
   const { ok, cost, have } = canAffordCapital(state, me, action);
-  return ok ? null : `${cost - have} sermaye eksik`;
+  return ok ? null : tx`${cost - have} sermaye eksik`;
 };
-const hostile = (state: GameState, a: string, b: string): string | null => (isAtWar(state, a, b) ? 'Savaştasınız' : isSanctioning(state, a, b) || isSanctioning(state, b, a) ? 'Yaptırım var' : null);
+const hostile = (state: GameState, a: string, b: string): string | null => (isAtWar(state, a, b) ? tx('Savaştasınız') : isSanctioning(state, a, b) || isSanctioning(state, b, a) ? tx('Yaptırım var') : null);
 const between = (state: GameState, from: string, to: string): Loan | undefined => state.finance?.loans.find((l) => l.from === from && l.to === to);
 
 export const loanAmount = (state: GameState, from: string, to: string): number => Math.min(state.countries[to].gdp * LEND.gdp, state.countries[from].treasury * LEND.treasury);
@@ -164,13 +166,13 @@ export const lendRelation = (state: GameState, to: string): number => LEND.relat
 
 export function lendBlock(state: GameState, to: string): string | null {
   const me = state.playerId;
-  if (!me || !ready(state, me) || !ready(state, to) || to === me) return 'Ülke yok';
+  if (!me || !ready(state, me) || !ready(state, to) || to === me) return tx('Ülke yok');
   const foe = hostile(state, me, to);
   if (foe) return foe;
-  if (between(state, me, to)) return 'Kredin sürüyor';
-  if (state.finance!.loans.filter((l) => l.from === me).length >= PLAYER_LOANS) return `En çok ${PLAYER_LOANS} kredi`;
-  if (getRelation(state, me, to) < LEND.floor) return 'Senden para almaz';
-  return loanWeight(state, to, loanAmount(state, me, to)) < LEND.least ? 'Hazine yetmiyor' : broke(state, me, 'lend');
+  if (between(state, me, to)) return tx('Kredin sürüyor');
+  if (state.finance!.loans.filter((l) => l.from === me).length >= PLAYER_LOANS) return tx`En çok ${PLAYER_LOANS} kredi`;
+  if (getRelation(state, me, to) < LEND.floor) return tx('Senden para almaz');
+  return loanWeight(state, to, loanAmount(state, me, to)) < LEND.least ? tx('Hazine yetmiyor') : broke(state, me, 'lend');
 }
 export function lend(state: GameState, to: string): GameState {
   if (lendBlock(state, to) !== null) return state;
@@ -181,15 +183,15 @@ export function lend(state: GameState, to: string): GameState {
 export const askAmount = (state: GameState, from: string): number => Math.min(state.countries[state.playerId!].gdp * ASK.gdp, state.countries[from].treasury * LEND.treasury);
 export function askBlock(state: GameState, from: string): string | null {
   const me = state.playerId;
-  if (!me || !ready(state, me) || !ready(state, from) || from === me) return 'Ülke yok';
+  if (!me || !ready(state, me) || !ready(state, from) || from === me) return tx('Ülke yok');
   const foe = hostile(state, me, from);
   if (foe) return foe;
-  if (between(state, from, me)) return 'Borcun sürüyor';
-  if (state.finance!.loans.filter((l) => l.to === me).length >= PLAYER_LOANS) return `En çok ${PLAYER_LOANS} kredi`;
+  if (between(state, from, me)) return tx('Borcun sürüyor');
+  if (state.finance!.loans.filter((l) => l.to === me).length >= PLAYER_LOANS) return tx`En çok ${PLAYER_LOANS} kredi`;
   // Notu düşük olana yalnız dostu borç verir
   const need = Math.round(ASK.relation + Math.max(0, 60 - creditScore(state, me)));
-  if (getRelation(state, me, from) < need) return `İlişki en az ${need}`;
-  return askAmount(state, from) < state.countries[me].gdp * 0.001 ? 'Verecek parası yok' : broke(state, me, 'askLoan');
+  if (getRelation(state, me, from) < need) return tx`İlişki en az ${need}`;
+  return askAmount(state, from) < state.countries[me].gdp * 0.001 ? tx('Verecek parası yok') : broke(state, me, 'askLoan');
 }
 export function askLoan(state: GameState, from: string): GameState {
   if (askBlock(state, from) !== null) return state;
@@ -198,7 +200,7 @@ export function askLoan(state: GameState, from: string): GameState {
 
 export function forgiveBlock(state: GameState, loanId: number): string | null {
   const loan = state.finance?.loans.find((l) => l.id === loanId && l.from === state.playerId);
-  return loan ? wait(state, loan.since, FORGIVE_DAYS) : 'Alacak yok';
+  return loan ? wait(state, loan.since, FORGIVE_DAYS) : tx('Alacak yok');
 }
 /** Oyuncunun alacağını silmesi: ilk yıl geçmeden olmaz, minnet silinen tutarla ölçülür. */
 export function forgive(state: GameState, loanId: number): GameState {
@@ -221,14 +223,14 @@ export const ventureCost = (state: GameState): number => state.countries[state.p
 export const ventureYield = (c: Country): number => VENTURE.yield + aggregateTechEffects(c.techs).ventureYield;
 export function ventureBlock(state: GameState, to: string): string | null {
   const me = state.playerId;
-  if (!me || !ready(state, me) || !ready(state, to) || to === me) return 'Ülke yok';
+  if (!me || !ready(state, me) || !ready(state, to) || to === me) return tx('Ülke yok');
   const foe = hostile(state, me, to);
   if (foe) return foe;
-  const mine = state.finance!.ventures;
-  if (mine.some((v) => v.to === to)) return 'Tesisin var';
-  if (mine.length >= VENTURE.max) return `En çok ${VENTURE.max} tesis`;
-  if (getRelation(state, me, to) < VENTURE.floor) return `İlişki en az ${VENTURE.floor}`;
-  return state.countries[me].treasury < ventureCost(state) ? 'Hazine yetmiyor' : broke(state, me, 'venture');
+  const mine = state.finance!.ventures.filter((v) => (v.by ?? me) === me);
+  if (mine.some((v) => v.to === to)) return tx('Tesisin var');
+  if (mine.length >= VENTURE.max) return tx`En çok ${VENTURE.max} tesis`;
+  if (getRelation(state, me, to) < VENTURE.floor) return tx`İlişki en az ${VENTURE.floor}`;
+  return state.countries[me].treasury < ventureCost(state) ? tx('Hazine yetmiyor') : broke(state, me, 'venture');
 }
 export function openVenture(state: GameState, to: string): GameState {
   if (ventureBlock(state, to) !== null) return state;
@@ -236,8 +238,8 @@ export function openVenture(state: GameState, to: string): GameState {
   const cost = ventureCost(state);
   const good = ventureGood(state, to);
   const next = putCountry(spendCapital(state, me, 'venture'), me, { treasury: state.countries[me].treasury - cost });
-  return adjustRelation(putFinance(next, { ventures: [...next.finance!.ventures, { to, good, cost, since: state.day }] }), to, me, VENTURE.relation);
+  return adjustRelation(putFinance(next, { ventures: [...next.finance!.ventures, { ...(state.seats ? { by: me } : {}), to, good, cost, since: state.day }] }), to, me, VENTURE.relation);
 }
 /** Yıllık getiri: küçük ekonomide dev tesis az kazanır. */
-export const ventureIncome = (state: GameState, cost: number, to: string): number => (state.countries[to] ? Math.min(cost, state.countries[to].gdp * 0.05) * ventureYield(state.countries[state.playerId!]) : 0);
+export const ventureIncome = (state: GameState, cost: number, to: string, by: string = state.playerId!): number => (state.countries[to] ? Math.min(cost, state.countries[to].gdp * 0.05) * ventureYield(state.countries[by]) : 0);
 

@@ -5,6 +5,9 @@ import { tradeHit } from '../trade/effects';
 import { isEnergyExporter } from '../identity';
 import { aggregateTechEffects } from '../tech/engine';
 import { clamp, SPENDING_KEYS, type Book, type Country, type FinanceState, type GameState, type MoneyStance, type Reason, type TaxMix } from '../types';
+import { isHuman } from '../seats';
+import { outputOf, unpaidOf } from '../output';
+import { tx } from '../../i18n';
 
 export const YEAR = 365;
 export const BASE_INTEREST = 0.03; // ekonomi adımının notsuz faizi
@@ -21,18 +24,18 @@ const SOCIAL_SPEED = 1 / 1095;
 export interface StanceSpec { name: string; inflation: number; growth: number; jobs: number; memory: number }
 /** Para politikası. `jobs` işsizlik hedefine eklenen puan, `memory` eski enflasyonun beklentide kalan payıdır. */
 export const STANCES: Record<MoneyStance, StanceSpec> = {
-  loose: { name: 'Gevşek', inflation: 4, growth: 0.005, jobs: -1, memory: 0.85 },
-  neutral: { name: 'Nötr', inflation: 0, growth: 0, jobs: 0, memory: 0.7 },
-  tight: { name: 'Sıkı', inflation: -3, growth: -0.006, jobs: 1, memory: 0.35 },
+  loose: { name: tx('Gevşek'), inflation: 4, growth: 0.011, jobs: -1, memory: 0.85 },
+  neutral: { name: tx('Nötr'), inflation: 0, growth: 0, jobs: 0, memory: 0.7 },
+  tight: { name: tx('Sıkı'), inflation: -3, growth: -0.006, jobs: 1, memory: 0.35 },
 };
 
 export interface MixSpec { name: string; revenue: number; growth: number; jobs: number; inflation: number; support: number }
 /** Vergi yükünün kime bindiği; toplam oran ayrı ayardır. */
 export const MIXES: Record<TaxMix, MixSpec> = {
-  balanced: { name: 'Dengeli', revenue: 0, growth: 0, jobs: 0, inflation: 0, support: 0 },
-  consumption: { name: 'Tüketim', revenue: 0.08, growth: 0, jobs: 0, inflation: 1.5, support: -5 },
-  wealth: { name: 'Servet', revenue: 0.03, growth: -0.004, jobs: 0, inflation: 0, support: 5 },
-  business: { name: 'Yatırım dostu', revenue: -0.07, growth: 0.004, jobs: -0.5, inflation: 0, support: -1 },
+  balanced: { name: tx('Dengeli'), revenue: 0, growth: 0, jobs: 0, inflation: 0, support: 0 },
+  consumption: { name: tx('Tüketim'), revenue: 0.08, growth: 0, jobs: 0, inflation: 1.5, support: -5 },
+  wealth: { name: tx('Servet'), revenue: 0.03, growth: -0.004, jobs: 0, inflation: 0, support: 5 },
+  business: { name: tx('Yatırım dostu'), revenue: -0.07, growth: 0.004, jobs: -0.5, inflation: 0, support: -1 },
 };
 
 /** Ocak 2025'te bilinen yüksek enflasyonlar (yıllık %, yaklaşık). */
@@ -53,7 +56,7 @@ export const MAX_SOCIAL = 0.3;
 
 /** Bütçenin sosyal harcama dışındaki açığı, GSYİH payı. */
 const plainDeficit = (state: GameState, c: Country, book: Pick<Book, 'mix'>, rate: number): number =>
-  SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0) + (armyShortfall(c) + c.debt * rate) / Math.max(c.gdp, 1) - c.taxRate * (1 + aggregateTechEffects(c.techs).taxEfficiency + MIXES[book.mix].revenue + diplomaticFiscalMods(state, c.id).taxBonus);
+  SPENDING_KEYS.reduce((s, k) => s + c.spending[k], 0) + (armyShortfall(c) + c.debt * rate) / Math.max(c.gdp, 1) - c.taxRate * outputOf(c) * (1 + aggregateTechEffects(c.techs).taxEfficiency + MIXES[book.mix].revenue + diplomaticFiscalMods(state, c.id).taxBonus);
 
 /** `old`: maliyesiz kayıttan geçiş; oyuncunun alıştığı fazla bir anda açığa dönmez, geçmişte kalmış enflasyon hortlamaz. */
 export function createFinance(state: GameState, old = false): FinanceState {
@@ -64,7 +67,7 @@ export function createFinance(state: GameState, old = false): FinanceState {
   for (const id in state.countries) {
     const known = START_INFLATION[id] ?? NORMAL_INFLATION;
     const inflation = old && state.day > YEAR ? Math.min(known, 10) : known;
-    const deficit = old && id === state.playerId ? OLD_SURPLUS : (START_DEFICIT[id] ?? NORMAL_DEFICIT);
+    const deficit = old && isHuman(state, id) ? OLD_SURPLUS : (START_DEFICIT[id] ?? NORMAL_DEFICIT);
     books[id] = { inflation, usual: inflation, social: 0, socialUsual: 0, stance: inflation > 10 ? 'tight' : 'neutral', mix: 'balanced', ...(id in START_DEFAULTS ? { defaulted: -START_DEFAULTS[id] } : {}) };
     gdp[id] = state.countries[id].gdp;
     // Vergi ile sayılan harcamaların arası emekli, yardım ve memur gideridir: açık gerçekteki kadar çıkar
@@ -93,15 +96,17 @@ export function creditReasons(state: GameState, id: string): Reason[] {
   const rich = gdp / Math.max(c.population, 1);
   const since = book.defaulted === undefined ? Infinity : state.day - book.defaulted;
   return [
-    { label: 'Temel', amount: 71 },
-    { label: 'Borç', amount: -38 * Math.max(0, debt - 0.4) },
-    { label: 'İstikrar', amount: 0.5 * Math.min(0, c.stability - 60) },
-    { label: 'Enflasyon', amount: -Math.min(25, 0.8 * Math.max(0, book.inflation - 4)) },
-    { label: 'Zenginlik', amount: rich >= 30_000 ? 12 : rich >= 12_000 ? 6 : 0 },
-    { label: 'Ekonominin büyüklüğü', amount: gdp >= 2e12 ? 12 : gdp >= 4e11 ? 5 : 0 },
-    { label: 'Hazine', amount: Math.min(6, (60 * c.treasury) / gdp) },
-    { label: 'Savaş yorgunluğu', amount: -0.15 * (c.warExhaustion ?? 0) },
-    { label: 'Geçmiş temerrüt', amount: since < DEFAULT_MEMORY ? -30 * (1 - since / DEFAULT_MEMORY) : 0 },
+    { label: tx('Temel'), amount: 71 },
+    { label: tx('Borç'), amount: -38 * Math.max(0, debt - 0.4) },
+    { label: tx('İstikrar'), amount: 0.5 * Math.min(0, c.stability - 60) },
+    { label: tx('Enflasyon'), amount: -Math.min(25, 0.8 * Math.max(0, book.inflation - 4)) },
+    { label: tx('Zenginlik'), amount: rich >= 30_000 ? 12 : rich >= 12_000 ? 6 : 0 },
+    { label: tx('Ekonominin büyüklüğü'), amount: gdp >= 2e12 ? 12 : gdp >= 4e11 ? 5 : 0 },
+    { label: tx('Hazine'), amount: Math.min(6, (60 * c.treasury) / gdp) },
+    { label: tx('Savaş yorgunluğu'), amount: -0.15 * (c.warExhaustion ?? 0) },
+    { label: tx('Üretim düzeyi'), amount: -40 * Math.max(0, 1 - outputOf(c)) },
+    { label: tx('Geciken ödemeler'), amount: -15 * unpaidOf(c) },
+    { label: tx('Geçmiş temerrüt'), amount: since < DEFAULT_MEMORY ? -30 * (1 - since / DEFAULT_MEMORY) : 0 },
   ].filter((r) => r.amount !== 0);
 }
 
@@ -136,18 +141,18 @@ export function inflationReasons(state: GameState, id: string): Reason[] {
   const price = (state.energyPrice ?? 1) - 1;
   const short = tradeHit(state, id) ? shortage(state, id, 'energy') + shortage(state, id, 'food') : 0;
   const reasons = [
-    { label: 'Olağan', amount: NORMAL_INFLATION },
-    { label: 'Beklenti', amount: STANCES[book.stance].memory * Math.max(0, book.usual - NORMAL_INFLATION) },
-    { label: 'Isınan ekonomi', amount: 60 * Math.max(0, (state.finance!.pulse[id] ?? 0) - HEAT) },
-    { label: 'Para politikası', amount: STANCES[book.stance].inflation },
-    { label: 'Vergi düzeni', amount: MIXES[book.mix].inflation },
-    { label: 'Bütçe açığı', amount: 40 * clamp(deficitShare(state, id) - 0.03, 0, 0.3) },
-    { label: 'Enerji fiyatı', amount: price > 0 && !isEnergyExporter(c) ? 6 * price : 0 },
-    { label: 'Kıtlık', amount: 15 * short },
-    { label: 'Savaş yorgunluğu', amount: 0.06 * (c.warExhaustion ?? 0) },
+    { label: tx('Olağan'), amount: NORMAL_INFLATION },
+    { label: tx('Beklenti'), amount: STANCES[book.stance].memory * Math.max(0, book.usual - NORMAL_INFLATION) },
+    { label: tx('Isınan ekonomi'), amount: 60 * Math.max(0, (state.finance!.pulse[id] ?? 0) - HEAT) },
+    { label: tx('Para politikası'), amount: STANCES[book.stance].inflation },
+    { label: tx('Vergi düzeni'), amount: MIXES[book.mix].inflation },
+    { label: tx('Bütçe açığı'), amount: 40 * clamp(deficitShare(state, id) - 0.03, 0, 0.3) },
+    { label: tx('Enerji fiyatı'), amount: price > 0 && !isEnergyExporter(c) ? 6 * price : 0 },
+    { label: tx('Kıtlık'), amount: 15 * short },
+    { label: tx('Savaş yorgunluğu'), amount: 0.06 * (c.warExhaustion ?? 0) },
   ];
   const above = reasons.reduce((s, r) => s + r.amount, 0) - COMFORT;
-  return [...reasons, { label: 'Teknoloji', amount: -Math.min(aggregateTechEffects(c.techs).inflationCut, Math.max(0, above)) }].filter((r) => r.amount !== 0);
+  return [...reasons, { label: tx('Teknoloji'), amount: -Math.min(aggregateTechEffects(c.techs).inflationCut, Math.max(0, above)) }].filter((r) => r.amount !== 0);
 }
 
 export const inflationTarget = (state: GameState, id: string): number => Math.max(0.5, inflationReasons(state, id).reduce((s, r) => s + r.amount, 0));
@@ -176,12 +181,12 @@ export function financeGrowth(state: GameState, id: string): Reason[] {
   const add = (label: string, amount: number) => amount !== 0 && out.push({ label, amount });
   let ventures = 0;
   for (const v of state.finance!.ventures) if (v.to === id) ventures += VENTURE_GROWTH;
-  add('Para politikası', STANCES[book.stance].growth);
-  add('Vergi düzeni', MIXES[book.mix].growth);
-  add('Enflasyon', book.inflation > HIGH_INFLATION ? -Math.min(0.02, 0.0005 * (book.inflation - HIGH_INFLATION)) : 0);
-  add('IMF programı', book.program ? -0.003 : 0);
-  add('Ortakların ekonomisi', state.finance!.spill[id] ?? 0);
-  add('Yabancı yatırım', ventures);
+  add(tx('Para politikası'), STANCES[book.stance].growth);
+  add(tx('Vergi düzeni'), MIXES[book.mix].growth);
+  add(tx('Enflasyon'), book.inflation > HIGH_INFLATION ? -Math.min(0.02, 0.0005 * (book.inflation - HIGH_INFLATION)) : 0);
+  add(tx('IMF programı'), book.program ? -0.003 : 0);
+  add(tx('Ortakların ekonomisi'), state.finance!.spill[id] ?? 0);
+  add(tx('Yabancı yatırım'), ventures);
   return out;
 }
 const NONE: Reason[] = [];
@@ -190,15 +195,18 @@ export const VENTURE_GROWTH = 0.002;
 /** Sosyal harcamanın alışılandan farkı, GSYİH puanı. */
 const socialGap = (b: Book): number => 100 * (b.social - b.socialUsual);
 
-/** Alışılandan yüksek enflasyonun ve sosyal kesintinin günlük istikrar etkisi. */
+/** Alışılandan yüksek veya kronik enflasyonun ve sosyal kesintinin günlük istikrar etkisi. */
 export function financeStability(state: GameState, id: string): Reason[] {
   const book = bookOf(state, id);
   if (!book) return NONE;
-  const [anger, gap] = [felt(book), socialGap(book)];
-  if (anger === 0 && gap === 0) return NONE;
+  const anger = felt(book);
+  const chronic = Math.max(0, book.inflation - 10);
+  const gap = socialGap(book);
+  if (anger === 0 && chronic === 0 && gap === 0) return NONE;
   return [
-    { label: 'Enflasyon', amount: -0.02 * Math.min(12, 0.5 * anger) },
-    { label: 'Sosyal harcama', amount: 0.02 * clamp((gap < 0 ? 1.5 : 0.5) * gap, -12, 3) },
+    { label: tx('Enflasyon'), amount: -0.02 * Math.min(12, 0.5 * anger) },
+    { label: tx('Kronik enflasyon'), amount: chronic > 0 ? -0.012 * Math.min(8, 0.25 * chronic) : 0 },
+    { label: tx('Sosyal harcama'), amount: 0.02 * clamp((gap < 0 ? 1.5 : 0.5) * gap, -12, 3) },
   ].filter((r) => r.amount !== 0);
 }
 
@@ -216,10 +224,10 @@ export function financeSupportReasons(state: GameState, id: string): Reason[] {
   if (!book) return [];
   const gap = socialGap(book);
   return [
-    { label: 'Fiyat artışı', amount: -Math.min(14, 0.5 * felt(book) + 0.12 * Math.max(0, book.inflation - HIGH_INFLATION)) },
-    { label: 'Sosyal harcama', amount: clamp((gap < 0 ? 2.5 : 1) * gap, -15, 6) },
-    { label: 'Vergi düzeni', amount: MIXES[book.mix].support },
-    { label: 'IMF programı', amount: book.program ? -5 : 0 },
+    { label: tx('Fiyat artışı'), amount: -Math.min(14, 0.5 * felt(book) + 0.12 * Math.max(0, book.inflation - HIGH_INFLATION)) },
+    { label: tx('Sosyal harcama'), amount: clamp((gap < 0 ? 2.5 : 1) * gap, -15, 6) },
+    { label: tx('Vergi düzeni'), amount: MIXES[book.mix].support },
+    { label: tx('IMF programı'), amount: book.program ? -5 : 0 },
   ];
 }
 
@@ -227,5 +235,13 @@ type Mods = { taxBonus: number; interestCut: number; unemploymentPressure?: numb
 export function withFinance(state: GameState, id: string, mods: Mods): Mods {
   const book = bookOf(state, id);
   if (!book) return mods;
-  return { ...mods, taxBonus: mods.taxBonus + MIXES[book.mix].revenue, interestCut: mods.interestCut + BASE_INTEREST - (book.rate ?? interestRate(state, id)), jobs: STANCES[book.stance].jobs + MIXES[book.mix].jobs, social: book.social };
+  // Kronik yüksek enflasyon reel vergi tahsilatını aşındırır (Tanzi etkisi)
+  const inflationTaxDrag = book.inflation > 12 ? -Math.min(0.08, 0.002 * (book.inflation - 12)) : 0;
+  return {
+    ...mods,
+    taxBonus: mods.taxBonus + MIXES[book.mix].revenue + inflationTaxDrag,
+    interestCut: mods.interestCut + BASE_INTEREST - (book.rate ?? interestRate(state, id)),
+    jobs: STANCES[book.stance].jobs + MIXES[book.mix].jobs,
+    social: book.social,
+  };
 }

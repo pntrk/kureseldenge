@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Küresel Denge</string>
+    <string name="game_error_title">Harita başlatılamadı</string>
+    <string name="game_error_body">Üç boyutlu harita yüklenirken bir sorun oluştu. Yeniden deneyin.</string>
+    <string name="game_retry_action">Yeniden dene</string>
+    <string name="game_webgl_warning">WebGL başlatılamadı</string>
+</resources>

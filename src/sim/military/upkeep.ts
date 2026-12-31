@@ -1,11 +1,16 @@
+import { zaman } from '../clock';
 import { getRelation, isSanctioning } from '../diplomacy/relations';
 import { logForPlayer } from '../log';
-import type { Country, GameState, ModelDef, ModelId, PartId } from '../types';
+import type { Country, GameState, ModelDef, ModelId, PartId, TechId } from '../types';
 import { armsMoney, payForArms } from './fund';
 import { modelDef, modelUnitCost } from './models';
-import { hasSupplier, lackingPart, partLevel, PART_COST, PART_IDS, PART_NAMES, PART_SHARE, partsAt } from './parts';
+import { hasSupplier, lackingPart, partLevel, PART_COST, PART_IDS, PART_NAMES, PART_SHARE, PART_TECHS, partsAt } from './parts';
 import { isAtWar } from './war';
+import { levelOf } from './levels';
+import { partsLoss } from './links';
 import { copyTable } from '../table';
+import { humans, isHuman } from '../seats';
+import { lower, tx } from '../../i18n';
 
 /** Yedek parça ve modernizasyon: eldeki silahın durumu. */
 export const READY_WAR = 0.6;
@@ -19,8 +24,12 @@ export const UPKEEP_STEP = 10; // oyuncunun hazırlığı on günde, öteki ülk
 const WORLD_STEP = 30;
 export const FALL = SPAN / 540; // günde; dibe yaklaşık 18 ayda iner
 const RISE = SPAN / 90;
+const WAR_FALL = 4; // savaşta parça harcanır: hazırlık bu kadar hızlı düşer
+const WAR_STEP = 24;
+/** Silah ne kadar ileriyse parçaya o kadar bağlıdır. */
+const PART_NEED = [0.5, 0.5, 0.75, 1, 1, 1] as const;
 
-export const MODERNIZE_DAYS = 120;
+export const MODERNIZE_DAYS = 60;
 const MODERNIZE_COST = 0.35; // yeni birim fiyatının payı
 const MODERN_PARTS: readonly PartId[] = ['electronics', 'munitions'];
 const MIN_COUNT = 1; // bu sayının altındaki kalan birim için iş açılmaz
@@ -70,14 +79,21 @@ function spareTarget(state: GameState, id: string, model: ModelId, bonds: Record
   return PART_IDS.every((p) => partLevel(c, p) >= def.generation) ? { ...best, target: (1 + best.target) / 2 } : best;
 }
 
-function stepReadiness(state: GameState, c: Country, days: number): Country {
+function partNeed(state: GameState, c: Country, model: ModelId): number {
+  const def = modelDef(model, state.customModels);
+  return !def ? 0 : PART_NEED[Math.min(5, Math.max(def.generation, levelOf(c, def.branch, state.customModels)))];
+}
+
+function stepReadiness(state: GameState, c: Country, days: number, war = false): Country {
+  const lost = partsLoss(state, c.id);
   let next: Record<ModelId, number> | null = null;
   let changed = false;
   const bonds: Record<string, number> = {}; // aynı satıcının modelleri ilişkiyi bir kez sorar
   for (const model in c.inventory) {
     const now = readinessOf(c, model);
-    const { target } = c.inventory[model] > 0 ? readyTarget(state, c.id, model, bonds) : FULL;
-    const value = now > target ? Math.max(target, now - FALL * days) : Math.min(target, now + RISE * days);
+    const { target: bond } = c.inventory[model] > 0 ? readyTarget(state, c.id, model, bonds) : FULL;
+    const target = lost > 0 ? Math.min(bond, Math.max(READY_WAR, bond - lost * partNeed(state, c, model))) : bond;
+    const value = now > target ? Math.max(target, now - FALL * days * (war ? WAR_FALL : 1)) : Math.min(target, now + RISE * days);
     if (value !== now) changed = true;
     if (value < 1) (next ??= {})[model] = value;
   }
@@ -104,20 +120,25 @@ function finishModernizing(c: Country, day: number): Country {
 export function stepUpkeep(state: GameState): GameState {
   const world = state.day % WORLD_STEP === 0;
   let countries: GameState['countries'] | null = null;
-  for (const id of world ? Object.keys(state.countries) : state.playerId ? [state.playerId] : []) {
+  const fighting = new Set(Object.values(state.wars).flatMap((w) => [w.attacker, w.defender])), warDay = state.day % WAR_STEP === 0;
+  for (const id of world ? Object.keys(state.countries) : new Set([...humans(state), ...(warDay ? fighting : [])])) {
     const c = state.countries[id];
     if (!c) continue;
     let next = finishModernizing(c, state.day);
-    if (id !== state.playerId) next = stepReadiness(state, trimModernized(next), WORLD_STEP);
+    if (fighting.has(id)) next = !warDay ? next : stepReadiness(state, trimModernized(next), WAR_STEP, true);
+    else if (!isHuman(state, id)) next = stepReadiness(state, trimModernized(next), WORLD_STEP);
     else if (state.day % UPKEEP_STEP === 0) next = stepReadiness(state, trimModernized(next), UPKEEP_STEP);
     if (next !== c) (countries ??= copyTable(state.countries))[id] = next;
   }
   if (!countries) return state;
-  const after = { ...state, countries };
-  const me = state.playerId;
-  if (!me || countries[me] === state.countries[me]) return after;
+  let after: GameState = { ...state, countries };
+  for (const me of humans(state)) if (countries[me] !== state.countries[me]) after = noteModernized(after, state, me);
+  return after;
+}
+
+function noteModernized(after: GameState, state: GameState, me: string): GameState {
   const done = (state.countries[me].modernizing ?? []).filter((j) => j.until <= state.day).map((j) => modelDef(j.model, state.customModels)?.name ?? j.model);
-  return done.length > 0 ? logForPlayer(after, [me], `Modernizasyon bitti: ${done.join(', ')}`) : after;
+  return done.length > 0 ? logForPlayer(after, [me], tx`Modernizasyon bitti: ${done.join(', ')}`) : after;
 }
 
 /** Oyunun ilk gününde yıllardır süren kopukluklar zaten etkisini göstermiştir. */
@@ -148,15 +169,23 @@ export function modernizeCost(state: GameState, id: string, model: ModelId): num
 export function modernizeBlock(state: GameState, id: string, model: ModelId): string | null {
   const c = state.countries[id];
   const def = modelDef(model, state.customModels);
-  if (!c || !def) return 'Bilinmeyen model';
-  if (c.modernizing?.some((j) => j.model === model)) return 'Sürüyor';
-  if ((c.demilitarizedUntil ?? 0) > state.day) return `Silahsızlandırma antlaşması (${Math.ceil(c.demilitarizedUntil! - state.day)} gün)`;
-  if (plainCount(c, model) < MIN_COUNT) return c.modernized?.[model] ? 'Modernize edildi' : 'Elde yok';
-  if (def.generation > 3) return '4. nesil zaten en üst düzey';
+  if (!c || !def) return tx('Bilinmeyen model');
+  if (c.modernizing?.some((j) => j.model === model)) return tx('Sürüyor');
+  if ((c.demilitarizedUntil ?? 0) > state.day) return tx`Silahsızlandırma antlaşması (${zaman(Math.ceil(c.demilitarizedUntil! - state.day))})`;
+  if (plainCount(c, model) < MIN_COUNT) return c.modernized?.[model] ? tx('Modernize edildi') : tx('Elde yok');
+  if (def.generation > 3) return tx('4. nesil zaten en üst düzey');
   const need = def.generation + 1;
   const missing = MODERN_PARTS.find((p) => partLevel(c, p) < need && !hasSupplier(state, id, p, need));
-  if (missing) return `${need}. düzey ${PART_NAMES[missing].toLocaleLowerCase('tr')} yok`;
-  return armsMoney(c) < modernizeCost(state, id, model) ? 'Hazine yetersiz' : null;
+  if (missing) return tx`${need}. düzey ${lower(PART_NAMES[missing])} yok`;
+  return armsMoney(c) < modernizeCost(state, id, model) ? tx('Hazine yetersiz') : null;
+}
+
+/** Yenilemenin istediği ve ne ülkede ne satıcıda bulunan parçaları açan teknolojiler. */
+export function modernizeTechs(state: GameState, id: string, model: ModelId): TechId[] {
+  const c = state.countries[id], def = modelDef(model, state.customModels);
+  if (!c || !def || def.generation > 3) return [];
+  const need = def.generation + 1;
+  return [...new Set(MODERN_PARTS.filter((p) => partLevel(c, p) < need && !hasSupplier(state, id, p, need)).map((p): TechId => (need <= 2 ? 'ind_modular' : PART_TECHS[p][need as 3 | 4])))];
 }
 
 /** Eldeki bütün eski birimleri yeni elektronik ve mühimmatla yeniler. Dış parçanın payı satıcısına gider. */
@@ -168,5 +197,5 @@ export function modernize(state: GameState, id: string, model: ModelId): GameSta
   const job = { model, count: plainCount(c, model), until: state.day + MODERNIZE_DAYS };
   const countries = { ...state.countries, [id]: { ...payForArms(c, cost), modernizing: [...(c.modernizing ?? []), job] } };
   for (const { supplier } of modernParts(state, id, def)) if (supplier) countries[supplier] = { ...countries[supplier], treasury: countries[supplier].treasury + cost * PART_SHARE };
-  return logForPlayer({ ...state, countries }, [id], `${def.name} modernizasyonu başladı (${MODERNIZE_DAYS} gün)`);
+  return logForPlayer({ ...state, countries }, [id], tx`${def.name} modernizasyonu başladı (${zaman(MODERNIZE_DAYS)})`);
 }

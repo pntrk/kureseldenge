@@ -1,3 +1,4 @@
+import { zaman } from '../clock';
 import { canAffordCapital, spendCapital, type DiplomaticActionKind } from '../diplomacy/geopolitics';
 import { adjustRelation, getRelation } from '../diplomacy/relations';
 import { appendLog } from '../log';
@@ -6,6 +7,7 @@ import { clamp, LIMITS, type Country, type ElectionPromise, type ElectionsState,
 import { isAtWar } from '../military/war';
 import { PERSONALITIES } from '../personality';
 import { electionsOf, holdsElections, neededShare, termOf, YEAR } from './engine';
+import { tx } from '../../i18n';
 
 export const CAMPAIGN_DAYS = 180; // seçimden önce vaat verilen ve taraf tutulan süre
 export const SILENT_DAYS = 30; // sandığa bu kadar kala taraf tutulamaz: sonuç artık bellidir
@@ -35,12 +37,12 @@ const spend = (key: 'health' | 'infrastructure', name: string, weight: (me: Coun
 
 export const PROMISES: Record<PromiseKind, PromiseSpec> = {
   peace: {
-    name: 'Barış',
+    name: tx('Barış'),
     find: (state, me) => (warsOf(state, me.id) > 0 ? { from: warsOf(state, me.id), goal: 0, weight: 100 } : null),
     measure: (state, me) => warsOf(state, me.id),
   },
   debt: {
-    name: 'Borcu azalt',
+    name: tx('Borcu azalt'),
     find: (state, me) => {
       const now = totalDebt(state, me);
       return now < 0.6 ? null : { from: now, goal: Math.min(now, totalDebt(state, drift(me, state))) - 0.02, weight: 40 + 20 * now };
@@ -48,12 +50,12 @@ export const PROMISES: Record<PromiseKind, PromiseSpec> = {
     measure: totalDebt,
   },
   tax: {
-    name: 'Vergiyi indir',
+    name: tx('Vergiyi indir'),
     find: (_, me) => (me.taxRate < 0.13 ? null : { from: me.taxRate, goal: me.taxRate - 0.03, weight: 45 + 200 * (me.taxRate - 0.25) }),
     measure: (_, me) => me.taxRate,
   },
-  works: spend('infrastructure', 'Yol ve iş', (me) => 35 + me.unemployment),
-  health: spend('health', 'Daha iyi sağlık', () => 40),
+  works: spend('infrastructure', tx('Yol ve iş'), (me) => 35 + me.unemployment),
+  health: spend('health', tx('Daha iyi sağlık'), () => 40),
 };
 
 export const PROMISE_KINDS = Object.keys(PROMISES) as PromiseKind[];
@@ -61,14 +63,14 @@ export type PromiseChoice = Pick<ElectionPromise, 'kind' | 'from' | 'goal'>;
 
 const broke = (state: GameState, me: string, action: DiplomaticActionKind): string | null => {
   const { ok, cost, have } = canAffordCapital(state, me, action);
-  return ok ? null : `${cost - have} sermaye eksik`;
+  return ok ? null : tx`${cost - have} sermaye eksik`;
 };
 
 /** Ülkenin sandığa gidememe nedeni; gidiyorsa kalan gün. */
 function daysTo(state: GameState, id: string): number | string {
   const { nextElection } = state.countries[id];
-  if (nextElection === null) return 'Seçim yok';
-  return holdsElections(state, id) ? nextElection - state.day : 'Savaşta seçim yok';
+  if (nextElection === null) return tx('Seçim yok');
+  return holdsElections(state, id) ? nextElection - state.day : tx('Savaşta seçim yok');
 }
 
 function put(state: GameState, change: Partial<ElectionsState>): GameState {
@@ -84,12 +86,12 @@ const nudge = (c: Country, { support = 0, stability = 0 }: { support?: number; s
 /** Oyuncu bugün vaat veremiyorsa nedeni. */
 export function promiseBlock(state: GameState): string | null {
   const me = state.playerId;
-  if (!me || !state.countries[me] || !state.personalities) return 'Ülke yok';
+  if (!me || !state.countries[me] || !state.personalities) return tx('Ülke yok');
   const { promise } = electionsOf(state);
-  if (promise) return promise.due === null ? 'Söz verildi' : 'Eski sözün sürüyor';
+  if (promise) return promise.due === null ? tx('Söz verildi') : tx('Eski sözün sürüyor');
   const days = daysTo(state, me);
   if (typeof days === 'string') return days;
-  return days > CAMPAIGN_DAYS ? `${days - CAMPAIGN_DAYS} gün sonra` : null;
+  return days > CAMPAIGN_DAYS ? tx`${zaman(days - CAMPAIGN_DAYS)} sonra` : null;
 }
 
 /** Ülkenin durumuna en uygun vaatler. */
@@ -115,15 +117,15 @@ export function makePromise(state: GameState, kind: PromiseKind): GameState {
 /** Erken seçim çağrılamıyorsa nedeni. */
 export function callBlock(state: GameState): string | null {
   const me = state.playerId;
-  if (!me || !state.countries[me] || !state.personalities) return 'Ülke yok';
+  if (!me || !state.countries[me] || !state.personalities) return tx('Ülke yok');
   const days = daysTo(state, me);
   if (typeof days === 'string') return days;
-  if (days <= CAMPAIGN_DAYS) return 'Seçim yakın';
+  if (days <= CAMPAIGN_DAYS) return tx('Seçim yakın');
   const wait = (electionsOf(state).last ?? state.day + days - termOf(state, me)) + YEAR - state.day;
-  if (wait > 0) return `${wait} gün sonra`;
-  if (state.countries[me].stability < FIT_STABILITY) return `İstikrar ${FIT_STABILITY}’ın altında`;
+  if (wait > 0) return tx`${zaman(wait)} sonra`;
+  if (state.countries[me].stability < FIT_STABILITY) return tx`İstikrar ${FIT_STABILITY}’ın altında`;
   const needed = neededShare(state.countries[me].regime);
-  if (state.countries[me].support < needed) return `Destek ${needed}’ın altında`; // bilerek kaybedip sıfırlamak yok
+  if (state.countries[me].support < needed) return tx`Destek ${needed}’ın altında`; // bilerek kaybedip sıfırlamak yok
   return broke(state, me, 'callElection');
 }
 
@@ -132,21 +134,21 @@ export function callElection(state: GameState): GameState {
   const paid = spendCapital(state, state.playerId!, 'callElection');
   const me = paid.countries[state.playerId!];
   const day = state.day + EARLY_DAYS;
-  return appendLog({ ...paid, countries: { ...paid.countries, [me.id]: { ...me, nextElection: day } } }, [{ day: state.day, countryId: me.id, text: `Erken seçim kararı: sandık ${EARLY_DAYS} gün sonra` }]);
+  return appendLog({ ...paid, countries: { ...paid.countries, [me.id]: { ...me, nextElection: day } } }, [{ day: state.day, countryId: me.id, text: tx`Erken seçim kararı: sandık ${zaman(EARLY_DAYS)} sonra` }]);
 }
 
 /** Başka ülkenin seçiminde taraf tutulamıyorsa nedeni. */
 export function endorseBlock(state: GameState, id: string): string | null {
   const me = state.playerId;
-  if (!me || !state.countries[me] || !state.countries[id] || !state.personalities) return 'Ülke yok';
-  if (id === me) return 'Kendi ülken';
-  if (isAtWar(state, me, id)) return 'Savaştasınız';
-  if (electionsOf(state).backed[id]) return 'Taraf tuttun';
+  if (!me || !state.countries[me] || !state.countries[id] || !state.personalities) return tx('Ülke yok');
+  if (id === me) return tx('Kendi ülken');
+  if (isAtWar(state, me, id)) return tx('Savaştasınız');
+  if (electionsOf(state).backed[id]) return tx('Taraf tuttun');
   const days = daysTo(state, id);
   if (typeof days === 'string') return days;
-  if (days > CAMPAIGN_DAYS) return `${days - CAMPAIGN_DAYS} gün sonra`;
-  if (days < SILENT_DAYS) return 'Kampanya bitti';
-  if (getRelation(state, me, id) < LISTENS) return 'Seni dinlemezler';
+  if (days > CAMPAIGN_DAYS) return tx`${zaman(days - CAMPAIGN_DAYS)} sonra`;
+  if (days < SILENT_DAYS) return tx('Kampanya bitti');
+  if (getRelation(state, me, id) < LISTENS) return tx('Seni dinlemezler');
   return broke(state, me, 'endorse');
 }
 
@@ -183,7 +185,7 @@ export function stepElections(state: GameState): GameState {
   const ok = met && p.met !== undefined && state.day - p.met >= HELD_DAYS;
   const { promise: _done, ...rest } = electionsOf(next);
   next = { ...next, countries: { ...next.countries, [id]: nudge(next.countries[id], ok ? KEPT : BROKEN) }, elections: { ...rest, kept: { kind: p.kind, day: state.day, ok } } };
-  return appendLog(next, [{ day: state.day, countryId: id, text: ok ? `Seçim sözü tutuldu: ${PROMISES[p.kind].name}` : `Seçim sözü tutulmadı: ${PROMISES[p.kind].name}` }]);
+  return appendLog(next, [{ day: state.day, countryId: id, text: ok ? tx`Seçim sözü tutuldu: ${PROMISES[p.kind].name}` : tx`Seçim sözü tutulmadı: ${PROMISES[p.kind].name}` }]);
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

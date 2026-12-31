@@ -4,6 +4,8 @@ import { isAtWar } from '../military/war';
 import { personalityOf } from '../personality';
 import type { GameState, Reason, UnDraft, UnKind, UnVote } from '../types';
 import { councilOf, isPermanent } from './council';
+import { isHuman } from '../seats';
+import { tx } from '../../i18n';
 
 export const NEEDED = 9; // kararın kabulü için gereken evet
 const YES = 15;
@@ -24,18 +26,18 @@ export function voteReasons(state: GameState, draft: UnDraft, member: string): R
   const lobbied = draft.lobbied[member] ?? 0;
   const temper = personalityOf(state, member);
   const all: Reason[] = [
-    { label: 'Kararın türü', amount: BASE[kind] },
-    { label: 'Hedefle ilişki', amount: -0.5 * getRelation(state, member, target) },
-    { label: 'Hedefin koruyucusu', amount: protects(state, member, target) ? -50 : 0 },
-    { label: 'Hedefin tehdidi', amount: 0.3 * (state.countries[target].threat ?? 0) },
-    { label: 'Hedefe yaptırımda', amount: isSanctioning(state, member, target) ? 15 : 0 },
-    { label: 'Hedefle savaşta', amount: isAtWar(state, member, target) ? 50 : 0 },
-    { label: 'Mağdurla ilişki', amount: victim && member !== victim ? 0.3 * getRelation(state, member, victim) : 0 },
-    { label: 'Mağdurun koruyucusu', amount: victim && protects(state, member, victim) ? 20 : 0 },
-    { label: 'Getirenle ilişki', amount: member !== by ? 0.15 * getRelation(state, member, by) : 0 },
-    { label: 'Barışsever', amount: kind === 'ceasefire' && temper === 'pacifist' ? 10 : 0 },
-    { label: 'Ticareti düşünüyor', amount: kind === 'embargo' && temper === 'mercantile' ? -10 : 0 },
-    { label: 'Kulis', amount: lobbied * (isPermanent(member) ? LOBBY / 2 : LOBBY) },
+    { label: tx('Kararın türü'), amount: BASE[kind] },
+    { label: tx('Hedefle ilişki'), amount: -0.5 * getRelation(state, member, target) },
+    { label: tx('Hedefin koruyucusu'), amount: protects(state, member, target) ? -50 : 0 },
+    { label: tx('Hedefin tehdidi'), amount: 0.3 * (state.countries[target].threat ?? 0) },
+    { label: tx('Hedefe yaptırımda'), amount: isSanctioning(state, member, target) ? 15 : 0 },
+    { label: tx('Hedefle savaşta'), amount: isAtWar(state, member, target) ? 50 : 0 },
+    { label: tx('Mağdurla ilişki'), amount: victim && member !== victim ? 0.3 * getRelation(state, member, victim) : 0 },
+    { label: tx('Mağdurun koruyucusu'), amount: victim && protects(state, member, victim) ? 20 : 0 },
+    { label: tx('Getirenle ilişki'), amount: member !== by ? 0.15 * getRelation(state, member, by) : 0 },
+    { label: tx('Barışsever'), amount: kind === 'ceasefire' && temper === 'pacifist' ? 10 : 0 },
+    { label: tx('Ticareti düşünüyor'), amount: kind === 'embargo' && temper === 'mercantile' ? -10 : 0 },
+    { label: tx('Kulis'), amount: lobbied * (isPermanent(member) ? LOBBY / 2 : LOBBY) },
   ];
   return all.filter((r) => Math.abs(r.amount) >= 0.5);
 }
@@ -43,9 +45,10 @@ export function voteReasons(state: GameState, draft: UnDraft, member: string): R
 /** Üyenin oyu. Hedef hayır, mağdur ve getiren evet der; oyuncunun seçtiği oy bunların önündedir, seçmediyse çekimserdir. */
 export function voteOf(state: GameState, draft: UnDraft, member: string): UnVote {
   if (member === state.playerId && draft.myVote) return draft.myVote;
+  if (draft.votes?.[member] && isHuman(state, member)) return draft.votes[member];
   if (member === draft.target) return 'no';
   if (member === draft.by || member === draft.victim) return 'yes';
-  if (member === state.playerId) return 'abstain';
+  if (isHuman(state, member)) return 'abstain';
   const score = voteReasons(state, draft, member).reduce((sum, r) => sum + r.amount, 0);
   return score >= YES ? 'yes' : score <= (isPermanent(member) ? VETO : NO) ? 'no' : 'abstain';
 }
@@ -70,7 +73,7 @@ export function assemblyTally(state: GameState, draft: UnDraft): { yes: number; 
   const count: Record<UnVote, number> = { yes: 0, no: 0, abstain: 0 };
   for (const id in state.countries) {
     if (NON_MEMBERS.has(id)) continue;
-    const score = id === state.playerId || id === draft.target || id === draft.by || id === draft.victim ? null : voteReasons(state, draft, id).reduce((sum, r) => sum + r.amount, 0);
+    const score = isHuman(state, id) || id === draft.target || id === draft.by || id === draft.victim ? null : voteReasons(state, draft, id).reduce((sum, r) => sum + r.amount, 0);
     count[score === null ? voteOf(state, draft, id) : score >= YES ? 'yes' : score <= NO ? 'no' : 'abstain']++;
   }
   return { ...count, passed: count.yes > 0 && count.yes >= 2 * count.no };

@@ -8,6 +8,7 @@ import { expireRestrictions } from './restrictions';
 import { finishDomestic, withTechSelf } from './selfReliance';
 import { peaceRoute, routeBetween, warSignature, type Found } from './routes';
 import { copyTable } from '../table';
+import { humans, isHuman } from '../seats';
 
 export { CUT_CAUSE_NAMES, cutCause, type CutCause } from './cuts';
 
@@ -181,7 +182,7 @@ function stepStock(state: GameState, id: string, good: GoodId, g: GoodSupply, tr
   let cost = 0;
   if (g.stock > level && g.cut === 0) left = Math.max(level, g.stock - 1);
   if (g.stock >= startStock && g.target > startStock) {
-    const day = importValue(state, id, good) / 365;
+    const day = (importValue(state, id, good) / 365) * (state.market?.goods[good].price ?? 1); // stok dünya fiyatından dolar
     const holding = (held * STOCK_HOLDING * (Math.min(g.stock, g.target) - startStock) * day) / 365;
     const fill = clamp(g.target - left, 0, fillRate(g.cut));
     if (holding + fill * day <= treasury) {
@@ -306,7 +307,7 @@ export function stepTrade(previous: GameState): GameState {
   const ids = new Set<string>(restless); // kesintide olan herkes buradadır
   for (const id of due) ids.add(id);
   if (!calm) for (const id in before.supply) if (!isCalm(id)) ids.add(id);
-  if (state.playerId) ids.add(state.playerId);
+  for (const id of humans(state)) ids.add(id);
 
   let supply = before.supply;
   let countries = state.countries;
@@ -318,8 +319,8 @@ export function stepTrade(previous: GameState): GameState {
     const goods = before.supply[id];
     if (!country || !goods) continue;
     const slot = (today + dayOffset(id, AI_REFRESH_DAYS)) % AI_REFRESH_DAYS;
-    const months = id === state.playerId ? (slot % REFRESH_DAYS === 0 ? 1 : 0) : slot === 0 ? AI_REFRESH_MONTHS : 0;
-    const held = id === state.playerId || restless.has(id) ? 1 : months * REFRESH_DAYS; // beklemedeki ülke tutma bedelini toplu öder
+    const months = isHuman(state, id) ? (slot % REFRESH_DAYS === 0 ? 1 : 0) : slot === 0 ? AI_REFRESH_MONTHS : 0;
+    const held = isHuman(state, id) || restless.has(id) ? 1 : months * REFRESH_DAYS; // beklemedeki ülke tutma bedelini toplu öder
     const enemies = wars.get(id);
     const sanctioned = sanctions.get(id);
     const limits = restricted.get(id);
@@ -329,7 +330,7 @@ export function stepTrade(previous: GameState): GameState {
     for (const good of GOOD_IDS) {
       let g = goods[good];
       if (g.self >= 1) continue;
-      if (months > 0 || id === state.playerId) {
+      if (months > 0 || isHuman(state, id)) {
         const improved = withTechSelf(g, country.techs, good);
         if (improved !== g) (changed ??= { ...goods })[good] = g = improved;
         if (g.self >= 1) continue;

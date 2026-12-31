@@ -1,0 +1,5 @@
+// node masa_izi.mjs <ülke> <tohum> <tarz>: uzayan savaşta barış masası neden açılmıyor
+const { M, TARZ, ortak } = await import('./sonuc/tarz.mjs');const [,,ben,T,z0]=process.argv;const tohum=+T,t=TARZ[z0];let z=tohum*31+ben.charCodeAt(0)*7+ben.charCodeAt(1);
+const B={t,say:{ilan:0},r:n=>{z=(Math.imul(z,1664525)+1013904223)>>>0;return Math.floor(z/4294967296*n);}};const g=M.dunyaKur(ben,tohum);
+for(let d=0;d<1446&&g.ozet().yasiyor&&g.s.day<1440;d++){ortak(g,B);if(d%t.her===0){t.gun(g,B);ortak(g,B);}if(!g.ilerle()){ortak(g,B);if(!g.ilerle())break;}g.olaylar();
+if(g.s.day%96===0)for(const w of Object.values(g.s.wars)){if(w.allyOf||![w.attacker,w.defender].includes(ben)||g.s.day-w.since<360)continue;const id=w.attacker===ben?w.defender:w.attacker,x=g.ulke(id).savas,o=g.ozet();console.log('gün',g.s.day/24,id,'süre',Math.round((g.s.day-w.since)/24),'cephe',x.ben,'skor',x.skor,'irade',x.irade.map(i=>i.n+'('+i.gun+')').join(' '),'güç',o.guc,'para',o.para,'| ',x.baris.map(b=>b.id+(b.ver?'*':'')+':'+(b.olur?'OLUR':b.neden)).join(' ; '));}}

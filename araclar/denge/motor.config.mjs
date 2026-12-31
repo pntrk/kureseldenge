@@ -1,0 +1,2 @@
+// Oyun motorunu ekransız kurar: node_modules/.bin/vite build -c araclar/denge/motor.config.mjs
+export default { build: { ssr: true, copyPublicDir: false, outDir: 'araclar/denge/motor', emptyOutDir: true, minify: false, rollupOptions: { input: { motor: 'src/motor/motor.ts', tepki: 'src/sim/diplomacy/reactions.ts', savas: 'src/sim/military/war.ts', strateji: 'src/sim/military/strategy.ts', piyasa: 'src/sim/sru/market.ts', silah: 'src/sim/diplomacy/arms.ts' }, output: { format: 'es', entryFileNames: '[name].mjs', chunkFileNames: '[name]-[hash].mjs' } } } };

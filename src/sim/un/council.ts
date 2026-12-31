@@ -38,15 +38,18 @@ export function councilOf(state: GameState): string[] {
   return [...PERMANENT, ...Object.keys(unOf(state).elected)].filter((id) => state.countries[id] !== undefined);
 }
 
+/** Bir sonraki seçime aday mı (yalnız oyuncular adaylık koyar)? */
+export const isCandidate = (state: GameState, un: UnitedNations, id: string): boolean => (id === state.playerId && un.candidate === true) || (un.candidates?.includes(id) ?? false);
+
 /** Seçilme gücü: ekonomi, itibar ve her seçimde değişen şans (`rng` yalnız okunur); aday olan oyuncu öne geçer. */
 function appeal(state: GameState, id: string, un: UnitedNations): number {
   const c = state.countries[id];
-  return Math.log10(Math.max(c.gdp, 1)) / 12 + (c.credibility ?? 75) / 200 + 0.8 * hash01(state.rng, `${id}:${state.day}`) + (id === state.playerId && un.candidate ? CANDIDATE_BONUS : 0);
+  return Math.log10(Math.max(c.gdp, 1)) / 12 + (c.credibility ?? 75) / 200 + 0.8 * hash01(state.rng, `${id}:${state.day}`) + (isCandidate(state, un, id) ? CANDIDATE_BONUS : 0);
 }
 
 /** Süresi dolan ya da haritadan silinen üyelerin yerine aynı seçim grubundan yenilerini seçer. Oyuncunun adaylığı kendi grubunun koltuğu boşalana dek sürer. */
 export function holdElection(state: GameState): UnitedNations {
-  const { candidate, ...un } = unOf(state);
+  const { candidate, candidates, ...un } = unOf(state);
   const elected = Object.fromEntries(Object.entries(un.elected).filter(([id, until]) => until > state.day && state.countries[id]));
   const leaving = Object.keys(un.elected).filter((id) => !(id in elected));
   for (const seat of leaving) {
@@ -57,7 +60,8 @@ export function holdElection(state: GameState): UnitedNations {
     if (best) elected[best] = state.day + TERM;
   }
   const waiting = candidate && !leaving.some((seat) => groupOf(seat) === groupOf(state.playerId ?? ''));
-  return { ...un, elected, ...(waiting ? { candidate } : {}) };
+  const still = (candidates ?? []).filter((id) => !(id in elected) && !leaving.some((seat) => groupOf(seat) === groupOf(id)));
+  return { ...un, elected, ...(waiting ? { candidate } : {}), ...(still.length > 0 ? { candidates: still } : {}) };
 }
 
 /** O savaş için yürürlükteki ateşkes çağrısının barış puanına katkısı. */
