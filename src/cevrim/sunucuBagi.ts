@@ -47,6 +47,17 @@ export async function cagir<T>(ad: string, p: Record<string, unknown> = {}): Pro
   throw new BagHata(r.kod >= 500 || r.kod === 429 ? 'ag' : String(r.j?.message ?? 'ag'));
 }
 
+/** Oyuncunun kimliği ve özeti: satın alma ekranına özet yazılır, sunucu makbuzda aynısını arar. */
+export async function hesapOzeti(): Promise<string> {
+  const u = (JSON.parse(atob((await jeton()).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sub: string }).sub;
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+/** Makbuzu sunucuya yollar. `kod`: 'bekliyor' ödeme sürüyor, 'baskasi' başka hesabın makbuzu, 'makbuz' geçersiz, 'kapali' satış kapalı. */
+export async function makbuzYolla<T>(sku: string, belirtec: string): Promise<T> {
+  const r = await iste('/functions/v1/satinal', { sku, belirtec }, await jeton());
+  if (r.kod === 200) return r.j as T; throw new BagHata(String(r.j?.hata ?? 'ag'));
+}
+
 // ---------- Hesap ----------
 /** Açık oturumun e-postası. Boşsa eski bir misafir hesabıdır: e-posta eklenince aynı hesap olarak sürer. */
 export const eposta = (): string | null => oku()?.eposta ?? null;

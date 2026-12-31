@@ -1,0 +1,7 @@
+// Desteğin etkisi ve aynılığı: farklı parçalarla yürüyen iki kopya aynı özeti verir; destek yalnız kaynağı değiştirir. node araclar/cevrim/destek_dene.mjs
+import { isle } from './sunucu/sunucu.mjs'; let ok = 0, hata = 0; const T = (a, x) => { if (x) ok++; else { hata++; console.log('YANLIŞ', a); } };
+const D = [[1, 2, 'TUR', 'destek', ['hazine']], [2, 5, 'TUR', 'destek', ['ikmal']], [3, 9, 'DEU', 'destek', ['diplomasi']], [4, 12, 'TUR', 'destek', ['asker']], [5, 12, 'TUR', 'destek', ['hazine', 9]], [6, 26, 'TUR', 'destek', ['arastirma']], [7, 26, 'TUR', 'uret', ['infantry', 20]]];
+const yurut = async (defter, parca) => { let veri = null, adim = 0, s; while (adim < 30) { s = await isle({ dunya: 1, tohum: 7, ilk: ['DEU', 'TUR'], adim, hedef: Math.min(30, adim + parca), veri, defter: defter.filter((x) => x[1] >= adim) }); veri = s.p_veri; adim = s.p_adim; } return s; };
+const [a, b, c, d] = [await yurut(D, 6), await yurut(D, 11), await yurut(D.filter((x) => x[3] !== 'destek'), 6), await yurut(D.filter((x) => x[0] !== 4 && x[0] !== 5), 6)];
+T('iki kopya aynı', a.p_ozet === b.p_ozet); T('destek dünyayı değiştirir', a.p_ozet !== c.p_ozet); T('geçersiz destek hiçbir şey yapmaz', a.p_ozet === d.p_ozet); const p = (x) => x.p_puan.find((y) => y.ulke === 'TUR'); console.log('puan', p(c).puan, '→', p(a).puan, 'güç', p(c).guc, '→', p(a).guc);
+console.log(ok, 'doğru', hata, 'hata'); process.exit(hata ? 1 : 0);

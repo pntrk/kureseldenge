@@ -1136,6 +1136,24 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     });
     return res;
   }
+  /**
+   * Jetonla alınan günlük kaynak desteği. Yalnız kaynak doldurur ya da süren araştırmayı hızlandırır; asker, silah ve puan vermez.
+   * Kimin kaç kez alabileceğini sunucu belirler, hamle deftere yalnız jeton düşülünce yazılır.
+   */
+  function destekGor() {
+    const c = me(), log = c && countryLogistics(s, ben), cap = c ? reserveCap(s, ben) : 0;
+    return (Object.keys(DESTEK) as DestekTur[]).map((id) => ({ id, n: DESTEK[id], engel: !c ? tx('olmaz') : id === 'ikmal' ? (log!.ammoDays >= cap - 1 && log!.fuelDays >= cap - 1 ? tx('Depolar dolu') : '') : id === 'diplomasi' ? ((c.diplomaticCapital ?? 0) > 95 ? tx('Diplomasi dolu') : '') : id === 'arastirma' ? (c.research.length ? '' : tx('Süren araştırman yok')) : '' }));
+  }
+  function destek(tur: DestekTur): boolean {
+    if (!Object.hasOwn(DESTEK, tur) || destekGor().find((x) => x.id === tur)!.engel) return false;
+    yap(() => {
+      const n = DESTEK[tur], c = me();
+      if (tur === 'ikmal') { const L = ensureLogistics(s), log = countryLogistics(L, ben), cap = reserveCap(L, ben); s = { ...L, logistics: { ...L.logistics!, byCountry: { ...L.logistics!.byCountry, [ben]: { ...log, ammoDays: Math.max(log.ammoDays, Math.min(cap, log.ammoDays + n)), fuelDays: Math.max(log.fuelDays, Math.min(cap, log.fuelDays + n)) } } } }; return; }
+      const her = tur === 'arastirma' ? (dailyResearchPoints(c, diplomaticResearchBonus(s, ben)) * chipSpeed(s, ben)) / Math.max(1, c.research.length) : 0;
+      s = { ...s, countries: { ...s.countries, [ben]: tur === 'hazine' ? { ...c, treasury: c.treasury + n * PARA } : tur === 'diplomasi' ? { ...c, diplomaticCapital: Math.min(100, (c.diplomaticCapital ?? 0) + n) } : { ...c, research: c.research.map((r) => ({ ...r, progress: Math.max(r.progress, Math.min(r.cost, r.progress + her * n)) })) } } };
+    });
+    return true;
+  }
   function fuzeAt(id: string, hedef: MissileTargetKind, adet: number) {
     let res = { ok: false, isabet: 0, mesaj: '' };
     yap(() => {
@@ -1196,7 +1214,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
 
   return {
     izle, hedefKontrol, dunyaIsle, saatIsi, toprakOldu, zirveUc, sezonUc: { uc: sezon.uc, baglam: sezon.baglam }, puanVer: () => ({ puan, dokum }), olayGor: () => olaylar,
-    ben, get s() { return s; }, set s(x: GameState) { s = x; }, adi, guc, ozet, hava, hedef, imza, bolgeler, duzen, duzenIlan, isler, savaslar, cepheler, cepheDagit, ordular, yedek, ulke, tablo, karne, diplomasi, istekYanit, savasAc, cagir, kaynak, gecitler, kollar, arastirma, karar, cagri, danisman, kabine, tesisler, tesisKurUlusal, piyasa, spotIslem, lojistik, acilIkmal, fuzeAt, onar, fuzeEfektleri: () => fuzeKuyruk.splice(0), disaAktar,
+    ben, get s() { return s; }, set s(x: GameState) { s = x; }, adi, guc, ozet, hava, hedef, imza, bolgeler, duzen, duzenIlan, isler, savaslar, cepheler, cepheDagit, ordular, yedek, ulke, tablo, karne, diplomasi, istekYanit, savasAc, cagir, kaynak, gecitler, kollar, arastirma, karar, cagri, danisman, kabine, tesisler, tesisKurUlusal, piyasa, spotIslem, lojistik, acilIkmal, destek, destekGor, fuzeAt, onar, fuzeEfektleri: () => fuzeKuyruk.splice(0), disaAktar,
     kabineTon(ton: SiyasiTon) { if (!me() || ton === kabineDurum.ton || courseWait(me(), s.day)) return false; tonUygula(kabineDurum, ton); return yap(() => yonYaz(s.day)); },
     kabineBakanOtonom(id: BakanId, ac: boolean) { if (kabineDurum.bakanlar[id]) kabineDurum.bakanlar[id].otonom = ac; return true; },
     kabineBakanOncelik(id: BakanId, sev: OncelikSeviye) { if (kabineDurum.bakanlar[id]) kabineDurum.bakanlar[id].oncelik = sev; return true; },
@@ -1408,5 +1426,8 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
     },
   };
 }
+export type DestekTur = 'hazine' | 'ikmal' | 'diplomasi' | 'arastirma';
+/** Bir desteğin (100 jeton) verdiği: hazine, depo günü, diplomasi, araştırma saati. */
+export const DESTEK: Record<DestekTur, number> = { hazine: 6, ikmal: 4, diplomasi: 12, arastirma: 24 };
 export function dunyaYukle(anlik: MotorAnlik) { return dunyaKur(anlik.ben, anlik.tohum, anlik.zorluk, anlik); }
 export const BASKENT = { ...CAPITALS, ...EK_BASKENT }; export const MALLAR = GOOD_IDS; export const MODGUN = MODERNIZE_DAYS; export const BIRIMLER = UNITS;

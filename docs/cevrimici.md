@@ -60,3 +60,20 @@ Sınama: `GIRIS=araclar/cevrim/haber_giris.ts CIKTI=araclar/cevrim/haber node_mo
 - Ölçüm (20 yapay oyuncu, tam sezon): ortalama yaklaşık 190 lig puanı, birinci 400.
 
 Sınama: `GIRIS=src/cevrim/lig.ts CIKTI=araclar/cevrim/lig` ve `GIRIS=src/cevrim/sunucu.ts CIKTI=araclar/cevrim/sunucu` ile derlenir (çıkan `dunya.mjs` dosyaları `lig.mjs` ve `sunucu.mjs` olarak adlandırılır), sonra `node araclar/cevrim/sql_dene.mjs` ve `node araclar/cevrim/bitis_dene.mjs`. `ONAY=1 node araclar/cevrim/yerel.mjs …` e-posta kodu isteyen hesap sunucusunu taklit eder.
+
+## Jeton, günlük destek, mağaza
+
+- Kasa `20270102100000_cevrim_jeton.sql` içindedir. Bakiyeyi yalnız sunucu değiştirir; istemci tutar göndermez. Her hareket `cv.jeton_hareket` tablosuna yazılır.
+- **Günlük destek:** hazine +6, cephane ve yakıt +4 gün, diplomasi +12 ya da süren araştırma 24 saat ileri. Günde bir ücretsiz hak gelir (en çok iki birikir); hak bitince sezon gününde bir kez 100 jetonla alınır. `cv_destek` jetonu düşer ve `destek` hamlesini aynı işlemde deftere yazar; istemci bu hamleyi kendisi yazamaz.
+- **Görünüm:** bayrak çerçevesi ve unvan. Bedeller `src/cevrim/magaza.ts` ile SQL'de aynıdır, `sql_dene` denetler.
+- **Satın alma:** `Odeme.kt` Google ekranını açar, makbuz `supabase/functions/satinal` işlevine gider. İşlev Google'a doğrulatır, makbuzdaki hesap özetini oyuncuyla karşılaştırır, jetonu bir kez yazar, alımı tüketir. Yarım kalan alım mağaza açılınca yeniden yollanır. İadeler günde bir `voidedpurchases` listesinden geri alınır; harcanmış jeton iade edilirse bakiye eksiye düşer.
+- **Denge ölçümü:** `araclar/denge/destek_olc.mjs`, aynı akılla günde bir ücretsiz ve buna ek bir jetonlu destek. Sınır: ödeyen en çok %20 önde.
+
+### Satışı açmak için
+
+1. Play Console'da ödeme profili; tek seferlik ürünler: `jeton_500`, `jeton_1200`, `jeton_2600`, `jeton_6500`.
+2. Google Cloud'da hizmet hesabı, Android Publisher API açık; Play Console'da bu hesaba sipariş ve finans verisi görme ile siparişleri yönetme izni.
+3. Hizmet hesabının JSON anahtarı Supabase'de Edge Functions, Secrets bölümüne `GOOGLE_PLAY_ANAHTAR` adıyla konur. Depoya ve sohbete yazılmaz.
+4. Deneme hesabıyla alım, iade ve kesinti sınanır, sonra `update cv.ayar set deger = 'true' where ad = 'magaza'`.
+
+Sınama: `node araclar/cevrim/satin_dene.mjs` (sahte Google), `sql_dene`, `destek_dene`.

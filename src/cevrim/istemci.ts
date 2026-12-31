@@ -9,8 +9,8 @@ import { dunyaOzeti, paketAc } from './ozet';
 import { BagHata, cagir } from './sunucuBagi';
 import { anlikOku, anlikSil, anlikYaz } from './depo';
 
-export interface OyuncuSatiri { ulke: string; ad: string | null; ben: boolean; puan: number; guc: number; yer: number | null; ayrildi: boolean }
-export interface DunyaBilgi { id: number; durum: 'bekliyor' | 'suruyor' | 'bitti'; tohum: number; surum: number; ilk: string[] | null; adimSn: number; son: number; adim: number; baslar: number | null; kayit: number | null; oyuncular: OyuncuSatiri[] }
+export interface OyuncuSatiri { ulke: string; ad: string | null; ben: boolean; puan: number; guc: number; yer: number | null; ayrildi: boolean; cerceve?: string | null; unvan?: string | null }
+export interface DunyaBilgi { id: number; durum: 'bekliyor' | 'suruyor' | 'bitti'; tohum: number; surum: number; ilk: string[] | null; adimSn: number; son: number; adim: number; baslar: number | null; kayit: number | null; destekGun?: number; oyuncular: OyuncuSatiri[] }
 type Satir = [sira: number, adim: number, ulke: string, ad: string, args: unknown[], kimlik: string | null];
 interface Yanit { adim: number; kalan: number | null; durum: DunyaBilgi['durum']; ayrildi: boolean; red: string[]; dogru: { adim: number; ozet: string | null }; defter: Satir[] }
 interface Bekleyen { k: string; ad: string; args: unknown[] }
@@ -24,7 +24,7 @@ export async function baglan(bilgi: DunyaBilgi, ulke: string, olay: Olaylar) {
   if (bilgi.surum !== SURUM) throw new BagHata('surum');
   const kuyrukYeri = `kd_cevrim_kuyruk_${bilgi.id}`;
   let taban: DunyaAnlik, ekran: Dunya, ekranMotor!: Motor, // sonradan katılanın motoru ilk eşitlemeyle kurulur
-     defter: Satir[] = [], hedef = 0, durdu = false, mesgul = false, zaman = 0, zamanAn = 0, sonrakiSaat = 0, ayrildi = false, izler: Record<number, string> = {};
+     defter: Satir[] = [], hedef = 0, durdu = false, mesgul = false, zorla = false, zaman = 0, zamanAn = 0, sonrakiSaat = 0, ayrildi = false, izler: Record<number, string> = {};
   let haber: ReturnType<Motor['olaylar']> = []; // yürüyen saatlerin olayları: ekran kurulurken kaybolmasın diye burada bekler
   let bekleyen: Bekleyen[] = []; try { bekleyen = JSON.parse(localStorage.getItem(kuyrukYeri) ?? '[]') as Bekleyen[]; } catch { /* bozuk kuyruk atılır */ }
   const kuyrukYaz = () => { try { localStorage.setItem(kuyrukYeri, JSON.stringify(bekleyen)); } catch { /* depo dolu */ } };
@@ -79,8 +79,8 @@ export async function baglan(bilgi: DunyaBilgi, ulke: string, olay: Olaylar) {
       if (await yurut()) {
         // Günde bir, dünyanın parmak izi sunucununkiyle karşılaştırılır; ayrışan cihaz doğrulanmış kaydı indirir
         const z = izler[y.dogru.adim]; if (y.dogru.ozet && z && z !== y.dogru.ozet) { const k = await kayitIndir(); if (k) { taban = k; izler = {}; if (taban.s.day < hedef) { defter = (await cagir<Yanit>('cv_esitle', { p_dunya: bilgi.id, p_adim: taban.s.day })).defter; await yurut(); } } }
-        ekranKur(); olay.degisti('saat');
-      } else if (u.yabanci || !ekranMotor) { ekranKur(); olay.degisti('duzeltme'); }
+        zorla = false; ekranKur(); olay.degisti('saat');
+      } else if (u.yabanci || zorla || !ekranMotor) { zorla = false; ekranKur(); olay.degisti('duzeltme'); }
       olay.durum('iyi');
       if (taban.s.day >= bilgi.son || y.durum === 'bitti') { bitir(); olay.bitti('sezon'); return; }
       if (ayrildi) { bitir(); olay.bitti('ayrildi'); return; }
@@ -101,6 +101,7 @@ export async function baglan(bilgi: DunyaBilgi, ulke: string, olay: Olaylar) {
   /** Panellerin kullandığı oyun: okumalar motordan, hamleler defterden geçer. */
   const oyun = new Proxy({} as Motor, { get: (_, k) => {
     if (k === 'cevrim') return true;
+    if (k === 'destek') return undefined; // sunucudan geçmeden alınamaz
     if (typeof k === 'string' && Object.hasOwn(HAMLELER, k)) return (...a: unknown[]) => hamleYap(k, a);
     if (k === 'olaylar') return () => [...haber.splice(0), ...ekranMotor.olaylar()];
     if (k === 'ilerle') return () => {};
@@ -112,6 +113,8 @@ export async function baglan(bilgi: DunyaBilgi, ulke: string, olay: Olaylar) {
     oyun, esitle, kapat: bitir, izler: () => izler, hazir: () => !!ekranMotor, get bekleyen() { return bekleyen.length; }, get sonrakiSaat() { return sonrakiSaat; }, get adim() { return taban.s.day; }, puanlar: () => ekran.puanlar(), lig: () => ({ gorev: ekran.lig.gorevler(ulke), rakip: ekran.lig.rakibi(ulke), sonRakip: ekran.lig.sonRakip(ulke), sonuc: ekran.lig.sonuclar()[ulke] ?? null }), bilgi, haberler: () => [...haber],
     /** k. dünya saatinin bu telefondaki gerçek zamanı. */
     an: (k: number) => (sonrakiSaat || Date.now() + bilgi.adimSn * 1000) + (k - taban.s.day - 1) * bilgi.adimSn * 1000,
+    /** Kaynak desteği: sunucu hakkı ya da jetonu düşer ve hamleyi deftere yazar, dünya ondan sonra yenilenir. */
+    async destek<K>(tur: string): Promise<K> { const kasa = await cagir<K>('cv_destek', { p_dunya: bilgi.id, p_tur: tur, p_kimlik: crypto.randomUUID() }); zorla = true; while (mesgul) await bekle(60); await esitle(); return kasa; },
     async ayril() { await cagir('cv_ayril', { p_dunya: bilgi.id }); bitir(); void anlikSil(bilgi.id); try { localStorage.removeItem(kuyrukYeri); } catch { /* yok */ } },
   };
 }

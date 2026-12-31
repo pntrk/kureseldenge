@@ -29,6 +29,7 @@ export const HAMLELER: Record<string, readonly Kural[]> = {
   bmAday: [], bmOy: [{ sec: ['yes', 'no', 'abstain'] }], bmKulis: ['ulke', { sec: [1, -1] }], bmTasari: ['ulke', { sec: ['condemn', 'embargo', 'ceasefire'] }],
   silahAl: ['ulke', SILAH], silahSat: ['ulke', SILAH], tekAl: ['ulke', 'tek'], tekPaylas: ['ulke', 'tek'], lisansAl: ['ulke', 'kod'],
   // sezon
+  destek: [{ sec: ['hazine', 'ikmal', 'diplomasi', 'arastirma'] }], // yalnız sunucu yazar: jeton ya da ücretsiz hak düşülünce
   kararVer: [{ say: [0, 9] }], sezonSec: [{ say: [0, 9] }], duzenIlan: [],
 };
 /** Karşı taraftan savaş gününün emri çözülene kadar saklanan hamle. */

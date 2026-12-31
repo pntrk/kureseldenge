@@ -63,6 +63,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.core.content.ContextCompat
 import com.example.bildirim.Bildirim
+import com.example.odeme.Odeme
+import org.json.JSONObject
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -125,7 +127,7 @@ private class BackupFiles {
   }
 }
 
-private class BackupBridge(private val view: WebView, private val files: BackupFiles) {
+private class BackupBridge(private val view: WebView, private val files: BackupFiles, private val odeme: Odeme) {
   /** Oyun sayfası çağırır; sonuç `__kureselYedek` ile geri bildirilir. */
   @JavascriptInterface
   fun yedekYaz(name: String, text: String) {
@@ -146,6 +148,22 @@ private class BackupBridge(private val view: WebView, private val files: BackupF
   @JavascriptInterface fun bildirimPlan(plan: String) = Bildirim.planYaz(view.context.applicationContext, plan)
 
   @JavascriptInterface fun bildirimSil() = Bildirim.sil(view.context.applicationContext)
+
+  /** Virgülle ayrılmış ürünler; yanıt ve satın alma sonucu `__kureselOdeme` ile bildirilir. */
+  @JavascriptInterface
+  fun odemeUrunler(skular: String) {
+    view.post { odeme.fiyatlar(skular.split(',').filter(String::isNotBlank)) }
+  }
+
+  @JavascriptInterface
+  fun odemeAl(sku: String, hesap: String) {
+    view.post { (view.context as? Activity)?.let { odeme.al(it, sku, hesap) } }
+  }
+
+  @JavascriptInterface
+  fun odemeBekleyen() {
+    view.post { odeme.bekleyenleriYolla() }
+  }
 }
 
 private fun notificationSettingsIntent(context: Context): Intent =
@@ -320,6 +338,7 @@ private fun GameWebViewContainer(
     modifier = modifier,
     onRelease = { wv ->
       onWebViewDisposed(wv)
+      (wv.getTag(R.id.odeme) as? Odeme)?.kapat()
       wv.onPause()
       wv.stopLoading()
       wv.webChromeClient = null
@@ -374,7 +393,12 @@ private fun GameWebViewContainer(
               return true
             }
           }
-        addJavascriptInterface(BackupBridge(this, backupFiles), "KureselAndroid")
+        val odeme =
+          Odeme(ctx) { mesaj ->
+            post { evaluateJavascript("window.__kureselOdeme && window.__kureselOdeme(JSON.parse(${JSONObject.quote(mesaj)}));", null) }
+          }
+        setTag(R.id.odeme, odeme)
+        addJavascriptInterface(BackupBridge(this, backupFiles, odeme), "KureselAndroid")
 
         webViewClient =
           object : WebViewClient() {

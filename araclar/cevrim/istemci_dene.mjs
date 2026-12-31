@@ -2,7 +2,7 @@
 const depo = new Map(); globalThis.localStorage = { getItem: (k) => depo.get(k) ?? null, setItem: (k, v) => depo.set(k, String(v)), removeItem: (k) => depo.delete(k) };
 globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} }; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
 const { baglan, cagir } = await import('./istemci/istemci.mjs'), [, , U, SURE, AD, KOP] = process.argv, uyu = (ms) => new Promise((r) => setTimeout(r, ms));
-await cagir('cv_ben', { p_ad: AD }, true); const { dunya } = await cagir('cv_katil', { p_ulke: U, p_surum: 1 }); let duz = 0, ozet = {}, enUzun = 0;
+await cagir('cv_ben', { p_ad: AD }, true); const { dunya } = await cagir('cv_katil', { p_ulke: U, p_surum: 2 }); let duz = 0, ozet = {}, enUzun = 0;
 let c = await baglan(await cagir('cv_dunya', { p_dunya: dunya }), U, { degisti: (x) => { if (x === 'duzeltme') duz++; }, durum() {}, bitti: (x) => console.log(U, 'BİTTİ', x) }); await c.esitle();
 const t0 = Date.now(), asil = globalThis.fetch; let i = 0;
 while (Date.now() - t0 < +SURE * 1000) {
