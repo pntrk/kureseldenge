@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import com.example.bildirim.Bildirim
 import com.example.game.GameWebViewScreen
 import com.example.ui.theme.MyApplicationTheme
 
@@ -23,5 +24,15 @@ class MainActivity : ComponentActivity() {
         GameWebViewScreen(modifier = Modifier.fillMaxSize())
       }
     }
+  }
+
+  override fun onStart() {
+    super.onStart()
+    Bildirim.ekranaGeldi(this)
+  }
+
+  override fun onStop() {
+    Bildirim.ekranda = false
+    super.onStop()
   }
 }

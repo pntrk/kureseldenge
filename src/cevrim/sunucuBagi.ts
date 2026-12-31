@@ -1,5 +1,6 @@
 /** Sunucuyla konuşan ince katman: misafir girişi, oturum yenileme ve işlev çağrıları. Dış kitaplık kullanmaz. */
 const URL_ = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_CEVRIM_URL ?? 'https://coiqckygtlgypxqhxvfa.supabase.co', ANAHTAR = 'sb_publishable_GxTbz-wm9UCzamyq00GPTQ_5C-PofK2'; // herkese açık anahtar: yetki vermez, yalnız projeyi tanıtır
+export const SUNUCU = { url: URL_, anahtar: ANAHTAR };
 const YER = 'kd_cevrim_oturum';
 interface Oturum { access_token: string; refresh_token: string; bitis: number }
 /** `kod`: 'ag' bağlantı yok; 'oturum' giriş düştü; ötekiler sunucunun yanıtı (ad, ad_dolu, ulke_dolu, zaten, dolu, yok…). */

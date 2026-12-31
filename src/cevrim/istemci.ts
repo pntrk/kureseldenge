@@ -109,7 +109,9 @@ export async function baglan(bilgi: DunyaBilgi, ulke: string, olay: Olaylar) {
 
   ekranKur(); document.addEventListener('visibilitychange', gorundu); addEventListener('online', gorundu);
   return {
-    oyun, esitle, kapat: bitir, izler: () => izler, hazir: () => !!ekranMotor, get bekleyen() { return bekleyen.length; }, get sonrakiSaat() { return sonrakiSaat; }, get adim() { return taban.s.day; }, puanlar: () => ekran.puanlar(), bilgi,
+    oyun, esitle, kapat: bitir, izler: () => izler, hazir: () => !!ekranMotor, get bekleyen() { return bekleyen.length; }, get sonrakiSaat() { return sonrakiSaat; }, get adim() { return taban.s.day; }, puanlar: () => ekran.puanlar(), bilgi, haberler: () => [...haber],
+    /** k. dünya saatinin bu telefondaki gerçek zamanı. */
+    an: (k: number) => (sonrakiSaat || Date.now() + bilgi.adimSn * 1000) + (k - taban.s.day - 1) * bilgi.adimSn * 1000,
     async ayril() { await cagir('cv_ayril', { p_dunya: bilgi.id }); bitir(); void anlikSil(bilgi.id); try { localStorage.removeItem(kuyrukYeri); } catch { /* yok */ } },
   };
 }

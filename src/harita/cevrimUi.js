@@ -5,6 +5,7 @@ import { baglan } from '../cevrim/istemci';
 import { anlikSil, depoTemizle } from '../cevrim/depo';
 import { cagir, cagirAcik, oturumSil, oturumVar } from '../cevrim/sunucuBagi';
 import { bayrak } from './bayrak';
+import { anOzet, bildirimAyar, bildirimAyarla, izinIste, planBekle, planKur, yokkenHtml } from './haberci';
 import { ik } from './ikon';
 
 const YER = 'kd_giris_kip', kac = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -39,17 +40,43 @@ export function cevrimKur(S) {
     const L = bilgi?.oyuncular ?? [], suruyor = bilgi?.durum === 'suruyor', bn = L.find(x => x.ben), gun = bilgi ? 1 + Math.floor(bilgi.adim / 24) : 1;
     oda.innerHTML = `<div class="cv-ust">${bayrak(ben.dunya.ulke, 'br-bas')}<div><b>${kac(S.ulkeAd(ben.dunya.ulke))}</b><span>${!bilgi ? tx('Dünyalar yükleniyor…') : suruyor ? `${tx`${gun}. gün / 30`}${bn ? ` · ${tx`${bn.puan} puan`}` : ''}` : bilgi.baslar > 0 ? tx`Sezon ${saatAd(bilgi.baslar)} başlıyor.` : tx`${L.length} oyuncu bekliyor. 8 oyuncu olunca, en geç yarın, başlama saati belli olur.`}</span></div></div>`
       + `<div class="cv-liste" role="list">${L.map((x, i) => `<div role="listitem" class="cv-sat${x.ben ? ' ben' : ''}${x.ayrildi ? ' yok' : ''}"><i>${suruyor ? i + 1 : ''}</i>${bayrak(x.ulke, 'br-tab')}<span><b>${kac(x.ad ?? tx('Yapay zekâ'))}</b><small>${kac(S.ulkeAd(x.ulke))}</small></span>${suruyor ? `<em>${x.puan}</em>` : ''}</div>`).join('')}</div>`
-      + `<div class="cv-aks">${suruyor ? `<button class="b ana" data-c="gir"${mesgul ? ' disabled' : ''}>${mesgul || tx('Dünyaya gir')}</button>` : `<button class="b" data-c="yenile">${tx('Listeyi yenile')}</button><button class="b" data-c="vazgec">${tx('Ülkeden vazgeç')}</button>`}</div>`;
+      + `<div class="cv-aks">${suruyor ? `<button class="b ana" data-c="gir"${mesgul ? ' disabled' : ''}>${mesgul || tx('Dünyaya gir')}</button>` : `<button class="b" data-c="yenile">${tx('Listeyi yenile')}</button><button class="b" data-c="vazgec">${tx('Ülkeden vazgeç')}</button>`}</div>${!suruyor && bilgi && bildirimAyar().var && !(bildirimAyar().izin && bildirimAyar().acik) ? `<button class="b ana cv-zil" data-c="bildir">${tx('Başlayınca bana bildir')}</button>` : ''}`;
   }
   const yaz = () => { baslikYaz(); odaYaz(); S.listeCiz?.(); };
   async function yukle() {
     if (kip !== 'cevrim') return; clearTimeout(bakT);
     try {
       hata = ''; if (oturumVar()) ben = await cagir('cv_ben').catch(e => { if (e.kod === 'oturum') return null; throw e; });
-      if (ben?.dunya) { bilgi = await cagir('cv_dunya', { p_dunya: ben.dunya.id }); lobi = null; } else { bilgi = null; lobi = await cagirAcik('cv_lobi', { p_surum: SURUM }); }
+      if (ben?.dunya) { bilgi = await cagir('cv_dunya', { p_dunya: ben.dunya.id }); lobi = null; void planla(); } else { bilgi = null; lobi = await cagirAcik('cv_lobi', { p_surum: SURUM }); }
     } catch (e) { hata = hataAd(e); }
     if (B.classList.contains('on')) { yaz(); bakT = setTimeout(() => { if (!document.hidden && !mesgul && B.classList.contains('on')) void yukle(); }, 60000); }
   }
+  // ---------- Bildirim ve "sen yokken" ----------
+  let kodlar = null;
+  /** Koltuğun haber kodu dünya başına bir kez istenir. */
+  async function kodAl(id) { if (kodlar?.id === id) return kodlar.kod; const a = bildirimAyar(); if (!a.var || !a.acik || !a.izin) return null; const kod = await cagir('cv_haber_kodu', { p_dunya: id }).catch(() => null); if (kod) kodlar = { id, kod }; return kod; }
+  async function planla() {
+    const d = o?.bilgi ?? bilgi; if (!d) return; const kod = await kodAl(d.id); if (!kod) return; const teklif = S.uyariTeklif();
+    if (o) planKur(kod, o.oyun, ben.dunya.ulke, o.an, teklif); else if (bilgi?.durum === 'bekliyor') planBekle(kod, bilgi.baslar ?? 0, teklif);
+  }
+  async function bildirimAc() { const v = await izinIste(); if (v) { bildirimAyarla('acik', true); await planla(); } S.bilgi(v ? tx('Bildirimler açık.') : tx('Bildirim izni verilmedi. Ayarlar içinden açabilirsin.'), v ? 'iyi' : '', 3600); return v; }
+  const sonYer = () => `kd_cevrim_son_${o.bilgi.id}`, YOKKEN = 3;
+  const sonYaz = () => { if (o && !document.hidden) try { localStorage.setItem(sonYer(), JSON.stringify(anOzet(o.oyun, o.puanlar(), ben.dunya.ulke))); } catch {} };
+  /** Üç saatten uzun ayrılıktan sonra bir kez: ne değişti, seni ilgilendiren ne oldu. */
+  function yokkenAc(olaylar, sonra) {
+    let once = null; try { once = JSON.parse(localStorage.getItem(sonYer()) ?? 'null'); } catch {}
+    const simdi = anOzet(o.oyun, o.puanlar(), ben.dunya.ulke), saat = once ? simdi.adim - once.adim : 0; sonYaz(); if (saat < YOKKEN) return false;
+    const a = bildirimAyar(), iste = a.var && !(a.izin && a.acik);
+    S.sor(tx('Sen yokken'), tx`Dünya ${Math.floor(saat / 24) ? tx`${Math.floor(saat / 24)} gün ${saat % 24} saat` : tx`${saat} saat`} ilerledi.`, [{ ad: tx('Devam et'), ana: 1, iptal: 1, f: sonra }, ...(iste ? [{ ad: tx('Saldırıları bana bildir'), ikincil: 1, f: () => { void bildirimAc(); sonra?.(); } }] : [])], ben.dunya.ulke, { ton: 'diplo', html: yokkenHtml(once, simdi, olaylar) });
+    return true;
+  }
+  let bekT = 0;
+  function saatGecti(x) {
+    const L = o.haberler(); S.degisti(x); if (x !== 'saat') return; void planla(); clearInterval(bekT);
+    if (S.soruAcik()) { let n = 0; bekT = setInterval(() => { if (!o || ++n > 120) clearInterval(bekT); else if (!S.soruAcik()) { clearInterval(bekT); yokkenAc(L); } }, 1000); } else yokkenAc(L);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void planla(); });
+
   const kipSec = k => { kip = k; try { localStorage.setItem(YER, k); } catch {} yaz(); if (k === 'cevrim' && !lobi && !bilgi) void yukle(); };
   /** Oyuncu adını sorar. İlk katılışta misafir hesabı bu adla açılır; e-posta ya da telefon istenmez. */
   const adSor = (ilk = '') => new Promise(coz => {
@@ -72,15 +99,16 @@ export function cevrimKur(S) {
     try {
       bilgi = await cagir('cv_dunya', { p_dunya: ben.dunya.id }); const ulke = ben.dunya.ulke, ay = { ilk: true };
       const yeni = await baglan(bilgi, ulke, {
-        degisti: x => { if (o && !ay.ilk) S.degisti(x); }, durum: (d, r) => { durum = d; oran = r ?? 0; if (!o || ay.ilk) { const e = oda.querySelector('[data-c=gir]'); if (e && d === 'yetisiyor') e.textContent = tx`Kaçırdığın saatler işleniyor: ${yuz(oran)}`; } saatYaz(); },
-        bitti: x => { if (x === 'sezon') { void anlikSil(bilgi.id); S.sezonBitti(); } else S.ayrildi(); },
+        degisti: x => { if (o && !ay.ilk) saatGecti(x); }, durum: (d, r) => { durum = d; oran = r ?? 0; if (!o || ay.ilk) { const e = oda.querySelector('[data-c=gir]'); if (e && d === 'yetisiyor') e.textContent = tx`Kaçırdığın saatler işleniyor: ${yuz(oran)}`; } saatYaz(); },
+        bitti: x => { kabukSil(); if (x === 'sezon') { void anlikSil(bilgi.id); S.sezonBitti(); } else S.ayrildi(); },
       });
       o = yeni; await yeni.esitle(); if (!yeni.hazir()) throw Object.assign(new Error(), { kod: 'ag' }); ay.ilk = false; mesgul = ''; clearTimeout(bakT); clearInterval(tik); tik = setInterval(saatYaz, 1000);
-      B.classList.remove('on'); document.body.classList.add('oyunda', 'cevrimici'); S.basla(yeni.oyun, ulke); saatYaz();
+      B.classList.remove('on'); document.body.classList.add('oyunda', 'cevrimici'); { const L = yeni.haberler(); S.basla(yeni.oyun, ulke, sonra => yokkenAc(L, sonra)); } saatYaz(); void planla();
     } catch (e) { mesgul = ''; o?.kapat(); o = null; S.bilgi(hataAd(e), 'kotu', 4200); yaz(); }
   }
+  const kabukSil = () => { kodlar = null; window.KureselAndroid?.bildirimSil?.(); };
   const yuz = r => `%${Math.round(r * 100)}`;
-  oda.onclick = async e => { const c = e.target.closest('[data-c]')?.dataset.c; if (c === 'yenile') { hata = ''; void yukle(); } else if (c === 'gir') void gir(); else if (c === 'vazgec') { try { await cagir('cv_ayril', { p_dunya: ben.dunya.id }); } catch (x) { S.bilgi(hataAd(x), 'kotu', 3600); } ben.dunya = null; bilgi = null; yaz(); void yukle(); } };
+  oda.onclick = async e => { const c = e.target.closest('[data-c]')?.dataset.c; if (c === 'yenile') { hata = ''; void yukle(); } else if (c === 'gir') void gir(); else if (c === 'bildir') { await bildirimAc(); odaYaz(); } else if (c === 'vazgec') { try { await cagir('cv_ayril', { p_dunya: ben.dunya.id }); kabukSil(); } catch (x) { S.bilgi(hataAd(x), 'kotu', 3600); } ben.dunya = null; bilgi = null; yaz(); void yukle(); } };
   $('gkip').onclick = e => { const b = e.target.closest('[data-k]'); if (b) kipSec(b.dataset.k); };
 
   // ---------- Oyundaki saat ----------
@@ -92,15 +120,15 @@ export function cevrimKur(S) {
   $('cvSaat').onclick = () => { S.bilgi(`${DURUM[durum]()}. ${tx('Dünya her saat başı bir adım ilerler; bir sezon günü 24 saattir.')}`, durum === 'kopuk' ? 'kotu' : '', 4200); if (durum === 'kopuk') void o?.esitle(); };
 
   // ---------- Hesap ayarları ----------
-  const sil = () => S.sor(tx('Hesabın silinsin mi?'), tx('Oyuncu adın, sezon geçmişin ve bu telefondaki çevrimiçi kayıt kalıcı olarak silinir. Süren sezondaki ülkeni yapay zekâ devralır. Geri alınamaz.'), [{ ad: tx('Hesabımı sil'), kirmizi: 1, f: async () => { try { await cagir('cv_hesap_sil'); oturumSil(); await depoTemizle(); location.reload(); } catch (e) { S.bilgi(hataAd(e), 'kotu', 4200); } } }, { ad: tx('Vazgeç'), iptal: 1 }], '', { ton: 'savas' });
-  const birak = () => S.sor(tx('Dünyadan ayrılıyor musun?'), tx('Ülkeni yapay zekâ devralır, bu dünyaya geri dönemezsin ve bu sezonun puanı sayılmaz.'), [{ ad: tx('Dünyadan ayrıl'), kirmizi: 1, f: async () => { try { await o.ayril(); location.reload(); } catch (e) { S.bilgi(hataAd(e), 'kotu', 4200); } } }, { ad: tx('Vazgeç'), iptal: 1 }], '', { ton: 'savas' });
+  const sil = () => S.sor(tx('Hesabın silinsin mi?'), tx('Oyuncu adın, sezon geçmişin ve bu telefondaki çevrimiçi kayıt kalıcı olarak silinir. Süren sezondaki ülkeni yapay zekâ devralır. Geri alınamaz.'), [{ ad: tx('Hesabımı sil'), kirmizi: 1, f: async () => { try { await cagir('cv_hesap_sil'); kabukSil(); oturumSil(); await depoTemizle(); location.reload(); } catch (e) { S.bilgi(hataAd(e), 'kotu', 4200); } } }, { ad: tx('Vazgeç'), iptal: 1 }], '', { ton: 'savas' });
+  const birak = () => S.sor(tx('Dünyadan ayrılıyor musun?'), tx('Ülkeni yapay zekâ devralır, bu dünyaya geri dönemezsin ve bu sezonun puanı sayılmaz.'), [{ ad: tx('Dünyadan ayrıl'), kirmizi: 1, f: async () => { try { await o.ayril(); kabukSil(); location.reload(); } catch (e) { S.bilgi(hataAd(e), 'kotu', 4200); } } }, { ad: tx('Vazgeç'), iptal: 1 }], '', { ton: 'savas' });
   const ayar = {
     ciz: () => !oturumVar() ? `<p class="ay-not">${tx('Çevrimiçi hesabın yok. Bir dünyaya ilk katıldığında yalnız bir oyuncu adıyla açılır.')}</p>` : `<div class="ay-kayit"><div><b>${kac(ben?.ad ?? tx('Oyuncu'))}</b><span>${tx('Misafir hesabı, yalnız bu telefonda açık')}</span></div></div><button class="b" data-f="cvAd">${tx('Adımı değiştir')}</button>${o ? `<button class="b" data-f="cvBirak">${tx('Dünyadan ayrıl')}</button>` : ''}<button class="b ay-sil" data-f="cvSil">${tx('Hesabımı sil')}</button>`,
     F: { async cvAd() { const r = await adSor(ben?.ad ?? ''); if (r) { ben = r; S.bilgi(tx('Adın değişti.'), 'iyi', 2400); } }, cvBirak: birak, cvSil: sil },
     hazir: async () => { if (oturumVar() && !ben) ben = await cagir('cv_ben').catch(() => null); },
   };
   return {
-    ayar, oturum: () => o, acik: () => !!o, kip: () => kip, dolu: i => kip === 'cevrim' ? dolu().get(i) : undefined, doluMu: i => kip === 'cevrim' && dolu().has(i), secildi: i => { sec = i; if (kip === 'cevrim') baslikYaz(); }, katil,
+    ayar, bildirimAc, planla, oturum: () => o, acik: () => !!o, kip: () => kip, dolu: i => kip === 'cevrim' ? dolu().get(i) : undefined, doluMu: i => kip === 'cevrim' && dolu().has(i), secildi: i => { sec = i; if (kip === 'cevrim') baslikYaz(); }, katil,
     ac: () => { yaz(); if (kip === 'cevrim') void yukle(); }, oyuncuAdi: i => o?.bilgi.oyuncular.find(x => x.ulke === i && !x.ayrildi)?.ad ?? '', puanlar: () => o?.puanlar() ?? [], simge: ik,
   };
 }

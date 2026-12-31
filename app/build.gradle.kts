@@ -63,7 +63,13 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Türkçe Windows'ta test kitaplığı "windows" adını "wındows" diye küçültüp dosyasını bulamıyor
+      all { it.jvmArgs("-Duser.language=en", "-Duser.country=US") }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

@@ -3,6 +3,7 @@ import { countryName, currentLang, LANGS, locale, tx } from '../i18n';
 import { saveLang } from '../i18n/preference';
 import { yedekCoz, yedekMetni, yedekYukle } from '../motor/kayit';
 import { bayrak } from './bayrak.js';
+import { bildirimAyar, bildirimAyarla } from './haberci.js';
 import { ik } from './ikon.js';
 
 /** Sayfa yeniden açılınca giriş ekranında beklemeden kayıtlı sezona dönülür. */
@@ -31,15 +32,16 @@ export function ayarlarKur(S) {
       return kaydirak('efekt', tx('Sesler'), a) + kaydirak('muzik', tx('Müzik'), a) + anahtar('dugme', '', a.dugme, tx('Düğme sesleri'), tx('Düğmeye basınca ve sayfa açılınca kısa ses çıkar.')) + anahtar('titre', '', a.titre, tx('Titreşim'), tx('Patlama, alarm ve imza anında telefon titrer.'));
     },
     uyari() {
-      const u = S.uyari();
-      return anahtar('uyari', 'sinir', u.sinir, tx('Sınır alarmı'), tx('Bir ülke sınırına birlik yığınca uyarır.'))
+      const u = S.uyari(), t = bildirimAyar(), tel = t.izin && t.acik;
+      return (t.var ? anahtar('telefon', '', tel, tx('Telefon bildirimleri'), tx('Çevrimiçi sezonda oyun kapalıyken saldırıyı, savaş gününü ve biten araştırmayı haber verir.')) + (tel ? anahtar('geceSes', '', t.gece, tx('Gece sessizliği'), tx('23.00–08.00 arasında yalnız savaş ve saldırı bildirilir.')) : '') : '')
+        + anahtar('uyari', 'sinir', u.sinir, tx('Sınır alarmı'), tx('Bir ülke sınırına birlik yığınca uyarır.'))
         + anahtar('uyari', 'teklif', u.teklif, tx('Teklif ve istekler'), tx('Kapalıyken teklifler pencere açmaz, Diplomasi sekmesinde bekler.'))
         + anahtar('uyari', 'tedarik', u.tedarik, tx('Tedarik kesintisi'), tx('İhtiyacının onda biri ve fazlası kesilince uyarır.'))
         + anahtar('uyari', 'bm', u.bm, tx('BM oylaması'), tx('Oy hakkın olan bir tasarı gelince uyarır.'))
         + anahtar('uyari', 'haber', u.haber, tx('Dünya haberleri'), tx('Komşularının haberleri ekranın altında kısaca görünür.'))
         + (S.cevrim?.acik() ? '' : anahtar('duraklat', '', S.otoDuraklat(), tx('Akıllı duraklatma'), tx('Uyarı gelince zamanı durdurur.'))
         + anahtar('plan', '', S.planMola(), tx('Günlük plan molası'), tx('Her günün başında zaman durur, günü sen başlatırsın.')))
-        + `<p class="ay-not">${S.cevrim?.acik() ? tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Dünya sen yokken de ilerler.') : tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Uygulama kapalıyken sezon durur, bu yüzden telefona bildirim gelmez.')}</p>`;
+        + `<p class="ay-not">${S.cevrim?.acik() ? tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Dünya sen yokken de ilerler.') : tx('Savaş ilanı, müttefik çağrısı ve gündem kararı her zaman gösterilir. Tek başına oynarken uygulama kapalıysa sezon durur ve telefona bildirim gelmez.')}</p>`;
     },
     kayit() {
       const o = S.kayitOzet(), oyunda = !!S.oyunda();
@@ -87,6 +89,8 @@ export function ayarlarKur(S) {
     dugme() { S.ses.ayarla('dugme', !S.ses.ayar().dugme); },
     titre() { S.ses.ayarla('titre', !S.ses.ayar().titre); },
     uyari(k) { S.uyariAyarla(k, !S.uyari()[k]); },
+    telefon() { const t = bildirimAyar(); if (t.izin && t.acik) bildirimAyarla('acik', false); else void S.cevrim.bildirimAc().then(() => { if (ac) ciz(); }); },
+    geceSes() { bildirimAyarla('gece', !bildirimAyar().gece); void S.cevrim.planla(); },
     plan() { S.planMolaAyarla(!S.planMola()); },
     duraklat() { S.otoDuraklatAyarla(!S.otoDuraklat()); },
     gece() { S.gece(); },

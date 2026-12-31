@@ -1,10 +1,15 @@
 package com.example.game
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -56,6 +61,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.core.content.ContextCompat
+import com.example.bildirim.Bildirim
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -110,6 +117,7 @@ private class BackupFiles {
   var pendingChooser: ValueCallback<Array<Uri>>? = null
   var askWhereToSave: (String) -> Unit = {}
   var askWhatToOpen: () -> Unit = {}
+  var askNotifications: () -> Unit = {}
 
   fun answerChooser(uri: Uri?) {
     pendingChooser?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
@@ -126,7 +134,26 @@ private class BackupBridge(private val view: WebView, private val files: BackupF
       files.askWhereToSave(name)
     }
   }
+
+  @JavascriptInterface fun bildirimAcik(): Boolean = Bildirim.izinVar(view.context)
+
+  /** İzni sorar; sonuç `__kureselBildirim` ile bildirilir. */
+  @JavascriptInterface
+  fun bildirimIste() {
+    view.post { files.askNotifications() }
+  }
+
+  @JavascriptInterface fun bildirimPlan(plan: String) = Bildirim.planYaz(view.context.applicationContext, plan)
+
+  @JavascriptInterface fun bildirimSil() = Bildirim.sil(view.context.applicationContext)
 }
+
+private fun notificationSettingsIntent(context: Context): Intent =
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+  } else {
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+  }
 
 @Composable
 fun GameWebViewScreen(
@@ -151,6 +178,32 @@ fun GameWebViewScreen(
         )
       }
     }
+  val notificationAnswer = {
+    webViewRef?.evaluateJavascript(
+      "window.__kureselBildirim && window.__kureselBildirim(${Bildirim.izinVar(context)});",
+      null,
+    )
+  }
+  val openNotificationSettings =
+    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { notificationAnswer() }
+  val requestNotifications =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      // Android izni ikinci retten sonra sormaz; o zaman uygulamanın bildirim ayarı açılır
+      val canAskAgain =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+          (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+      if (granted || canAskAgain) notificationAnswer()
+      else openNotificationSettings.launch(notificationSettingsIntent(context))
+    }
+  backupFiles.askNotifications = {
+    when {
+      Bildirim.izinVar(context) -> notificationAnswer()
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+        requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+      else -> openNotificationSettings.launch(notificationSettingsIntent(context))
+    }
+  }
   val openBackup =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
       backupFiles.answerChooser(uri)
