@@ -26,8 +26,8 @@ import {
 } from '../sim/diplomacy/arms';
 import { analyzeDiplomaticAction, capitalCostFor } from '../sim/diplomacy/geopolitics';
 import { adjustRelation, getRelation, hasTreaty, isSanctioning } from '../sim/diplomacy/relations';
-import { DEBT_REPAY_SHARE, stabilityOffset } from '../sim/economy';
-import { armyShortfall } from '../sim/military/armyBudget';
+import { repayShare, spendPace, stabilityOffset } from '../sim/economy';
+import { armyNet } from '../sim/military/armyBudget';
 import { diplomaticFiscalMods } from '../sim/diplomacy/effects';
 import { BASE_INTEREST, inflationReasons, withFinance } from '../sim/finance/books';
 import { modelDef } from '../sim/military/models';
@@ -179,6 +179,7 @@ export interface IcYonetimOzet {
   destek: number;
   destekNedenleri: { ad: string; n: number }[];
   enflasyonNedenleri: { ad: string; n: number }[];
+  savunmaArtan: number; // ordunun kullanmadığı, kasaya dönen savunma bütçesi (günde)
   sozlesme: { ad: string; gunluk: number; gun: number }[]; // süren silah, lisans ve teknoloji destek ödemeleri; eksi olan bizden çıkar
   butce: { id: SpendingKey; ad: string; etki: string; kademe: ButceKademe; yuzde: number }[];
 }
@@ -192,8 +193,8 @@ export function icYonetimOzet(s: GameState, ben: string, paraBirim: number): IcY
   const haric = tributeFlow(s, ben), vergiGun = (c.gdp * outputOf(c) * c.taxRate * (1 + tech.taxEfficiency + mali.taxBonus + courseOf(c).tax)) / 365;
   const harcama = Object.values(c.spending).reduce((t, x) => t + x, 0) + (mali.social ?? 0);
   const faiz = Math.max(0.008, BASE_INTEREST - tech.debtInterestCut - mali.interestCut);
-  const butceGider = (c.gdp * harcama + armyShortfall(c) + c.debt * faiz) / 365;
-  const borcOdeme = Math.min(c.debt, Math.max(0, vergiGun - butceGider) * DEBT_REPAY_SHARE); // borç varken bütçe fazlasının yarısı borca gider, kasaya girmez
+  const butceGider = (c.gdp * spendPace(outputOf(c)) * harcama + armyNet(c) + c.debt * faiz) / 365;
+  const borcOdeme = Math.min(c.debt, Math.max(0, vergiGun - butceGider) * repayShare(c)); // borç varken bütçe fazlasının yarısı borca gider, kasaya girmez
   const gelirGun = vergiGun + haric.gain;
   const giderGun = butceGider + borcOdeme + haric.loss + (c.treasury > 0 ? facilityDailyUpkeep(s, ben) : 0); // boş kasadan bakım ödenmez
   const netGun = gelirGun - giderGun + energyIncome(c) * plantsOf(c, 'energyPlant');
@@ -219,6 +220,7 @@ export function icYonetimOzet(s: GameState, ben: string, paraBirim: number): IcY
     gunGelir: Math.round((gelirGun * 24) / paraBirim),
     gunGider: Math.round((gelirGun * 24) / paraBirim) - Math.round((netGun * 24) / paraBirim),
     gunNet: Math.round((netGun * 24) / paraBirim) || 0, // eksi sıfır yazılmasın
+    savunmaArtan: Math.round((Math.max(0, -armyNet(c)) * 24) / 365 / paraBirim),
     sozlesme: (s.contracts ?? []).filter((r) => (r.payer === ben || r.receiver === ben) && contractRuns(s, r)).map((r) => { const o = r.payer === ben ? r.receiver : r.payer; return { ad: countryName(o, s.countries[o].name), gunluk: ((r.payer === ben ? -1 : 1) * Math.round((r.daily * 2400) / paraBirim)) / 100, gun: Math.ceil((r.untilDay - s.day) / 24) }; }),
     issizlik: Math.round(c.unemployment * 10) / 10,
     borcYuzde: Math.round((c.debt / Math.max(1, c.gdp)) * 100),

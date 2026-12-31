@@ -11,7 +11,13 @@ const OUTPUT_JOBS = 12; // üretim %100 düşse işsizlik hedefine eklenecek pua
 const DEBT_INTEREST = 0.03; // yıllık temel faiz
 const UNEMPLOYMENT_ADJUST = 0.01; // günlük, hedefe yaklaşma oranı
 const STABILITY_ADJUST = 0.02; // günlük, hedefe yaklaşma oranı
-export const DEBT_REPAY_SHARE = 0.5; // bütçe fazlasının borca giden payı
+const DEBT_REPAY_SHARE = 0.5; // bütçe fazlasının borca giden payı
+const SPEND_FOLLOW = 0.5; // üretim düşünce kamu gideri bunun yarısı kadar yavaşlar
+const RESERVE = 0.004; // kasa GSYİH'nin bu payına varmadan borç geri ödenmez
+/** Kamu giderinin hızı: çarklar yavaşlayınca ihale, yatırım ve alım da yavaşlar. */
+export const spendPace = (output: number): number => 1 - SPEND_FOLLOW * Math.max(0, 1 - output);
+/** Bütçe fazlasının borca giden payı: önce kasada nefes alacak para birikir. */
+export const repayShare = (c: Country): number => (c.treasury < RESERVE * c.gdp ? 0 : DEBT_REPAY_SHARE);
 const MAX_INFRA_GROWTH = 0.02;
 const MAX_EDUCATION_GROWTH = 0.015;
 const MAX_HEALTH_STABILITY = 15;
@@ -67,8 +73,7 @@ export function stepEconomy(
   fiscalMods?: { taxBonus: number; interestCut: number; unemploymentPressure?: number; importUnemployment?: number; jobs?: number; social?: number; army?: number; industryJobs?: number },
 ): { next: Country; changes: Change[] } {
   const social = fiscalMods?.social ?? 0; // sosyal harcamanın GSYİH payı
-  const totalSpending = c.spending.health + c.spending.education + c.spending.infrastructure + c.spending.military + social;
-  const army = fiscalMods?.army ?? 0; // savunma bütçesini aşan yıllık ordu gideri
+  const army = fiscalMods?.army ?? 0; // savunma bütçesini aşan yıllık ordu gideri; eksiyse kullanılmayıp hazineye dönen para
   const industryJobs = fiscalMods?.industryJobs ?? 0;
   const debtRatio = c.debt / c.gdp;
   const tech = aggregateTechEffects(c.techs);
@@ -76,6 +81,8 @@ export function stepEconomy(
   const interestCut = fiscalMods?.interestCut ?? 0;
   const unempPressure = fiscalMods?.unemploymentPressure ?? 0;
   const importUnemp = fiscalMods?.importUnemployment ?? 0;
+  const pace = spendPace(c.output ?? 1);
+  const totalSpending = pace * (c.spending.health + c.spending.education + c.spending.infrastructure + c.spending.military + social);
   const output = c.output ?? 1; // üretim düzeyi: vergi gelirini, büyümeyi ve işi birlikte oynatır
   const idle = OUTPUT_JOBS * (1 - output);
   const jobs = (fiscalMods?.jobs ?? 0) + industryJobs + idle - tech.jobsBonus; // işsizlik hedefine eklenen puan
@@ -100,7 +107,7 @@ export function stepEconomy(
       (c.gdp * output * c.taxRate * (1 + tech.taxEfficiency + taxBonus + courseOf(c).tax) - c.gdp * totalSpending - army - c.debt * effInterest) / DAYS_PER_YEAR;
     const raw = c.treasury + flow;
     const borrowed = raw < 0 ? -raw : 0;
-    const repaid = flow > 0 ? Math.min(c.debt, flow * DEBT_REPAY_SHARE) : 0;
+    const repaid = flow > 0 ? Math.min(c.debt, flow * repayShare(c)) : 0;
     const treasuryVal = clamp(c.treasury + flow + borrowed - repaid, 0, Number.MAX_VALUE);
     const debtVal = clamp(c.debt + borrowed - repaid, 0, Number.MAX_VALUE);
 
@@ -157,15 +164,15 @@ export function stepEconomy(
   const effInterest = c.recovery?.on ? 0 : Math.max(0.008, DEBT_INTEREST - tech.debtInterestCut - interestCut); // toparlanma planında faiz işlemez
   const budget: Reason[] = [
     { label: tx('Vergi geliri'), amount: perDay(c.gdp * output * c.taxRate * (1 + tech.taxEfficiency + taxBonus + courseOf(c).tax)) },
-    { label: tx('Kamu harcamaları'), amount: -perDay(c.gdp * (totalSpending - social)) },
-    ...(social > 0 ? [{ label: tx('Sosyal harcama'), amount: -perDay(c.gdp * social) }] : []),
-    ...(army > 0 ? [{ label: tx('Ordu açığı'), amount: -perDay(army) }] : []),
+    { label: tx('Kamu harcamaları'), amount: -perDay(c.gdp * (totalSpending - pace * social)) },
+    ...(social > 0 ? [{ label: tx('Sosyal harcama'), amount: -perDay(c.gdp * pace * social) }] : []),
+    ...(army !== 0 ? [{ label: army > 0 ? tx('Ordu açığı') : tx('Kullanılmayan savunma bütçesi'), amount: -perDay(army) }] : []),
     { label: tx('Borç faizi'), amount: -perDay(c.debt * effInterest) },
   ];
   const flow = budget.reduce((s, r) => s + r.amount, 0);
   const raw = c.treasury + flow;
   const borrowed = raw < 0 ? -raw : 0;
-  const repaid = flow > 0 ? Math.min(c.debt, flow * DEBT_REPAY_SHARE) : 0;
+  const repaid = flow > 0 ? Math.min(c.debt, flow * repayShare(c)) : 0;
   if (borrowed > 0) budget.push({ label: tx('Borçlanma'), amount: borrowed });
   if (repaid > 0) budget.push({ label: tx('Borç geri ödemesi'), amount: -repaid });
   const treasury = settle('treasury', c.treasury, budget, 0, Number.MAX_VALUE);

@@ -1,5 +1,7 @@
 import { CUT_BUILD, CUT_ENERGY, CUT_FUEL, CUT_HOARD, CUT_RESEARCH, SQUEEZE_FROM, SQUEEZE_OUTPUT } from './squeeze';
 import { tx } from '../i18n';
+import { plantsOf } from './course';
+import { sanctionKey } from './diplomacy/relations';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { moodOf } from './fortune/mood';
 import { hasResource, isEnergyExporter } from './identity';
@@ -92,11 +94,35 @@ export function sanctionWeight(state: GameState, by: string, target: string): nu
   return SANCTION * size(b, t) + SUPPLIER * need;
 }
 
+// Yaptırım zamanla körelir: ülke yeni yollar ve satıcılar bulur. Kendine yeten ülke baştan daha az etkilenir.
+const FADE_FROM = 48;
+const FADE_TO = 168;
+const FADE_FLOOR = 0.4;
+const SELF_SHIELD = 0.35; // dışarıya hiç muhtaç olmayan ülkenin payı
+const PLANT_SHIELD = 0.07; // sezon içinde kurulan her üretim tesisinin payı
+const MAX_SHIELD = 0.7;
+const SELF_PLANTS = ['energyPlant', 'agriComplex', 'heavyIndustry', 'chipFab'] as const;
+export const sanctionFade = (age: number): number => clamp(1 - ((1 - FADE_FLOOR) * (age - FADE_FROM)) / (FADE_TO - FADE_FROM), FADE_FLOOR, 1);
+/** Yaptırımın boşa çıkan payı, 0–1: malların yerli karşılanan bölümü ve kurulan üretim tesisleri. */
+export function selfShield(state: GameState, id: string): number {
+  const supply = state.trade?.supply[id], c = state.countries[id];
+  if (!c) return 0;
+  const self = supply ? (SHORTAGE.energy * supply.energy.self + SHORTAGE.industry * supply.industry.self + SHORTAGE.food * supply.food.self) / (SHORTAGE.energy + SHORTAGE.industry + SHORTAGE.food) : 0.5;
+  return Math.min(MAX_SHIELD, SELF_SHIELD * self + PLANT_SHIELD * SELF_PLANTS.reduce((n, p) => n + plantsOf(c, p), 0));
+}
+/** Süren yaptırımın bugünkü ham puanı: ağırlığı, eskiliği ve ülkenin kendine yeterliği. */
+export function sanctionBite(state: GameState, by: string, target: string): number {
+  const x = state.sanctions[sanctionKey(by, target)];
+  return sanctionWeight(state, by, target) * sanctionFade(x ? state.day - x.since : 0) * (1 - selfShield(state, target));
+}
+/** Ülkenin üstündeki bütün yaptırımların üretimden götürdüğü, puan (≥ 0). */
+export const sanctionLoss = (state: GameState, id: string, against: readonly string[] = buildDiplomacyIndex(state).sanctionedBy[id] ?? []): number => soften(against.reduce((s, by) => s + sanctionBite(state, by, id), 0), SANCTION_CAP);
+
 /** Yeni bir yaptırımın hedefe ve uygulayana maliyeti, puan (ikisi de ≥ 0). */
 export function sanctionCost(state: GameState, by: string, target: string): { them: number; me: number } {
   const old = buildDiplomacyIndex(state).sanctionedBy[target] ?? [];
-  const sum = old.reduce((s, x) => s + (x === by ? 0 : sanctionWeight(state, x, target)), 0);
-  return { them: soften(sum + sanctionWeight(state, by, target), SANCTION_CAP) - soften(sum, SANCTION_CAP), me: SANCTION_BACK * sanctionWeight(state, target, by) };
+  const sum = old.reduce((s, x) => s + (x === by ? 0 : sanctionBite(state, x, target)), 0);
+  return { them: soften(sum + sanctionWeight(state, by, target) * (1 - selfShield(state, target)), SANCTION_CAP) - soften(sum, SANCTION_CAP), me: SANCTION_BACK * sanctionWeight(state, target, by) * (1 - selfShield(state, by)) };
 }
 
 interface Sanctions { by: Record<string, string[]> }
@@ -148,9 +174,9 @@ export function outputReasons(state: GameState, id: string, index = buildDiploma
   for (const b in state.blocs) if (state.blocs[b].kind === 'economic' && state.blocs[b].members.includes(id)) mates += state.blocs[b].members.length - 1;
   add(tx('Ekonomi birliği'), Math.min(MAX_BLOC, BLOC * mates));
   const against = index.sanctionedBy[id];
-  if (against) add(tx('Sana uygulanan yaptırım'), -soften(against.reduce((s, by) => s + sanctionWeight(state, by, id), 0), SANCTION_CAP));
+  if (against) add(tx('Sana uygulanan yaptırım'), -sanctionLoss(state, id, against));
   const mine = imposedBy(state)[id];
-  if (mine) add(tx('Uyguladığın yaptırım'), -Math.min(MAX_SANCTION_BACK, mine.reduce((s, t) => s + SANCTION_BACK * sanctionWeight(state, t, id), 0)));
+  if (mine) add(tx('Uyguladığın yaptırım'), -Math.min(MAX_SANCTION_BACK, mine.reduce((s, t) => s + SANCTION_BACK * sanctionWeight(state, t, id) * sanctionFade(state.day - (state.sanctions[sanctionKey(id, t)]?.since ?? state.day)), 0) * (1 - selfShield(state, id))));
   if (c.squeeze) {
     add(tx('Kuşatma'), -SQUEEZE_OUTPUT * Math.max(0, c.squeeze.v - SQUEEZE_FROM));
     if (c.squeeze.kinds.includes('energy')) add(tx('Kesilen enerji'), -CUT_ENERGY);

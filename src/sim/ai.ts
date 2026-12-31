@@ -10,12 +10,13 @@ import { ambitionOf, stepAmbition } from './ambition/engine';
 import { regionOf, warTemper } from './ambition/measure';
 import { areBlocPartners, enqueueIncomingProposal, guaranteeIndependence, pickIncomingOfferForPlayer, PROPOSAL_TTL_DAYS } from './diplomacy/actions';
 import { armyTooDear, improveFleet, reviewsFleet, tendArmy } from './military/fleetAi';
+import { endSanction, RELIEF, sanctionTerm, standingOf } from './diplomacy/relief';
 import { armsDeliveryModel, armsPackagePrice, buyArms, buyTech, evaluateArmsBuy, techBuyBlock, techPrice, techsForSale, TRADABLE_UNITS, type TradableUnit } from './diplomacy/arms';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { difficultyOf } from './diplomacy/geopolitics';
 import { adjustRelation, pairKey, getRelation, hasTreaty, isGuaranteeing, isSanctioning, sanctionKey } from './diplomacy/relations';
 import { hash01 } from './personality';
-import { cancelTreaty, evaluateProposal, imposeSanction, liftSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
+import { cancelTreaty, evaluateProposal, imposeSanction, proposeTreaty, TREATY_SPECS } from './diplomacy/treaties';
 import { isEnergyExporter } from './identity';
 import { moveBlock, movesBy, movesOn, PRESSURE_IDS, provokes, startMove, stopMove, unlockOf, upkeepOf, weightOf } from './siege';
 import { logForPlayer } from './log';
@@ -80,10 +81,7 @@ const BLOCKADE_MARGIN = 3; // kurala göre iki kat yeter; donanmasını ancak bu
 const SOUR_TREATY_THRESHOLD = -30;
 const AI_TRADE_ROOM = 7;
 const CIRCLE_ROOM = 2; // dost çemberi arayanın fazladan ticaret ortağı
-const SANCTION_MAX_DAYS = 730;
-const OLD_ENMITY = -30; // bundan soğuk köklü ilişkide yaptırım daha uzun sürer
-const FORGIVE_AFTER_DAYS = 180; // ilişki düzelse de yaptırım bundan önce kalkmaz
-const SANCTION_COOLDOWN_DAYS = 365;
+const FORGIVE_AFTER_DAYS = 48; // ilişki düzelse de yaptırım bundan önce kalkmaz
 const MAX_AI_TAX = 0.45;
 const MIN_AI_TAX_CUT = 0.2;
 const MAX_AI_HEALTH = 0.12;
@@ -321,17 +319,15 @@ function sanctionsBy(state: GameState, id: string): GameState['sanctions'][strin
   return Object.values(state.sanctions).filter((s) => s.by === id && state.countries[s.target]).sort((x, y) => (x.target < y.target ? -1 : 1));
 }
 
-/** Yaptırımın ömrü iki yıldır; köklü düşmanlıkta ülkeden ülkeye altı yıla uzar. */
-const sanctionTerm = (state: GameState, by: string, target: string): number =>
-  (state.history[pairKey(by, target)] ?? 0) <= OLD_ENMITY ? Math.round(SANCTION_MAX_DAYS * (1 + 2 * hash01(0, sanctionKey(by, target)))) : SANCTION_MAX_DAYS;
-
-/** Süresi dolan yaptırımı kaldırır. Hedef başka bir ülkeye saldırırken yaptırımlar sürer. */
+/** Süresi dolan yaptırımı kaldırır (diplomacy/relief.ts); karşı taraf seninkini kaldırdıysa misilleme de biter. Hedef saldırırken sürer. */
 export function dropOldSanction(state: GameState, id: string): GameState {
-  const attacking = (target: string) => Object.values(state.wars).some((w) => w.attacker === target && !w.allyOf);
-  const expired = sanctionsBy(state, id).find((s) => state.day - s.since >= sanctionTerm(state, id, s.target) && !isAtWar(state, id, s.target) && !attacking(s.target))?.target;
-  if (!expired) return state;
-  const lifted = liftSanction(state, id, expired);
-  return { ...lifted, cooldowns: { ...lifted.cooldowns, [sanctionKey(id, expired)]: state.day + SANCTION_COOLDOWN_DAYS } };
+  const expired = sanctionsBy(state, id).find((s) => {
+    if (isAtWar(state, id, s.target)) return false;
+    const made = !isSanctioning(state, s.target, id) && (state.cooldowns[sanctionKey(s.target, id)] ?? -1) > state.day;
+    const term = sanctionTerm(state, id, s.target);
+    return state.day - s.since >= (made ? Math.min(RELIEF.broken, term) : term);
+  })?.target;
+  return expired ? endSanction(state, id, expired) : state;
 }
 
 /** Kendisine yaptırım, ihracat kısıtlaması veya boğaz kapatma uygulayanlara orantılı misilleme yapar; saldırıya uğrayan müttefikle dayanışma gösterir. */
@@ -352,7 +348,7 @@ function retaliationAction(state: GameState, id: string): GameState {
   for (const agg of [...aggressors].sort()) {
     if (isHuman(state, agg) && state.day < PLAYER_GRACE_DAYS) continue;
     const scCd = (state.cooldowns[sanctionKey(id, agg)] ?? -1) > state.day;
-    if (!isSanctioning(state, id, agg) && !scCd) {
+    if (!isSanctioning(state, id, agg) && !scCd && standingOf(state, agg) !== 'broken') {
       return imposeSanction(state, id, agg);
     }
     const rCd = restrictKey(id, agg);
@@ -387,6 +383,9 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
   const aggro = difficultyOf(state).aiBalanceAggro;
   const hateCutoff = aggro > 1 ? HATE_THRESHOLD + Math.round((aggro - 1) * 20) : HATE_THRESHOLD;
 
+  const lapsed = dropOldSanction(state, id);
+  if (lapsed !== state) return lapsed;
+
   const retaliated = retaliationAction(state, id);
   if (retaliated !== state) return retaliated;
 
@@ -394,7 +393,7 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
   const coolingDown = (c: string) => (state.cooldowns[sanctionKey(id, c)] ?? -1) > state.day;
   const hated = list.find((c) => {
     const relation = getRelation(state, id, c);
-    return relation < hateCutoff && relation < hateCutoff - caution(state, id, c) && !isSanctioning(state, id, c) && !coolingDown(c);
+    return relation < hateCutoff && relation < hateCutoff - caution(state, id, c) && !isSanctioning(state, id, c) && !coolingDown(c) && standingOf(state, c) !== 'broken';
   });
   if (hated) return imposeSanction(state, id, hated);
   const restricted = restrictRival(state, id, list);
@@ -443,9 +442,6 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
       }
     }
   }
-
-  const dropped = dropOldSanction(state, id);
-  if (dropped !== state) return dropped;
 
   const idx = buildDiplomacyIndex(state);
   let bestSour: { type: 'trade' | 'nonAggression'; other: string; key: string } | null = null;
@@ -534,8 +530,8 @@ function diplomacyAction(state: GameState, id: string, topByGdp: string[]): Game
     if (offer) return asSeat(state, playerId, (s) => enqueueIncomingProposal(s, offer));
   }
 
-  const forgiven = sanctionsBy(state, id).find((s) => state.day - s.since >= FORGIVE_AFTER_DAYS && getRelation(state, id, s.target) >= HATE_THRESHOLD)?.target;
-  return forgiven ? liftSanction(state, id, forgiven) : state;
+  const forgiven = sanctionsBy(state, id).find((s) => state.day - s.since >= FORGIVE_AFTER_DAYS && getRelation(state, id, s.target) >= HATE_THRESHOLD && standingOf(state, s.target) !== 'attacking')?.target;
+  return forgiven ? endSanction(state, id, forgiven) : state;
 }
 
 const AT_WAR_DEPLOY_SHARE = 0.8;
@@ -1028,7 +1024,7 @@ const SIEGE_CASH = 6; // hamleye, kaç günlük bedeli kasada varken başlar
 export function siegeAction(state: GameState, id: string): GameState {
   let next = state;
   const c = next.countries[id], mine = movesBy(next, id);
-  for (const m of mine) if (getRelation(next, id, m.target) > (coalitionAgainst(next, m.target)?.members.includes(id) || next.ambitions?.active[id]?.target === m.target ? 25 : -10) || c.treasury < upkeepOf(c, m.kind) * 2) next = stopMove(next, id, m.target, m.kind);
+  for (const m of mine) if ((standingOf(next, m.target) === 'broken' && !isAtWar(next, id, m.target)) || getRelation(next, id, m.target) > (coalitionAgainst(next, m.target)?.members.includes(id) || next.ambitions?.active[id]?.target === m.target ? 25 : -10) || c.treasury < upkeepOf(c, m.kind) * 2) next = stopMove(next, id, m.target, m.kind);
   if (next.day < SIEGE_GRACE || (next.cooldowns[`siege:${id}`] ?? -1) > next.day || mine.length >= 3) return next;
   const open = PRESSURE_IDS.filter((k) => unlockOf(next, id, k).ok && c.treasury > upkeepOf(c, k) * SIEGE_CASH);
   if (open.length === 0) return next;
@@ -1037,7 +1033,7 @@ export function siegeAction(state: GameState, id: string): GameState {
   const against = Object.keys(next.coalitions).filter((t) => coalitionAgainst(next, t)?.members.includes(id)); // koalisyon üyesi, hedefini savaşmadan da sıkıştırır
   const pool = wars.length > 0 ? wars : mine.length > 0 ? [mine[0].target] : [...new Set([...(next.neighbors[id] ?? []), ...(wants ? [wants] : []), ...against])];
   const target = pool
-    .filter((t) => next.countries[t] && next.countries[t].overlordId !== id && getRelation(next, id, t) < (against.includes(t) || t === wants ? 10 : -35) && !provokes(next, id, t) && (!isHuman(next, t) || movesOn(next, t).length < 3))
+    .filter((t) => next.countries[t] && next.countries[t].overlordId !== id && (isAtWar(next, id, t) || standingOf(next, t) !== 'broken') && getRelation(next, id, t) < (against.includes(t) || t === wants ? 10 : -35) && !provokes(next, id, t) && (!isHuman(next, t) || movesOn(next, t).length < 3))
     .sort((a, b) => getRelation(next, id, a) - getRelation(next, id, b) || (a < b ? -1 : 1))[0];
   if (!target) return next;
   const kind = open.filter((k) => !moveBlock(next, id, target, k)).sort((a, b) => weightOf(next, id, target, b) - weightOf(next, id, target, a))[0];

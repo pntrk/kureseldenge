@@ -78,7 +78,7 @@ export const ULTIMATUM_SPECS: Record<
   reparations: {
     id: 'reparations',
     label: tx('Ekonomik Haraç İste'),
-    summary: tx('Hedef hazinesinin %15’ini ve 2 yıl boyunca GSYİH’sinin %5’ini talep eder'),
+    summary: tx('Hedef hazinesinin %15’ini ve 7 gün boyunca ekonomisinin %5’ini talep eder'),
     baseDifficulty: 45,
     threatCost: 14,
   },
@@ -784,7 +784,7 @@ export function sendUltimatum(
       },
       reparations: [
         ...(next.reparations ?? []),
-        { id: `ult:${from}:${target}:${next.day}`, payer: target, receiver: from, share: 0.05, untilDay: next.day + 730 },
+        { id: `ult:${from}:${target}:${next.day}`, payer: target, receiver: from, share: 0.05, untilDay: next.day + 168 },
       ],
     };
     next = logForPlayer(next, [from, target], tx`${nameOf(state, target)} ültimatomu kabul etti: sezon sonuna kadar tazminat ödeyecek`);

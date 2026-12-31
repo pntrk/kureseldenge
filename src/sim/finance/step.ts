@@ -137,11 +137,13 @@ function balance(state: GameState, id: string, score: number): GameState {
   const c = state.countries[id];
   const { social, program } = bookOf(state, id)!;
   const debt = c.debt / Math.max(c.gdp, 1);
-  const aim = program ? PROGRAM.deficit / 2 : debt > 0.9 ? 0.005 : debt > 0.6 ? 0.015 : 0.03;
+  // Kasası boş devlet borçla yaşamaz: önce gelirini giderinin üstüne çıkarır
+  const broke = c.treasury < RESERVE * 0.2 * c.gdp;
+  const aim = broke ? -0.005 : program ? PROGRAM.deficit / 2 : debt > 0.9 ? 0.005 : debt > 0.6 ? 0.015 : 0.03;
   const gap = deficitShare(state, id) - aim;
   if (gap > 0.005) {
     const calm = c.stability > 45 && c.support > 45;
-    if (social > 0.02 && (calm || score < 35)) return setSocial(state, id, social - (program ? 0.01 : 0.005));
+    if (social > 0.02 && (calm || score < 35)) return setSocial(state, id, social - (program || broke ? 0.01 : 0.005));
     return c.taxRate < 0.42 && (c.stability >= 40 || score < 35) ? setTaxRate(state, id, Math.min(0.42, c.taxRate + 0.01)) : state;
   }
   if (gap > -0.02) return state;

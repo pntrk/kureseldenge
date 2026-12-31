@@ -13,7 +13,7 @@ import { levelOf, skillOf, XP_STEPS } from './military/levels';
 import { attackOdds } from './military/odds';
 import { addThreat } from './military/strategy';
 import { canDeclareWar, declareWar, isAtWar } from './military/war';
-import { sanctionWeight } from './output';
+import { sanctionBite } from './output';
 import { isHuman } from './seats';
 import { SQUEEZE_HARD } from './squeeze';
 import { aggregateTechEffects } from './tech/engine';
@@ -96,7 +96,7 @@ export function siegeParts(s: GameState, target: string): SiegePart[] {
   for (const m of moves) out.push({ by: m.by, kind: m.kind, n: weightOf(s, m.by, target, m.kind) });
   for (const b of Object.values(s.trade?.blockades ?? {})) if (b.target === target && !moves.some((m) => m.kind === 'blockade' && m.by === b.by)) out.push({ by: b.by, kind: 'blockade', n: weightOf(s, b.by, target, 'blockade') });
   if (out.length === 0) return out;
-  const sanctions = Object.values(s.sanctions).filter((x) => x.target === target && s.countries[x.by]).map((x) => ({ by: x.by, n: 1.4 * sanctionWeight(s, x.by, target) }));
+  const sanctions = Object.values(s.sanctions).filter((x) => x.target === target && s.countries[x.by]).map((x) => ({ by: x.by, n: 1.4 * sanctionBite(s, x.by, target) }));
   const sum = sanctions.reduce((n, x) => n + x.n, 0), soft = sum > 0 ? (24 * (1 - Math.exp(-sum / 24))) / sum : 0;
   for (const x of sanctions) out.push({ by: x.by, kind: 'sanction', n: x.n * soft });
   for (const c of Object.values(s.trade?.closures ?? {})) if (c.by !== target && (c.targets === null || target in c.targets)) { const n = Math.min(18, 45 * straitNeed(s, target, c.strait as StraitId).need); if (n >= 0.5) out.push({ by: c.by, kind: 'strait', n }); }

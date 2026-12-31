@@ -436,7 +436,7 @@ export function signPeace(state: GameState, from: string, to: string): GameState
   const ended = state.wars[warKey(from, to)];
   next = endAllyWars(next, ended.attacker, ended.defender);
   next = recallInvalidGroups(next);
-  next = logForPlayer(next, [from, to], (me) => tx`${nameOf(state, from === me ? to : from)} ile barış imzalandı (${Math.round(truceDays / 365)} yıl ateşkes)`);
+  next = logForPlayer(next, [from, to], (me) => tx`${nameOf(state, from === me ? to : from)} ile barış imzalandı (${zaman(truceDays)} ateşkes)`);
   return next;
 }
 

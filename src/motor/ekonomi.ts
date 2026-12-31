@@ -1,10 +1,12 @@
 import { joinersOf } from '../sim/diplomacy/reactions';
 // Ekonominin oyunun geri kalanıyla bağı: ekranda gösterilen her sayı motorun kendi hesabından gelir.
-import { tx } from '../i18n';
+import { countryName, tx } from '../i18n';
 import { hasTreaty, isSanctioning } from '../sim/diplomacy/relations';
 import { capitalCostFor } from '../sim/diplomacy/geopolitics';
 import { evaluateProposal } from '../sim/diplomacy/treaties';
-import { buildPace, economicPull, outputOf, outputReasons, outputTarget, payCombatMult, researchPace, sanctionCost, supplyPace, TREATY_OUTPUT, treatyGain, unpaidOf, warCost } from '../sim/output';
+import { buildPace, economicPull, outputOf, outputReasons, outputTarget, payCombatMult, researchPace, sanctionBite, sanctionCost, sanctionLoss, selfShield, supplyPace, TREATY_OUTPUT, treatyGain, unpaidOf, warCost } from '../sim/output';
+import { RELIEF, reliefAnswer, sanctionLeft, standingOf } from '../sim/diplomacy/relief';
+
 import type { Country, GameState, TreatyType } from '../sim/types';
 
 const GUN = 24; // sezonun bir günü
@@ -36,6 +38,27 @@ export function ekonomiOzet(s: GameState, ben: string) {
     nedenler: outputReasons(s, ben).map((r): EkonomiNeden => ({ ad: r.label, n: bir(r.amount) })).filter((r) => Math.abs(r.n) >= 0.3).sort((a, b) => Math.abs(b.n) - Math.abs(a.n)),
     etkiler,
     geciken: Math.round(unpaidOf(c) * 100),
+    yaptirimlar: yaptirimOzet(s, ben),
+  };
+}
+
+/** Bir ülkenin sana uyguladığı yaptırım: ne götürüyor, ne zaman kalkacak, istersen ne der. */
+export function yaptirimDetay(s: GameState, ben: string, id: string, pay = 0) {
+  if (!isSanctioning(s, id, ben)) return null;
+  const c = reliefAnswer(s, ben, id), kalan = sanctionLeft(s, id, ben);
+  return {
+    id, ad: countryName(id, s.countries[id].name), kayip: bir(pay), kalan: kalan === null || !Number.isFinite(kalan) ? null : Math.max(1, kalan), oyuncu: kalan === null, karsi: isSanctioning(s, ben, id),
+    olur: c.ok, eksik: Math.max(0, Math.ceil(c.need - c.score)), engel: c.block, bedel: RELIEF.cost, nedenler: c.reasons.map((r) => ({ ad: r.label, n: r.amount })),
+  };
+}
+/** Üstündeki bütün yaptırımlar, en çok zarar verenden başlayarak. */
+export function yaptirimOzet(s: GameState, ben: string) {
+  const c = s.countries[ben], L = Object.values(s.sanctions).filter((x) => x.target === ben && s.countries[x.by]).map((x) => ({ id: x.by, ham: sanctionBite(s, x.by, ben) }));
+  if (!c || L.length === 0) return null;
+  const ham = L.reduce((n, x) => n + x.ham, 0), kayip = sanctionLoss(s, ben);
+  return {
+    kayip: bir(kayip), durum: standingOf(s, ben), tehdit: Math.round(c.threat ?? 0), esik: RELIEF.threat, kendine: Math.round(selfShield(s, ben) * 100),
+    liste: L.sort((a, b) => b.ham - a.ham || (a.id < b.id ? -1 : 1)).map((x) => yaptirimDetay(s, ben, x.id, ham > 0 ? (kayip * x.ham) / ham : 0)!),
   };
 }
 

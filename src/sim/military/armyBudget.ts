@@ -82,6 +82,12 @@ export function armyGap(c: Country): number {
 /** Her gün hazineden çıkan paranın yıllığı. */
 export const armyShortfall = (c: Country): number => Math.max(0, armyGap(c));
 
+/** Kullanılmayan savunma parası ödeneğe mi gider, kasaya mı döner: ödenek doluysa ya da kasa zayıfsa kasaya döner. */
+const POOR = 0.01;
+const returns = (c: Country): boolean => c.treasury < POOR * c.gdp || (c.army?.fund ?? 0) >= 0.999 * FUND_CAP * budgetOf(c);
+/** Hazineye yansıyan yıllık fark: açık varsa artı, kasaya dönen savunma parası eksi. */
+export const armyNet = (c: Country): number => { const gap = armyGap(c); return gap >= 0 || returns(c) ? gap : 0; };
+
 /** Bir askerin ya da aracın bugünkü yıllık gideri. */
 export function itemCost(state: GameState, id: string, item: ArmyItem): number {
   const c = state.countries[id];
@@ -118,7 +124,7 @@ function withBooks(state: GameState, c: Country, days: number, output: number): 
   const next = { ...c, army };
   const spare = -armyGap(next);
   const cap = FUND_CAP * budgetOf(c);
-  if (spare > 0 && army.fund < cap) army.fund = Math.min(cap, army.fund + (spare * days) / YEAR);
+  if (spare > 0 && army.fund < cap && !returns(next)) army.fund = Math.min(cap, army.fund + (spare * days) / YEAR);
   return next;
 }
 

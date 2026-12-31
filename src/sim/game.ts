@@ -36,7 +36,7 @@ import { applyWorld } from './startWorld';
 import { stepUpkeep } from './military/upkeep';
 import { stepProvinces } from './military/province';
 import { stepRecovery } from './military/recovery';
-import { armyGrowth, armyJobs, armyShortfall, settleArmy, stepArmyBudget } from './military/armyBudget';
+import { armyGrowth, armyJobs, armyNet, settleArmy, stepArmyBudget } from './military/armyBudget';
 import { stepTrade } from './trade/flow';
 import { stepPriorities } from './priorities/engine';
 import { stepUn } from './un/agenda';
@@ -211,9 +211,9 @@ export function tick(previous: GameState): GameState {
     const isPlayer = isHuman(state, id);
     const importUnemp = hit ? importUnemployment(state, id) : 0;
     const mods = withFinance(state, id, diplomaticFiscalMods(state, id, index));
-    const army = armyShortfall(country);
+    const army = armyNet(country);
     const industry = armyJobs(country);
-    const fiscal = importUnemp > 0 || army > 0 || industry < 0 ? { ...mods, importUnemployment: importUnemp, army, industryJobs: industry } : mods;
+    const fiscal = importUnemp > 0 || army !== 0 || industry < 0 ? { ...mods, importUnemployment: importUnemp, army, industryJobs: industry } : mods;
     const { next, changes } = stepEconomy(country, growth, stab, isPlayer, fiscal);
     countries[id] = next;
     if (isPlayer) {

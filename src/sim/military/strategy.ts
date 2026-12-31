@@ -498,21 +498,21 @@ export const PEACE_OPTIONS: Record<PeaceOptionId, PeaceOptionSpec> = {
     label: tx('Beyaz Barış'),
     minScore: 0,
     truceDays: 1095,
-    summary: tx('Sınırlar korunur, çatışma durur, 3 yıl ateşkes · tehdit artmaz'),
+    summary: tx('Sınırlar korunur, çatışma durur, sezon sonuna kadar ateşkes · tehdit artmaz'),
   },
   reparations: {
     id: 'reparations',
     label: tx('Savaş Tazminatı'),
     minScore: 25,
     truceDays: 1460,
-    summary: tx('Rakibin hazinesinin %25’i + 3 yıl boyunca GSYİH’sinin %8’i sana aktarılır'),
+    summary: tx('Rakibin hazinesinin %25’i + 10 gün boyunca ekonomisinin %8’i sana aktarılır'),
   },
   demilitarize: {
     id: 'demilitarize',
     label: tx('Silahsızlandırma'),
     minScore: 40,
     truceDays: 1825,
-    summary: tx('Rakibin ağır silahlarının %60’ı tasfiye edilir, 5 yıl savaş/ağır üretim kısıtlanır'),
+    summary: tx('Rakibin ağır silahlarının %60’ı tasfiye edilir, 7 gün savaş açamaz ve ağır silah üretemez'),
   },
   vassal: {
     id: 'vassal',
@@ -530,8 +530,9 @@ export const PEACE_OPTIONS: Record<PeaceOptionId, PeaceOptionSpec> = {
   },
 };
 
-export const REPARATION_DAYS = 1095;
-export const DEMILITARIZED_DAYS = 1825;
+// Bir adım bir saattir: süreler sezonun içinde biter, yenilen ülke toparlanabilsin
+export const REPARATION_DAYS = 240; // on gün
+export const DEMILITARIZED_DAYS = 168; // yedi gün
 
 export const PEACE_OPTION_IDS: readonly PeaceOptionId[] = ['whitePeace', 'reparations', 'demilitarize', 'vassal']; // ilhak savaşın sonucu değildir
 
@@ -1131,7 +1132,7 @@ export function applyPeaceSettlement(
 
   if (option === 'whitePeace') {
     next = adjustRelation(next, winnerId, enemyId, 12);
-    next = logForPlayer(next, [winnerId, enemyId], tx`${curEnemy.name} ile beyaz barış imzalandı (3 yıl ateşkes)`);
+    next = logForPlayer(next, [winnerId, enemyId], tx`${curEnemy.name} ile beyaz barış imzalandı (sezon sonuna kadar ateşkes)`);
     return { state: next, ok: true, message: tx`${curEnemy.name} ile beyaz barış imzalandı` };
   }
 
@@ -1160,7 +1161,7 @@ export function applyPeaceSettlement(
     next = logForPlayer(
       next,
       [winnerId, enemyId],
-      tx`${curEnemy.name} savaş tazminatını kabul etti (3 yıl boyunca GSYİH’sinin %8’i + acil nakit)`,
+      tx`${curEnemy.name} savaş tazminatını kabul etti (10 gün boyunca ekonomisinin %8’i + acil nakit)`,
     );
     return { state: next, ok: true, message: tx`${curEnemy.name} savaş tazminatı ödeyecek` };
   }
@@ -1191,7 +1192,7 @@ export function applyPeaceSettlement(
     next = logForPlayer(
       next,
       [winnerId, enemyId],
-      tx`${curEnemy.name} silahsızlandırma antlaşmasını imzaladı (ağır kuvvetler tasfiye edildi, 5 yıl kısıt)`,
+      tx`${curEnemy.name} silahsızlandırma antlaşmasını imzaladı (ağır silahların çoğu gitti, 7 gün kısıt)`,
     );
     return { state: next, ok: true, message: tx`${curEnemy.name} silahsızlandırıldı` };
   }

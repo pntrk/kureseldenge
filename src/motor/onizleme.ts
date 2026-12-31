@@ -7,7 +7,7 @@ import { stepEconomy } from '../sim/economy';
 import { homeOutput, near, OUTPUT_LIMITS, outputOf, outputTarget } from '../sim/output';
 import { STANCES, withFinance } from '../sim/finance/books';
 import { homeSupport, SUPPORT_ADJUST, supportStability, supportTarget } from '../sim/politics';
-import { armyShortfall } from '../sim/military/armyBudget';
+import { armyNet } from '../sim/military/armyBudget';
 import { drillDays, strength } from '../sim/military/forces';
 import { energyIncome, FACILITIES, facilityUpkeep } from '../sim/sru/facilities';
 import { dailyResearchPoints } from '../sim/tech/engine';
@@ -25,7 +25,7 @@ export interface Onizleme { id: string; ad: string; etki: Etki[] }
 
 const yonetim = (c: Country): number => { const y = homeOutput(c); return (y.stability + y.tax + y.infrastructure) / 100; };
 function sonu(s: GameState, ben: string, c: Country, buyume: number, kalan: number): Country {
-  const mods = { ...withFinance(s, ben, diplomaticFiscalMods(s, ben)), army: armyShortfall(c) }, ek = buyume ? [{ label: '', amount: buyume }] : [];
+  const mods = { ...withFinance(s, ben, diplomaticFiscalMods(s, ben)), army: armyNet(c) }, ek = buyume ? [{ label: '', amount: buyume }] : [];
   // Üretim de oynar: dünyadan gelen payı bugünkü gibi kalır, istikrar, vergi ve altyapıdan gelen payı kararla değişir; halk desteği de öyle
   const dis = outputTarget(s, ben) - yonetim(s.countries[ben]);
   const halk = supportTarget(s, ben) - homeSupport(s.countries[ben]);
