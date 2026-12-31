@@ -105,7 +105,9 @@ private const val BACK_DISMISS_SCRIPT =
     var katOpen = katMenu && !katMenu.hidden;
     var uyariBar = document.getElementById('uyariBar');
     var uyariOpen = uyariBar && !uyariBar.hidden;
-    if (soruOpen || ayarOpen || panelOpen || inSelection || cleanMap || katOpen || uyariOpen) {
+    var basla = document.getElementById('basla');
+    var ulkeSeciyor = basla && basla.classList.contains('on') && !basla.classList.contains('ana');
+    if (ulkeSeciyor || soruOpen || ayarOpen || panelOpen || inSelection || cleanMap || katOpen || uyariOpen) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       return true;
     }

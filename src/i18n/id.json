@@ -6623,5 +6623,9 @@
   "günlük faizi": "bunga harian",
   "günde ödenen": "dibayar per hari",
   "Bütçe fazlanın yarısı kendiliğinden borca gider.": "Setengah surplus anggaranmu otomatis dipakai membayar utang.",
-  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "Kas hampir habis: defisitmu menjadi utang yang naik {0} per hari."
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "Kas hampir habis: defisitmu menjadi utang yang naik {0} per hari.",
+  "En çok 20 oyuncu, 30 gerçek gün": "Hingga 20 pemain, 30 hari nyata",
+  "Yapay zekâya karşı, istediğin hızda": "Melawan AI, sesuai tempomu",
+  "Yeni sezon aç, kayıtlı sezonun yerine geçer": "Musim baru, menggantikan yang tersimpan",
+  "başlamayı bekliyor": "menunggu dimulai"
 }

@@ -6623,5 +6623,9 @@
   "günlük faizi": "daily interest",
   "günde ödenen": "paid back per day",
   "Bütçe fazlanın yarısı kendiliğinden borca gider.": "Half of your budget surplus goes to the debt automatically.",
-  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "The treasury is running dry: your deficit becomes debt, which grows by {0} a day."
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "The treasury is running dry: your deficit becomes debt, which grows by {0} a day.",
+  "En çok 20 oyuncu, 30 gerçek gün": "Up to 20 players, 30 real days",
+  "Yapay zekâya karşı, istediğin hızda": "Against the AI, at your own pace",
+  "Yeni sezon aç, kayıtlı sezonun yerine geçer": "Start a new season, replaces your saved one",
+  "başlamayı bekliyor": "waiting to start"
 }

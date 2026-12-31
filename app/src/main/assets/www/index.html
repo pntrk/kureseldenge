@@ -2,10 +2,13 @@
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Küresel Denge: Canlı Harita</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
-  <script type="module" crossorigin src="./assets/index-4ySPgouq.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/preference-CWHew_5X.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-C08uCeYP.css">
+<link rel="icon" type="image/png" href="./favicon.png">
+<link rel="preload" as="fetch" crossorigin href="./dunya_renk.webp"><link rel="preload" as="fetch" crossorigin href="./dunya_yuk.webp"><link rel="preload" as="fetch" crossorigin href="./dunya_kara.webp"><link rel="preload" as="fetch" crossorigin href="./dunya_isik.webp"><link rel="preload" as="fetch" crossorigin href="./ulkeler.json">
+<link rel="stylesheet" id="yaziTipi" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&display=swap">
+  <script type="module" crossorigin src="./assets/index-BRIrKKfz.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/preference-BXN_MjJL.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BQz2URJK.css">
+  <link rel="modulepreload" crossorigin href="./assets/sahne-BTAI8OQ8.js">
 </head><body>
 <canvas id="c" aria-label="Üç boyutlu dünya haritası"></canvas><div id="sis"></div><div id="etiketler"></div>
 <div id="ust"><div class="hud-kutu"><div class="sira"><button id="ulke"><span class="ad-sat"><span id="adBayrak"></span><b id="ad"></b></span><span id="gun"></span></button>
@@ -29,18 +32,19 @@
 <aside id="panel" aria-labelledby="pbas"><header><h2 id="pbas"></h2><div class="p-aks"><button id="pOdak" aria-label="Haritada göster" title="Haritada göster" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg></button><button id="pkapat" aria-label="Paneli kapat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span>Kapat</span></button></div></header><div id="pic"></div></aside>
 <div id="basla">
   <header class="giris-ust">
-    <strong>KÜRESEL DENGE</strong>
+    <div class="giris-marka"><img src="./simge.webp" alt="" width="52" height="52"><strong>KÜRESEL DENGE</strong></div>
+    <button id="bgeri"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg><span>Geri</span></button>
     <div class="giris-sag">
     <label class="giris-dil" for="dilSec">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.55"/><ellipse cx="10" cy="10" rx="3.4" ry="7.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.2 7.5h13.6M3.2 12.5h13.6" stroke="currentColor" stroke-width="1.2"/></svg>
-      <select id="dilSec" aria-label="Dil seç"></select>
+      <b id="dilKod" aria-hidden="true"></b><select id="dilSec" aria-label="Dil seç"></select>
     </label>
     <button id="girisAyar" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.6 2.4h2.8l.5 2.2 1.6.9 2.1-.7 1.4 2.4-1.6 1.5v1.8l1.6 1.5-1.4 2.4-2.1-.7-1.6.9-.5 2.2H8.6l-.5-2.2-1.6-.9-2.1.7L3 12l1.6-1.5V8.7L3 7.2l1.4-2.4 2.1.7 1.6-.9.5-2.2Z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></button>
     </div>
   </header>
   <div class="giris-alt">
     <div id="bdevam"></div>
-    <div id="gkip" class="iki-sek" role="group" aria-label="Oyun türü"><button data-k="cevrim" aria-pressed="false">Çevrimiçi sezon</button><button data-k="tek" aria-pressed="true">Tek başına</button></div>
+    <div id="gkip" role="group" aria-label="Oyun türü"><button data-k="cevrim"><svg class="kip-ik" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="1.6"/><ellipse cx="10" cy="10" rx="3.5" ry="7.2" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M3.2 7.5h13.6M3.2 12.5h13.6" stroke="currentColor" stroke-width="1.25"/></svg><span><b>Çevrimiçi sezon</b><small id="kipCv">En çok 20 oyuncu, 30 gerçek gün</small></span><svg class="kip-ok" viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button><button data-k="tek"><svg class="kip-ik" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.4" r="3.4" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="1.6"/><path d="M3.6 17c.5-3.7 2.9-5.6 6.4-5.6s5.9 1.9 6.4 5.6Z" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="1.6"/></svg><span><b>Tek başına</b><small id="kipTek">Yapay zekâya karşı, istediğin hızda</small></span><svg class="kip-ok" viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button></div>
     <div class="giris-baslik"><h1>Hangi ülkeyi yöneteceksin?</h1><p>Herkes aynı güç, ekonomi ve orduyla başlar. Farkı büyük hedefin ve komşuların yaratır.</p></div>
     <div id="bcevrim"></div>
     <div class="giris-filtre">
@@ -59,32 +63,13 @@
 <div id="soru" role="dialog" aria-modal="true"><div class="soru-kart"><div class="soru-ust" hidden><span class="soru-etiket"></span><em class="soru-sure"></em></div><h2></h2><div class="soru-meta" hidden></div><p></p><div class="soru-not" hidden></div><div class="iki"></div></div></div>
 <div id="yukle" role="status" aria-live="polite">
   <div class="y-kart">
-    <div class="y-amblem" aria-hidden="true">
-      <svg viewBox="0 0 120 120">
-        <defs>
-          <radialGradient id="ygGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#4fd0c4" stop-opacity=".35"/><stop offset="100%" stop-color="#4fd0c4" stop-opacity="0"/></radialGradient>
-          <linearGradient id="ygSweep" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f8f4e9" stop-opacity=".65"/><stop offset="100%" stop-color="#4fd0c4" stop-opacity="0"/></linearGradient>
-        </defs>
-        <circle cx="60" cy="60" r="56" fill="url(#ygGlow)"/>
-        <g class="y-dis"><circle cx="60" cy="60" r="52" fill="none" stroke="#4fd0c4" stroke-opacity=".42" stroke-width="1.2" stroke-dasharray="3 5"/><circle cx="60" cy="60" r="46" fill="none" stroke="#f8f4e9" stroke-opacity=".32" stroke-width="1" stroke-dasharray="18 10 4 10"/></g>
-        <g class="y-tarama"><path d="M60 60 L60 16 A44 44 0 0 1 98 38 Z" fill="url(#ygSweep)"/></g>
-        <circle cx="60" cy="60" r="34" fill="#08202b" stroke="#4fd0c4" stroke-width="1.6"/>
-        <ellipse cx="60" cy="60" rx="18" ry="34" fill="none" stroke="#4fd0c4" stroke-opacity=".55" stroke-width="1.1"/>
-        <ellipse cx="60" cy="60" rx="34" ry="13" fill="none" stroke="#4fd0c4" stroke-opacity=".45" stroke-width="1.1"/>
-        <line x1="26" y1="60" x2="94" y2="60" stroke="#4fd0c4" stroke-opacity=".4" stroke-width="1"/>
-        <line x1="60" y1="26" x2="60" y2="94" stroke="#4fd0c4" stroke-opacity=".4" stroke-width="1"/>
-        <circle class="y-nokta" cx="48" cy="49" r="3" fill="#f8f4e9"/>
-        <circle class="y-nokta n2" cx="73" cy="54" r="3.4" fill="#ee4b3c"/>
-        <circle class="y-nokta n3" cx="62" cy="72" r="2.6" fill="#4fd0c4"/>
-      </svg>
-    </div>
+    <img class="y-amblem" src="./simge.webp" alt="" width="132" height="132">
     <h2>KÜRESEL DENGE</h2>
     <div class="y-telemetri">
       <div class="y-ust"><span class="y-sinyal"><span id="ydurum">Uydu bağlantısı kuruluyor</span></span><b id="yyuzde">0%</b></div>
       <div class="y-ray" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="yprog">
         <i id="cubuk"></i>
       </div>
-      <div class="y-olcek" aria-hidden="true"><span>180°B</span><span>90°B</span><span>0°</span><span>90°D</span><span>180°D</span></div>
     </div>
     <p class="y-kaynak">Yükseklik: Terrain Tiles (AWS) · Uydu görüntüleri: NASA GIBS</p>
   </div>

@@ -22,6 +22,7 @@ if (currentLang() !== 'tr') {
 const secim = document.getElementById('dilSec') as HTMLSelectElement | null;
 if (secim) {
   for (const l of LANGS) secim.add(new Option(l.name, l.id, false, l.id === currentLang()));
+  const kod = document.getElementById('dilKod'); if (kod) kod.textContent = currentLang().toUpperCase();
   secim.onchange = () => { saveLang(secim.value as Lang); location.reload(); };
 }
 

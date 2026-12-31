@@ -31,8 +31,10 @@ export function cevrimKur(S) {
   // ---------- Giriş ekranı ----------
   const B = $('basla'), oda = $('bcevrim');
   const dolu = () => new Map((lobi?.dolu ?? []).map(x => [x.ulke, x.ad]));
+  /** İlk adımda çevrimiçi satırının altı: süren dünyan varsa onun durumu. */
+  function kipCvYaz() { const bn = bilgi?.oyuncular?.find(x => x.ben); $('kipCv').textContent = !ben?.dunya ? tx('En çok 20 oyuncu, 30 gerçek gün') : [S.ulkeAd(ben.dunya.ulke), bilgi?.durum === 'suruyor' ? tx`${1 + Math.floor(bilgi.adim / 24)}. gün / 30` : bilgi?.baslar > 0 ? tx`Sezon ${saatAd(bilgi.baslar)} başlıyor.` : tx('başlamayı bekliyor'), bilgi?.durum === 'suruyor' && bn ? tx`${bn.puan} puan` : ''].filter(Boolean).join(', '); $('basla').classList.toggle('dunyali', !!ben?.dunya); }
   function baslikYaz() {
-    for (const b of $('gkip').children) b.setAttribute('aria-pressed', String(b.dataset.k === kip));
+    for (const b of $('gkip').children) b.classList.toggle('ana', b.dataset.k === (ben?.dunya ? 'cevrim' : $('bdevam').classList.contains('on') ? '' : 'tek')); kipCvYaz();
     B.classList.toggle('cevrim', kip === 'cevrim'); B.classList.toggle('odada', kip === 'cevrim' && !!(ben?.dunya || hata || !lobi)); B.classList.toggle('lobide', kip === 'cevrim' && !!lobi && !ben?.dunya && !hata);
     const p = B.querySelector('.giris-baslik p'), dg = $('bbas');
     if (kip === 'tek') { p.textContent = tx('Herkes aynı güç, ekonomi ve orduyla başlar. Farkı büyük hedefin ve komşuların yaratır.'); dg.textContent = tx('Sezona başla'); dg.disabled = false; return; }
@@ -54,7 +56,7 @@ export function cevrimKur(S) {
     if (kip !== 'cevrim') return; clearTimeout(bakT);
     try {
       hata = ''; if (oturumVar()) ben = await cagir('cv_ben').catch(e => { if (e.kod === 'oturum') return null; throw e; });
-      if (ben?.dunya) { bilgi = await cagir('cv_dunya', { p_dunya: ben.dunya.id }); lobi = null; void planla(); } else { bilgi = null; lobi = await cagirAcik('cv_lobi', { p_surum: SURUM }); }
+      if (ben?.dunya) { const ilk = !bilgi; bilgi = await cagir('cv_dunya', { p_dunya: ben.dunya.id }); lobi = null; if (ilk && B.classList.contains('on')) S.onizle(ben.dunya.ulke); void planla(); } else { bilgi = null; lobi = await cagirAcik('cv_lobi', { p_surum: SURUM }); }
     } catch (e) { hata = hataAd(e); }
     if (B.classList.contains('on')) { yaz(); if (!hata && !ben?.dunya) sonucBak(); bakT = setTimeout(() => { if (!document.hidden && !mesgul && B.classList.contains('on')) void yukle(); }, 60000); }
   }
@@ -197,11 +199,11 @@ export function cevrimKur(S) {
   const ayar = {
     ciz: () => !oturumVar() ? `<p class="ay-not">${tx('Çevrimiçi sezona e-posta ve şifreyle girilir. Tek başına oynamak için hesap gerekmez.')}</p><button class="b" data-f="cvGir">${tx('Giriş yap ya da hesap aç')}</button>`
       : `<div class="ay-kayit"><div><b>${kac(ben?.ad ?? tx('Oyuncu'))}</b><span>${misafirMi() ? tx('Misafir hesabı, yalnız bu telefonda açık') : kac(eposta())}</span></div></div>${misafirMi() ? `<button class="b" data-f="cvGir">${tx('E-posta ve şifre ekle')}</button>` : ''}<button class="b" data-f="cvMagaza">${tx('Mağaza')}</button><button class="b" data-f="cvAd">${tx('Adımı değiştir')}</button>${misafirMi() ? '' : `<button class="b" data-f="cvCik">${tx('Çıkış yap')}</button>`}${o ? `<button class="b" data-f="cvBirak">${tx('Dünyadan ayrıl')}</button>` : ''}<button class="b ay-sil" data-f="cvSil">${tx('Hesabımı sil')}</button>`,
-    F: { async cvAd() { const r = await adSor(ben?.ad ?? ''); if (r) { ben = r; S.bilgi(tx('Adın değişti.'), 'iyi', 2400); } }, cvMagaza: () => void magazaAc(), cvBirak: birak, cvSil: sil, cvCik: cikis, async cvGir() { if (!await hesapGerek('gir')) return; S.bilgi(tx('Giriş yapıldı.'), 'iyi', 2400); if (o) return location.reload(); kip = 'cevrim'; yaz(); void yukle(); } },
+    F: { async cvAd() { const r = await adSor(ben?.ad ?? ''); if (r) { ben = r; S.bilgi(tx('Adın değişti.'), 'iyi', 2400); } }, cvMagaza: () => void magazaAc(), cvBirak: birak, cvSil: sil, cvCik: cikis, async cvGir() { if (!await hesapGerek('gir')) return; S.bilgi(tx('Giriş yapıldı.'), 'iyi', 2400); if (o) return location.reload(); B.classList.remove('ana'); kip = 'cevrim'; yaz(); void yukle(); } },
     hazir: async () => { if (oturumVar() && !ben) ben = await cagir('cv_ben').catch(() => null); },
   };
   return {
-    destekPanel, destekAl, magazaAc, oyuncuGor, ayar, ligAc, ligPanel, ligSonuc, bildirimAc, planla, oturum: () => o, acik: () => !!o, kip: () => kip, dolu: i => kip === 'cevrim' ? dolu().get(i) : undefined, doluMu: i => kip === 'cevrim' && dolu().has(i), secildi: i => { sec = i; if (kip === 'cevrim') baslikYaz(); }, katil,
+    destekPanel, destekAl, magazaAc, oyuncuGor, ayar, ligAc, ligPanel, ligSonuc, bildirimAc, planla, oturum: () => o, acik: () => !!o, kip: () => kip, ulkem: () => ben?.dunya?.ulke, dolu: i => kip === 'cevrim' ? dolu().get(i) : undefined, doluMu: i => kip === 'cevrim' && dolu().has(i), secildi: i => { sec = i; if (kip === 'cevrim') baslikYaz(); }, katil,
     ac: () => { yaz(); if (kip === 'cevrim') void yukle(); }, oyuncuAdi: i => o?.bilgi.oyuncular.find(x => x.ulke === i && !x.ayrildi)?.ad ?? '', puanlar: () => o?.puanlar() ?? [], simge: ik,
   };
 }

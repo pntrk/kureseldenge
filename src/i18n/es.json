@@ -6623,5 +6623,9 @@
   "günlük faizi": "interés diario",
   "günde ödenen": "se paga al día",
   "Bütçe fazlanın yarısı kendiliğinden borca gider.": "La mitad de tu superávit va automáticamente a la deuda.",
-  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "El tesoro se vacía: tu déficit pasa a deuda, que sube {0} al día."
+  "Kasa boşalıyor: açığın borca yazılır, borcun günde {0} artar.": "El tesoro se vacía: tu déficit pasa a deuda, que sube {0} al día.",
+  "En çok 20 oyuncu, 30 gerçek gün": "Hasta 20 jugadores, 30 días reales",
+  "Yapay zekâya karşı, istediğin hızda": "Contra la IA, a tu ritmo",
+  "Yeni sezon aç, kayıtlı sezonun yerine geçer": "Nueva temporada, reemplaza la guardada",
+  "başlamayı bekliyor": "esperando el inicio"
 }
