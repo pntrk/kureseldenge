@@ -25,6 +25,18 @@ Birlikte yenilen ülke artık savaşı açana kalmaz. Katkıya göre paylaşıl�
 - Tek başına kazanan da zafer puanının üstüne uydu puanını tam alır. Önceden uydu yapmak toprak almaktan az puan veriyordu.
 - Tehdit algısı da paylara bölünür.
 
+## Ortak savaşın sonunu bekler (sürüm 11)
+- Yapay zekâ ortak ilk 5 gün cephesi çökmedikçe, sonra cephesi ilerdeyken tek başına barış yapmaz; en çok 20 gün bekler. Önceden payını alıp çıkıyor, ülke savaşı açana kalıyordu.
+- Ülke teslim olacak duruma gelince ortak barış masası önerir: sınırı varsa bölgelere ayırmayı, yoksa ortak yönetimi ister.
+- Kabul: savaş o şartla biter, ilişki +8. Ret: ilişki -5, üç gün yeni öneri gelmez. 24 saat yanıt yoksa öneri düşer.
+- Savaşı açan başka bir oyuncuysa oyuncu ortak tek başına imzalamaz, ona önerir; 24 saat yanıt yoksa kabul sayılır.
+
+## Yönetim kurulu (sürüm 11)
+- Haraç, askerlik ve özerklik oylanır: en çok payın istediği uygulanır, eşitlikte yönetenin dediği olur. Oy vermeyen yönetene uyar.
+- Garnizonu yalnız yöneten seçer, asker onundur.
+- Yapay zekâ ortak günde bir oyunu yeniler: direniş 60 ve üstünde düşük haraç, sakinken parası azsa yüksek haraç ister; savaştaysa gönüllü asker, garnizon yetmeyen isyanda özerklik ister.
+- Açıldığı yerler: paylaşım penceresi, ülkenin sayfasındaki "Ortak yönetim" bölümü, Sezon > Topraklar.
+
 ## Ortak yönetim sürerken
 - Yöneten, ortakların payını sonradan da satın alabilir (Sezon, Topraklar).
 - Garnizon giderini ödeyemeyen ortağın payı günde 2 azalır.
@@ -34,4 +46,4 @@ Birlikte yenilen ülke artık savaşı açana kalmaz. Katkıya göre paylaşıl�
 
 Yapay zekâ kazanınca her zaman ortak yönetimi seçer.
 
-Kod: `src/sim/military/spoils.ts`, `src/sim/military/joint.ts`. Sınama: `araclar/cevrim/paylasim_dene.mjs`.
+Kod: `src/sim/military/spoils.ts`, `src/sim/military/joint.ts`, `src/sim/military/table.ts`. Sınama: `araclar/cevrim/paylasim_dene.mjs`, `araclar/cevrim/masa_dene.mjs`.

@@ -2,12 +2,12 @@ import { zaman } from '../clock';
 import { adjustRelation, getRelation, hasTreaty } from '../diplomacy/relations';
 import { isHuman } from '../seats';
 import { copyTable } from '../table';
-import { clamp, type Country, type GameState, type Province } from '../types';
+import { clamp, type Country, type GameState, type PolicyVote, type Province } from '../types';
 import { tx } from '../../i18n';
 import { itemCost } from './armyBudget';
 import { applyCasualtiesToGroups, zeroForces } from './groups';
 import { manpowerTotal } from './units';
-import { holders, jointOf, moveShare, JOINT, partOf, stepBids, tidyJoint } from './joint';
+import { councilOf, holders, jointOf, moveShare, POLICIES, setJoint, JOINT, partOf, stepBids, tidyJoint } from './joint';
 
 /**
  * Bağlı yönetim: barışta alınan toprak ve uydu devlet, sahibine karışmaz; kendi ekonomisi, halkı ve direnişi olan bir alt yönetimdir.
@@ -134,6 +134,16 @@ export function governProvince(state: GameState, owner: string, key: string, cha
   return manGuard(put(state, next), next).state;
 }
 
+/** Ortak yönetilen uyduda bir pay sahibinin oyu: yazılır, en çok payın istediği hemen uygulanır. */
+export function voteJoint(state: GameState, vassal: string, id: string, change: PolicyVote): GameState {
+  const j = jointOf(state, vassal), key = j ? provinceKey(vassal, j.lead) : '', p = state.provinces?.[key];
+  if (!j || !p || !(id in j.shares)) return state;
+  const now = { tax: p.tax, draft: p.draft, autonomy: p.autonomy }, fresh = POLICIES.some((k) => k in change && j.votes?.[id]?.[k] !== change[k]);
+  const votes = { [j.lead]: now, ...j.votes };
+  const next = fresh ? setJoint(state, vassal, { ...j, votes: { ...votes, [id]: { ...votes[id], ...change } } }) : state;
+  return governProvince(next, j.lead, key, councilOf(next, vassal, now).result);
+}
+
 export function resistBlock(state: GameState, from: string, key: string, kind: ResistKind): string | null {
   const p = state.provinces?.[key], c = state.countries[from], r = RESIST[kind];
   if (!p || p.from !== from || !c || !state.countries[p.to]) return tx('Böyle bir toprak yok');
@@ -224,7 +234,14 @@ export function closeProvince(state: GameState, key: string): GameState {
 function aiGovern(state: GameState, p: Province): GameState {
   const daily = resistDaily(state, p);
   const tight = p.resist > 80 && daily > -1;
-  return governProvince(state, p.to, provinceKey(p.from, p.to), { guard: 100, tax: tight ? 'low' : p.resist < 25 ? 'mid' : p.tax, draft: 'none', ...((p.revolt || p.resist > 95) && !p.autonomy && guardCover(state, p) < 1 ? { autonomy: true } : {}) });
+  const policy: PolicyVote = { tax: tight ? 'low' : p.resist < 25 ? 'mid' : p.tax, draft: 'none', ...((p.revolt || p.resist > 95) && !p.autonomy && guardCover(state, p) < 1 ? { autonomy: true } : {}) }, key = provinceKey(p.from, p.to);
+  if (p.vassal && jointOf(state, p.from)) return voteJoint(governProvince(state, p.to, key, { guard: 100 }), p.from, p.to, policy);
+  return governProvince(state, p.to, key, { guard: 100, ...policy });
+}
+/** Yapay zekâ ortağın oyu: direniş yüksekse haracı düşürür, sakinken parası az olan yükseltir, savaştaki gönüllü asker ister. */
+function aiVote(state: GameState, p: Province, id: string): PolicyVote {
+  const c = state.countries[id], war = Object.values(state.wars).some((w) => w.attacker === id || w.defender === id);
+  return { tax: p.resist >= 60 ? 'low' : p.resist < 40 && c.treasury < 15 * UNIT ? 'high' : 'mid', draft: war && p.resist < 40 ? 'open' : 'none', ...(p.revolt && guardCover(state, p) < 1 ? { autonomy: true } : {}) };
 }
 /** Yapay zekâ kaybeden bir buçuk günde bir, gücünün yettiği en etkili yolu seçer. */
 function aiResist(state: GameState, p: Province): GameState {
@@ -286,6 +303,10 @@ export function stepProvinces(state: GameState): GameState {
     if (!next.personalities) continue;
     const turn = next.day + key.charCodeAt(0) + key.charCodeAt(4) * 7;
     if (!isHuman(next, p.to) && turn % DAY === 0) next = aiGovern(next, next.provinces![key]);
+    if (p.vassal && turn % DAY === 0 && jointOf(next, p.from)) {
+      for (const [id] of holders(next, p.from)) if (id !== p.to && next.countries[id] && !isHuman(next, id)) next = voteJoint(next, p.from, id, aiVote(next, next.provinces![key], id));
+      next = voteJoint(next, p.from, p.to, {}); // paylar değiştiyse sonuç da değişir
+    }
     if (next.countries[p.from] && !isHuman(next, p.from) && (p.revolt ? p.revolt - next.day <= 8 : turn % 36 === 12)) next = aiResist(next, next.provinces![key]);
   }
   return next;

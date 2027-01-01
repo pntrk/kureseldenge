@@ -1,6 +1,6 @@
 import { isHuman } from '../seats';
 import { copyTable } from '../table';
-import type { Country, GameState, Joint } from '../types';
+import type { Country, GameState, Joint, PolicyVote } from '../types';
 
 /**
  * Ortak yönetim: birlikte yenilen ülke tek kişiye kalmaz. Haraç, asker ve garnizon gideri paylara bölünür; en büyük payın sahibi yönetir.
@@ -76,6 +76,21 @@ export function tidyJoint(state: GameState): GameState {
     }
   }
   return next;
+}
+
+export const POLICIES = ['tax', 'draft', 'autonomy'] as const;
+type Policy = Required<PolicyVote>;
+/** Her konuda en çok payın istediği olur. Oy vermeyen yönetene uyar, eşitlikte yönetenin dediği geçerlidir. `now`: yürürlükteki karar. */
+export function councilOf(state: GameState, vassal: string, now: Policy): { result: Policy; votes: { id: string; share: number; vote: Policy }[] } {
+  const j = state.joint![vassal], H = holders(state, vassal), lead = { ...now, ...j.votes?.[j.lead] } as Policy;
+  const votes = H.map(([id, share]) => ({ id, share, vote: id === j.lead ? lead : ({ ...lead, ...j.votes?.[id] } as Policy) })), result = { ...lead };
+  const pick = <K extends keyof Policy>(k: K) => {
+    const sum = (x: Policy[K]) => votes.reduce((n, v) => n + (v.vote[k] === x ? v.share : 0), 0);
+    let top = sum(lead[k]);
+    for (const v of votes) { const n = sum(v.vote[k]); if (n > top + 1e-6) { top = n; result[k] = v.vote[k]; } }
+  };
+  POLICIES.forEach(pick);
+  return { result, votes };
 }
 
 /** Bir ortağın payının bedeli: haracının on günü. `rate`: yıllık haraç oranı. */

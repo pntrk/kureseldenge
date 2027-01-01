@@ -7,7 +7,9 @@ const VERGI = { low: tx('Düşük'), mid: tx('Orta'), high: tx('Yüksek') };
 const ASKER = { none: tx('Yok'), open: tx('Gönüllü'), forced: tx('Zorunlu') };
 const GARNIZON = { 0: tx('Yok'), 50: tx('Yarım'), 100: tx('Tam'), 150: tx('Takviyeli') };
 
-const sec = (ad, alan, p, L, adlar, simdi, birim) => `<div class="yon-s"><h4>${ad}<em>${birim}</em></h4><div class="yon-d" style="--n:${L.length}">${L.map(o => `<button aria-pressed="${o.id === simdi}" data-f="yonet" data-a="${p.k}|${alan}|${o.id}"><b>${adlar[o.id]}</b><span>${alan === 'guard' ? num(o.n) : isaret(o.n)}</span><small class="${o.direnis > 0 ? 'k' : o.direnis < 0 ? 'i' : ''}">${tx`direniş ${isaret(o.direnis)}`}</small></button>`).join('')}</div></div>`;
+/** Ortak yönetimde seçeneğin altında onu isteyen ülkelerin bayrağı ve toplam payı durur. */
+const isteyen = (p, alan, id, br) => { if (!p.kurul) return ''; const L = p.kurul.oylar.filter(o => o[{ tax: 'vergi', draft: 'asker', autonomy: 'ozerk' }[alan]] === id); return L.length ? `<span class="oy">${L.map(o => br(o.id)).join('')}<em>${tx`%${L.reduce((n, o) => n + o.pay, 0)}`}</em></span>` : '<span class="oy bos"></span>'; };
+const sec = (ad, alan, p, L, adlar, simdi, birim, br) => `<div class="yon-s"><h4>${ad}<em>${birim}</em></h4><div class="yon-d" style="--n:${L.length}">${L.map(o => `<button aria-pressed="${o.id === simdi}"${p.kurul?.sen && br && p.kurul.sen[alan] === o.id ? ' class="oyum"' : ''} data-f="yonet" data-a="${p.k}|${alan}|${o.id}"><b>${adlar[o.id]}</b><span>${alan === 'guard' ? num(o.n) : isaret(o.n)}</span><small class="${o.direnis > 0 ? 'k' : o.direnis < 0 ? 'i' : ''}">${tx`direniş ${isaret(o.direnis)}`}</small>${br ? isteyen(p, alan, o.id, br) : ''}</button>`).join('')}</div></div>`;
 const olcu = (ad, n, alt, renk) => `<div class="yon-o"><div><b>${n}</b><span>${ad}</span></div><div class="cb"><i style="width:${n}%;background:${renk}"></i></div><small>${alt}</small></div>`;
 const olculer = p => `<div class="yon-iki">${olcu(tx('Direniş'), p.direnis, tx`günde ${isaret(p.gun)}`, p.direnis >= 60 ? 'var(--kizil)' : 'var(--teal)')}${olcu(tx('Halkın rızası'), p.riza, tx`${p.rizaHedef} olmaya gidiyor`, 'var(--yesil)')}</div>`;
 
@@ -24,25 +26,32 @@ const nedenler = p => `<table class="hes yon-t">${p.nedenler.map(x => `<tr><th>$
 
 /** Ortak yönetilen ülkenin pay sahipleri; yöneten, ötekilerin payını satın alabilir. */
 const ortaklarH = (p, { bt, bf }) => !p.ortaklar ? '' : `<h4>${tx('Pay sahipleri')}</h4><div class="pay-t">${p.ortaklar.map(x => `<div class="pay-r">${bf(x.id, x.ad, 'br-sm')}<span>${x.yonetir ? tx('yönetir') : ''}</span><em>${tx`%${x.pay}`}</em></div>${x.al ? bt(tx`${x.ad} payını satın al`, 'payAl', `${p.id}|${x.id}`, { engel: x.al.engel, alt: tx`${x.al.hazine} hazine · ${x.al.sorulur ? tx('oyuncu karar verir') : tx('kabul eder')}` }) : ''}`).join('')}</div>`;
+const kurulNot = p => p.kurul ? `<p class="dip kurul-not">${tx`Kararlar pay çoğunluğuyla alınır: en çok payın istediği uygulanır. Senin oyun %${p.kurul.sen?.pay ?? 0}. Garnizonu asker yönetenin olduğu için yalnız o seçer.`}</p>` : '';
+/** Özerklik oyu: kaç pay istiyor ve senin oyun. */
+function ozerkBt(p, bt, br) {
+  const iste = p.kurul?.sen ? p.kurul.sen.autonomy : p.ozerk, L = p.kurul?.oylar.filter(o => o.ozerk) ?? [], oy = L.length ? ` · ${tx`%${L.reduce((n, o) => n + o.pay, 0)} istiyor`}` : '';
+  return bt(p.kurul ? (iste ? tx('Özerkliğe karşı oy ver') : tx('Özerkliğe oy ver')) : p.ozerk ? tx('Özerkliği geri al') : tx('Özerklik ver'), 'yonet', `${p.k}|autonomy|${iste ? 0 : 1}`, { s: p.isyanKalan && !iste && p.geriDoner ? 'ana' : '', alt: (iste ? tx`direniş hemen +${p.ozerklik.direnis}, gelir tam` : tx`direniş hemen −${p.ozerklik.direnis}, gelir %${p.ozerklik.gelir}`) + oy });
+}
 /** Başkasının yönettiği uydudaki payım. */
 function ortak(p, arac) {
-  const { bt, bolKat, bf, ilk } = arac;
-  const h = `${p.teklif ? `<div class="yon-tek"><p>${tx`${p.yoneten} payına ${p.teklif.bedel} hazine öneriyor. Yanıt için ${zaman(p.teklif.kalan)} var.`}</p><div class="iki2">${bt(tx('Kabul et'), 'payYanit', `${p.id}|1`, { alt: tx`+${p.teklif.bedel} hazine` })}${bt(tx('Reddet'), 'payYanit', `${p.id}|0`, { alt: tx('payın kalır') })}</div></div>` : ''}<p>${tx`Ülkeyi ${p.yoneten} yönetiyor. Payın kadar haraç alır, garnizon giderini ödersin.`}</p>${p.isyanKalan ? `<p class="yon-i k"><b>${tx`İsyan ${zaman(p.isyanKalan)} sonra çözülür`}</b></p>` : ''}<table class="hes"><tr><th>${tx('Haraç')}</th><td class="i">${isaret(p.gelir)}</td></tr><tr><th>${tx('Garnizon gideri')}</th><td class="k">${isaret(-p.gider)}</td></tr><tr><th>${tx('Direniş')}</th><td>${p.direnis}</td></tr></table>${ortaklarH(p, arac)}<p class="dip">${tx('Giderini ödeyemezsen payın her gün 2 azalır. Yönetenle ya da bu ülkeyle savaşırsan payın biter.')}</p>`;
-  return bolKat('ort-' + p.id, bf(p.id, p.ad, 'br-sm'), h, tx`%${p.pay} pay, günde ${isaret(p.net)}`, '', '', ilk);
+  const { bt, bolKat, bf, ilk, br } = arac;
+  const h = `${p.teklif ? `<div class="yon-tek"><p>${tx`${p.yoneten} payına ${p.teklif.bedel} hazine öneriyor. Yanıt için ${zaman(p.teklif.kalan)} var.`}</p><div class="iki2">${bt(tx('Kabul et'), 'payYanit', `${p.id}|1`, { alt: tx`+${p.teklif.bedel} hazine` })}${bt(tx('Reddet'), 'payYanit', `${p.id}|0`, { alt: tx('payın kalır') })}</div></div>` : ''}<p>${tx`Ülkeyi ${p.yoneten} yönetiyor. Payın kadar haraç alır, garnizon giderini ödersin.`}</p>${p.isyanKalan ? `<p class="yon-i k"><b>${tx`İsyan ${zaman(p.isyanKalan)} sonra çözülür`}</b></p>` : ''}<table class="hes"><tr><th>${tx('Haraç')}</th><td class="i">${isaret(p.gelir)}</td></tr><tr><th>${tx('Garnizon gideri')}</th><td class="k">${isaret(-p.gider)}</td></tr><tr><th>${tx('Direniş')}</th><td>${p.direnis}</td></tr></table>${ortaklarH(p, arac)}${p.secenek && p.kurul ? `<h4>${tx('Yönetim kurulu')}</h4>${kurulNot(p)}${sec(tx('Haraç'), 'tax', p, p.secenek.vergi, VERGI, p.vergi, tx('sana günde hazine'), br)}${sec(tx('Askerlik'), 'draft', p, p.secenek.asker, ASKER, p.asker, tx('sana günde güç'), br)}${ozerkBt(p, bt, br)}` : ''}<p class="dip">${tx('Giderini ödeyemezsen payın her gün 2 azalır. Yönetenle ya da bu ülkeyle savaşırsan payın biter.')}</p>`;
+  return bolKat('yon-' + p.k, bf(p.id, p.ad, 'br-sm'), h, tx`%${p.pay} pay, günde ${isaret(p.net)}`, '', '', ilk);
 }
 
-function elde(p, { bt, bolKat, ilk, bf }) {
+function elde(p, { bt, bolKat, ilk, bf, br }) {
+  const B = p.kurul ? br : null;
   const uyari = [p.baski && tx`Dünya baskısı günde ${num(p.baski.kayip)} hazine götürüyor, ${zaman(p.baski.kalan)} daha sürer.`, p.orgut && !p.uydu && tx`Halk vergiye direniyor: ${zaman(p.orgut)} boyunca yarısı toplanır.`].filter(Boolean);
   const h = `${isyan(p, true)}${p.teklif ? `<div class="yon-tek"><p>${tx`${p.ad} toprağını geri almak için ${p.teklif.bedel} hazine öneriyor. Yanıt için ${zaman(p.teklif.kalan)} var.`}</p><div class="iki2">${bt(tx('Kabul et'), 'satYanit', `${p.k}|1`, { alt: p.uydu ? tx`+${p.teklif.bedel} hazine` : tx`+${p.teklif.bedel} hazine, −${p.pay} puan` })}${bt(tx('Reddet'), 'satYanit', `${p.k}|0`)}</div></div>` : ''}
-    ${olculer(p)}${ortaklarH(p, { bt, bf })}${uyari.map(u => `<p class="k">${u}</p>`).join('')}
-    ${sec(p.uydu ? tx('Haraç') : tx('Vergi'), 'tax', p, p.secenek.vergi, VERGI, p.vergi, tx('günde hazine'))}
-    ${sec(tx('Askerlik'), 'draft', p, p.secenek.asker, ASKER, p.asker, tx('günde güç'))}
+    ${olculer(p)}${ortaklarH(p, { bt, bf })}${p.kurul ? `<h4>${tx('Yönetim kurulu')}</h4>${kurulNot(p)}` : ''}${uyari.map(u => `<p class="k">${u}</p>`).join('')}
+    ${sec(p.uydu ? tx('Haraç') : tx('Vergi'), 'tax', p, p.secenek.vergi, VERGI, p.vergi, tx('günde hazine'), B)}
+    ${sec(tx('Askerlik'), 'draft', p, p.secenek.asker, ASKER, p.asker, tx('günde güç'), B)}
     ${sec(tx('Garnizon'), 'guard', p, p.secenek.garnizon, GARNIZON, p.duzey, tx('ayrılan güç'))}
     <p class="dip">${tx`Garnizonda ${num(p.garnizon)} güç var, gereken ${num(p.gereken)}. Asker ordundan ayrılır, düzeyi indirince geri döner.`}</p>
     ${p.karsila < Math.min(100, p.duzey) - 5 ? bt(tx('Garnizonu tamamla'), 'yonet', `${p.k}|guard|${p.duzey}`, { s: 'ana', alt: tx`%${p.karsila} dolu` }) : ''}
-    ${bt(p.ozerk ? tx('Özerkliği geri al') : tx('Özerklik ver'), 'yonet', `${p.k}|autonomy|${p.ozerk ? 0 : 1}`, { s: p.isyanKalan && !p.ozerk && p.geriDoner ? 'ana' : '', alt: p.ozerk ? tx`direniş hemen +${p.ozerklik.direnis}, gelir tam` : tx`direniş hemen −${p.ozerklik.direnis}, gelir %${p.ozerklik.gelir}` })}
+    ${ozerkBt(p, bt, B)}
     ${bolKat('yn-' + p.k, tx('Direniş neden değişiyor'), nedenler(p), tx`günde ${isaret(p.gun)}`)}`;
-  return bolKat('yon-' + p.k, bf(p.id, p.ad, 'br-sm'), h, p.uydu ? tx('uydu') : tx`%${p.pay}, günde ${isaret(p.net)}`, '', '', ilk);
+  return bolKat('yon-' + p.k, bf(p.id, p.ad, 'br-sm'), h, p.kurul ? tx`ortak yönetim, payın %${p.kurul.sen?.pay ?? 0}` : p.uydu ? tx('uydu') : tx`%${p.pay}, günde ${isaret(p.net)}`, '', '', ilk);
 }
 
 const YOL_ETKI = {

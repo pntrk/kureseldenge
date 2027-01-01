@@ -442,12 +442,13 @@ export function setDoctrine(state: GameState, countryId: string, doctrine: Doctr
 }
 
 export const PACT_TERM = 120; // ortağın karşılığını aldığı savaşta kalma süresi (5 gün)
-/** Ortak harekâta giren yapay zekâ ülkesi, süresi dolmadan ya da cephesi çökmeden tek başına barış yapmaz. */
+export const PACT_LONG = 480; // cephesi ilerleyen ortak kuranı bu kadar bekler (20 gün)
+/** Ortak harekâta giren yapay zekâ ülkesi tek başına barış yapmaz: ilk beş gün cephesi çökmedikçe, sonra cephesi ilerdeyken. Yoksa payını alıp çıkar, ülke savaşı açana kalır. */
 export function pactBound(state: GameState, war: War): boolean {
   const p = war.pact;
-  if (!p || (war.attacker !== p.ally && war.defender !== p.ally) || isHuman(state, p.ally) || state.day - war.since >= PACT_TERM) return false;
+  if (!p || (war.attacker !== p.ally && war.defender !== p.ally) || isHuman(state, p.ally) || state.day - war.since >= PACT_LONG) return false;
   const foe = war.attacker === p.ally ? war.defender : war.attacker;
-  return isAtWar(state, p.lead, foe) && (war.attacker === p.ally ? war.control : -war.control) > -35;
+  return isAtWar(state, p.lead, foe) && (war.attacker === p.ally ? war.control : -war.control) > (state.day - war.since < PACT_TERM ? -35 : 0);
 }
 
 /** Barış kararı `to`'nundur. */

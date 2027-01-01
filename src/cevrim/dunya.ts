@@ -14,7 +14,7 @@ import { denetle, HAMLELER } from './hamleler';
 import { ligBaslat, ligKur, type LigDurum } from './lig';
 
 /** Kuralların sürümü. Süren dünyanın kuralı değişmez: oynanışı etkileyen her değişiklikte bir artar. */
-export const SURUM = 10;
+export const SURUM = 11;
 export const EN_COK_OYUNCU = 20, GEC_KATILIM = 72; // ilk üç gün boş bir ülke devralınabilir
 /** Defterin bir satırı. `adim`: hamlenin yapıldığı dünya saati. */
 export interface Satir { sira: number; adim: number; ulke: string; ad: string; args: unknown[] }

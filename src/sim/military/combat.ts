@@ -48,7 +48,7 @@ import {
 } from './strategy';
 import { recoil, ROUND_DAYS, orderAdvance, lockOrders, ORDERS, raidStock } from './orders';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
-import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, signPeace, warKey, warsOf } from './war';
+import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, pactBound, signPeace, warKey, warsOf } from './war';
 import { mergeTrade } from '../trade/network';
 import { copyTable } from '../table';
 import { isHuman } from '../seats';
@@ -520,11 +520,11 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
   const control = next.wars[key].control;
   if (control >= 100) {
     // Oyuncu kazandıysa kendiliğinden sonuç yerine Barış Masası kararını açmasına izin ver
-    if (isHuman(next, war.attacker)) return next;
+    if (isHuman(next, war.attacker) || waits(next, key, war.attacker)) return next;
     return concludeVictory(next, war.attacker, war.defender);
   }
   if (control <= -100) {
-    if (isHuman(next, war.defender)) return next;
+    if (isHuman(next, war.defender) || waits(next, key, war.defender)) return next;
     return concludeVictory(next, war.defender, war.attacker);
   }
   return next;
@@ -542,6 +542,9 @@ export function victoryAim(state: GameState, winner: string, loser: string): Pea
   const aggressor = state.wars[warKey(winner, loser)]?.attacker === loser;
   return aggressor || (threat ?? 0) >= MENACE ? 'demilitarize' : 'reparations';
 }
+
+/** Kazanan, savaşı açanı bekleyen bir ortak mı: ülke birlikte paylaşılacaktır. */
+const waits = (state: GameState, key: string, id: string): boolean => state.wars[key]?.pact?.ally === id && pactBound(state, state.wars[key]);
 
 export function concludeVictory(state: GameState, winner: string, loser: string): GameState {
   const settled = settlePeace(state, winner, loser, victoryAim(state, winner, loser));

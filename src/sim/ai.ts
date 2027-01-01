@@ -864,7 +864,7 @@ export function militaryAction(state: GameState, id: string, topByGdp: string[])
 
     const score = warScoreFor(next, w, id);
     // YZ yüksek tehditte veya aşırı yayılmada tam ilhak yerine uydu/tazminatla yetinir
-    if (score >= 70 && ((meNow?.threat ?? 0) >= 35 || overextensionOf(next, id) >= 40)) {
+    if (score >= 70 && !(w.pact?.ally === id && pactBound(next, w)) && ((meNow?.threat ?? 0) >= 35 || overextensionOf(next, id) >= 40)) {
       const aim = victoryAim(next, id, enemy);
       const settled = settlePeace(next, id, enemy, aim);
       if (settled.ok) return adjustDeployments(settled.state, id);

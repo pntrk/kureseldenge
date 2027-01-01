@@ -884,8 +884,13 @@ export interface Joint {
   lead: string; // yöneten: uydunun bağlı olduğu ülke
   shares: Record<string, number>;
   since: number;
+  votes?: Record<string, PolicyVote>; // ortakların yönetim oyu
   bids?: Record<string, { price: number; until: number }>; // oyuncu ortağa yapılan pay alım teklifi; para ayrılmıştır
 }
+/** Ortak yönetimde oylanan konular; garnizon yönetenin askeridir, oylanmaz. */
+export interface PolicyVote { tax?: 'low' | 'mid' | 'high'; draft?: 'none' | 'open' | 'forced'; autonomy?: boolean }
+/** Ortağın barış masası önerisi; `closed`: yanıtlandı, bu güne kadar yenisi gelmez. */
+export interface PeaceTable { from: string; to: string; mode: 'ortak' | 'bolge'; until: number; human?: true; closed?: true }
 export type SpoilsMode = 'zones' | 'joint' | 'single';
 /** Birlikte kazanılan savaşın paylaşımı. */
 export interface Spoils {
@@ -946,6 +951,7 @@ export interface GameState {
   contracts?: ArmsContract[]; // alımların günlük destek ödemeleri
   provinces?: Record<string, Province>;
   joint?: Record<string, Joint>; // birlikte yönetilen uydular
+  tables?: Record<string, PeaceTable>; // anahtar: yenilen ülke
   spoils?: Record<string, Spoils>; // ülke başına son paylaşım
   landBack?: { from: string; to: string; share: number; how: 'freed' | 'sold' }[]; // haritada iade edilecek topraklar
   reparations: Reparation[]; // aktif savaş tazminatları

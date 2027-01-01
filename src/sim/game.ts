@@ -38,6 +38,7 @@ import { importUnemployment, tradeGrowth, tradeHit, tradeStability } from './tra
 import { applyWorld } from './startWorld';
 import { stepUpkeep } from './military/upkeep';
 import { stepProvinces } from './military/province';
+import { stepTables } from './military/table';
 import { stepRecovery } from './military/recovery';
 import { armyGrowth, armyJobs, armyNet, settleArmy, stepArmyBudget } from './military/armyBudget';
 import { stepTrade } from './trade/flow';
@@ -246,6 +247,7 @@ export function tick(previous: GameState): GameState {
     const top = topCountriesByGdp(next);
     for (const id of actors) next = runAi(next, id, top);
   }
+  next = stepTables(next);
   next = eachSeat(stepUn(next), (s) => stepYearbook(stepPriorities(s)));
   next = eachSeat(settleTies(rollEvents(stepFortune(stepStrikes(next)))), (s) => stepVictory(dropStaleWarCalls(s)));
   return next.seats ? stepAbsence(next) : next;

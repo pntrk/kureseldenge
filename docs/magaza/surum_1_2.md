@@ -5,7 +5,7 @@ Sürüm adı: `4 (1.2)`
 ```
 <tr-TR>
 - Sadeleşen Ordu paneli: üretim ve onarım tek yerde
-- Birlikte yenilen ülke katkıya göre paylaşılır: ortak yönetim ya da bölgeler
+- Birlikte yenilen ülke paylaşılır; ortaklar masa önerir, uyduyu oyla yönetir
 - Savaşta ordular yıpranır: kayıp ve yorgunluk güce yansır
 - Kararlar ve teklifler sonucunu sayılarla önceden gösterir, duruma göre gelir
 - Kara birlikleri yalnız izinli ülkelerden geçer; ittifak geçiş izni verir
@@ -14,7 +14,7 @@ Sürüm adı: `4 (1.2)`
 </tr-TR>
 <en-US>
 - Simpler Army panel: production and repair in one place
-- Share a country you defeat together: joint rule or zones by contribution
+- Share a country you defeat together: allies propose terms and vote on its rule
 - Armies wear down in war: losses and fatigue cut strength
 - Decisions and offers show their results in numbers and fit your situation
 - Land units only cross countries that allow it; alliances grant passage
