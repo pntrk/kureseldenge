@@ -840,7 +840,7 @@ let topIz = '', topHazir = false; const topGor = new Set(); function toprakCiz()
 /** Parça, açık harita katmanında sahibinin rengini alır. */
 const parcaRenk = id => (katman !== 'siyasi' && g.katmanRenk(katman, id)) || renkOf(id);
 const derin = (f, A) => { const kay = f.w.kontrol >= 0 ? f.w.b : f.w.a, kaz = kay === f.w.a ? f.w.b : f.w.a, v = (topL.find(x => x.kimden === kay && x.kime === kaz)?.pay ?? 0) / 100; return A.derinlik(v + (1 - v) * Math.abs(f.w.kontrol) / 100); };
-function cepheAc() { const q = bekleyen.sort((a, b) => b.ben - a.ben).shift(); if (!q) return; const w = g.savaslar().find(w => w.k === q.k); if (!w) return; w.ben = q.ben; fr[w.k] = { w, s: cep.sinir(w.a, w.b), alan: {}, b: [], et: etiket('ceph', '') }; fr[w.k].et.className = 'et ceph' + (w.ben ? '' : ' yad'); { const [s1, s2] = w.b === BEN ? [w.b, w.a] : [w.a, w.b]; fr[w.k].et.innerHTML = `<b>${bayrak(s1, 'g-br')}<span></span></b><i>${bayrak(s2, 'g-br')}<span></span></i>`; } alanKur(fr[w.k]); { const A = fr[w.k].alan[w.kontrol >= 0 ? w.b : w.a]; A.ayarla(derin(fr[w.k], A)); } if (w.ben) duyur(w.a === BEN ? w.b : w.a, '#ff6153'); esitle(); }
+function cepheAc() { const q = bekleyen.sort((a, b) => b.ben - a.ben).shift(); if (!q) return; const w = g.savaslar().find(w => w.k === q.k); if (!w) return; w.ben = q.ben; cep.kapi(w.a, w.b, w.kapi); fr[w.k] = { w, s: cep.sinir(w.a, w.b), alan: {}, b: [], et: etiket('ceph', '') }; fr[w.k].et.className = 'et ceph' + (w.ben ? '' : ' yad'); { const [s1, s2] = w.b === BEN ? [w.b, w.a] : [w.a, w.b]; fr[w.k].et.innerHTML = `<b>${bayrak(s1, 'g-br')}<span></span></b><i>${bayrak(s2, 'g-br')}<span></span></i>`; } alanKur(fr[w.k]); { const A = fr[w.k].alan[w.kontrol >= 0 ? w.b : w.a]; A.ayarla(derin(fr[w.k], A)); } if (w.ben) duyur(w.a === BEN ? w.b : w.a, '#ff6153'); esitle(); }
 const alanAl = (f, kay) => { const w = f.w, kaz = kay === w.a ? w.b : w.a; if (!f.alan[kay]) { f.alan[kay] = cep.alan(kay, f.s[kay], kaz === BEN ? BEN_RENK : w.ben ? DUSMAN_RENK : renkOf(kaz), w.ben, 0, kaz); f.alan[kay].goster(false); } return f.alan[kay]; };
 function alanKur(f) { const w = f.w, kay = w.kontrol >= 0 ? w.b : w.a; alanAl(f, kay); for (const id in f.alan) f.alan[id].goster(id === kay); return f.alan[kay]; }
 function gemiKur() { const L = g.yollar().filter(y => y.status !== 'cut' && !y.land).slice(0, 5), iste = new Set(L.map(y => y.seller)); for (let i = gemiler.length; i--;) if (!iste.has(gemiler[i].satici)) { sil(gemiler[i]); gemiler.splice(i, 1); } const l = liman(BEN); if (!l) return; const y = L.find(y => !gemiler.some(q => q.satici === y.seller) && !gemiYok.has(y.seller)); if (!y) return; const s = liman(y.seller), p = s && yolBul({ tip: 'yuk', x: s[0], z: s[1] }, l[0], l[1]); if (!p) { gemiYok.add(y.seller); return; } gemiler.push(birlik('yuk', 'X', s[0], s[1], { tur: p, u: Math.random() * p.length, satici: y.seller, ticaret: true })); }
@@ -874,7 +874,7 @@ function kaydet(sessiz = true) {
   if (!g || silindi) return false;
   if (cevrim?.acik()) return true; // çevrimiçi dünya kendi kaydını tutar
   const o = g.ozet(), h = g.hedef();
-  const ok = kayitYaz({ surum: KAYIT_SURUM, kaydedildi: Date.now(), sezonBitti, hizi: hizi || teklifDurduHiz, gece, katman, sayac, kamera: { x: K.x, z: K.z, d: K.d }, topYer: { ...topYer }, olayGecmisi: panel?.kayitlar?.() ?? [], ozet: { ad: o.ad, karakterAd: h.ad, gun: o.gun, puan: o.puan, guc: o.guc }, motor: g.disaAktar() });
+  const ok = kayitYaz({ surum: KAYIT_SURUM, kaydedildi: Date.now(), sezonBitti, hizi: hizi || teklifDurduHiz, gece, katman, sayac, kamera: { x: K.x, z: K.z, d: K.d }, topYer: { ...topYer }, kapilar: { ...cep.kapiler }, olayGecmisi: panel?.kayitlar?.() ?? [], ozet: { ad: o.ad, karakterAd: h.ad, gun: o.gun, puan: o.puan, guc: o.guc }, motor: g.disaAktar() });
   if (ok) sonKayitGun = o.gun;
   if (!sessiz) bilgi(ok ? tx('Oyun kaydedildi.') : tx('Kayıt yapılamadı.'), ok ? 'iyi' : 'kotu', 2200);
   return ok;
@@ -996,7 +996,7 @@ panel = panelKur({ $, cevrim, savasCagir: savasBaslat, zorAc, listeCizBagla: f =
     const k = kayitOku(); if (!k) return false;
     const id = k.motor.ben; BEN = id; if (id !== 'TUR') { RENKLER.TUR = '#b8638a'; delete RENK.TUR; } RENKLER[id] = BEN_RENK; for (const x in RENKLER) if (x !== id) delete RENK[x]; RENK[id] = benRENK();
     g = dunyaYukle(k.motor); sezonBitti = !!k.sezonBitti; hizi = k.hizi ?? 1; gece = !!k.gece; katman = k.katman ?? 'siyasi'; katmanYaz(); katmanMenuAc(false); temizAyarla(false); uyariKapat(false); teklifKuyruk.length = 0; teklifDurduHiz = 0; sayac = k.sayac ?? 0; sonKayitGun = g.s.day;
-    for (const x in topYer) delete topYer[x]; Object.assign(topYer, k.topYer ?? {});
+    for (const x in topYer) delete topYer[x]; Object.assign(topYer, k.topYer ?? {}); for (const q of Object.values(k.kapilar ?? {})) if (q.every(x => sekil[x])) cep.kapi(...q);
     hizAyarla(hizi);
     komsular = new Set(g.s.neighbors[id] ?? []); nobetci = [...new Set([...komsular, ...Object.keys(PROFILLER)])].filter(i => i !== id && sekil[i]);
     izlenenSifirla();

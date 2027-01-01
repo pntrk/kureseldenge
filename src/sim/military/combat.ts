@@ -27,7 +27,7 @@ import {
   type War,
 } from '../types';
 import { withoutBlocMember } from '../diplomacy/actions';
-import { landRoute } from './route';
+import { marchRoute } from './route';
 import { canDeployTo, deployedTotal, frontKey, navalPower, quality, reserve, strength } from './forces';
 import { handOverParts, mergedParts } from './parts';
 import { branchMult, branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
@@ -231,7 +231,7 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
     return state;
   }
 
-  const isNaval = !landRoute(state, war.attacker, war.defender); // geçiş izni alınınca ya da bitince cephenin türü de değişir
+  const isNaval = !marchRoute(state, war.attacker, war.defender); // geçiş izni alınınca ya da bitince cephenin türü de değişir
   if (isNaval !== (war.kind === 'naval')) { war = { ...war, kind: isNaval ? 'naval' : 'land' }; state = { ...state, wars: { ...state.wars, [key]: war } }; }
   const coastalShared = att.coastal && def.coastal;
   const aFront = state.deployments[frontKey(war.attacker, war.defender)] ?? 0;

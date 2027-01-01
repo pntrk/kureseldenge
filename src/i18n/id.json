@@ -6874,5 +6874,8 @@
   "yenile, onar, emekli et": "perbarui, perbaiki, pensiunkan",
   "Envanter": "Inventaris",
   "Onarım gerekmiyor": "Tidak perlu perbaikan",
-  "{0} onarıma girdi ({1})": "{0} masuk perbaikan ({1})"
+  "{0} onarıma girdi ({1})": "{0} masuk perbaikan ({1})",
+  "Birinin geçiş izni yeter: {0}.": "Cukup izin lintas dari salah satu: {0}.",
+  "Gemiyle {0} kıyısına çıkar, oradan karadan ilerler.": "Unitmu mendarat di {0} dengan kapal, lalu maju lewat darat.",
+  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Unitmu mendarat di {0} dengan kapal, lalu maju lewat {1}."
 }

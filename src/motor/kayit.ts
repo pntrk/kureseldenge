@@ -65,6 +65,7 @@ export interface KayitVerisi {
   sayac: number;
   kamera: { x: number; z: number; d: number };
   topYer: Record<string, [number, number]>;
+  kapilar?: Record<string, [string, string, string]>;
   olayGecmisi: { tur: string; metin: string; gun: number; puan?: number; ulke?: string }[];
   ozet: {
     ad: string;

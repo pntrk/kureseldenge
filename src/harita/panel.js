@@ -41,8 +41,8 @@ export function panelKur(S) {
   /** Ordunun o ülkeye hangi yoldan gittiği; kara yolu kapalıysa kimden izin gerektiği. */
   function yolH(u) {
     const y = u.yol; if (!y || y.tur === 'sinir') return '';
-    const izin = y.gerek.length ? `<p class="soluk">${tx`Kara yolu için geçiş izni gerek: ${y.gerek.map(x => x.ad).join(', ')}.`}</p><div class="dortlu">${y.gerek.slice(0, 4).map(x => bt(x.ad, 'gecisIste', x.id, { alt: x.izin ? tx('geçiş hakkını kabul eder') : tx('şimdilik reddeder, ilişkiyi geliştir') })).join('')}</div>` : '';
-    return (y.tur === 'kara' ? `<p class="i">${tx`Kara yolu açık: ${y.uzerinden.join(', ')} üzerinden.`}</p>` : y.tur === 'deniz' ? `<p>${tx('Birliklerin denizden gider.')}</p>` : `<p class="k">${tx('Birliklerin oraya ulaşamıyor.')}</p>`) + izin;
+    const izin = y.gerek.length ? `<p class="soluk">${y.biri ? tx`Birinin geçiş izni yeter: ${y.gerek.map(x => x.ad).join(', ')}.` : tx`Kara yolu için geçiş izni gerek: ${y.gerek.map(x => x.ad).join(', ')}.`}</p><div class="dortlu">${y.gerek.slice(0, y.biri ? 6 : 4).map(x => bt(x.ad, 'gecisIste', x.id, { alt: x.izin ? tx('geçiş hakkını kabul eder') : tx('şimdilik reddeder, ilişkiyi geliştir') })).join('')}</div>` : '';
+    return (y.tur === 'kara' ? `<p class="i">${tx`Kara yolu açık: ${y.uzerinden.join(', ')} üzerinden.`}</p>` : y.tur === 'cikarma' ? `<p class="i">${y.uzerinden.length > 1 ? tx`Gemiyle ${y.uzerinden[0]} kıyısına çıkar, ${y.uzerinden.slice(1).join(', ')} üzerinden karadan ilerler.` : tx`Gemiyle ${y.uzerinden[0]} kıyısına çıkar, oradan karadan ilerler.`}</p>` : y.tur === 'deniz' ? `<p>${tx('Birliklerin denizden gider.')}</p>` : `<p class="k">${tx('Birliklerin oraya ulaşamıyor.')}</p>`) + izin;
   }
   function kusatBol(id, u) {
     const k = u.kusatma, P = u.sartPuan, var_ = k.hamle.some(h => h.var);

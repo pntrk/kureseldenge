@@ -5,7 +5,7 @@ import { tx } from '../../i18n';
 import { logForPlayer } from '../log';
 import { isNeighbor, MIN_NAVY_FOR_OVERSEAS, strength } from '../military/forces';
 import { syncInventory } from '../military/inventory';
-import { landRoute } from '../military/route';
+import { landingRoute, landRoute } from '../military/route';
 import { coalitionAgainst, COALITION_JOINERS, truceUntil } from '../military/strategy';
 import { manpowerTotal } from '../military/units';
 import { isAtWar, warKey, warsOf } from '../military/war';
@@ -85,7 +85,7 @@ const aside = (state: GameState, id: string, attacker: string) =>
 function reaches(state: GameState, id: string, attacker: string): boolean {
   if (landRoute(state, id, attacker)) return true;
   const [me, him] = [state.countries[id], state.countries[attacker]];
-  return me.coastal && him.coastal && (me.forces.navy ?? 0) >= MIN_NAVY_FOR_OVERSEAS;
+  return (me.forces.navy ?? 0) >= MIN_NAVY_FOR_OVERSEAS && ((me.coastal && him.coastal) || landingRoute(state, id, attacker) !== null);
 }
 
 /** Sözü olan ülkeyi savaştan alıkoyan ilk neden; yoksa null. `pressed`: savunan çöküyor. */

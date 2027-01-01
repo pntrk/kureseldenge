@@ -6874,5 +6874,8 @@
   "yenile, onar, emekli et": "renew, repair, retire",
   "Envanter": "Inventory",
   "Onarım gerekmiyor": "No repair needed",
-  "{0} onarıma girdi ({1})": "{0} went in for repair ({1})"
+  "{0} onarıma girdi ({1})": "{0} went in for repair ({1})",
+  "Birinin geçiş izni yeter: {0}.": "Passage from any one is enough: {0}.",
+  "Gemiyle {0} kıyısına çıkar, oradan karadan ilerler.": "Your units land in {0} by ship, then advance overland.",
+  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Your units land in {0} by ship, then advance overland via {1}."
 }

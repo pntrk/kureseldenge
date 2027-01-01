@@ -26,7 +26,7 @@ import { armsMoney } from '../sim/military/fund';
 import { settleTies } from '../sim/diplomacy/consistency';
 import { applyCasualtiesToGroups, ARMY_ROLES, buildTemplateForces, createArmyGroup, dissolveArmyGroup, freeReserveForces, forcesPower, groupPower, groupsOf, updateArmyGroup, zeroForces } from '../sim/military/groups';
 import { canDeployTo, strength } from '../sim/military/forces';
-import { landRoute, mayPass, missingPasses } from '../sim/military/route';
+import { gateways, landingRoute, landRoute, marchRoute, mayPass, missingPasses } from '../sim/military/route';
 import { modelDef, TRAIT_LABELS } from '../sim/military/models';
 import { bestProducible, productionCost, productionDays } from '../sim/military/parts';
 import { canStartProgram, canStartUpgradeProgram, hasOwnGen3Model, programCostAndDays, startProgram, startUpgradeProgram, upgradeableModels, BRANCH_TRAITS } from '../sim/military/programs';
@@ -852,7 +852,7 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   /** Barışta gerçekten bırakılacak toprak: cephe kadar, ama yalnız yitiren tarafın iradesi kırıldıkça. */
   const birakir = (w: War): number => Math.round(Math.min(TOPRAK_EN, Math.abs(w.control)) * yields(willOf(w, w.control >= 0 ? 'd' : 'a')));
   const bizimPay = (w: { attacker: string; control: number }) => (w.attacker === ben ? 1 : -1) * w.control;
-  function savaslar() { return Object.entries(s.wars).map(([k, w]) => { const b = w.lastBreakdown, a = groupsOf(s, ben).filter((g) => g.assignedTo === (w.attacker === ben ? w.defender : w.attacker)); const T = TEMEL / 100; return { k, a: w.attacker, b: w.defender, kontrol: w.control, deniz: w.kind === 'naval', benim: w.attacker === ben || w.defender === ben, ag: b ? Math.round(b.attackerPower / T) : 0, bg: b ? Math.round(b.defenderPower / T) : 0, gunluk: b?.dailyDelta ?? 0, ordu: a.length, hedefler: hedefIsaret(s, w) }; }); }
+  function savaslar() { return Object.entries(s.wars).map(([k, w]) => { const b = w.lastBreakdown, a = groupsOf(s, ben).filter((g) => g.assignedTo === (w.attacker === ben ? w.defender : w.attacker)); const T = TEMEL / 100; const kapi = (marchRoute(s, w.attacker, w.defender) ?? []).at(-1) ?? ''; return { k, a: w.attacker, b: w.defender, kapi, kontrol: w.control, deniz: w.kind === 'naval', benim: w.attacker === ben || w.defender === ben, ag: b ? Math.round(b.attackerPower / T) : 0, bg: b ? Math.round(b.defenderPower / T) : 0, gunluk: b?.dailyDelta ?? 0, ordu: a.length, hedefler: hedefIsaret(s, w) }; }); }
   const cepheGuc = (id: string) => Math.round(groupsOf(s, ben).filter((g) => g.assignedTo === id).reduce((n, g) => n + groupPower(me(), g, s.customModels), 0) / TEMEL * 100);
   /** Benim cephelerim, en zor durumdaki önce. o: düşmanın cephedeki gücü; ilk gün henüz çarpışma yoksa toplam gücü (tahmin). */
   function cepheler() {
@@ -909,7 +909,8 @@ export function dunyaKur(ben: string, tohum = 7, zorluk: 'standard' | 'realistic
   /** Ordunun o ülkeye yolu: sınır, izinli ülkeler üzerinden kara, deniz ya da yok; kara için kimden izin gerektiği. */
   function yolu(id: string) {
     const L = s.countries[id] ? landRoute(s, ben, id) : null, ad = (x: string[]) => x.map((k) => ({ id: k, ad: adi(k), izin: (() => { const e = evaluateProposal(s, ben, k, 'militaryAccess'); return !e.blocked && e.score >= e.threshold; })() }));
-    return { tur: L ? (L.length ? 'kara' : 'sinir') : me()?.coastal && s.countries[id]?.coastal ? 'deniz' : 'yok', uzerinden: (L ?? []).map(adi), gerek: L ? [] : ad(missingPasses(s, ben, id) ?? []) };
+    const C = L || !s.countries[id] ? null : landingRoute(s, ben, id), biri = L || C || !s.countries[id] ? [] : gateways(s, ben, id);
+    return { tur: L ? (L.length ? 'kara' : 'sinir') : C ? 'cikarma' : me()?.coastal && s.countries[id]?.coastal ? 'deniz' : 'yok', uzerinden: (L ?? C ?? []).map(adi), biri: biri.length > 1, gerek: L || C ? [] : ad(biri.length ? biri : missingPasses(s, ben, id) ?? []).sort((a, b) => +b.izin - +a.izin || getRelation(s, ben, b.id) - getRelation(s, ben, a.id)).slice(0, biri.length ? 6 : 12) };
   }
   const ANLASMALAR: TreatyType[] = ['trade', 'nonAggression', 'energyPact', 'researchPact', 'alliance', 'militaryAccess', 'investment'];
   function ulke(id: string) {

@@ -6874,5 +6874,8 @@
   "yenile, onar, emekli et": "modernisieren, reparieren, ausmustern",
   "Envanter": "Bestand",
   "Onarım gerekmiyor": "Keine Reparatur nötig",
-  "{0} onarıma girdi ({1})": "{0} ist in Reparatur ({1})"
+  "{0} onarıma girdi ({1})": "{0} ist in Reparatur ({1})",
+  "Birinin geçiş izni yeter: {0}.": "Das Durchmarschrecht eines Landes reicht: {0}.",
+  "Gemiyle {0} kıyısına çıkar, oradan karadan ilerler.": "Deine Einheiten landen per Schiff in {0} und rücken über Land vor.",
+  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Deine Einheiten landen per Schiff in {0} und rücken über {1} vor."
 }

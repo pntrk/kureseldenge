@@ -13,6 +13,8 @@ export function cepheKur({ sahne, yer, U, halkalar, merkez }) {
   const noktalar = id => nokta[id] ??= halkalar(id).flatMap(r => { const a = []; for (let i = 0; i < r.length; i += 2) a.push([r[i] / 100, r[i + 1] / 100, r[i] + ',' + r[i + 1]]); return a; });
   const seyrek = (L, n) => { const k = Math.max(1, L.length / n); const o = []; for (let i = 0; i < L.length; i += k) o.push(L[i | 0]); return o; };
   const uz = (P, x, z) => { let m = 1e9; for (const p of P) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
+  /** Yol üçüncü ülkeden geçiyorsa cephe onun sınırından açılır: daha önce saklanan "en yakın nokta" kaydının yerine geçer. a: yürüyen, b: hedef. */
+  const kapiler = {}, kapi = (a, b, via) => { const k = a < b ? a + b : b + a; if (!via || kapiler[k]?.[2] === via) return; const e = sinir(a, b); if (!e.deniz && !kapiler[k]) return; const S = sinir(via, b); if (S.deniz) return; kapiler[k] = [a, b, via]; onb[k] = { deniz: false, [a]: e[a], [b]: S[b] }; };
   // Sınır: ortak noktalar; ortak kara sınırı yoksa birbirine en yakın iki kıyı
   function sinir(a, b) {
     const k = a < b ? a + b : b + a; if (onb[k]) return onb[k]; const B = new Set(noktalar(b).map(p => p[2])), O = noktalar(a).filter(p => B.has(p[2]));
@@ -75,5 +77,5 @@ a*=smoothstep(.3,.6,s.g)*op;if(a<.01)discard;gl_FragColor=vec4(c,min(a,1.));}`;
       saydam: v => { M.uniforms.op.value = v; }, goster: v => { o.visible = v; }, sil() { sahne.remove(o); G.dispose(); M.dispose(); dk.dispose(); },
       yuva(i, n, k) { const u = sr[0][0] + boy * (i + .5) / n; let e = sr[0]; for (const f of sr) if (Math.abs(f[0] - u) < Math.abs(e[0] - u)) e = f; const q = e[1]; let x, z, yx, yz; for (const yay of k > 1.5 ? [1.15, .8, .4] : [.4]) { const hx = c[0] + (q[0] - ox) * yay, hz = c[1] + (q[1] - oz) * yay, L = Math.hypot(hx - q[0], hz - q[1]) || 1; yx = (hx - q[0]) / L; yz = (hz - q[1]) / L; for (let s = 0; s <= 48; s++) { x = q[0] + yx * L * 1.25 * s / 48; z = q[1] + yz * L * 1.25 * s / 48; if (uz(S, x, z) >= k) break; } if (ic[((z - z0) / (z1 - z0) * W | 0) * W + ((x - x0) / (x1 - x0) * W | 0)]) break; } return { x, z, yx, yz }; } };
   }
-  return { sinir, alan };
+  return { sinir, alan, kapi, kapiler };
 }
