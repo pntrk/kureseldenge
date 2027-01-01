@@ -107,7 +107,11 @@ private const val BACK_DISMISS_SCRIPT =
     var uyariOpen = uyariBar && !uyariBar.hidden;
     var basla = document.getElementById('basla');
     var ulkeSeciyor = basla && basla.classList.contains('on') && !basla.classList.contains('ana');
-    if (ulkeSeciyor || soruOpen || ayarOpen || panelOpen || inSelection || cleanMap || katOpen || uyariOpen) {
+    var karne = document.getElementById('karne');
+    var karneOpen = karne && karne.classList.contains('on');
+    var hizliMenu = document.getElementById('hizliMenu');
+    var hizliOpen = hizliMenu && !hizliMenu.hidden;
+    if (karneOpen || hizliOpen || ulkeSeciyor || soruOpen || ayarOpen || panelOpen || inSelection || cleanMap || katOpen || uyariOpen) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       return true;
     }

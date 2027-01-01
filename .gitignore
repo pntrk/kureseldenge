@@ -16,6 +16,7 @@ local.properties
 .env
 
 /araclar/denge/motor
+/araclar/denge/karne/
 /araclar/denge/sonuc
 araclar/gorsel/cikti/
 /araclar/cevrim/motor/

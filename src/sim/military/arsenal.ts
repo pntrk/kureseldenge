@@ -57,7 +57,7 @@ const NO_TRAITS = {} as Partial<Record<TraitId, number>>;
 type Traits = Partial<Record<TraitId, number>>;
 const AIRBORNE: readonly ClassId[] = ['fighter', 'helicopter', 'drone'];
 /** Model özellikleri tablodaki etkiyi değiştirir: tanksavar, hava savunma, gemisavar; hayalet uçak hava savunmaya yarı görünür. */
-const traitMult = (target: ClassId, mine: Traits, foe: Traits): number =>
+export const traitMult = (target: ClassId, mine: Traits, foe: Traits): number =>
   target === 'tank' ? 1 + 0.5 * (mine.antiArmor ?? 0)
     : AIRBORNE.includes(target) ? (1 + 0.5 * (mine.antiAir ?? 0)) * (1 - 0.4 * (foe.stealth ?? 0))
       : target === 'warship' ? 1 + 0.4 * (mine.antiShip ?? 0) : 1;
