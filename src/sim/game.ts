@@ -19,6 +19,7 @@ import { stepAims } from './military/aim';
 import { stepWill } from './military/will';
 import { stepAid } from './military/links';
 import { resolveCombat } from './military/combat';
+import { stepWear } from './military/wear';
 import { militaryGrowth, militaryStability } from './military/effects';
 import { initialPlayerGroups } from './military/groups';
 import { stepMaterials } from './military/materials';
@@ -237,7 +238,7 @@ export function tick(previous: GameState): GameState {
   const flowed = stepEventFlows(next);
   next = flowed.state;
   for (const me of humans(next)) if (flowed.flows[me]) next = asSeat(next, me, (s) => ({ ...s, lastChanges: withFlow(s.lastChanges, tx('Süren kararlar'), flowed.flows[me]) }));
-  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepProvinces(eachSeat(stepPolitics(stepEnergy(stepWarReactions(stepAid(stepWill(stepAims(resolveCombat(recallInvalidGroups(processRecruitment(next))))))))), stepElections)))));
+  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepProvinces(eachSeat(stepPolitics(stepEnergy(stepWarReactions(stepAid(stepWill(stepAims(stepWear(resolveCombat(recallInvalidGroups(processRecruitment(next)))))))))), stepElections)))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);

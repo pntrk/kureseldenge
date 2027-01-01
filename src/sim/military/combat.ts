@@ -31,7 +31,8 @@ import { marchRoute } from './route';
 import { canDeployTo, deployedTotal, frontKey, navalPower, quality, reserve, strength } from './forces';
 import { handOverParts, mergedParts } from './parts';
 import { branchMult, branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
-import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
+import { sustain, WEAR } from './wear';
+import { applyCasualtiesToGroups, forcesPower, frontBranchForces, frontWear, recallInvalidGroups, zeroForces } from './groups';
 import {
   addThreat,
   applyPeaceSettlement,
@@ -61,7 +62,7 @@ const PARTISAN = 0.02 / 24; // bütünü işgal edilen kararlı bir ülkede dire
 const ANNEX_INITIAL_GDP_SHARE = 0.25; // ilhakta hemen %25 GSYİH; kalan %55 entegrasyon/uyumla açılır
 
 /** Konuşlandırmalar toplamı personel eşdeğerini aşarsa orantılı küçültür. */
-function fitDeployments(state: GameState, id: string): GameState {
+export function fitDeployments(state: GameState, id: string): GameState {
   const troops = state.countries[id]?.troops ?? 0;
   const total = deployedTotal(state, id);
   if (total <= troops) return state;
@@ -355,8 +356,8 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
     1.0,
   );
 
-  const attWeMult = warExhaustionCombatMult(att);
-  const defWeMult = warExhaustionCombatMult(def);
+  const attWeMult = warExhaustionCombatMult(att) * (1 - frontWear(state, war.attacker, war.defender));
+  const defWeMult = warExhaustionCombatMult(def) * (1 - frontWear(state, war.defender, war.attacker));
 
   const attBasePower = forcesPower(att, attFrontForces, custom);
   const defBasePower = forcesPower(def, defFrontForces, custom);
@@ -440,8 +441,11 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
   const defAttrition = 1 + (1 - defSupply) * 0.85;
   const engaged = Math.min(aFront, dFront + dReserve);
   const partisan = (PARTISAN * Math.abs(war.control)) / 100, partA = war.control > 0 ? aFront * partisan * (willOf(war, 'd') / 100) : 0, partD = war.control < 0 ? dFront * partisan * (willOf(war, 'a') / 100) : 0;
-  const lossA = Math.min(aFront, partA + 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attOrder.casualty * (skillOf(att, 'drones', custom) === 2 ? 0.85 : 1) * (1 - 0.2 * round.win) * attAttrition);
-  const lossD = Math.min(dFront + dReserve, partD + 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defOrder.casualty * (skillOf(def, 'drones', custom) === 2 ? 0.85 : 1) * (1 + 0.2 * round.win) * defAttrition);
+  // Hava üstünlüğü her saat bombardıman kaybı verdirir; savaş bütçesiyle yaralıların bir bölümü birliğine döner
+  const bombA = WEAR.air * Math.max(0, -airAdvantage) * aFront, bombD = WEAR.air * Math.max(0, airAdvantage) * (dFront + dReserve), healA = 1 - WEAR.heal * sustain(att), healD = 1 - WEAR.heal * sustain(def);
+  const lossA = Math.min(aFront, healA * (bombA + partA + 2 * CASUALTY_RATE * engaged * (1 - r) * attDoc.casualtyFactor * attOrder.casualty * (skillOf(att, 'drones', custom) === 2 ? 0.85 : 1) * (1 - 0.2 * round.win) * attAttrition));
+  const lossD = Math.min(dFront + dReserve, healD * (bombD + partD + 2 * CASUALTY_RATE * engaged * r * defDoc.casualtyFactor * defOrder.casualty * (skillOf(def, 'drones', custom) === 2 ? 0.85 : 1) * (1 + 0.2 * round.win) * defAttrition));
+  const airA = Math.min(lossA, healA * bombA), airD = Math.min(lossD, healD * bombD), toll = war.toll ?? { a: { fight: 0, air: 0, missile: 0 }, d: { fight: 0, air: 0, missile: 0 } };
 
   const fromFront = Math.min(dFront, lossD);
   // Tablo bugün bu adımda kopyalandıysa üstüne yazılır; değilse (ilk savaş ya da ilhak sonrası) kopyalanır
@@ -497,6 +501,7 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
         entrenchment: nextEntrench,
         attackerCasualties: (war.attackerCasualties ?? 0) + lossA,
         defenderCasualties: (war.defenderCasualties ?? 0) + lossD,
+        toll: { a: { ...toll.a, fight: toll.a.fight + lossA - airA, air: toll.a.air + airA }, d: { ...toll.d, fight: toll.d.fight + lossD - airD, air: toll.d.air + airD } },
         lastBreakdown,
       },
     },

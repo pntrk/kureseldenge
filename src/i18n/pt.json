@@ -6890,5 +6890,22 @@
   "yeni model %{0}": "novo modelo {0}%",
   "yeni model hazır": "novo modelo pronto",
   "eski model var": "há modelos antigos",
-  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "O que é aposentado sai de serviço na hora. Fechado em guerra."
+  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "O que é aposentado sai de serviço na hora. Fechado em guerra.",
+  "Kayıp dökümü": "Detalhe das perdas",
+  "çatışma": "combate",
+  "bombardıman": "bombardeio",
+  "füze": "mísseis",
+  "yorgunluk": "fadiga",
+  "Yorgunluk, ordunun o an kullanamadığı güçtür. Geri çekilen ordu dinlenir.": "Fadiga é a força que o exército não pode usar agora. Um exército recuado descansa.",
+  "asker, sen ve o": "soldados, você e ele",
+  "Halkın yorgunluğu (sen / o)": "Cansaço do povo (você / ele)",
+  "Gücünün bu kadarını kullanamıyor. Yurda çağır ya da yerine dinlenmiş ordu gönder.": "Não pode usar esta parte da força. Chame de volta ou envie um exército descansado.",
+  "Cephe dışında saat saat toparlanır.": "Fora da frente, recupera-se hora a hora.",
+  "bugün −{0}": "hoje −{0}",
+  "dinleniyor, {0} kaldı": "descansando, faltam {0}",
+  "on gün cephe +{0}": "dez dias na frente +{0}",
+  "{0} yoruldu": "{0} está esgotado",
+  "Gücünün %{0} kadarını kullanamıyor. {1} dinlenmiş, yerini alabilir.": "Não pode usar {0}% da força. {1} está descansado e pode substituí-lo.",
+  "Savaşta bütçe orduyu büyütmez, ayakta tutar": "Na guerra o orçamento sustenta o exército, não o fortalece",
+  "Mevzileri yıkar, asker ve araç kaybettirir, cepheyi hemen ilerletir.": "Destrói posições, causa baixas de soldados e veículos e move a frente na hora."
 }

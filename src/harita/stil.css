@@ -722,3 +722,4 @@ button.bolge-sat{width:100%;text-align:left;min-height:48px}.cagri-sat{display:g
 .ac-bas .rs-kap{flex:0 0 60px;width:60px}.ac-ad{flex:1;min-width:0;display:grid;gap:2px}.ac-ad>b{font-size:17px;line-height:1.15}.ac-ad>small{font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}.ac-not{display:flex;flex-wrap:wrap;gap:1px 10px;font-size:13px;line-height:1.25}.ac-not em{font-style:normal}.ac-not .m{color:var(--mavi-a)}.ac-not .o{color:var(--turuncu)}.ac-not .i{color:var(--yesil)}
 .ac-ic{display:grid;gap:12px;padding:4px 0 18px}.ac-alt{margin:4px 0 -4px;font-size:15px}.hat-yer{display:grid;gap:4px}.hat-yer small{font-size:13px;color:var(--soft)}.ac-ic .hat-m{display:grid;gap:8px;border-top:1px solid var(--cizgi);padding-top:12px}.hat-y button:disabled{opacity:1;cursor:default}
 .ac-ic .iki2>:last-child:nth-child(odd){grid-column:1/-1}
+.iki-y.genis{grid-template-columns:58px 1fr minmax(74px,auto) 1fr 58px}

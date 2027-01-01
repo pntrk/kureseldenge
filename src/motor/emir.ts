@@ -7,7 +7,8 @@ import { bestFocus, CLASS_BRANCH, CLASS_IDS, CLASS_NAMES, classCounts, classPowe
 import type { ClassId } from '../sim/types';
 import { freeReserveForces, groupsOf } from '../sim/military/groups';
 import { SAVAS_BUTCESI } from './kabine';
-import { branchPower, drillAfter, strength } from '../sim/military/forces';
+import { stepWear } from '../sim/military/wear';
+import { branchPower, strength } from '../sim/military/forces';
 import { nextRun, RECOIL, recoil, giveOrder, ORDER_EDGE, ORDER_IDS, orderFit, orderLeanings, type OrderCue, ORDERS, plannedOrder, repeats, ROUND_DAYS } from '../sim/military/orders';
 import { countryLogistics } from '../sim/sru/logistics';
 import { UNITS, manpowerTotal } from '../sim/military/units';
@@ -135,15 +136,15 @@ export function savasHesap(s: GameState, ben: string, id: string, kabine: { butc
     const round: WarRound = { a: 'counter', d: 'counter', win: (win * yon) as -1 | 0 | 1, edge: ORDER_EDGE * win * yon, day: s.day, run: nextRun(var_, (win * yon) as -1 | 0 | 1) };
     let n: War | undefined = { ...sinirda, round }, b: War['lastBreakdown'] = coktu ? var_!.lastBreakdown : undefined, gun = 0, sure = 0;
     const ilk = n.control;
-    let ulk = t.countries; // savunma bütçesi savaş boyunca orduya işlemeyi sürdürür
+    let ulk = t.countries, ordu = t.armyGroups; // iki ordu da savaş boyunca yorulur
     for (let g = 0; n && n.control * yon < 100 && n.control * yon > -100 && g < ROUND_DAYS * 30; ) {
-      const onceki: War = n, son: War | undefined = resolveCombat({ ...t, countries: ulk, wars: { [k]: onceki } }, cepheler).wars[k];
+      const onceki: War = n, son: War | undefined = resolveCombat({ ...t, countries: ulk, armyGroups: ordu, wars: { [k]: onceki } }, cepheler).wars[k];
       if (!son?.lastBreakdown) break;
       b ??= son.lastBreakdown;
       const adim = g < ROUND_DAYS ? 2 : ADIM;
       n = { ...son, round, control: Math.max(-100, Math.min(100, onceki.control + son.lastBreakdown.dailyDelta * adim)) };
       g += adim;
-      ulk = { ...ulk, [ben]: { ...ulk[ben], drill: drillAfter(ulk[ben], adim) }, [id]: { ...ulk[id], drill: drillAfter(ulk[id], adim) } };
+      { const y = stepWear({ ...t, countries: ulk, armyGroups: ordu, wars: { [k]: { ...son, round } } }, adim, [ben, id]); ulk = y.countries; ordu = y.armyGroups; }
       if (g <= ROUND_DAYS) gun = (n.control - ilk) * yon;
       if (g >= ROUND_DAYS && gun <= 0.5) break; // bu gidişle ülke düşmez, sonrası sayılmaz
       if (n.control * yon >= 100) sure = Math.ceil(g / ROUND_DAYS);

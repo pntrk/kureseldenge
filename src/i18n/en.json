@@ -6890,5 +6890,22 @@
   "yeni model %{0}": "new model {0}%",
   "yeni model hazır": "new model ready",
   "eski model var": "has old models",
-  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "Retired units leave service at once. Not available in war."
+  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "Retired units leave service at once. Not available in war.",
+  "Kayıp dökümü": "Loss breakdown",
+  "çatışma": "combat",
+  "bombardıman": "bombing",
+  "füze": "missiles",
+  "yorgunluk": "fatigue",
+  "Yorgunluk, ordunun o an kullanamadığı güçtür. Geri çekilen ordu dinlenir.": "Fatigue is strength an army cannot use right now. A withdrawn army rests.",
+  "asker, sen ve o": "troops, you and them",
+  "Halkın yorgunluğu (sen / o)": "War weariness (you / them)",
+  "Gücünün bu kadarını kullanamıyor. Yurda çağır ya da yerine dinlenmiş ordu gönder.": "It cannot use this much of its strength. Call it home or send a rested army in its place.",
+  "Cephe dışında saat saat toparlanır.": "It recovers hour by hour away from the front.",
+  "bugün −{0}": "today −{0}",
+  "dinleniyor, {0} kaldı": "resting, {0} left",
+  "on gün cephe +{0}": "ten days at the front +{0}",
+  "{0} yoruldu": "{0} is exhausted",
+  "Gücünün %{0} kadarını kullanamıyor. {1} dinlenmiş, yerini alabilir.": "It cannot use {0}% of its strength. {1} is rested and can take its place.",
+  "Savaşta bütçe orduyu büyütmez, ayakta tutar": "In war the budget sustains the army, it does not grow it",
+  "Mevzileri yıkar, asker ve araç kaybettirir, cepheyi hemen ilerletir.": "Destroys positions, kills troops and vehicles, and moves the front at once."
 }

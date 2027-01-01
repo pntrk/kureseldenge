@@ -6890,5 +6890,22 @@
   "yeni model %{0}": "model baru {0}%",
   "yeni model hazır": "model baru siap",
   "eski model var": "ada model lama",
-  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "Yang dipensiunkan langsung keluar dari dinas. Ditutup saat perang."
+  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "Yang dipensiunkan langsung keluar dari dinas. Ditutup saat perang.",
+  "Kayıp dökümü": "Rincian kerugian",
+  "çatışma": "pertempuran",
+  "bombardıman": "pengeboman",
+  "füze": "rudal",
+  "yorgunluk": "kelelahan",
+  "Yorgunluk, ordunun o an kullanamadığı güçtür. Geri çekilen ordu dinlenir.": "Kelelahan adalah kekuatan yang sedang tak bisa dipakai. Pasukan yang ditarik akan beristirahat.",
+  "asker, sen ve o": "prajurit, kamu dan dia",
+  "Halkın yorgunluğu (sen / o)": "Kejenuhan rakyat (kamu / dia)",
+  "Gücünün bu kadarını kullanamıyor. Yurda çağır ya da yerine dinlenmiş ordu gönder.": "Sebanyak ini kekuatannya tak bisa dipakai. Panggil pulang atau kirim pasukan segar.",
+  "Cephe dışında saat saat toparlanır.": "Di luar garis depan, pulih dari jam ke jam.",
+  "bugün −{0}": "hari ini −{0}",
+  "dinleniyor, {0} kaldı": "istirahat, sisa {0}",
+  "on gün cephe +{0}": "sepuluh hari di garis depan +{0}",
+  "{0} yoruldu": "{0} kelelahan",
+  "Gücünün %{0} kadarını kullanamıyor. {1} dinlenmiş, yerini alabilir.": "{0}% kekuatannya tak bisa dipakai. {1} sudah segar dan bisa menggantikan.",
+  "Savaşta bütçe orduyu büyütmez, ayakta tutar": "Saat perang anggaran menopang pasukan, bukan memperkuat",
+  "Mevzileri yıkar, asker ve araç kaybettirir, cepheyi hemen ilerletir.": "Menghancurkan posisi, menewaskan prajurit dan kendaraan, serta langsung memajukan garis depan."
 }

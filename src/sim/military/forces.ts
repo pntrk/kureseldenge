@@ -48,6 +48,7 @@ export const drillOf = (c: Country): number => c.drill ?? c.spending.military;
 /** Yansımış payın `days` adım sonraki düzeyi. */
 export const drillAfter = (c: Country, days = 1): number => {
   const now = drillOf(c), gap = c.spending.military - now, step = DRILL_STEP * days;
+  if (c.fighting && gap > 0) return now; // kalıcı güçlenme barışta kazanılır
   return Math.abs(gap) <= step ? c.spending.military : now + Math.sign(gap) * step;
 };
 /** Bütçenin orduya tam yansımasına kalan adım. */
@@ -105,7 +106,7 @@ export function airPower(c: Country, custom?: CustomModels): number {
 export function strength(c: Country, custom?: CustomModels): number {
   const known = powers.get(c);
   if (known && known.custom === custom) return known.power;
-  const power = UNIT_TYPES.reduce((sum, u) => sum + branchPower(c, u, custom), 0) * quality(c);
+  const power = UNIT_TYPES.reduce((sum, u) => sum + branchPower(c, u, custom), 0) * quality(c) * (1 - (c.wear ?? 0));
   powers.set(c, { custom, power });
   return power;
 }

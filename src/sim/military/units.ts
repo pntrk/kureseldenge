@@ -287,6 +287,9 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     blocLoyalty,
     // Sonradan dolan alanlar baştan yer tutar: bütün ülkeler aynı biçimde kalır, günlük adım yavaşlamaz
     defenseStock: raw.defenseStock,
+    wear: raw.wear,
+    idle: raw.idle,
+    fighting: raw.fighting,
     partBase: raw.partBase,
     partSuppliers: raw.partSuppliers,
     readiness: raw.readiness,

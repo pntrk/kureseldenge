@@ -116,7 +116,8 @@ export function yukseltme(s: GameState, ben: string, u: UnitType, para: (n: numb
 
   // Savunma bütçesi: yansıması günler alır
   const yuksek = BUTCE_ALANLAR.find((x) => x.id === 'military')!.oranlar.yuksek, pay = (x: number) => Math.min(0.5, Math.max(0, (x - 0.03) / 0.04));
-  if (c.spending.military > drillOf(c) + 1e-6 && pay(c.spending.military) > p.drill + 0.005) ekle({ tur: 'butce', id: 'military', ad: tx('Savunma bütçesi'), n: pay(c.spending.military) - p.drill, gun: drillDays(c), durum: 'surer' });
+  if (c.fighting) { if (p.drill < 0.5) ekle({ tur: 'butce', id: 'military', ad: tx('Savunma bütçesi'), n: 0.5 - p.drill, gun: drillDays(c, yuksek), engel: tx('Savaşta bütçe orduyu büyütmez, ayakta tutar') }); }
+  else if (c.spending.military > drillOf(c) + 1e-6 && pay(c.spending.military) > p.drill + 0.005) ekle({ tur: 'butce', id: 'military', ad: tx('Savunma bütçesi'), n: pay(c.spending.military) - p.drill, gun: drillDays(c), durum: 'surer' });
   else if (c.spending.military < yuksek && pay(yuksek) > p.drill + 0.005) ekle({ tur: 'butce', id: 'military', ad: tx('Savunma bütçesini yükselt'), n: pay(yuksek) - p.drill, gun: drillDays(c, yuksek) });
 
   if (u !== 'infantry') {

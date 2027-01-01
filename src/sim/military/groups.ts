@@ -12,10 +12,11 @@ import {
   type GameState,
   type UnitType,
 } from '../types';
-import { canDeployTo, frontKey, quality } from './forces';
+import { canDeployTo, deployedTotal, frontKey, quality } from './forces';
 import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, manpowerTotal, UNITS } from './units';
 import { isHuman } from '../seats';
+import { WEAR_CAP } from './wearCap';
 import { tx } from '../../i18n';
 
 export interface ArmyRoleDef {
@@ -142,8 +143,27 @@ export function forcesPower(c: Country, forces: Forces, custom?: CustomModels): 
   return total * quality(c);
 }
 
-export function groupPower(c: Country, group: Pick<ArmyGroup, 'forces'>, custom?: CustomModels): number {
-  return forcesPower(c, group.forces, custom);
+export function groupPower(c: Country, group: Pick<ArmyGroup, 'forces' | 'wear'>, custom?: CustomModels): number {
+  return forcesPower(c, group.forces, custom) * (1 - (group.wear ?? 0));
+}
+
+/** Cephedeki kuvvetin yorgunluğu: ordular oradaysa onların, yoksa bütün ordunun. */
+export function frontWear(state: GameState, ownerId: string, targetId: string): number {
+  const L = groupsOnFront(state, ownerId, targetId);
+  const mp = L.reduce((n, g) => n + groupManpower(g), 0);
+  if (mp > 0) return L.reduce((n, g) => n + groupManpower(g) * (g.wear ?? 0), 0) / mp;
+  const c = state.countries[ownerId];
+  if (!c?.wear) return 0;
+  if (groupsOf(state, ownerId).length) return c.idle ?? 0;
+  // Ortalama, dinlenen yedeği de içerir; cephedekiler ondan yorgundur
+  return Math.min(WEAR_CAP, c.wear / clamp(deployedTotal(state, ownerId) / Math.max(1, c.troops), 0.5, 1));
+}
+
+/** Yedeğe katılan `mp` asker yorgunluğunu da getirir: orduyu dağıtmak dinlendirmez. */
+function restIn(state: GameState, ownerId: string, mp: number, wear: number): GameState {
+  const c = state.countries[ownerId], pool = manpowerTotal(freeReserveForces(state, ownerId));
+  const idle = (pool * (c.idle ?? 0) + mp * wear) / Math.max(1, pool + mp);
+  return idle === (c.idle ?? 0) ? state : { ...state, countries: { ...state.countries, [ownerId]: { ...c, idle } } };
 }
 
 /** Verilen rol şablonu için serbest yedekten önerilen birlik bileşimi oluşturur. */
@@ -268,6 +288,7 @@ export function createArmyGroup(
     forces,
     assignedTo,
     stance: opts.stance ?? ARMY_ROLES[opts.role].defaultStance,
+    ...(c.idle ? { wear: c.idle } : {}),
   };
   let next: GameState = { ...state, armyGroups: [...(state.armyGroups ?? []), group] };
   next = syncDeploymentsFromGroups(next, ownerId);
@@ -300,6 +321,17 @@ export function updateArmyGroup(
     assignedTo: nextAssigned,
     stance: patch.stance ?? current.stance,
   };
+  if (patch.forces) {
+    // Yedekten gelen taze asker orduyu dinlendirir, yedeğe dönen yorgunluğunu götürür
+    const before = groupManpower(current), after = groupManpower(updated), wear = current.wear ?? 0;
+    if (after > before) updated.wear = (before * wear + (after - before) * (c.idle ?? 0)) / after;
+    else if (after < before && wear) state = restIn(state, ownerId, before - after, wear);
+    if (current.from !== undefined) {
+      const k = groupPower(c, updated, state.customModels) / Math.max(1, groupPower(c, current, state.customModels));
+      updated.from = current.from * k;
+      updated.dawn = (current.dawn ?? current.from) * k;
+    }
+  }
   const armyGroups = [...state.armyGroups];
   armyGroups[idx] = updated;
   return syncDeploymentsFromGroups({ ...state, armyGroups }, ownerId);
@@ -312,6 +344,7 @@ export function assignArmyGroup(state: GameState, ownerId: string, groupId: stri
 export function dissolveArmyGroup(state: GameState, ownerId: string, groupId: string): GameState {
   const target = (state.armyGroups ?? []).find((g) => g.id === groupId && g.ownerId === ownerId);
   if (!target) return state;
+  if (target.wear) state = restIn(state, ownerId, groupManpower(target), target.wear);
   const armyGroups = state.armyGroups.filter((g) => g.id !== groupId);
   let next = syncDeploymentsFromGroups({ ...state, armyGroups }, ownerId);
   return logForPlayer(next, [ownerId], tx`${target.name} dağıtıldı ve birlikler merkez yedeğe döndü`);

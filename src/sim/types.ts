@@ -72,6 +72,9 @@ export interface ArmyGroup {
   forces: Forces;
   assignedTo: string | null; // hedef ülke ID veya null (merkez yedek)
   stance: FrontStance;
+  wear?: number; // savaş yorgunluğu: ordunun o an kullanamadığı güç payı
+  from?: number; // cepheye çıktığı andaki gücü
+  dawn?: number; // günün başındaki gücü
 }
 
 export type TechBranch = 'military' | 'economy' | 'industry' | 'cyber' | 'energy' | 'society' | 'defense';
@@ -257,6 +260,9 @@ export interface Country {
   course?: CourseId; // devletin yönü (kurallar course.ts içinde)
   courseDay?: number; // yönün son değiştiği gün
   plants?: Partial<Record<FacilityId, number>>; // sezon içinde kurulan, sağlam tesisler
+  wear?: number; // ordunun tamamının savaş yorgunluğu (0–0,4)
+  idle?: number; // ordulara verilmemiş yedeğin yorgunluğu
+  fighting?: boolean; // savaşta: savunma bütçesi orduyu büyütmez, ayakta tutar
   armyBase?: number; // sezon başındaki personel: ordunun kalitesi bu sayıya düşen bütçeyle ölçülür
   exports: ResourceId[]; // 1–3 ana ihracat kalemi
   regime: RegimeId;
@@ -660,6 +666,8 @@ export interface AimSide {
   forts: AimGoal[]; // kendi toprağında tahkim ettikleri
 }
 
+/** Bir tarafın savaş boyunca verdiği kayıp: çatışma, hava bombardımanı, füze. */
+export interface WarToll { fight: number; air: number; missile: number }
 export interface War {
   aim?: { a?: AimSide; d?: AimSide };
   attacker: string;
@@ -688,6 +696,7 @@ export interface War {
   will?: { a: number; d: number }; // iki tarafın savaş iradesi, 0–100
   rescue?: string[]; // savunan işgal altındayken yardıma giren ya da çağrılanlar
   world?: true; // işgale karşı dünya devreye girdi
+  toll?: { a: WarToll; d: WarToll }; // kaybın dökümü
   stake?: { a: number; d: number }; // savaş açılırken iki tarafın gücü; puanı bu belirler
 }
 

@@ -11,7 +11,7 @@ import { modelDef, type CustomModels } from './models';
 export const LEVEL_POWER = 0.15; // seviye başına kolun gücüne eklenen pay
 export const MAX_LEVEL = 5;
 export const LEVEL_PLANT = 0.25; // sezonda kurulan her askerî üretim tesisi bütün kolları bu kadar yükseltir
-export const XP_STEPS = 120; // beş gün cephede kalan kol bir seviyelik deneyim kazanır
+export const XP_STEPS = 240; // on gün cephede kalan kol bir seviyelik deneyim kazanır
 /** Kolu geliştiren teknolojiler ve verdikleri seviye payı. */
 export const LEVEL_TECHS: Record<UnitType, readonly (readonly [TechId, number])[]> = {
   infantry: [['mil_infantry', 1.5], ['def_munitions', 0.75], ['cyb_satellites', 0.75], ['ind_logistics', 0.75], ['soc_health', 0.75]],

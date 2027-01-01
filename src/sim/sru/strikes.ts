@@ -1,8 +1,10 @@
 // Füze savaşı: altı hedef, tek tek önlenen füzeler, gün gün onarılan hasar ve yapay zekânın karşı vuruşu.
 import { zaman } from '../clock';
 import { pairKey } from '../diplomacy/relations';
-import { warDays } from '../military/forces';
-import { applyCasualtiesToGroups, zeroForces } from '../military/groups';
+import { frontKey, warDays } from '../military/forces';
+import { fitDeployments } from '../military/combat';
+import { WEAR } from '../military/wear';
+import { applyCasualtiesToGroups, frontBranchForces, zeroForces } from '../military/groups';
 import { manpowerTotal } from '../military/units';
 import { syncInventory } from '../military/inventory';
 import { addThreat } from '../military/strategy';
@@ -11,7 +13,7 @@ import { armsMoney, payForArms } from '../military/fund';
 import { hash01 } from '../personality';
 import { isHuman } from '../seats';
 import { HELD_DAMAGE } from '../military/aim';
-import { clamp, type AimGoal, type CountryLogistics, type GameState, type MissileStrikeEvent, type MissileTargetKind, type War } from '../types';
+import { clamp, UNIT_TYPES, type AimGoal, type CountryLogistics, type GameState, type MissileStrikeEvent, type MissileTargetKind, type War } from '../types';
 import { countryFacilities, missileDefenseRate, siteDamage } from './facilities';
 import { countryLogistics, ensureLogistics, maxMissileCap, MISSILE_COOLDOWN_DAYS, resupplyCost } from './logistics';
 import { tx } from '../../i18n';
@@ -29,7 +31,7 @@ export const STRIKE_TARGETS: Record<MissileTargetKind, StrikeTarget> = {
   airbase: { id: 'airbase', label: tx('Hava üsleri'), summary: tx('Uçak ve İHA kaybettirir, cephedeki hava gücünü düşürür.'), threat: 0.5 },
   supply: { id: 'supply', label: tx('İkmal depoları'), summary: tx('Cephane ve yakıtı eritir, cephe gücünü düşürür.'), threat: 0.6 },
   facility: { id: 'facility', label: tx('Sanayi ve enerji'), summary: tx('Üretimi ve istikrarı düşürür, halkı savaştan yorar. Dünya tepki gösterir, düşman barışa yanaşmaz.'), threat: 1.5 },
-  front: { id: 'front', label: tx('Cephe mevzileri'), summary: tx('Mevzileri yıkar, cepheyi hemen ilerletir.'), threat: 0.4 },
+  front: { id: 'front', label: tx('Cephe mevzileri'), summary: tx('Mevzileri yıkar, asker ve araç kaybettirir, cepheyi hemen ilerletir.'), threat: 0.4 },
 };
 export const STRIKE_TARGET_IDS: readonly MissileTargetKind[] = ['defense', 'silo', 'airbase', 'supply', 'facility', 'front'];
 
@@ -131,8 +133,16 @@ export function launchStrike(state: GameState, from: string, to: string, target:
       const war = next.wars[key];
       const sign = war.attacker === from ? 1 : -1;
       const adv = war.control * sign;
+      // Cephedeki her koldan pay götürür; donanma kıyıdan uzaktadır
+      const f = frontBranchForces(next, to, from, next.deployments[frontKey(to, from)] ?? 0).forces, pay = 1 - (1 - WEAR.missile) ** hits, kayip = zeroForces(), forces = { ...c.forces };
+      for (const u of UNIT_TYPES) if (u !== 'navy') { kayip[u] = Math.min(forces[u], f[u] * pay); forces[u] -= kayip[u]; }
+      const olen = manpowerTotal(kayip), side = war.attacker === to ? 'a' : 'd', bos = { fight: 0, air: 0, missile: 0 }, toll = war.toll ?? { a: bos, d: bos };
+      next = { ...next, countries: { ...next.countries, [to]: syncInventory({ ...c, forces, troops: manpowerTotal(forces) }, next.customModels) } };
+      const cephe = frontKey(to, from);
+      if (!isHuman(next, to) && next.deployments[cephe]) next = { ...next, deployments: { ...next.deployments, [cephe]: next.deployments[cephe] * (1 - pay) } };
+      next = fitDeployments(isHuman(next, to) ? applyCasualtiesToGroups(next, to, from, kayip) : next, to);
       // Tek başına savaş bitirmez, kazanılmış ya da çökmüş cepheyi de geri çekmez
-      next = { ...next, wars: { ...next.wars, [key]: { ...war, entrenchment: Math.max(0, (war.entrenchment ?? 0) - 0.035 * hits), control: Math.abs(adv) >= 100 ? war.control : sign * Math.max(adv, Math.min(95, adv + 1.1 * hits)) } } };
+      next = { ...next, wars: { ...next.wars, [key]: { ...war, entrenchment: Math.max(0, (war.entrenchment ?? 0) - 0.035 * hits), control: Math.abs(adv) >= 100 ? war.control : sign * Math.max(adv, Math.min(95, adv + 1.1 * hits)), toll: { ...toll, [side]: { ...toll[side], missile: toll[side].missile + olen } }, ...(side === 'a' ? { attackerCasualties: war.attackerCasualties + olen } : { defenderCasualties: war.defenderCasualties + olen }) } } };
     }
   }
 
