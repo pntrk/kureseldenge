@@ -5,7 +5,8 @@
 - Çağrılabilenler: ittifak ortakların ve birliğinin üyeleri. Her çağrı 12 diplomasi.
 - Sonuç baştan yazar: karşılıksız gelir, hazine ister, toprağın yarısını ister ya da kaç puan eksik. Toprak sözü tek ülkeye verilir.
 - Zafer puanı gelen güç kadar azalır; sayfa yalnız ve müttefikli puanı yan yana gösterir.
-- Kuran barış yapınca yanında girenlerin cephesi de kapanır.
+- Birlikte kazanılan savaşın zafer puanı iki tarafta da ortak güce göre hesaplanır.
+- Kuran barış yapınca yanında girenlerin cephesi de kapanır. Ülke teslim olduysa [paylaşım masası](paylasim.md) açılır.
 - Müttefik gerçek oyuncuysa zorlanmaz, kendisine sorulur. 24 saat yanıt yoksa katılmamış sayılır: ilişki -8, ittifak sürer.
 - Hedef gerçek oyuncuysa savaş 24 saat önceden duyurulur, müttefikler savaş başlayınca girer.
 

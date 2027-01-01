@@ -4,6 +4,7 @@ import { copyTable } from '../table';
 import type { Coalition, Country, GameState } from '../types';
 import { signPeace } from '../military/war';
 import { hasTreaty } from './relations';
+import { tidyJoint } from '../military/joint';
 
 /** `a` ile `b` aynı safta mı: ittifak ya da efendi–uydu bağı. */
 export function sameSide(state: GameState, a: string, b: string): boolean {
@@ -37,6 +38,7 @@ export function settleTies(state: GameState): GameState {
     if (top !== up) { countries ??= copyTable(next.countries); countries[id] = { ...countries[id], overlordId: top }; }
   }
   if (countries) put({ countries });
+  next = tidyJoint(next);
 
   // Savaşırken aynı efendiye bağlanan ya da biri ötekinin uydusu olan iki ülkenin savaşı biter
   for (const k in next.wars) {

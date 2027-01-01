@@ -24,10 +24,10 @@ export function cepheKur({ sahne, yer, U, halkalar, merkez }) {
     const f = Math.min(.5, 7 / Math.max(m, .01)); return onb[k] = { deniz: true, uzak: m, [a]: kiyi(a, pa), [b]: kiyi(b, pb), orta: [pb[0] + (pa[0] - pb[0]) * f, pb[1] + (pa[1] - pb[1]) * f] };
   }
   const pv = 'attribute vec2 uv2;varying vec2 v;varying vec2 w;void main(){v=uv2;w=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}';
-  const pf = `uniform sampler2D dk,nz,bay;uniform vec4 bk;uniform float bv;uniform float der,eski,uz,t,ben,sab,op;uniform vec3 renk;varying vec2 v;varying vec2 w;
+  const pf = `uniform sampler2D dk,nz,bay;uniform vec4 bk;uniform float bv;uniform vec2 tara;uniform float der,eski,uz,t,ben,sab,op;uniform vec3 renk;varying vec2 v;varying vec2 w;
 void main(){vec2 s=texture2D(dk,v).rg;float n=texture2D(nz,w*.045).r-.5,g=max(der,uz*.007);float d=s.r+n*min(der,2.2)*.75;
 float ic=1.-smoothstep(g-uz*.0015,g+uz*.0015,d);
-if(sab>.5){float cs=1.-smoothstep(uz*.0012,uz*.0028,abs(d-g));vec3 c=mix(renk,vec3(1.,.96,.86),cs*.75);float a=max(ic*.5,cs*.85)*smoothstep(.3,.6,s.g)*op;if(a<.01)discard;gl_FragColor=vec4(c,a);return;}
+if(sab>.5){float cs=1.-smoothstep(uz*.0012,uz*.0028,abs(d-g));vec3 c=mix(renk,vec3(1.,.96,.86),cs*.75);float a=max(ic*.5,cs*.85)*smoothstep(.3,.6,s.g)*op;if(tara.y>0.){float q=fract((w.x+w.y)/2.6);a*=1.5*step(tara.x,q)*step(q,tara.y);}if(a<.01)discard;gl_FragColor=vec4(c,a);return;}
 // cephe: ince ak çekirdek, içeride sahibin rengi, dışarıda kor; çizgi boyunca yanıp sönen ateş
 float kor=texture2D(nz,w*.21+vec2(t*.05,-t*.037)).g*texture2D(nz,w*.34-vec2(t*.041,t*.06)).b;kor=smoothstep(.22,.5,kor);
 float x=(d-g)/uz,e=x/.0021,cz=exp(-e*e),ici=exp(min(x,0.)/.02)*ic,disi=exp(-max(x,0.)/.009)*(1.-ic); // üs sınırsız kalırsa büyük ülkede sonsuz × 0 çıkar, harita kararır
@@ -55,7 +55,7 @@ a*=smoothstep(.3,.6,s.g)*op;if(a<.01)discard;gl_FragColor=vec4(c,min(a,1.));}`;
     for (let j = 0, k = 0; j < W; j++) for (let i = 0; i < W; i++, k++) { const a = m[k * 4 + 3]; d[k * 2] = H(a || (k & 1) === 0 ? uz(S, x0 + (i + .5) / W * (x1 - x0), z0 + (j + .5) / W * (z1 - z0)) : 0); d[k * 2 + 1] = H(a / 255); if (!a && (k & 1)) d[k * 2] = d[k * 2 - 2]; ic[k] = a > 127 ? 1 : 0; if (uzak) uzak[k] = ic[k] ? T.DataUtils.fromHalfFloat(d[k * 2]) : 1e9; }
     const dk = new T.DataTexture(d, W, W, T.RGFormat, T.HalfFloatType); dk.minFilter = dk.magFilter = T.LinearFilter; dk.needsUpdate = true;
     const n = en > 60 ? 110 : 64, G = new T.PlaneGeometry(1, 1, n, n), p = G.attributes.position, q = new Float32Array(p.count * 2); for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= n; i++, k++) { const x = x0 + i / n * (x1 - x0), z = z0 + j / n * (z1 - z0); p.setXYZ(k, x, yer(x, z) + .04, z); q[k * 2] = i / n; q[k * 2 + 1] = j / n; } G.setAttribute('uv2', new T.BufferAttribute(q, 2));
-    const M = new T.ShaderMaterial({ uniforms: { dk: { value: dk }, nz: U.nz, uz: U.uz, t: U.t, der: { value: 0 }, eski: { value: -1 }, op: { value: 1 }, ben: { value: ben ? 1 : 0 }, sab: { value: sabit ? 1 : 0 }, bay: { value: BOS }, bv: { value: 0 }, bk: { value: new T.Vector4(0, 0, 1, 1) }, renk: { value: new T.Color(renk) } }, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, vertexShader: pv, fragmentShader: pf }); M.uniforms.renk.value.convertLinearToSRGB();
+    const M = new T.ShaderMaterial({ uniforms: { dk: { value: dk }, nz: U.nz, uz: U.uz, t: U.t, der: { value: 0 }, eski: { value: -1 }, op: { value: 1 }, ben: { value: ben ? 1 : 0 }, sab: { value: sabit ? 1 : 0 }, bay: { value: BOS }, bv: { value: 0 }, bk: { value: new T.Vector4(0, 0, 1, 1) }, tara: { value: new T.Vector2(0, 0) }, renk: { value: new T.Color(renk) } }, transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide, vertexShader: pv, fragmentShader: pf }); M.uniforms.renk.value.convertLinearToSRGB();
     const o = new T.Mesh(G, M); o.renderOrder = sabit ? 1.5 : 2; o.frustumCulled = false; sahne.add(o);
     // Sınırı boydan boya sırala, yuvalar başkente doğru yelpaze gibi yürüsün; ülkenin dışına düşen daha dar açıyı dener
     const ox = xs.reduce((a, b) => a + b, 0) / xs.length, oz = zs.reduce((a, b) => a + b, 0) / zs.length; let xx = 0, zz = 0, xz = 0; for (const e of P) { const a = e[0] - ox, b = e[1] - oz; xx += a * a; zz += b * b; xz += a * b; } const ac = .5 * Math.atan2(2 * xz, xx - zz), ca = Math.cos(ac), sa = Math.sin(ac), sr = P.map(e => [(e[0] - ox) * ca + (e[1] - oz) * sa, e]).sort((a, b) => a[0] - b[0]), boy = sr[sr.length - 1][0] - sr[0][0];
@@ -74,7 +74,8 @@ a*=smoothstep(.3,.6,s.g)*op;if(a<.01)discard;gl_FragColor=vec4(c,min(a,1.));}`;
       yayil(hedef = asil, sn = 2.2) { yay = 0; yB = Math.max(0, sabit ? 0 : M.uniforms.der.value); yH = hedef; yS = sn; M.uniforms.der.value = yB; },
       /** Bittiğinde true döner. Yavaş izleyen `eski`, yeni alınan toprağı parlak gösterir. */
       tik(dt) { const u = M.uniforms; bayrakYay(u.der.value); u.eski.value += (u.der.value - u.eski.value) * Math.min(1, dt * .28); if (yay < 0) return true; yay = Math.min(1, yay + dt / yS); const f = 1 - (1 - yay) ** 2; u.der.value = yB + (yH - yB) * f; if (yay >= 1) yay = -1; return yay < 0; },
-      saydam: v => { M.uniforms.op.value = v; }, goster: v => { o.visible = v; }, sil() { sahne.remove(o); G.dispose(); M.dispose(); dk.dispose(); },
+      /** Alanı eğik şeritlere böler: ortak yönetilen ülkede her ortağın rengi payı genişliğinde görünür. */
+      tara: (a, b) => M.uniforms.tara.value.set(a, b), saydam: v => { M.uniforms.op.value = v; }, goster: v => { o.visible = v; }, sil() { sahne.remove(o); G.dispose(); M.dispose(); dk.dispose(); },
       yuva(i, n, k) { const u = sr[0][0] + boy * (i + .5) / n; let e = sr[0]; for (const f of sr) if (Math.abs(f[0] - u) < Math.abs(e[0] - u)) e = f; const q = e[1]; let x, z, yx, yz; for (const yay of k > 1.5 ? [1.15, .8, .4] : [.4]) { const hx = c[0] + (q[0] - ox) * yay, hz = c[1] + (q[1] - oz) * yay, L = Math.hypot(hx - q[0], hz - q[1]) || 1; yx = (hx - q[0]) / L; yz = (hz - q[1]) / L; for (let s = 0; s <= 48; s++) { x = q[0] + yx * L * 1.25 * s / 48; z = q[1] + yz * L * 1.25 * s / 48; if (uz(S, x, z) >= k) break; } if (ic[((z - z0) / (z1 - z0) * W | 0) * W + ((x - x0) / (x1 - x0) * W | 0)]) break; } return { x, z, yx, yz }; } };
   }
   return { sinir, alan, kapi, kapiler };

@@ -22,12 +22,16 @@ import {
   type GameState,
   type ModelId,
   type PeaceOptionId,
+  type Spoils,
+  type SpoilsMode,
   type TraitId,
   type UnitType,
   type War,
 } from '../types';
 import { withoutBlocMember } from '../diplomacy/actions';
 import { marchRoute } from './route';
+import { setJoint } from './joint';
+import { apportion, baseOf, contributions, managerOf, zonePool } from './spoils';
 import { canDeployTo, deployedTotal, frontKey, navalPower, quality, reserve, strength } from './forces';
 import { handOverParts, mergedParts } from './parts';
 import { branchMult, branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
@@ -44,7 +48,7 @@ import {
 } from './strategy';
 import { recoil, ROUND_DAYS, orderAdvance, lockOrders, ORDERS, raidStock } from './orders';
 import { DOCTRINES, manpowerTotal, STANCE_DEFS, UNITS } from './units';
-import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, warKey, warsOf } from './war';
+import { CONQUEST_REST_DAYS, conquestKey, endAllyWars, signPeace, warKey, warsOf } from './war';
 import { mergeTrade } from '../trade/network';
 import { copyTable } from '../table';
 import { isHuman } from '../seats';
@@ -659,6 +663,22 @@ export function annex(state: GameState, conqueror: string, victim: string): Game
   return appendLog(next, [{ day: state.day, countryId: conqueror, text }]);
 }
 
+/** Birlikte yenilen ülke: barış bütün ortakların cephesini kapatır ve ülke katkıya göre paylaşılır. Tek başına kazanan için boş döner. */
+function shareOut(state: GameState, winner: string, enemy: string, mode: SpoilsMode, offered: boolean): { state: GameState; ok: boolean; message: string } | null {
+  const L = contributions(state, winner, enemy), pay = L.filter((x) => x.share > 0);
+  if (pay.length < 2) return null;
+  const base = baseOf(state, winner, enemy), pool = mode === 'zones' ? zonePool(state, enemy) : 0, kind: SpoilsMode = mode === 'zones' && !pool ? 'joint' : mode;
+  const land = pool ? apportion(pay.map((x) => x.share), pool) : [], manager = kind === 'single' ? winner : managerOf(pay, base);
+  const split: Spoils = { day: state.day, mode: kind, base, by: winner, shares: Object.fromEntries(pay.map((x) => [x.id, x.share])), land: Object.fromEntries(land.map((n, i) => [pay[i].id, n])) };
+  const done = applyPeaceSettlement(state, winner, enemy, 'vassal', annex, endAllyWars, recallInvalidGroups, offered, { ...split, manager });
+  if (!done.ok) return done;
+  let next = done.state;
+  for (const { id } of [...L].sort((a, b) => (a.id < b.id ? -1 : 1))) if (warKey(id, enemy) in next.wars) next = signPeace(next, id, enemy);
+  next = { ...next, spoils: { ...next.spoils, [enemy]: split } };
+  if (kind !== 'zones') next = setJoint(next, enemy, { lead: manager, shares: split.shares, since: state.day });
+  return { ...done, state: next };
+}
+
 /** Barış Masasından seçilen barış seçeneğini uygular (Tam İlhak dahil). */
 export function settlePeace(
   state: GameState,
@@ -666,7 +686,9 @@ export function settlePeace(
   enemyId: string,
   option: PeaceOptionId,
   offered = false,
+  mode: SpoilsMode = 'joint',
 ): { state: GameState; ok: boolean; message: string } {
+  if (option === 'vassal') { const shared = shareOut(state, winnerId, enemyId, mode, offered); if (shared) return shared; }
   const settled = applyPeaceSettlement(state, winnerId, enemyId, option, annex, endAllyWars, recallInvalidGroups, offered);
   // silahsızlandırılanın ordu grupları yeni mevcuda sığar
   return settled.ok && option === 'demilitarize' ? { ...settled, state: applyCasualtiesToGroups(settled.state, enemyId, '', zeroForces()) } : settled;

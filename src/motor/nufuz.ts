@@ -1,5 +1,6 @@
 // Bölge nüfuzu: seçilebilir ülkelerin küçük ülkelerle kurduğu bağların ağırlığı. Bölgede en ağır bağ kimdeyse o hâkimdir.
 // Zirveler: sezonda üç kez üç bölge birden yarışa açılır; o günlerde kurulan yeni bağ iki kat sayılır.
+import { holders } from '../sim/military/joint';
 import { zaman } from '../sim/clock';
 import { blocsOf, envoysOf, evaluateInviteToBloc, MAX_ENVOYS, sendEnvoy } from '../sim/diplomacy/actions';
 import { capitalCostFor } from '../sim/diplomacy/geopolitics';
@@ -30,7 +31,7 @@ const yarisir = (id: string) => id in IMZA_HEDEFLER;
 let son: { t: unknown; b: unknown; e: unknown; g: unknown; v: unknown; a: unknown; u: string; T: Tablo } | null = null;
 export function nufuzTablosu(s: GameState, ben: string): Tablo {
   const v = s.finance?.ventures;
-  let u = v?.some((x) => !x.by) ? ben : ''; for (const id of BOLGE_ULKE) { const o = s.countries[id]?.overlordId; if (o) u += id + o; else if (!s.countries[id]) u += '-' + id; }
+  let u = v?.some((x) => !x.by) ? ben : ''; for (const id of BOLGE_ULKE) { const o = s.countries[id]?.overlordId; if (o) { u += id + o; const j = s.joint?.[id]; if (j) for (const k in j.shares) u += k + Math.round(j.shares[k]); } else if (!s.countries[id]) u += '-' + id; }
   if (son && son.t === s.treaties && son.b === s.blocs && son.e === s.envoys && son.g === s.guarantees && son.v === v && son.a === s.annexed && son.u === u) return son.T;
   const T: Tablo = {}, ekle = (kim: string, ulke: string, tur: string, n: number) => { if (n && kim !== ulke && yarisir(kim) && s.countries[kim] && BOLGE_ULKE.has(ulke)) ((T[ulke] ??= {})[kim] ??= []).push({ tur, n }); };
   for (const k in s.treaties) { const t = s.treaties[k], n = BAG[t.type] ?? 0; ekle(t.a, t.b, t.type, n); ekle(t.b, t.a, t.type, n); }
@@ -39,7 +40,7 @@ export function nufuzTablosu(s: GameState, ben: string): Tablo {
   for (const g of Object.values(s.guarantees ?? {})) ekle(g.guarantor, g.target, 'garanti', 1);
   for (const x of v ?? []) ekle(x.by ?? ben, x.to, 'tesis', 2);
   // Uydu ve ilhak nüfuzu yalnız sahibine verir, ötekilerinkini siler
-  for (const id of BOLGE_ULKE) { const o = s.countries[id] ? s.countries[id].overlordId : s.annexed[id]; if (o) T[id] = yarisir(o) ? { [o]: [{ tur: 'uydu', n: s.countries[id] ? UYDU_NUFUZ : NUFUZ_TAVAN }] } : {}; }
+  for (const id of BOLGE_ULKE) { const o = s.countries[id] ? s.countries[id].overlordId : s.annexed[id]; if (o && s.countries[id] && s.joint?.[id]) { T[id] = {}; for (const [x, n] of holders(s, id)) if (yarisir(x)) T[id][x] = [{ tur: 'uydu', n: Math.round((UYDU_NUFUZ * n) / 100) }]; } else if (o) T[id] = yarisir(o) ? { [o]: [{ tur: 'uydu', n: s.countries[id] ? UYDU_NUFUZ : NUFUZ_TAVAN }] } : {}; }
   son = { t: s.treaties, b: s.blocs, e: s.envoys, g: s.guarantees, v, a: s.annexed, u, T };
   return T;
 }

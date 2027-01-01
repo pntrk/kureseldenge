@@ -1,5 +1,6 @@
 import { recovering } from './recovery';
 import { provinceFlow, vassalRate } from './province';
+import { holders, partOf } from './joint';
 import { WILL_GATE, willOf, willSide } from './will';
 import { LOOT_REPARATION } from './aim';
 import { sameSide } from '../diplomacy/consistency';
@@ -27,6 +28,7 @@ import {
   type OccupationPolicy,
   type OccupiedTerritory,
   type PeaceOptionId,
+  type Spoils,
   type Reason,
   type TerrainKind,
   type War,
@@ -714,9 +716,9 @@ export function tributeFlow(state: GameState, id: string): { gain: number; loss:
   }
   for (const k in state.countries) {
     const c = state.countries[k], ov = c.overlordId;
-    if (!ov || !state.countries[ov] || (ov !== id && k !== id)) continue;
+    if (!ov || !state.countries[ov] || (k !== id && !partOf(state, k, id))) continue;
     const daily = Math.min(c.treasury, (c.gdp * vassalRate(state, c)) / 365);
-    if (ov === id) gain += daily; else loss += daily;
+    if (k === id) loss += daily; else gain += (daily * partOf(state, k, id)) / 100;
   }
   return { gain, loss };
 }
@@ -768,8 +770,7 @@ export function stepReparationsAndTribute(state: GameState): GameState {
     const daily = (c.gdp * vassalRate(state, c)) / 365;
     const paid = Math.min(c.treasury, daily);
     countries[c.id] = { ...c, treasury: c.treasury - paid };
-    const ov = countries[ovId];
-    countries[ovId] = { ...ov, treasury: ov.treasury + paid };
+    for (const [id, n] of holders(state, c.id)) if (countries[id]) countries[id] = { ...countries[id], treasury: countries[id].treasury + (paid * n) / 100 };
   }
   return { ...state, countries, reparations: activeReps };
 }
@@ -1104,6 +1105,7 @@ export function applyPeaceSettlement(
   endAllyWarsFn: (s: GameState, attacker: string, mainDefender: string) => GameState,
   recallGroupsFn: (s: GameState) => GameState,
   offered = false,
+  split?: Spoils & { manager: string },
 ): { state: GameState; ok: boolean; message: string } {
   const ev = evaluatePeaceOption(state, winnerId, enemyId, option, offered);
   if (!ev.available) return { state, ok: false, message: ev.reason };
@@ -1201,8 +1203,14 @@ export function applyPeaceSettlement(
     return { state: next, ok: true, message: tx`${curEnemy.name} silahsızlandırıldı` };
   }
 
-  // option === 'vassal'
-  const [a, b] = winnerId < enemyId ? [winnerId, enemyId] : [enemyId, winnerId];
+  // option === 'vassal'. Birlikte kazanıldıysa ülke paylaşılır; dünyanın tepkisi de paylara bölünür
+  if (split) for (const id of Object.keys(split.shares).sort()) next = addThreat(next, id, Math.round((ev.threatGain * split.shares[id]) / 100), true);
+  if (split?.mode === 'zones') {
+    next = logForPlayer(next, [...Object.keys(split.shares).sort(), enemyId], tx`${curEnemy.name} bölgelere ayrıldı: her ortak kendi bölgesini yönetir`);
+    return { state: next, ok: true, message: tx`${curEnemy.name} bölgelere ayrıldı` };
+  }
+  const up = split?.manager ?? winnerId;
+  const [a, b] = up < enemyId ? [up, enemyId] : [enemyId, up];
   const treaties = {
     ...next.treaties,
     [treatyKey('alliance', a, b)]: { type: 'alliance' as const, a, b, since: next.day },
@@ -1213,10 +1221,14 @@ export function applyPeaceSettlement(
     treaties,
     countries: {
       ...next.countries,
-      [enemyId]: { ...curEnemy, overlordId: winnerId, threat: Math.min(curEnemy.threat ?? 0, 10) },
+      [enemyId]: { ...next.countries[enemyId], overlordId: up, threat: Math.min(curEnemy.threat ?? 0, 10) },
     },
   };
-  next = adjustRelation(next, winnerId, enemyId, 45);
+  next = adjustRelation(next, up, enemyId, 45);
+  if (split) {
+    next = logForPlayer(next, [...Object.keys(split.shares).sort(), enemyId], tx`${curEnemy.name} ortak yönetime geçti: haracı ve gideri paylara bölünür`);
+    return { state: next, ok: true, message: tx`${curEnemy.name} ortak yönetime geçti` };
+  }
   next = addThreat(next, winnerId, ev.threatGain, true);
   next = logForPlayer(
     next,

@@ -837,8 +837,15 @@ let topIz = '', topHazir = false; const topGor = new Set(); function toprakCiz()
   topL = g.topraklar().filter(x => sekil[x.kimden] && sekil[x.kime]).map(x => ({ ...x, renk: katman === 'bolge' && g.bolgeHarita ? bolgeBoya(x.kimden)?.k ?? renkOf(x.kime) : parcaRenk(x.kime) })); for (const x of topL) x.anahtar = `${x.kimden}|${x.kime}|${x.pay}|${x.renk}`;
   const var_ = new Set(topL.map(x => x.anahtar)); for (const k in topA) if (!var_.has(k)) { topA[k].sil(); delete topA[k]; }
   for (const x of topL) if (!topA[x.anahtar]) { const a = topA[x.anahtar] = cep.alan(x.kimden, cep.sinir(x.kimden, x.kime)[x.kimden], x.renk, true, x.pay / 100); a.ayarla(a.derinlik(x.pay / 100)); a.goster(kok(x.kimden) !== kok(x.kime)); const im = `${x.kimden}|${x.kime}|${x.pay}`; if (topHazir && !topGor.has(im) && !sakin) a.yayil(a.derinlik(x.pay / 100), 1.8); topGor.add(im); return; }
+  for (const x of (ortL = ortakListe())) if (!ortA[x.anahtar]) { const a = ortA[x.anahtar] = cep.alan(x.ulke, cep.sinir(x.kim, x.ulke)[x.ulke], x.renk, true, 1); a.ayarla(1e3); a.tara(x.bas, x.son); return; }
   topHazir = true;
   const iz = topL.map(x => x.anahtar).join(); if (iz !== topIz) { topIz = iz; esitle(); }
+}
+const ortA = {}; let ortL = [];
+/** Ortak yönetilen uydular: yönetenin rengi zemindir, öteki ortaklar payı genişliğinde şerit olur. */
+function ortakListe() {
+  const L = katman === 'siyasi' ? (g.ortakUydu?.() ?? []).filter(o => sekil[o.id]).flatMap(o => { const up = kok(o.id); let t = 0; return o.pay.filter(x => x.id !== up && sekil[x.id]).map(x => { const bas = t; t += x.n / 100; return { ulke: o.id, kim: x.id, renk: renkOf(x.id), bas, son: t, anahtar: `${o.id}|${x.id}|${bas.toFixed(2)}|${x.n}|${renkOf(x.id)}` }; }); }) : [];
+  const var_ = new Set(L.map(x => x.anahtar)); for (const k in ortA) if (!var_.has(k)) { ortA[k].sil(); delete ortA[k]; } return L;
 }
 /** Parça, açık harita katmanında sahibinin rengini alır. */
 const parcaRenk = id => (katman !== 'siyasi' && g.katmanRenk(katman, id)) || renkOf(id);

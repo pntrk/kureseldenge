@@ -22,10 +22,19 @@ function isyan(p, sahip) {
 }
 const nedenler = p => `<table class="hes yon-t">${p.nedenler.map(x => `<tr><th>${x.ad}</th><td class="${x.n > 0 ? 'k' : 'i'}">${isaret(x.n)}</td></tr>`).join('')}</table>`;
 
+/** Ortak yönetilen ülkenin pay sahipleri; yöneten, ötekilerin payını satın alabilir. */
+const ortaklarH = (p, { bt, bf }) => !p.ortaklar ? '' : `<h4>${tx('Pay sahipleri')}</h4><div class="pay-t">${p.ortaklar.map(x => `<div class="pay-r">${bf(x.id, x.ad, 'br-sm')}<span>${x.yonetir ? tx('yönetir') : ''}</span><em>${tx`%${x.pay}`}</em></div>${x.al ? bt(tx`${x.ad} payını satın al`, 'payAl', `${p.id}|${x.id}`, { engel: x.al.engel, alt: tx`${x.al.hazine} hazine · ${x.al.sorulur ? tx('oyuncu karar verir') : tx('kabul eder')}` }) : ''}`).join('')}</div>`;
+/** Başkasının yönettiği uydudaki payım. */
+function ortak(p, arac) {
+  const { bt, bolKat, bf, ilk } = arac;
+  const h = `${p.teklif ? `<div class="yon-tek"><p>${tx`${p.yoneten} payına ${p.teklif.bedel} hazine öneriyor. Yanıt için ${zaman(p.teklif.kalan)} var.`}</p><div class="iki2">${bt(tx('Kabul et'), 'payYanit', `${p.id}|1`, { alt: tx`+${p.teklif.bedel} hazine` })}${bt(tx('Reddet'), 'payYanit', `${p.id}|0`, { alt: tx('payın kalır') })}</div></div>` : ''}<p>${tx`Ülkeyi ${p.yoneten} yönetiyor. Payın kadar haraç alır, garnizon giderini ödersin.`}</p>${p.isyanKalan ? `<p class="yon-i k"><b>${tx`İsyan ${zaman(p.isyanKalan)} sonra çözülür`}</b></p>` : ''}<table class="hes"><tr><th>${tx('Haraç')}</th><td class="i">${isaret(p.gelir)}</td></tr><tr><th>${tx('Garnizon gideri')}</th><td class="k">${isaret(-p.gider)}</td></tr><tr><th>${tx('Direniş')}</th><td>${p.direnis}</td></tr></table>${ortaklarH(p, arac)}<p class="dip">${tx('Giderini ödeyemezsen payın her gün 2 azalır. Yönetenle ya da bu ülkeyle savaşırsan payın biter.')}</p>`;
+  return bolKat('ort-' + p.id, bf(p.id, p.ad, 'br-sm'), h, tx`%${p.pay} pay, günde ${isaret(p.net)}`, '', '', ilk);
+}
+
 function elde(p, { bt, bolKat, ilk, bf }) {
   const uyari = [p.baski && tx`Dünya baskısı günde ${num(p.baski.kayip)} hazine götürüyor, ${zaman(p.baski.kalan)} daha sürer.`, p.orgut && !p.uydu && tx`Halk vergiye direniyor: ${zaman(p.orgut)} boyunca yarısı toplanır.`].filter(Boolean);
   const h = `${isyan(p, true)}${p.teklif ? `<div class="yon-tek"><p>${tx`${p.ad} toprağını geri almak için ${p.teklif.bedel} hazine öneriyor. Yanıt için ${zaman(p.teklif.kalan)} var.`}</p><div class="iki2">${bt(tx('Kabul et'), 'satYanit', `${p.k}|1`, { alt: p.uydu ? tx`+${p.teklif.bedel} hazine` : tx`+${p.teklif.bedel} hazine, −${p.pay} puan` })}${bt(tx('Reddet'), 'satYanit', `${p.k}|0`)}</div></div>` : ''}
-    ${olculer(p)}${uyari.map(u => `<p class="k">${u}</p>`).join('')}
+    ${olculer(p)}${ortaklarH(p, { bt, bf })}${uyari.map(u => `<p class="k">${u}</p>`).join('')}
     ${sec(p.uydu ? tx('Haraç') : tx('Vergi'), 'tax', p, p.secenek.vergi, VERGI, p.vergi, tx('günde hazine'))}
     ${sec(tx('Askerlik'), 'draft', p, p.secenek.asker, ASKER, p.asker, tx('günde güç'))}
     ${sec(tx('Garnizon'), 'guard', p, p.secenek.garnizon, GARNIZON, p.duzey, tx('ayrılan güç'))}
@@ -52,11 +61,11 @@ function giden(p, { bt, bolKat, ilk, bf }) {
 
 /** Sezon panelinin Topraklar sekmesi. */
 export function yonetimH(y, arac) {
-  if (!y.elde.length && !y.giden.length) return `<p class="soluk">${tx('Bağlı toprağın yok. Barışta aldığın toprak ve uydun olan ülke burada yönetilir: vergisini, askerini ve garnizonunu sen seçersin.')}</p>`;
-  const net = Math.round(y.elde.reduce((n, p) => n + p.net, 0) * 10) / 10, gar = Math.round(y.elde.reduce((n, p) => n + p.garnizon, 0) * 10) / 10, asker = Math.round(y.elde.reduce((n, p) => n + p.askerGun, 0) * 10) / 10;
+  if (!y.elde.length && !y.giden.length && !y.ortak.length) return `<p class="soluk">${tx('Bağlı toprağın yok. Barışta aldığın toprak ve uydun olan ülke burada yönetilir: vergisini, askerini ve garnizonunu sen seçersin.')}</p>`;
+  const net = Math.round([...y.elde, ...y.ortak].reduce((n, p) => n + p.net, 0) * 10) / 10, gar = Math.round(y.elde.reduce((n, p) => n + p.garnizon, 0) * 10) / 10, asker = Math.round(y.elde.reduce((n, p) => n + p.askerGun, 0) * 10) / 10;
   const ust = y.elde.length ? `<div class="kunye"><div><b class="${net < 0 ? 'k' : 'i'}">${isaret(net)}</b><span>${tx('günde hazine')}</span></div><div><b class="${asker ? 'i' : ''}">${isaret(asker)}</b><span>${tx('günde güç')}</span></div><div><b>${num(gar)}</b><span>${tx('garnizondaki güç')}</span></div></div>` : '';
-  const tek = y.elde.length + y.giden.length === 1;
-  return ust + y.giden.map(p => giden(p, { ...arac, ilk: tek || p.isyanKalan > 0 })).join('') + y.elde.map(p => elde(p, { ...arac, ilk: tek || p.isyanKalan > 0 || !!p.teklif })).join('');
+  const tek = y.elde.length + y.giden.length + y.ortak.length === 1;
+  return ust + y.giden.map(p => giden(p, { ...arac, ilk: tek || p.isyanKalan > 0 })).join('') + y.elde.map(p => elde(p, { ...arac, ilk: tek || p.isyanKalan > 0 || !!p.teklif })).join('') + y.ortak.map(p => ortak(p, { ...arac, ilk: tek || !!p.teklif || p.isyanKalan > 0 })).join('');
 }
 
 /** Ordu panelindeki toparlanma kartı: yalnız açılabilirken ya da sürerken görünür. */

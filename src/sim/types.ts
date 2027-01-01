@@ -879,6 +879,24 @@ export interface Pact {
   split?: boolean; // hedef ortağı ayırdı
 }
 
+/** Birkaç ülkenin birlikte yönettiği uydu. Paylar yüzde, toplamı 100. */
+export interface Joint {
+  lead: string; // yöneten: uydunun bağlı olduğu ülke
+  shares: Record<string, number>;
+  since: number;
+  bids?: Record<string, { price: number; until: number }>; // oyuncu ortağa yapılan pay alım teklifi; para ayrılmıştır
+}
+export type SpoilsMode = 'zones' | 'joint' | 'single';
+/** Birlikte kazanılan savaşın paylaşımı. */
+export interface Spoils {
+  day: number;
+  mode: SpoilsMode;
+  base: string; // ortaklığı kuran: toplam puan onun savaşından çıkar
+  by: string; // barışı imzalayan
+  shares: Record<string, number>;
+  land: Record<string, number>; // bölgelere ayrıldıysa herkesin aldığı toprak
+}
+
 export interface PlannedAttack {
   pact?: Pact;
   target: string;
@@ -927,6 +945,8 @@ export interface GameState {
   occupations: Record<string, OccupiedTerritory>; // anahtar: ilhak edilen bölge ID
   contracts?: ArmsContract[]; // alımların günlük destek ödemeleri
   provinces?: Record<string, Province>;
+  joint?: Record<string, Joint>; // birlikte yönetilen uydular
+  spoils?: Record<string, Spoils>; // ülke başına son paylaşım
   landBack?: { from: string; to: string; share: number; how: 'freed' | 'sold' }[]; // haritada iade edilecek topraklar
   reparations: Reparation[]; // aktif savaş tazminatları
   truces: Record<string, number>; // anahtar: pairKey(a, b) → ateşkes bitiş günü

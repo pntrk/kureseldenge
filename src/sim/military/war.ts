@@ -153,13 +153,13 @@ export function bringAlly(state: GameState, lead: string, ally: string, foe: str
   return logForPlayer(next, [ally], tx`MÜTTEFİK ÇAĞRISI: ${nameOf(state, lead)}, ${nameOf(state, foe)} ile savaşında seni yanına çağırıyor. Yanıtın bekleniyor.`);
 }
 
-/** Müttefik saldıranın yanında kendi cephesini açar. Anlaşma onun savaşında durur; toprak sözü kuranınkine de yazılır. Kuranın zafer puanı, gelen güç kadar azalır. */
+/** Müttefik saldıranın yanında kendi cephesini açar. Anlaşma onun savaşında durur; toprak sözü kuranınkine de yazılır. Birlikte kazanılan savaşın zafer puanı iki tarafta da ortak güce göredir: kuranınki gelen güç kadar, geleninki kuranın gücü kadar azalır. */
 export function joinAttack(state: GameState, lead: string, ally: string, foe: string, pay: Pact['pay']): GameState {
   let next = isAtWar(state, ally, foe) ? state : declareWar(state, ally, foe, true, true);
   const a = warKey(lead, foe), b = warKey(ally, foe), w = next.wars[a], y = next.wars[b];
   if (!w || !y) return next;
   const pact: Pact = { lead, ally, pay, since: state.day }, extra = strength(next.countries[ally], next.customModels), side = w.attacker === lead ? 'a' : 'd';
-  next = { ...next, wars: { ...next.wars, [a]: { ...w, ...(pay === 'land' || !w.pact ? { pact } : {}), ...(w.stake ? { stake: { ...w.stake, [side]: w.stake[side] + extra } } : {}) }, [b]: { ...y, pact } } };
+  next = { ...next, wars: { ...next.wars, [a]: { ...w, ...(pay === 'land' || !w.pact ? { pact } : {}), ...(w.stake ? { stake: { ...w.stake, [side]: w.stake[side] + extra } } : {}) }, [b]: { ...y, pact, ...(y.stake ? { stake: { ...y.stake, [y.attacker === ally ? 'a' : 'd']: y.stake[y.attacker === ally ? 'a' : 'd'] + strength(next.countries[lead], next.customModels) } } : {}) } } };
   return next;
 }
 

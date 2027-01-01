@@ -7,6 +7,7 @@ import { tx } from '../../i18n';
 import { itemCost } from './armyBudget';
 import { applyCasualtiesToGroups, zeroForces } from './groups';
 import { manpowerTotal } from './units';
+import { holders, jointOf, moveShare, JOINT, partOf, stepBids, tidyJoint } from './joint';
 
 /**
  * Bağlı yönetim: barışta alınan toprak ve uydu devlet, sahibine karışmaz; kendi ekonomisi, halkı ve direnişi olan bir alt yönetimdir.
@@ -194,8 +195,12 @@ export const wouldSell = (p: Province): boolean => p.resist >= PROVINCE.sellAt;
 export function answerOffer(state: GameState, owner: string, key: string, yes: boolean): GameState {
   const p = state.provinces?.[key];
   if (!p?.offer || p.to !== owner) return state;
-  const taker = yes ? p.to : p.from, c = state.countries[taker], { offer, ...rest } = p;
-  const paid: GameState = c ? { ...state, countries: { ...state.countries, [taker]: { ...c, treasury: c.treasury + offer.price } } } : state;
+  const { offer, ...rest } = p;
+  let paid = state;
+  for (const [id, n] of yes ? (p.vassal ? holders(state, p.from) : [[p.to, 100] as [string, number]]) : [[p.from, 100] as [string, number]]) { // ortak yönetilen ülkenin bedeli paylara bölünür
+    const c = paid.countries[id];
+    if (c) paid = { ...paid, countries: { ...paid.countries, [id]: { ...c, treasury: c.treasury + (offer.price * n) / 100 } } };
+  }
   const next = put(paid, rest);
   return yes ? release(next, rest, p.share, 'sold') : next;
 }
@@ -238,17 +243,22 @@ function aiResist(state: GameState, p: Province): GameState {
 /** Bağlı yönetimlerin bir saati. */
 export function stepProvinces(state: GameState): GameState {
   if (!state.provinces) return state;
-  let next = state;
+  let next = stepBids(tidyJoint(state));
   for (const key of Object.keys(state.provinces).sort()) {
     let p = next.provinces![key];
     const owner = next.countries[p.to];
     if (!owner || (p.vassal && next.countries[p.from]?.overlordId !== p.to)) continue; // kaydı motor kapatır
     // Gelir ve asker
     const countries = copyTable(next.countries);
-    const gain = (provinceTax(next, p) - guardPay(next, p) - ((p.pressed ?? 0) > next.day ? worldLoss(next, p) : 0));
+    // Ortak yönetimde garnizon gideri ve askerlik paylara bölünür; ödeyemeyenin gideri yöneticiye kalır
+    const wage = guardPay(next, p), crew = p.vassal && jointOf(next, p.from) ? holders(next, p.from).filter(([id]) => id !== p.to && countries[id]) : [], short: string[] = [];
+    let mine = wage, kept = 100;
+    for (const [id, n] of crew) { const c = countries[id], due = (wage * n) / 100, paid = Math.min(Math.max(0, c.treasury), due); countries[id] = { ...c, treasury: c.treasury - paid }; mine -= paid; kept -= n; if (paid < due) short.push(id); }
+    const gain = (provinceTax(next, p) - mine - ((p.pressed ?? 0) > next.day ? worldLoss(next, p) : 0));
     const men = draftOf(next, p) / DAY;
     const taken = p.vassal ? Math.min(men, countries[p.from].forces.infantry * 0.002) : men;
-    const f = { ...owner.forces, infantry: owner.forces.infantry + taken };
+    for (const [id, n] of crew) { const c = countries[id], g = { ...c.forces, infantry: c.forces.infantry + (taken * n) / 100 }; countries[id] = { ...c, forces: g, troops: manpowerTotal(g) }; }
+    const f = { ...owner.forces, infantry: owner.forces.infantry + (taken * kept) / 100 };
     countries[p.to] = { ...owner, treasury: Math.max(0, owner.treasury + gain), forces: f, troops: manpowerTotal(f) };
     if (p.vassal && taken > 0) {
       const v = countries[p.from], vf = { ...v.forces, infantry: v.forces.infantry - taken };
@@ -259,6 +269,7 @@ export function stepProvinces(state: GameState): GameState {
     const resist = clamp(p.resist + resistDaily(next, p) / DAY, 0, next.countries[p.from] ? 100 : 95);
     p = startRevolt(next, { ...p, consent, resist });
     next = put({ ...next, countries }, p);
+    for (const id of short) next = moveShare(next, p.from, id, JOINT.unpaid / DAY);
     if (p.guard > 0 || p.garrison > 0) if ((next.day + key.charCodeAt(0)) % DAY === 0) ({ state: next, p } = manGuard(next, p));
     // İsyanın günü
     if (p.revolt && next.day >= p.revolt) {
@@ -285,7 +296,8 @@ export function provinceFlow(state: GameState, id: string): { gain: number; loss
   let gain = 0, loss = 0;
   for (const p of provincesOf(state, id)) {
     gain += provinceTax(state, p);
-    loss += guardPay(state, p) + ((p.pressed ?? 0) > state.day ? worldLoss(state, p) : 0);
+    loss += (guardPay(state, p) * (p.vassal ? partOf(state, p.from, id) : 100)) / 100 + ((p.pressed ?? 0) > state.day ? worldLoss(state, p) : 0);
   }
+  for (const v in state.joint ?? {}) { const j = state.joint![v], p = state.provinces?.[provinceKey(v, j.lead)]; if (p && j.lead !== id && id in j.shares) loss += (guardPay(state, p) * j.shares[id]) / 100; }
   return { gain, loss };
 }
