@@ -1,6 +1,6 @@
 // Dünyayı kısa parçalarla yürütüp doğrular. Yalnız veritabanının zamanlayıcısı çağırır: anahtar kasadadır, burada yazmaz.
 // Motor, depodaki derlenmiş dosyanın belirli bir kaydından alınır; depo değişse de süren sezonun kuralı değişmez.
-import { isle, SURUM } from 'https://cdn.jsdelivr.net/gh/pntrk/kureseldenge@fe281a6b36252b26dd684414254070e0475e3644/sunucu/dogrula-8.mjs';
+import { isle, SURUM } from 'https://cdn.jsdelivr.net/gh/pntrk/kureseldenge@cae7083dab73ab30b9313566c0336a36d002241e/sunucu/dogrula-9.mjs';
 const K = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, U = Deno.env.get('SUPABASE_URL')!;
 const rpc = async (ad: string, p: unknown) => { const r = await fetch(`${U}/rest/v1/rpc/${ad}`, { method: 'POST', headers: { apikey: K, Authorization: `Bearer ${K}`, 'Content-Type': 'application/json' }, body: JSON.stringify(p) }); if (!r.ok) throw new Error(`${ad} ${r.status}`); return r.status === 204 ? null : await r.json(); };
 Deno.serve(async (q) => {
