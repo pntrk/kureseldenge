@@ -17,13 +17,13 @@ const START_MIX: Record<ClassId, number> = { infantry: 1, tank: 0.6, artillery: 
 /** Satırdaki sınıfın sütundaki sınıfı vurma etkisi: 1 olağan, 1,4 ve üstü üstün, 0 vuramaz. Sütunlar CLASS_IDS sırasındadır. */
 const EFFECT: Record<ClassId, readonly number[]> = {
   //            piyade tank topçu uçaksavar uçak heli İHA gemi denizaltı
-  infantry:   [1, 0.7, 1.4, 1.5, 0.1, 0.5, 0.5, 0, 0],
-  tank:       [1.5, 1, 1.5, 1.6, 0, 0.2, 0.1, 0.1, 0],
-  artillery:  [2.4, 1.1, 1.2, 2.2, 0, 0, 0, 0.3, 0],
+  infantry:   [1, 0.5, 1.4, 1.5, 0.05, 0.3, 0.2, 0, 0],
+  tank:       [1.9, 1, 1.5, 1.6, 0, 0.2, 0.1, 0.1, 0],
+  artillery:  [2.4, 0.9, 1.2, 2.2, 0, 0, 0, 0.3, 0],
   airDefense: [0.4, 0.2, 0.2, 0.3, 2.7, 2.9, 2.7, 0, 0],
-  fighter:    [0.8, 1.4, 1.5, 0.4, 1, 1.9, 1.6, 0.8, 0.1],
-  helicopter: [1.2, 2, 1.6, 0.4, 0.1, 0.6, 0.4, 0.5, 1.5],
-  drone:      [1, 1.5, 1.7, 0.6, 0.1, 0.3, 0.5, 0.6, 0],
+  fighter:    [1.2, 1.5, 1.5, 0.4, 1, 1.9, 1.6, 0.8, 0.1],
+  helicopter: [1.6, 2, 1.6, 0.4, 0.1, 0.6, 0.4, 0.5, 1.5],
+  drone:      [1.4, 1.5, 1.7, 0.6, 0.1, 0.3, 0.5, 0.6, 0],
   warship:    [0.5, 0.4, 0.5, 0.5, 0.9, 1.1, 1.5, 1, 0.8],
   submarine:  [0, 0, 0, 0, 0, 0, 0, 1.9, 1],
 };

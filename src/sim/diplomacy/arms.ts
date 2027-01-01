@@ -4,6 +4,7 @@ import { GENERIC_MODEL, MODELS } from '../../data/models';
 import { modelDef, modelPowerFactor, modelsOfOrigin, modelUnitCost, type CustomModels } from '../military/models';
 import { syncInventory } from '../military/inventory';
 import { manpowerTotal, UNITS } from '../military/units';
+import { crewRoom } from '../military/recruit';
 import { isAtWar } from '../military/war';
 import { TECHS } from '../tech/catalog';
 import { canStartResearch, techScore } from '../tech/engine';
@@ -121,6 +122,8 @@ function commonArmsCheck(state: GameState, buyerId: string, sellerId: string, un
   if (isSanctioning(state, buyerId, sellerId) || isSanctioning(state, sellerId, buyerId)) return tx('Yaptırım varken silah ticareti yapılamaz');
   if ((buyer.demilitarizedUntil ?? 0) > state.day) return tx`Silahsızlandırma antlaşması yürürlükte (${zaman(buyer.demilitarizedUntil - state.day)} kaldı)`;
   if (unitType === 'navy' && (!buyer.coastal || !seller.coastal)) return tx('Deniz paketi için iki ülkenin de kıyısı olmalı');
+  const crew = crewRoom(state, buyerId);
+  if (crew < ARMS_PACKAGES[unitType].count) return tx`Alıcının piyadesi bu kadar araca mürettebat veremiyor (boş yer: ${crew} araç)`;
   const refused = modelBlock(state, buyerId, sellerId, unitType, model ?? dealModel(state, buyerId, sellerId, unitType));
   if (refused) return refused;
   const cd = state.cooldowns[armsCooldownKey(buyerId, sellerId)] ?? -1;

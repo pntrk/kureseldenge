@@ -139,7 +139,7 @@ const yolu = (ben, u, f = () => {}) => {
   const son = y0.yol.adim.filter((a) => a.halka).at(-1)?.halka.id, tes = y0.yol.adim.find((a) => a.tur === 'tesis' && a.is.durum === 'acik'); let kalanT = tes?.adet ?? 0;
   if (son) g.tekHedef(son);
   for (const a of y0.yol.adim) if (a.is?.durum === 'acik') { if (a.tur === 'butce') g.butce('military', 'yuksek'); if (a.tur === 'yenile') g.modernize(a.is.id); }
-  for (let i = 0; i <= y0.yol.gun + 12; i++) { while (kalanT && g.tesisKurUlusal('armsFactory').ok) kalanT--; if (al().sv >= y0.hedef) return ''; kapat(g); g.ilerle(); }
+  for (let i = 0; i <= y0.yol.gun + 12; i++) { while (kalanT && g.tesisKurUlusal('armsFactory').ok) kalanT--; if (al().sv >= y0.hedef) return ''; kapat(g); { const { squeeze: _, ...c } = g.s.countries[ben]; g.s = { ...g.s, siege: undefined, countries: { ...g.s.countries, [ben]: c } }; } g.ilerle(); } // süre saldırısız hâl için yazılır: siber saldırı araştırmayı yavaşlatır
   return `${ben} ${u}: ${y0.yol.gun} adımda ${y0.hedef} yazıyor, seviye ${al().sv} puan ${al().puan}, ${y0.yol.adim.map((a) => a.halka?.id ?? a.tur + (a.adet ?? '')).join('>')}`; };
 for (const u of ['infantry', 'armor', 'air', 'navy', 'drones']) for (const [k, para] of [['zengin', 900], ['yoksul', 20]]) await T(`yükseltme: ${u} ${k} ülkede yazan yol yazan sürede seviye verir`, () => yolu('TUR', u, (s) => { s.countries.TUR.treasury = para * PARA; }));
 await T('yükseltme: önerilen yolun bedeli hazineyi aşmaz, aşmayan yol varken', () => { const g = degis(kur('TUR'), (s) => { s.countries.TUR.treasury = 60 * PARA; }); return g.yukseltmeler().filter((y) => y.yol.bedel > 60).map((y) => `${y.id} ${y.yol.bedel}`).join(); });

@@ -17,6 +17,12 @@ export function durakH(H, { yedekGuc, orduGuc }) {
 }
 
 /** Süren üretim ve model geliştirme; iş yoksa bölüm hiç çizilmez. */
+/** Mürettebat çubuğu: araç toplamı piyadenin onda birini geçemez. */
+export function muretH(M, sayi) {
+  const y = M.sinir > 0 ? Math.min(100, M.arac / M.sinir * 100) : M.arac ? 100 : 0, z = M.sinir > 0 ? Math.min(100 - y, M.yolda / M.sinir * 100) : 0, dar = M.issiz || M.bos < 1;
+  return `<div class="murettebat"><div class="hat-h"><span>${tx('Mürettebat')}</span><div class="hat-c ${M.issiz ? 'k' : dar ? 'o' : 'y'}"><i style="width:${y}%"></i><i class="t" style="width:${z}%"></i></div><b>${tx`${sayi(M.arac)} / ${sayi(M.sinir)} araç`}</b></div><small class="${M.issiz ? 'k' : 'soluk'}">${M.issiz ? tx`${sayi(M.issiz)} aracın mürettebatı yok, savaşta kullanılamıyor. Piyade üret.` : M.bos < 1 ? tx('Mürettebat doldu. Yeni araç için önce piyade üret.') : tx('Her 10 piyade bir araca mürettebat verir: tank, uçak, gemi ve İHA toplamı bu sınırı geçemez.')}</small></div>`;
+}
+
 export function surenH(H, { bol, sayi }) {
   const L = [...H.siparis.map(r => is(gorsel(r.sinif, r.kol, r.nesil), `${sayi(r.adet)} ${r.ad}${r.guc ? ` · ${tx`+${r.guc} güç`}` : ''}`, r.yuzde, r.bekler ? 'o' : 'm', r.bekler ? tx`Bekliyor: ${r.bekler} gelmiyor` : r.egitim ? tx`${zaman(r.kalan)} sonra eğitimi biter` : tx`${zaman(r.kalan)} sonra yedeğe katılır`, r.bekler ? 'k' : '')),
     ...H.program.map(p => is(gorsel('', p.kol, p.nesil), p.ad, p.yuzde, p.durdu ? 'o' : 'm', p.durdu ? tx`Durdu: günde ${num(p.gunluk)} hazine gerek` : p.guclendirme ? tx`${zaman(p.kalan)} sonra eldekiler de güçlenir` : tx`${zaman(p.kalan)} sonra üretime açılır`, p.durdu ? 'k' : ''))];

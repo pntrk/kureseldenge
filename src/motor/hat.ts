@@ -7,7 +7,8 @@ import { strength } from '../sim/military/forces';
 import { groupsOf } from '../sim/military/groups';
 import { addToInventory, modelDef } from '../sim/military/models';
 import { bestProducible, PART_NAMES } from '../sim/military/parts';
-import { manpowerTotal } from '../sim/military/units';
+import { crewRoom } from '../sim/military/recruit';
+import { crewed, crewLimit, manpowerTotal, vehiclesOf } from '../sim/military/units';
 import { modernizeBlock, modernizeCost, MODERNIZE_DAYS, modernizeTechs, plainCount, readinessOf, readyTarget, REPAIR_DAYS, repairBlock, repairCost } from '../sim/military/upkeep';
 import { UNIT_TYPES, type Country, type GameState, type ModelBranch, type UnitType } from '../sim/types';
 
@@ -38,6 +39,9 @@ export function hatGorunum(s: GameState, ben: string, { temel, para, gider }: Ar
   }).sort((a, b) => UNIT_TYPES.indexOf(a.kol) - UNIT_TYPES.indexOf(b.kol) || b.nesil - a.nesil || b.adet - a.adet);
   // Üretime açılmış ama henüz hiç alınmamış yeni model
   const hazirModel = UNIT_TYPES.filter((u) => u !== 'infantry' && (u !== 'navy' || c.coastal)).flatMap((u) => { const id = bestProducible(s, ben, u as ModelBranch), d = id ? modelDef(id, cm) : undefined; return d && !d.generic && (c.inventory[d.id] ?? 0) < 1 && !s.recruitment.some((r) => r.countryId === ben && r.modelId === d.id) ? [{ kol: u, ad: d.name, nesil: d.generation }] : []; });
-  return { siparis, program, kol, model, hazirModel, piyade: { adet: Math.round(c.forces.infantry), emekli: emekli('infantry', (n) => n), engel: retireBlock(s, ben, 'infantry') ?? '' }, savas: Object.values(s.wars).some((w) => w.attacker === ben || w.defender === ben) };
+  // Mürettebat: araçların toplamı piyadenin onda birini geçemez
+  const arac = Math.round(vehiclesOf(c.forces)), sinir = Math.floor(crewLimit(c.forces)), yoldaArac = Math.round(s.recruitment.reduce((n, r) => (r.countryId === ben && r.unitType !== 'infantry' ? n + r.count : n), 0));
+  const murettebat = { arac, sinir, yolda: yoldaArac, bos: crewRoom(s, ben), issiz: Math.round(arac * (1 - crewed(c.forces))) };
+  return { siparis, murettebat, program, kol, model, hazirModel, piyade: { adet: Math.round(c.forces.infantry), emekli: emekli('infantry', (n) => n), engel: retireBlock(s, ben, 'infantry') ?? '' }, savas: Object.values(s.wars).some((w) => w.attacker === ben || w.defender === ben) };
 }
 export type Hat = ReturnType<typeof hatGorunum>;

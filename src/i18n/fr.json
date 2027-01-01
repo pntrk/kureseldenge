@@ -7059,5 +7059,14 @@
   "{0}: altı özellik, 100 üzerinden": "{0} : six notes sur 100",
   "Seçkin birlikler": "Unités d’élite",
   "Model nesli": "Génération du modèle",
-  "Bakım ve yenileme": "Entretien et rénovation"
+  "Bakım ve yenileme": "Entretien et rénovation",
+  "Mürettebat": "Équipages",
+  "Mürettebat doldu. Yeni araç için önce piyade üret.": "Tous les équipages sont pris. Formez d’abord de l’infanterie pour de nouveaux véhicules.",
+  "Her 10 piyade bir araca mürettebat verir: tank, uçak, gemi ve İHA toplamı bu sınırı geçemez.": "10 fantassins fournissent l’équipage d’un véhicule : chars, avions, navires et drones réunis ne peuvent dépasser cette limite.",
+  "{0} / {1} araç": "{0} / {1} véhicules",
+  "{0} aracın mürettebatı yok, savaşta kullanılamıyor. Piyade üret.": "{0} véhicules n’ont pas d’équipage et ne peuvent pas combattre. Formez de l’infanterie.",
+  "Puanlar savaş hesabından gelir ve aynı sayıda personelle ölçülür: 25 asker ile 25 kişilik bir tank takımı gibi. 0 hedefi hiç vuramaz, 50 olağandır, 70 ve üstü çok iyidir.": "Les notes viennent du calcul de combat à effectif égal : 25 soldats contre une équipe de char de 25 personnes. 0 ne peut pas toucher, 50 est normal, 70 et plus est très bon.",
+  "mürettebat yok, önce piyade üret": "pas d’équipage, formez d’abord de l’infanterie",
+  "Alıcının piyadesi bu kadar araca mürettebat veremiyor (boş yer: {0} araç)": "L’infanterie de l’acheteur ne peut pas fournir autant d’équipages (place pour {0})",
+  "Araçların mürettebatı terhis edilemez": "Les équipages ne peuvent pas être démobilisés"
 }

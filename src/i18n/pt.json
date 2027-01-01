@@ -7059,5 +7059,14 @@
   "{0}: altı özellik, 100 üzerinden": "{0}: seis atributos até 100",
   "Seçkin birlikler": "Unidades de elite",
   "Model nesli": "Geração do modelo",
-  "Bakım ve yenileme": "Manutenção e renovação"
+  "Bakım ve yenileme": "Manutenção e renovação",
+  "Mürettebat": "Tripulação",
+  "Mürettebat doldu. Yeni araç için önce piyade üret.": "Todas as tripulações estão ocupadas. Treine infantaria antes de novos veículos.",
+  "Her 10 piyade bir araca mürettebat verir: tank, uçak, gemi ve İHA toplamı bu sınırı geçemez.": "Cada 10 soldados tripulam um veículo: tanques, aviões, navios e drones juntos não passam deste limite.",
+  "{0} / {1} araç": "{0} / {1} veículos",
+  "{0} aracın mürettebatı yok, savaşta kullanılamıyor. Piyade üret.": "{0} veículos estão sem tripulação e não podem lutar. Treine infantaria.",
+  "Puanlar savaş hesabından gelir ve aynı sayıda personelle ölçülür: 25 asker ile 25 kişilik bir tank takımı gibi. 0 hedefi hiç vuramaz, 50 olağandır, 70 ve üstü çok iyidir.": "Os pontos vêm do cálculo de combate com o mesmo efetivo: 25 soldados contra uma equipe de tanque de 25 pessoas. 0 não atinge o alvo, 50 é normal, 70 ou mais é muito bom.",
+  "mürettebat yok, önce piyade üret": "sem tripulação, treine infantaria antes",
+  "Alıcının piyadesi bu kadar araca mürettebat veremiyor (boş yer: {0} araç)": "A infantaria do comprador não consegue tripular tantos veículos (espaço para {0})",
+  "Araçların mürettebatı terhis edilemez": "Tripulações não podem ser dispensadas"
 }

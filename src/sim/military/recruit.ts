@@ -7,7 +7,7 @@ import type { ClassId, Country, EliteId, GameState, ModelBranch, ModelId, UnitTy
 import { addToInventory, modelDef } from './models';
 import { bestProducible, buyParts, canProduce, productionCost, productionDays } from './parts';
 import { armsMoney, payForArms } from './fund';
-import { manpowerTotal, UNITS } from './units';
+import { crewLimit, manpowerTotal, UNITS, vehiclesOf } from './units';
 import { copyTable } from '../table';
 import { isHuman } from '../seats';
 import { diluted, graduate } from './elite';
@@ -44,6 +44,9 @@ export function pendingTroops(state: GameState, id: string): number {
   return state.recruitment.reduce((s, r) => (r.countryId === id && !r.elite ? s + r.count * UNITS[r.unitType].manpowerPerUnit : s), 0);
 }
 
+/** Mürettebatı hazır kaç araç daha alınabilir; yoldaki siparişler yer tutar, yoldaki piyade sayılmaz. */
+export const crewRoom = (state: GameState, id: string): number => { const f = state.countries[id].forces; return Math.max(0, Math.floor(crewLimit(f) - vehiclesOf(f) - state.recruitment.reduce((n, r) => (r.countryId === id && r.unitType !== 'infantry' ? n + r.count : n), 0) + 1e-6)); };
+
 /** Bir kolun ya da modelin üretim hedefi: piyade modelsizdir; kol adı verilirse en iyi üretilebilir model seçilir. */
 function resolveTarget(state: GameState, id: string, unitOrModel: UnitType | ModelId): { unitType: UnitType; modelId?: ModelId } {
   const def = modelDef(unitOrModel, state.customModels);
@@ -68,7 +71,7 @@ export function recruitableCount(state: GameState, id: string, count: number, un
   const maxOrderManpower = c.population * MAX_ORDER_SHARE;
   const maxByManpower = Math.max(0, Math.min(roomManpower, maxOrderManpower) / spec.manpowerPerUnit);
   const affordable = cost > 0 ? armsMoney(c) / cost : 0;
-  return Math.max(0, Math.floor(Math.min(count, maxByManpower, affordable)));
+  return Math.max(0, Math.floor(Math.min(count, maxByManpower, affordable, unitType === 'infantry' ? Infinity : crewRoom(state, id))));
 }
 
 /** Belirli bir modelden yerli üretim siparişi; üretilemiyorsa durum değişmez. */

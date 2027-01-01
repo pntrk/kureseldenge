@@ -12,6 +12,6 @@ for (const U of ['TUR', 'USA', 'SRB', 'JPN', 'EGY']) {
     for (const t of K.tek.filter(t => !t.var && t.fark.length)) { const c = g.s.countries[U], s2 = { ...g.s, countries: { ...g.s.countries, [U]: { ...c, techs: [...c.techs, t.id] } } }, K2 = karnePuan(s2, U)[k]; T(`${U} ${k} ${t.id} yazan gelir`, OZELLIK.every(o => K2[o] - P[k][o] === (t.fark.find(f => f.id === o)?.n ?? 0))); if (t.fark.some(f => f.id === 'dayanik') && c.forces[K.kol] >= 1) { const a = g.guc(U), e = g.s; g.s = s2; T(`${t.id} ordu gücünü düşürmez`, g.guc(U) >= a); g.s = e; } }
   }
   T('dünyaya dokunmaz', JSON.stringify(g.s) === once); const ms = (performance.now() - t0) / 9; if (U === 'TUR') console.log('sınıf başına', ms.toFixed(1), 'ms (sınamayla)');
-  T('uçaksavar havaya en iyi', S.every(k => P[k].hava <= P.airDefense.hava)); T('denizaltı karayı vuramaz', P.submarine.piyade === 0 && P.submarine.tank === 0);
+  { const N = ['tank', 'artillery', 'fighter', 'helicopter', 'infantry']; T(`${U} uçaksavar havaya en iyi`, N.every(k => P[k].hava < P.airDefense.hava), JSON.stringify(N.map(k => P[k].hava)) + P.airDefense.hava); } T(`${U} tank piyadeden üstün`, ['piyade', 'tank', 'dayanik'].every(o => P.tank[o] > P.infantry[o]), JSON.stringify([P.tank, P.infantry])); T('denizaltı karayı vuramaz', P.submarine.piyade === 0 && P.submarine.tank === 0);
 }
 console.log(`karne doğru ${ok} yanlış ${kotu}`); process.exit(kotu ? 1 : 0);

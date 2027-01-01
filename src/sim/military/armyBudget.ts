@@ -3,7 +3,7 @@ import { logForPlayer } from '../log';
 import { clamp, type ArmyBooks, type Country, type GameState, type ModelId, type Reason } from '../types';
 import { applyCasualtiesToGroups, zeroForces } from './groups';
 import { modelDef, modelUnitCost, type CustomModels } from './models';
-import { manpowerTotal } from './units';
+import { CREW_SHARE, manpowerTotal, vehiclesOf } from './units';
 import { eliteWage } from './elite';
 import { warsOf } from './war';
 import { RECOVERY, recovering } from './recovery';
@@ -180,14 +180,17 @@ export function mergedBooks(winner: Country, population: number, gdp: number): A
 }
 
 const heldOf = (c: Country, item: ArmyItem): number => (item === 'infantry' ? c.forces.infantry : (c.inventory[item] ?? 0));
-export const retireCount = (c: Country, item: ArmyItem, share = RETIRE_SHARE): number => Math.min(Math.floor(heldOf(c, item)), Math.ceil(heldOf(c, item) * share));
+/** Araçların mürettebatı terhis edilemez. */
+const spare = (c: Country, item: ArmyItem): number => (item === 'infantry' ? Math.max(0, c.forces.infantry - vehiclesOf(c.forces) / CREW_SHARE) : heldOf(c, item));
+export const retireCount = (c: Country, item: ArmyItem, share = RETIRE_SHARE): number => Math.min(Math.floor(spare(c, item)), Math.ceil(heldOf(c, item) * share));
 /** Emekli edilen araçların hurda geliri. */
 export const scrapOf = (state: GameState, id: string, item: ArmyItem, n: number): number => (item === 'infantry' ? 0 : n * modelUnitCost(state.countries[id], item, state.customModels) * SCRAP);
 
 export function retireBlock(state: GameState, id: string, item: ArmyItem): string | null {
   const c = state.countries[id];
   if (!c || heldOf(c, item) < 1) return tx('Elde yok');
-  return warsOf(state, id).length > 0 ? tx('Savaşta olmaz') : null;
+  if (warsOf(state, id).length > 0) return tx('Savaşta olmaz');
+  return spare(c, item) < 1 ? tx('Araçların mürettebatı terhis edilemez') : null;
 }
 
 /** Birliğin `share` kadarını (yazılmazsa onda birini) terhis eder ya da hurdaya ayırır. Yenilenmiş araçlar en sona kalır. */

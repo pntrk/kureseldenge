@@ -9,9 +9,8 @@ Sürüm adı: `4 (1.2)`
 - Savaşta ordular yıpranır: kayıp ve yorgunluk güce yansır
 - Kararlar ve teklifler sonucunu sayılarla önceden gösterir, duruma göre gelir
 - Kara birlikleri yalnız izinli ülkelerden geçer; ittifak geçiş izni verir
-- Denize kıyısı olmayan ülkeye izinli kıyıdan ulaşılır
-- Pencerelerde konuya uygun görseller
-- Haritada savaşan ülkelerin bayrakları
+- Birliklerin özellikleri 100 üzerinden, yeni üç boyutlu modellerle
+- Araçlar mürettebat ister: her 10 piyade bir araç
 </tr-TR>
 <en-US>
 - Simpler Army panel: production and repair in one place
@@ -19,8 +18,7 @@ Sürüm adı: `4 (1.2)`
 - Armies wear down in war: losses and fatigue cut strength
 - Decisions and offers show their results in numbers and fit your situation
 - Land units only cross countries that allow it; alliances grant passage
-- Reach landlocked countries through a coast that lets you pass
-- Event, offer and war windows now show a matching scene
-- Flags of warring countries on the map
+- Unit stats out of 100 with new 3D models
+- Vehicles need crews: 10 infantry per vehicle
 </en-US>
 ```

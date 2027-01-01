@@ -2,7 +2,7 @@ import { GENERIC_MODEL, MODELS } from '../../data/models';
 import { TECHS } from '../tech/catalog';
 import type { Country, Forces, ModelBranch, ModelDef, ModelId, TraitId, UnitType } from '../types';
 import { unitBuildDays, unitCost } from './recruit';
-import { UNITS } from './units';
+import { crewed, UNITS } from './units';
 import { levelMult } from './levels';
 import { eliteMult } from './elite';
 import { tx } from '../../i18n';
@@ -243,7 +243,7 @@ export function branchCondition(c: Country, branch: UnitType, custom?: CustomMod
 }
 
 /** Kolun birim başına güç çarpanı: modellerin karışımı × durumları. */
-export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels): number => (branch === 'infantry' ? eliteMult(c) : 1) * levelMult(c, branch, custom) * branchProfile(c, branch, custom).powerMult * branchCondition(c, branch, custom);
+export const branchMult = (c: Country, branch: UnitType, custom?: CustomModels): number => (branch === 'infantry' ? eliteMult(c) : crewed(c.forces)) * levelMult(c, branch, custom) * branchProfile(c, branch, custom).powerMult * branchCondition(c, branch, custom);
 
 const FRONT_BRANCHES: readonly UnitType[] = ['infantry', ...PROFILE_BRANCHES];
 

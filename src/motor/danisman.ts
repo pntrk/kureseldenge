@@ -11,7 +11,7 @@ import { branchPower, canDeployTo, strength } from '../sim/military/forces';
 import { ARMY_ROLES, freeReserveForces, groupsOf, updateArmyGroup } from '../sim/military/groups';
 import { modelDef } from '../sim/military/models';
 import { bestProducible, productionCost } from '../sim/military/parts';
-import { orderUnits, recruitableCount, unitCost } from '../sim/military/recruit';
+import { crewRoom, orderUnits, recruitableCount, unitCost } from '../sim/military/recruit';
 import { UNITS } from '../sim/military/units';
 import { modernize, modernizeBlock, modernizeCost } from '../sim/military/upkeep';
 import { isAtWar, warsOf } from '../sim/military/war';
@@ -98,7 +98,7 @@ function zayifKolSec(s: GameState, ben: string, tercih?: UnitType[]): UnitType |
 function birlikUretDene(s: GameState, ben: string, taban: number, tercih?: UnitType[]): { s: GameState; ad?: string } {
   const c = s.countries[ben];
   if (!c || s.recruitment.some((r) => r.countryId === ben)) return { s };
-  const u = zayifKolSec(s, ben, tercih);
+  const u = crewRoom(s, ben) < 1 ? 'infantry' : zayifKolSec(s, ben, tercih); // mürettebat yoksa önce piyade
   if (!u) return { s };
   const hedef = UNITS[u].orderSizes[0];
   const adet = recruitableCount(s, ben, hedef, u);

@@ -7059,5 +7059,14 @@
   "{0}: altı özellik, 100 üzerinden": "{0}: six stats out of 100",
   "Seçkin birlikler": "Elite units",
   "Model nesli": "Model generation",
-  "Bakım ve yenileme": "Upkeep and refits"
+  "Bakım ve yenileme": "Upkeep and refits",
+  "Mürettebat": "Crews",
+  "Mürettebat doldu. Yeni araç için önce piyade üret.": "All crews are taken. Train infantry first for new vehicles.",
+  "Her 10 piyade bir araca mürettebat verir: tank, uçak, gemi ve İHA toplamı bu sınırı geçemez.": "Every 10 infantry crew one vehicle: tanks, aircraft, ships and drones together cannot exceed this limit.",
+  "{0} / {1} araç": "{0} / {1} vehicles",
+  "{0} aracın mürettebatı yok, savaşta kullanılamıyor. Piyade üret.": "{0} vehicles have no crew and cannot fight. Train infantry.",
+  "Puanlar savaş hesabından gelir ve aynı sayıda personelle ölçülür: 25 asker ile 25 kişilik bir tank takımı gibi. 0 hedefi hiç vuramaz, 50 olağandır, 70 ve üstü çok iyidir.": "Scores come from the battle math for the same number of personnel: 25 soldiers against a 25-person tank team. 0 cannot hit the target, 50 is normal, 70 or more is very good.",
+  "mürettebat yok, önce piyade üret": "no crews, train infantry first",
+  "Alıcının piyadesi bu kadar araca mürettebat veremiyor (boş yer: {0} araç)": "The buyer’s infantry cannot crew this many vehicles (room for {0})",
+  "Araçların mürettebatı terhis edilemez": "Vehicle crews cannot be discharged"
 }

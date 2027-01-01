@@ -28,9 +28,9 @@ export const UNITS: Record<UnitType, UnitSpec> = {
     short: tx('Piyade'),
     unitLabel: tx('asker'),
     manpowerPerUnit: 1,
-    powerPerUnit: 1,
-    costMultiplier: 0.9,
-    minUnitCostUsd: 28_000,
+    powerPerUnit: 0.6,
+    costMultiplier: 0.65,
+    minUnitCostUsd: 20_000,
     buildDays: 60,
     orderSizes: [10_000, 50_000, 100_000],
     role: 'Cephe ve toprak tutma, şehir savunması',
@@ -80,7 +80,7 @@ export const UNITS: Record<UnitType, UnitSpec> = {
     label: tx('SİHA ve Füze Savunma'),
     short: tx('SİHA/Füze'),
     unitLabel: tx('sistem'),
-    manpowerPerUnit: 18,
+    manpowerPerUnit: 30,
     powerPerUnit: 90,
     costMultiplier: 240,
     minUnitCostUsd: 2_800_000,
@@ -167,6 +167,13 @@ export const STANCE_DEFS: Record<
   balanced: { label: tx('Dengeli'), supplyMult: 1.0 },
   defense: { label: tx('Savunma'), supplyMult: 1.1 },
 };
+
+/** Mürettebat kuralı: tank, uçak, gemi ve İHA toplamı piyadenin bu payını geçemez; aracı kullanacak insan gerekir. */
+export const CREW_SHARE = 0.1;
+export const vehiclesOf = (f: Forces): number => f.armor + f.air + f.navy + f.drones;
+export const crewLimit = (f: Forces): number => f.infantry * CREW_SHARE;
+/** Mürettebatı olan araçların payı, 0–1. Piyade erirse fazla araç savaşmaz. */
+export const crewed = (f: Forces): number => { const n = vehiclesOf(f); return n > 0 ? Math.min(1, crewLimit(f) / n) : 1; };
 
 /** 5 birlik kolunun toplam personel eşdeğerini hesaplar (country.troops ile senkron). */
 export function manpowerTotal(forces: Forces): number {

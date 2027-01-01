@@ -7059,5 +7059,14 @@
   "{0}: altı özellik, 100 üzerinden": "{0}: enam sifat dari 100",
   "Seçkin birlikler": "Unit elite",
   "Model nesli": "Generasi model",
-  "Bakım ve yenileme": "Perawatan dan pembaruan"
+  "Bakım ve yenileme": "Perawatan dan pembaruan",
+  "Mürettebat": "Awak",
+  "Mürettebat doldu. Yeni araç için önce piyade üret.": "Semua awak terpakai. Latih infanteri dulu untuk kendaraan baru.",
+  "Her 10 piyade bir araca mürettebat verir: tank, uçak, gemi ve İHA toplamı bu sınırı geçemez.": "Setiap 10 infanteri mengawaki satu kendaraan: total tank, pesawat, kapal, dan drone tidak bisa melebihi batas ini.",
+  "{0} / {1} araç": "{0} / {1} kendaraan",
+  "{0} aracın mürettebatı yok, savaşta kullanılamıyor. Piyade üret.": "{0} kendaraan tidak punya awak dan tak bisa bertempur. Latih infanteri.",
+  "Puanlar savaş hesabından gelir ve aynı sayıda personelle ölçülür: 25 asker ile 25 kişilik bir tank takımı gibi. 0 hedefi hiç vuramaz, 50 olağandır, 70 ve üstü çok iyidir.": "Nilai berasal dari perhitungan tempur dengan jumlah personel sama: 25 prajurit melawan tim tank 25 orang. 0 tak bisa mengenai target, 50 normal, 70 ke atas sangat baik.",
+  "mürettebat yok, önce piyade üret": "tidak ada awak, latih infanteri dulu",
+  "Alıcının piyadesi bu kadar araca mürettebat veremiyor (boş yer: {0} araç)": "Infanteri pembeli tak cukup untuk mengawaki sebanyak ini (ruang untuk {0})",
+  "Araçların mürettebatı terhis edilemez": "Awak kendaraan tidak bisa diberhentikan"
 }

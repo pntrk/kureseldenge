@@ -3,8 +3,8 @@
 Araç modeline dokununca açılan pencere. Hesap `src/motor/karne.ts`, çizim `src/harita/karneUi.js`, üç boyutlu modeller `src/harita/aracModel.js`. Yalnız okur; çevrimiçi sürümü değiştirmez.
 
 - **Nereden açılır:** Ordu sayfasındaki araç resimleri ve "Özelliklerini gör", haritada seçili orduya yeniden dokunmak, hızlı emirler menüsü, ordu çubuğundaki "Özellikler".
-- **Puan:** `100 · v / (v + 1,5)`. `v`, savaş hesabındaki etki tablosu (`arsenal.ts`) × teknoloji, doktrin, seviye, nesil ve bakım çarpanlarıdır. Olağan etki 40 puandır, 100'e ulaşılmaz.
-- **Dayanıklılık:** bütün sınıfların bu sınıfa etkisinin ortalamasının tersi. **Bedeline göre güç:** piyadenin birim güç bedeline oran.
+- **Puan:** `100 · v / (v + 2)`. `v`, savaş hesabındaki etki tablosu (`arsenal.ts`) × teknoloji, doktrin, seviye, nesil ve bakım × **kişi başına güç** (`powerPerUnit / manpowerPerUnit`). Böylece aynı sayıda personel kıyaslanır. 50 olağandır, 100'e ulaşılmaz.
+- **Dayanıklılık:** bütün sınıfların bu sınıfa etkisinin ortalamasının tersi, yine kişi başına. **Bedeline göre güç:** piyadenin birim güç bedeline oran (yarı değer 1,1).
 - **Mavi** hiç teknoloji olmasaydı alınacak puan, **yeşil** teknolojinin payı. Tek tek teknolojiler çıkarılıp eklenerek hesaplanır; seviye atlatanların payı birbirine bağlı olduğundan toplamları yeşile eşit olmayabilir.
 - Pencere açıkken harita çizimi durur. Android geri tuşu `karne` ve `hizliMenu` kimliklerini de tanır.
 - Sınama: `araclar/denge/karne_dene.mjs` (önce `GIRIS=src/motor/karne.ts CIKTI=araclar/denge/karne`, `araclar/cevrim/motor.config.mjs`).

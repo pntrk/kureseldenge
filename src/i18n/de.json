@@ -7059,5 +7059,14 @@
   "{0}: altı özellik, 100 üzerinden": "{0}: sechs Werte bis 100",
   "Seçkin birlikler": "Eliteeinheiten",
   "Model nesli": "Modellgeneration",
-  "Bakım ve yenileme": "Wartung und Modernisierung"
+  "Bakım ve yenileme": "Wartung und Modernisierung",
+  "Mürettebat": "Besatzung",
+  "Mürettebat doldu. Yeni araç için önce piyade üret.": "Alle Besatzungen sind vergeben. Für neue Fahrzeuge zuerst Infanterie ausbilden.",
+  "Her 10 piyade bir araca mürettebat verir: tank, uçak, gemi ve İHA toplamı bu sınırı geçemez.": "Je 10 Infanteristen besetzen ein Fahrzeug: Panzer, Flugzeuge, Schiffe und Drohnen zusammen dürfen diese Grenze nicht überschreiten.",
+  "{0} / {1} araç": "{0} / {1} Fahrzeuge",
+  "{0} aracın mürettebatı yok, savaşta kullanılamıyor. Piyade üret.": "{0} Fahrzeuge haben keine Besatzung und können nicht kämpfen. Bilde Infanterie aus.",
+  "Puanlar savaş hesabından gelir ve aynı sayıda personelle ölçülür: 25 asker ile 25 kişilik bir tank takımı gibi. 0 hedefi hiç vuramaz, 50 olağandır, 70 ve üstü çok iyidir.": "Die Werte stammen aus der Kampfberechnung bei gleicher Personalzahl: 25 Soldaten gegen ein 25-köpfiges Panzerteam. 0 trifft nie, 50 ist normal, ab 70 sehr gut.",
+  "mürettebat yok, önce piyade üret": "keine Besatzung, zuerst Infanterie ausbilden",
+  "Alıcının piyadesi bu kadar araca mürettebat veremiyor (boş yer: {0} araç)": "Die Infanterie des Käufers kann so viele Fahrzeuge nicht besetzen (Platz für {0})",
+  "Araçların mürettebatı terhis edilemez": "Fahrzeugbesatzungen können nicht entlassen werden"
 }

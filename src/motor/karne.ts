@@ -16,8 +16,10 @@ export type Ozellik = 'tank' | 'piyade' | 'hava' | 'deniz' | 'dayanik' | 'deger'
 export const OZELLIK: readonly Ozellik[] = ['piyade', 'tank', 'hava', 'deniz', 'dayanik', 'deger'];
 const HEDEF: Partial<Record<Ozellik, readonly ClassId[]>> = { piyade: ['infantry'], tank: ['tank'], hava: ['fighter', 'helicopter', 'drone'], deniz: ['warship', 'submarine'] };
 const HAVADA: readonly ClassId[] = ['fighter', 'helicopter', 'drone'];
-const YARI = 1.5; // bu değerde puan 50 olur: olağan etki 40, tavan 100
-const puan = (v: number) => (v <= 0 ? 0 : (100 * v) / (v + YARI));
+const YARI = 2, YARI_BEDEL = 1.1; // bu değerde puan 50 olur, 100'e ulaşılmaz
+const puan = (v: number, yari = YARI) => (v <= 0 ? 0 : (100 * v) / (v + yari));
+/** Aynı sayıda personelin taşıdığı güç: 25 asker ile 25 kişilik bir tank takımı kıyaslanır. */
+const kisi = (k: ClassId) => UNITS[CLASS_BRANCH[k]].powerPerUnit / UNITS[CLASS_BRANCH[k]].manpowerPerUnit;
 const ort = (L: readonly number[]) => L.reduce((a, b) => a + b, 0) / L.length;
 type Puanlar = Record<Ozellik, number>;
 type Traits = Partial<Record<TraitId, number>>;
@@ -27,13 +29,13 @@ const doktrin = (c: Country, u: UnitType): number => DOCTRINES[c.doctrine]?.unit
 const carpan = (c: Country, u: UnitType, cm?: CustomModels): number => (1 + tekBonus(c, u)) * (1 + doktrin(c, u)) * branchMult(c, u, cm);
 
 function puanla(k: ClassId, kat: number, t: Traits, fiyat: number): Puanlar {
-  const vur = (o: Ozellik) => puan(kat * ort(HEDEF[o]!.map((j) => effectOf(k, j) * traitMult(j, t, {}))));
+  const kk = kat * kisi(k), vur = (o: Ozellik) => puan(kk * ort(HEDEF[o]!.map((j) => effectOf(k, j) * traitMult(j, t, {}))));
   const gelen = ort(CLASS_IDS.map((x) => effectOf(x, k))) * (HAVADA.includes(k) ? 1 - 0.4 * (t.stealth ?? 0) : 1);
-  return { piyade: vur('piyade'), tank: vur('tank'), hava: vur('hava'), deniz: vur('deniz'), dayanik: puan(kat / gelen), deger: puan(kat / fiyat) };
+  return { piyade: vur('piyade'), tank: vur('tank'), hava: vur('hava'), deniz: vur('deniz'), dayanik: puan(kk / gelen), deger: puan(kat / fiyat, YARI_BEDEL) };
 }
 /** Bir piyadeninkine göre birim gücün bedeli. Yeni nesil daha pahalıdır, üretim teknolojisi ucuzlatır. */
 function fiyatOran(s: GameState, c: Country, u: UnitType): number {
-  const taban = unitCost({ ...c, techs: [] }), m = u === 'infantry' ? null : bestProducible(s, c.id, u as ModelBranch);
+  const taban = unitCost({ ...c, techs: [] }) / UNITS.infantry.powerPerUnit, m = u === 'infantry' ? null : bestProducible(s, c.id, u as ModelBranch);
   const f = m ? modelUnitCost(c, m, s.customModels) : unitCost(c, u);
   return f / UNITS[u].powerPerUnit / taban;
 }

@@ -68,7 +68,7 @@ export function karneKur(S) {
       + `<section class="krn-iki">${av('iyi', tx('Bunlara üstün'), K.guclu)}${av('kotu', tx('Bunlara zayıf'), K.zayif)}</section>`
       + `<section><h3>${tx('Geliştirirsen')}</h3>${yok.length ? `<p class="dip">${tx('Birine dokun, kazanacağın puanı çubukların üstünde gör.')}</p>${(hepTek ? yok : yok.slice(0, 4)).map(satir).join('')}${yok.length > 4 && !hepTek ? `<button class="b" data-k="hep">${tx`${yok.length - 4} seçenek daha`}</button>` : ''}` : `<p class="dip">${tx('Bu birliği geliştiren bütün teknolojilere sahipsin.')}</p>`}</section>`
       + `<section><h3>${tx('Araştırdığın teknolojilerin kattığı')}</h3>${vr.length ? vr.map(satir).join('') : `<p class="dip">${tx('Henüz bu birliği güçlendiren bir teknolojin yok.')}</p>`}</section>`
-      + `<p class="dip">${tx('Puanlar savaş hesabının kendisinden gelir: 0 hedefi hiç vuramaz, 40 olağandır, 60 ve üstü çok iyidir.')}</p>`;
+      + `<p class="dip">${tx('Puanlar savaş hesabından gelir ve aynı sayıda personelle ölçülür: 25 asker ile 25 kişilik bir tank takımı gibi. 0 hedefi hiç vuramaz, 50 olağandır, 70 ve üstü çok iyidir.')}</p>`;
   }
   function yaz(ilk) {
     K = karne(g().s, S.ben(), k); const en = K.puanlar.filter(p => p.id !== 'deger').sort((a, b) => b.n - a.n)[0];
