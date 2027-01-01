@@ -76,7 +76,7 @@ export function cevrimKur(S) {
     let once = null; try { once = JSON.parse(localStorage.getItem(sonYer()) ?? 'null'); } catch {}
     const simdi = anOzet(o.oyun, o.puanlar(), ben.dunya.ulke), saat = once ? simdi.adim - once.adim : 0; sonYaz(); if (saat < YOKKEN) return false;
     const a = bildirimAyar(), iste = a.var && !(a.izin && a.acik);
-    S.sor(tx('Sen yokken'), tx`Dünya ${Math.floor(saat / 24) ? tx`${Math.floor(saat / 24)} gün ${saat % 24} saat` : tx`${saat} saat`} ilerledi.`, [{ ad: tx('Devam et'), ana: 1, iptal: 1, f: sonra }, ...(iste ? [{ ad: tx('Saldırıları bana bildir'), ikincil: 1, f: () => { void bildirimAc(); sonra?.(); } }] : [])], ben.dunya.ulke, { ton: 'diplo', html: yokkenHtml(once, simdi, olaylar, bekleyenler(o.oyun, ben.dunya.ulke)) });
+    S.sor(tx('Sen yokken'), tx`Dünya ${Math.floor(saat / 24) ? tx`${Math.floor(saat / 24)} gün ${saat % 24} saat` : tx`${saat} saat`} ilerledi.`, [{ ad: tx('Devam et'), ana: 1, iptal: 1, f: sonra }, ...(iste ? [{ ad: tx('Saldırıları bana bildir'), ikincil: 1, f: () => { void bildirimAc(); sonra?.(); } }] : [])], ben.dunya.ulke, { gorsel: 'dunya', ton: 'diplo', html: yokkenHtml(once, simdi, olaylar, bekleyenler(o.oyun, ben.dunya.ulke)) });
     return true;
   }
   let bekT = 0;
@@ -129,7 +129,7 @@ export function cevrimKur(S) {
   /** Sezon ben yokken bittiyse sonucu girişte bir kez gösterir. */
   function sonucBak() {
     const x = ben?.gecmis?.[0]; let g = null; try { g = localStorage.getItem(GOR); } catch {} if (!x || (g !== null && x.dunya <= +g)) return; sonucGoruldu(x.dunya);
-    S.sor(tx('Sezonun bitti'), x.ayrildi ? tx('Bu dünyadan ayrılmıştın, sezon puanı sayılmadı.') : tx`${x.n} oyuncu içinde ${x.yer}. · ${x.puan} puan`, [{ ad: tx('Devam et'), ana: 1, iptal: 1 }], x.ulke, { ton: 'diplo', html: ligSerit(ben.lig ?? 0).replace('data-c="lig"', 'disabled') + farkH(x.fark) });
+    S.sor(tx('Sezonun bitti'), x.ayrildi ? tx('Bu dünyadan ayrılmıştın, sezon puanı sayılmadı.') : tx`${x.n} oyuncu içinde ${x.yer}. · ${x.puan} puan`, [{ ad: tx('Devam et'), ana: 1, iptal: 1 }], x.ulke, { gorsel: 'kutlama', ton: 'diplo', html: ligSerit(ben.lig ?? 0).replace('data-c="lig"', 'disabled') + farkH(x.fark) });
   }
   let tablo = null, tabloAn = 0, gorevOnce = null;
   async function ligAc() {

@@ -13,6 +13,7 @@ import { levelsOf } from '../sim/military/levels';
 import { panelKur } from './panel.js';
 import { gunNo, zaman } from '../sim/clock';
 import { sonucH } from './sonucUi.js';
+import { ISTEK, OLAY, sahneH, sezonSahne, TEKLIF } from './olaySahne.js';
 import { bayrak } from './bayrak.js';
 import { muzikHali, olaylariCal, sesKur } from './ses.js';
 import { ayarlarKur } from './ayarlar.js';
@@ -315,6 +316,8 @@ const sor = (b, m, L, brId = '', ek = null) => {
   soruAcik = true;
   const sEl = $('soru'), kart = sEl.querySelector('.soru-kart') ?? sEl.firstElementChild;
   kart.className = 'soru-kart' + (ek?.ton ? ` soru-${ek.ton}` : '');
+  kart.querySelector('.soru-gor')?.remove(); kart.classList.toggle('gorselli', !!ek?.gorsel); kart.scrollTop = 0;
+  if (ek?.gorsel) { kart.insertAdjacentHTML('afterbegin', sahneH(ek.gorsel)); kart.firstElementChild.onerror = () => { kart.querySelector('.soru-gor')?.remove(); kart.classList.remove('gorselli'); }; }
   const ust = sEl.querySelector('.soru-ust');
   if (ust) {
     const et = ust.querySelector('.soru-etiket'), sr = ust.querySelector('.soru-sure');
@@ -481,7 +484,7 @@ function savasBaslat(id, L) {
 }
 function savasSor(id, L, git) {
   bekleyenOrdu = L ?? []; const H = g.savasHazirlik(id), gelir = H?.muttefikler.filter(m => !m.engel && (m.insan || m.secenek.some(s => s.olur && !s.engel))) ?? [], u = g.ulke(id), T = u.tehditYol, koal = '\n' + (T.simdi >= T.kurulur ? tx`Tehdit algın ${T.simdi}: Savunma Koalisyonu kurulu. ${T.dagilir} altına inince dağılır.` : T.sonra >= T.kurulur ? tx`Tehdit algın ${T.simdi} iken ${T.sonra} olur: dünya sana karşı Savunma Koalisyonu kurar.` : tx`Tehdit algın ${T.simdi} iken ${T.sonra} olur; ${T.kurulur} olursa dünya sana karşı birleşir.`), sin = g.sinirda(id), eb = u.eko ? '\n' + tx`Savaşın bedeli: günde sana ${u.eko.savas.ben}, ona ${u.eko.savas.o} hazine.` : '';
-  sor(u.ad, tx`${u.arazi}: savunmaya %${u.araziBonus} katkı.` + koal + eb, [...(L ? [{ ad: tx('Sınıra yığ'), ana: 1, engel: sin ? '' : tx('sınırın yok'), f: git }] : []), { ad: gelir.length ? tx('Müttefiklerinle savaş aç') : tx('Savaş aç'), kirmizi: 1, engel: H?.engel || u.savasEngel || '', alt: gelir.length ? tx`${gelir.length} ülke gelir` : '', f: () => { if (H?.muttefikler.length) { sec(null); panel.ortak(id); } else savasBaslat(id, []); } }, { ad: tx('Ülkeyi incele'), ikincil: 1, f: () => { sec(null); panel.ulke(id); } }, { ad: tx('Vazgeç'), ikincil: 1, iptal: 1, f: () => sec(null) }], id, { ton: 'savas', etiket: tx('Askeri karar'), html: u.tepki ? `<h4>${tx('Saldırırsan kim ne yapar')}</h4>${panel.tepkiYaz(u.tepki)}${panel.hesapYaz(id)}` : panel.hesapYaz(id) });
+  sor(u.ad, tx`${u.arazi}: savunmaya %${u.araziBonus} katkı.` + koal + eb, [...(L ? [{ ad: tx('Sınıra yığ'), ana: 1, engel: sin ? '' : tx('sınırın yok'), f: git }] : []), { ad: gelir.length ? tx('Müttefiklerinle savaş aç') : tx('Savaş aç'), kirmizi: 1, engel: H?.engel || u.savasEngel || '', alt: gelir.length ? tx`${gelir.length} ülke gelir` : '', f: () => { if (H?.muttefikler.length) { sec(null); panel.ortak(id); } else savasBaslat(id, []); } }, { ad: tx('Ülkeyi incele'), ikincil: 1, f: () => { sec(null); panel.ulke(id); } }, { ad: tx('Vazgeç'), ikincil: 1, iptal: 1, f: () => sec(null) }], id, { ton: 'savas', gorsel: 'cephe', etiket: tx('Askeri karar'), html: u.tepki ? `<h4>${tx('Saldırırsan kim ne yapar')}</h4>${panel.tepkiYaz(u.tepki)}${panel.hesapYaz(id)}` : panel.hesapYaz(id) });
 }
 const c = $('c');
 c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); ucus = null; hizK = [0, 0]; if (pts.size === 1) { const dn = e.button === 2; const b = dn || kutuMod || e.shiftKey ? null : yakinB(e.clientX, e.clientY); bas = { x: e.clientX, y: e.clientY, t: performance.now(), b, g: zemin(e.clientX, e.clientY), uzak: false, don: dn, kutu: !dn && (kutuMod || e.shiftKey), ek: e.ctrlKey || e.metaKey }; } else { bas = null; const [a, b] = [...pts.values()]; cimdik = { m: Math.hypot(a[0] - b[0], a[1] - b[1]), d: K.d, a: [...a], b: [...b], tur: '', y: (a[1] + b[1]) / 2, ac: Math.atan2(b[1] - a[1], b[0] - a[0]), don: 0 }; $('kutu').style.display = 'none'; } });
@@ -579,7 +582,7 @@ function siradakiTeklifAc() {
         { ad: tx('Reddet'), f: () => { g.teklifYanit(p.id, false); esitle(); olayYaz(); panel?.yenile(); kaydet(true); } },
         { ad: tx('Ülkeyi incele'), ikincil: 1, duraklatKalsin: 1, f: () => { panel?.ulke(p.kim); ucUlke(p.kim); } },
         { ad: tx('Sonra karar ver'), ikincil: 1, iptal: 1 },
-      ], p.kim, { ton: barisMi ? 'bilgi' : 'diplo', etiket: teklifTurEtiket(p.tur), sure: zaman(p.kalan), meta, not: p.kazanc, cift: true });
+      ], p.kim, { ton: barisMi ? 'bilgi' : 'diplo', gorsel: TEKLIF[g.s.incomingProposals.find(x => x.id === p.id)?.treatyType] ?? TEKLIF[p.tur] ?? 'imza', etiket: teklifTurEtiket(p.tur), sure: zaman(p.kalan), meta, not: p.kazanc, cift: true });
       return true;
     }
     if (siradaki.tip === 'istek') {
@@ -596,7 +599,7 @@ function siradakiTeklifAc() {
         { ad: tx('Reddet'), f: () => { g.istekYanit(i.id, false); esitle(); olayYaz(); panel?.yenile(); kaydet(true); } },
         { ad: tx('Ülkeyi incele'), ikincil: 1, duraklatKalsin: 1, f: () => { panel?.ulke(i.kim); ucUlke(i.kim); } },
         { ad: tx('Sonra karar ver'), ikincil: 1, iptal: 1 },
-      ], i.kim, { ton: 'diplo', etiket: tx('Stratejik teklif'), sure: zaman(i.kalan), meta, not: notMetin, cift: true, genis: true });
+      ], i.kim, { ton: 'diplo', gorsel: ISTEK[i.tur] ?? 'masa', etiket: tx('Stratejik teklif'), sure: zaman(i.kalan), meta, not: notMetin, cift: true, genis: true });
       return true;
     }
   }
@@ -888,7 +891,7 @@ function perdeAc() {
   const no = g.perde().no, ilk = p.tur === 'perde' && !no; // ilk pencere yalnız görevleri söyler; dünya hali, krizler ve iddialı ülkeler Sezon sayfasında
   ses.cal(p.tur === 'perde' ? 'perde' : p.tur === 'ikili' ? 'teklif' : 'kriz', { tr: p.tur === 'perde' ? 'perde' : p.tur === 'ikili' ? '' : 'kriz' });
   if (p.ulke && p.ulke !== BEN) duyur(p.ulke, '#ff9489');
-  sor(p.ad, ilk ? tx('Bu 10 günde üç görevin var. Hangisini yaparsan puanını alırsın.') : p.metin, p.secenek.map((s, i) => ({ ad: s.ad, alt: s.alt, engel: s.engel, ana: p.tur === 'perde', f: () => { g.sezonSec(i); esitle(); olayYaz(); panel?.yenile(); kaydet(true); perdeAc(); } })), p.ulke, { ton: p.tur === 'perde' ? `perde pn${no}` : p.tur === 'ikili' ? 'diplo' : 'savas', etiket: p.etiket, meta: p.meta, not: ilk ? '' : p.not });
+  sor(p.ad, ilk ? tx('Bu 10 günde üç görevin var. Hangisini yaparsan puanını alırsın.') : p.metin, p.secenek.map((s, i) => ({ ad: s.ad, alt: s.alt, engel: s.engel, ana: p.tur === 'perde', f: () => { g.sezonSec(i); esitle(); olayYaz(); panel?.yenile(); kaydet(true); perdeAc(); } })), p.ulke, { gorsel: sezonSahne(p), ton: p.tur === 'perde' ? `perde pn${no}` : p.tur === 'ikili' ? 'diplo' : 'savas', etiket: p.etiket, meta: p.meta, not: ilk ? '' : p.not });
   return true;
 }
 /** Ordun çökünce imzalanan barış: ne imzalandı, neye mal oluyor, şimdi ne yapmalı. */
@@ -897,7 +900,7 @@ function yenilgiAc() {
   const o = yenilgiler.shift(); if (!o) return false;
   const b = o.baris, z = g.ozet(), net = g.icYonetim()?.gunNet ?? 0, cephe = g.cepheler().find(c => c.savas), isaretli = n => (n > 0 ? '+' : '') + n;
   const isler = [cephe && { ad: tx`${cephe.ad} cephesine bak`, alt: tx`orada ${cephe.ben} güce karşı ${cephe.o}`, f: () => panel.komutaAc(cephe.id) }, net < 0 && z.para < -5 * net && { ad: tx('Bütçeni düzelt'), alt: tx`hazine günde ${isaretli(net)}, kasada ${z.para}`, f: () => panel.goster('kaynak', 'genel') }, { ad: tx('Ordunu yeniden kur'), alt: tx`gücün ${z.guc}, yedekte ${z.yedek}`, f: () => panel.goster('ordu', 'ordu') }].filter(Boolean).slice(0, 2);
-  sor(tx`${g.adi(o.ulke)} barışı dayattı`, [tx('Ordun çöktü, savaş onun şartıyla bitti.'), [b.ad, b.sonuc].filter(Boolean).join(': ')].join('\n'), [...isler.map((x, i) => ({ ...x, ana: !i, duraklatKalsin: 1 })), { ad: tx('Tamam'), ikincil: 1, iptal: 1, f: () => {} }], o.ulke, { ton: 'savas', etiket: tx('Yenilgi'),
+  sor(tx`${g.adi(o.ulke)} barışı dayattı`, [tx('Ordun çöktü, savaş onun şartıyla bitti.'), [b.ad, b.sonuc].filter(Boolean).join(': ')].join('\n'), [...isler.map((x, i) => ({ ...x, ana: !i, duraklatKalsin: 1 })), { ad: tx('Tamam'), ikincil: 1, iptal: 1, f: () => {} }], o.ulke, { ton: 'savas', gorsel: 'isgal', etiket: tx('Yenilgi'),
     meta: [b.puan ? { ad: tx`${isaretli(b.puan)} puan`, cls: 'k' } : 0, b.gunluk ? { ad: tx`günde ${isaretli(b.gunluk)} hazine`, cls: 'k' } : 0, b.sure && b.sure < SEZON - z.gun ? { ad: tx`${zaman(b.sure)} sürer` } : 0].filter(Boolean) });
   ses.cal('yenilgi', { tr: 'yenilgi' }); return true;
 }
@@ -910,11 +913,11 @@ function zorAc(kim = '') {
   sor(tx`Topraklarının %${c.pay} kadarı ${c.ad} işgalinde`, [tx`Ülken haritadan silinmez, sezonun da bitmez. Kalan ${zaman(z.kalan)} boyunca oynar ve puan toplarsın.`, `${gelir} ${dunya}`.trim(), sonra].join('\n'), [
     { ad: tx('Müttefik çağır'), ana: c.cagri > 0, duraklatKalsin: 1, engel: c.cagri ? '' : tx('gelecek müttefik yok'), alt: c.cagri ? tx`${c.cagri} ülke gelir` : '', f: () => panel.ortak(c.id) },
     ...(ucuz ? [{ ad: tx('Teslim şartlarını gör'), duraklatKalsin: 1, ana: !c.cagri, alt: tx`onunla savaş hemen biter, ${isaretli(ucuz.puan)} puan`, f: () => panel.barisAc(c.id) }] : []),
-    { ad: tx('Diren'), ikincil: 1, iptal: 1, f: () => {} }], c.id, { ton: 'savas', etiket: tx('İşgal'), meta: [{ ad: tx`savaş iraden ${c.irade}`, cls: c.irade <= c.esik ? 'k' : '' }, ...(z.cephe.length > 1 ? [{ ad: tx`${z.cephe.length} işgalci`, cls: 'k' }] : [])] });
+    { ad: tx('Diren'), ikincil: 1, iptal: 1, f: () => {} }], c.id, { ton: 'savas', gorsel: 'isgal', etiket: tx('İşgal'), meta: [{ ad: tx`savaş iraden ${c.irade}`, cls: c.irade <= c.esik ? 'k' : '' }, ...(z.cephe.length > 1 ? [{ ad: tx`${z.cephe.length} işgalci`, cls: 'k' }] : [])] });
   return true;
 }
-function sorular() { if (soruAcik) return true; if (!g.ozet().yasiyor) return sezonSonu(); if (yenilgiAc()) return true; if (zorBekle) { const k = zorBekle; zorBekle = ''; if (zorAc(k)) { ses.cal('alarm', { tr: 'alarm' }); return true; } } if (ortakBekle) { ortakBekle = false; if (panel.tehditAc()) { ses.cal('alarm', { tr: 'alarm' }); return true; } } if (teklifKuyruk.length) { siradakiTeklifAc(); return true; } const c = g.cagri(); if (c) { sor(tx('Savaş çağrısı'), c.saldiri ? tx`Müttefikin ${c.muttefik}, ${c.saldiran} (güç ${c.guc}) ile savaşında seni yanına çağırıyor.` : tx`${c.saldiran} (güç ${c.guc}), koruman altındaki ${c.muttefik} ülkesine saldırdı. Ne yapacaksın?`, c.secenek.map(x => ({ ad: x.ad, alt: x.alt, engel: x.engel, ana: x.id === 'join' && !x.engel, kirmizi: x.id === 'refuse', f: () => { g.cagriYanit(x.id); olayYaz(); esitle(); panel?.yenile(); kaydet(true); if (x.id === 'join') yeniSavasBak(); } })), c.id, { ton: 'savas', etiket: tx('Müttefik çağrısı') }); ses.cal('alarm', { tr: 'alarm' }); return true; } if (perdeAc()) return true; const k = g.karar(); if (k) { sor(k.ad, k.metin + (k.ulke ? ` (${k.ulke})` : ''), k.ayrinti.map((s, i) => ({ ad: s.ad, altH: sonucH(s, { sart: s.sart, gun: g.s.day }), puan: k.puanlar[i], f: () => { g.kararVer(i); olayYaz(); esitle(); panel?.yenile(); kaydet(true); } })), k.ulkeId || '', { ton: 'diplo', not: k.neden ? tx`Neden şimdi: ${k.neden}` : '', etiket: tx('Gündem kararı') }); ses.cal('haber'); return true; }
-  const yr = g.yillikKarne().okunmamis; if (yr) { const ozet = tx`Notun ${yr.not} (100 üzerinden ${yr.puan}). Büyüme %${yr.buyume} (dünya %${yr.dunyaBuyume}), ekonomi sırası ${yr.siraOnce}. → ${yr.siraSonra}.` + (yr.olaylar.length ? ' ' + tx`Öne çıkanlar: ${yr.olaylar.slice(0, 3).join(' ')}` : ''); sor(tx('Yarı sezon karnesi'), ozet, [{ ad: tx('Tamam'), ana: 1, iptal: 1, f: () => { g.yillikOkundu(); kaydet(true); } }, { ad: tx('Sezon karnesini aç'), f: () => { g.yillikOkundu(); kaydet(true); panel.goster('sezon', 'strateji'); } }], BEN, { ton: 'bilgi', etiket: tx('Sezonun yarısı') }); return true; }
+function sorular() { if (soruAcik) return true; if (!g.ozet().yasiyor) return sezonSonu(); if (yenilgiAc()) return true; if (zorBekle) { const k = zorBekle; zorBekle = ''; if (zorAc(k)) { ses.cal('alarm', { tr: 'alarm' }); return true; } } if (ortakBekle) { ortakBekle = false; if (panel.tehditAc()) { ses.cal('alarm', { tr: 'alarm' }); return true; } } if (teklifKuyruk.length) { siradakiTeklifAc(); return true; } const c = g.cagri(); if (c) { sor(tx('Savaş çağrısı'), c.saldiri ? tx`Müttefikin ${c.muttefik}, ${c.saldiran} (güç ${c.guc}) ile savaşında seni yanına çağırıyor.` : tx`${c.saldiran} (güç ${c.guc}), koruman altındaki ${c.muttefik} ülkesine saldırdı. Ne yapacaksın?`, c.secenek.map(x => ({ ad: x.ad, alt: x.alt, engel: x.engel, ana: x.id === 'join' && !x.engel, kirmizi: x.id === 'refuse', f: () => { g.cagriYanit(x.id); olayYaz(); esitle(); panel?.yenile(); kaydet(true); if (x.id === 'join') yeniSavasBak(); } })), c.id, { ton: 'savas', gorsel: 'cephe', etiket: tx('Müttefik çağrısı') }); ses.cal('alarm', { tr: 'alarm' }); return true; } if (perdeAc()) return true; const k = g.karar(); if (k) { sor(k.ad, k.metin + (k.ulke ? ` (${k.ulke})` : ''), k.ayrinti.map((s, i) => ({ ad: s.ad, altH: sonucH(s, { sart: s.sart, gun: g.s.day }), puan: k.puanlar[i], f: () => { g.kararVer(i); olayYaz(); esitle(); panel?.yenile(); kaydet(true); } })), k.ulkeId || '', { ton: 'diplo', gorsel: OLAY[g.s.pendingDecision?.kind] ?? 'meclis', not: k.neden ? tx`Neden şimdi: ${k.neden}` : '', etiket: tx('Gündem kararı') }); ses.cal('haber'); return true; }
+  const yr = g.yillikKarne().okunmamis; if (yr) { const ozet = tx`Notun ${yr.not} (100 üzerinden ${yr.puan}). Büyüme %${yr.buyume} (dünya %${yr.dunyaBuyume}), ekonomi sırası ${yr.siraOnce}. → ${yr.siraSonra}.` + (yr.olaylar.length ? ' ' + tx`Öne çıkanlar: ${yr.olaylar.slice(0, 3).join(' ')}` : ''); sor(tx('Yarı sezon karnesi'), ozet, [{ ad: tx('Tamam'), ana: 1, iptal: 1, f: () => { g.yillikOkundu(); kaydet(true); } }, { ad: tx('Sezon karnesini aç'), f: () => { g.yillikOkundu(); kaydet(true); panel.goster('sezon', 'strateji'); } }], BEN, { ton: 'bilgi', gorsel: 'buyume', etiket: tx('Sezonun yarısı') }); return true; }
   return sezonSonu(); }
 /** Sezon sonu penceresi. Oyuncu yanıtlayana kadar "bitti" sayılmaz: uygulama o sırada kapanırsa açılışta yeniden sorulur. */
 function sezonSonu() {
@@ -923,7 +926,7 @@ function sezonSonu() {
   kaydet(true); sezonSonucuYaz(son); panel?.kapat(); ses.muzik(''); ses.cal(o.yasiyor ? 'derece' : 'yenilgi', { sira: son.sira, tr: tur });
   sor(o.duzenZafer ? tx('Yeni Dünya Düzeni Kuruldu') : o.yasiyor ? tx('Sezon Tamamlandı') : tx('Ülken düştü'), (o.duzenZafer ? tx('Üç küresel şartı 3 gün boyunca koruyup büyük zaferi kazandın.') + ' ' : '') + tx`${o.alinan.length} ilhak, ${o.uydular.length} uydu, ${o.guc} güç.`,
     [{ ad: tx('Yeni sezon'), ana: 1, f: () => cevrim?.acik() ? location.reload() : sor(tx('Yeni sezon'), tx('Bu sezonun oyunu silinir. Puanın ve sıran geçmiş sezonlarında kalır.'), [{ ad: tx('Yeni sezona geç'), ana: 1, f: sezonuSil }, { ad: tx('Vazgeç'), iptal: 1, f: sezonSonu }], '', { ton: 'savas' }) }, ...(o.yasiyor && !cevrim?.acik() ? [{ ad: tx('Oynamayı sürdür'), iptal: 1, f: () => { sezonBitti = true; kaydet(true); } }] : [])],
-    BEN, { ton: o.yasiyor ? 'diplo' : 'savas', html: panel.sezonSonuc(son), meta: pd.dereceler.flatMap((n, i) => n ? [{ ad: tx`${pd.adlar[i]}: ${n}. sıra` }] : []) });
+    BEN, { ton: o.yasiyor ? 'diplo' : 'savas', gorsel: o.yasiyor ? 'kutlama' : 'isgal', html: panel.sezonSonuc(son), meta: pd.dereceler.flatMap((n, i) => n ? [{ ad: tx`${pd.adlar[i]}: ${n}. sıra` }] : []) });
   return true;
 }
 const oyuncuMeta = i => { const a = cevrim?.oyuncuAdi(i); return a ? [{ ad: tx`Oyuncu: ${a}`, cls: 'i' }] : []; };
@@ -1016,6 +1019,6 @@ ayarlar = ayarlarKur({ $, cevrim, ses, sor, kaydet, yeniSezonSor, oyunda: () => 
 const gunSigdir = () => { const e = $('gun'); if (!e) return; e.style.transition = 'none'; e.style.fontSize = ''; for (let p = 12.5; p >= 10 && e.scrollWidth > e.clientWidth; p -= .5) e.style.fontSize = p + 'px'; };
 if ($('gun')) new MutationObserver(gunSigdir).observe($('gun'), { childList: true, characterData: true, subtree: true }); addEventListener('resize', gunSigdir);
 $('ayarBt').onclick = () => { katmanMenuAc(false); ayarlar.ac(); }; $('girisAyar').onclick = () => ayarlar.ac();
-window.__s = { K, yolBul, sahipAt, nobet, ordum, kok, sorular, teklifAc: id => { teklifKuyruk.push({ tip: 'istek', id }); return siradakiTeklifAc(); }, cevrim, ayarlar, birlikler, ekran, zemin, yolBul, xy, emir, kare, ren, fr, ordum, nobet, gemiler, esitle, gunGec, CA, E, merkez, ulkeAt, sahipAt, topA, liman, kaydet, get g() { return g; }, get panel() { return panel; }, get fps() { return fps; }, parcalar, get ag() { return agac.count; }, get oran() { return oran; }, ses, set hizi(v) { hizi = v; }, sec, secim, topYer, A, bakis, kam, yer };
+window.__s = { savasSor, K, yolBul, sahipAt, nobet, ordum, kok, sorular, teklifAc: (id, tip = 'istek') => { teklifKuyruk.push({ tip, id }); return siradakiTeklifAc(); }, cevrim, ayarlar, birlikler, ekran, zemin, yolBul, xy, emir, kare, ren, fr, ordum, nobet, gemiler, esitle, gunGec, CA, E, merkez, ulkeAt, sahipAt, topA, liman, kaydet, get g() { return g; }, get panel() { return panel; }, get fps() { return fps; }, parcalar, get ag() { return agac.count; }, get oran() { return oran; }, ses, set hizi(v) { hizi = v; }, sec, secim, topYer, A, bakis, kam, yer };
 kare(.016); ilerle(ADIM_AD[5], 4); const yk = $('yukle'); yk?.classList.add('hazir'); setTimeout(() => { yk?.classList.add('bitti'); setTimeout(() => yk?.remove(), sakin ? 120 : 750); }, sakin ? 0 : 120); if (!document.hidden && !duraklatildi) rafId = requestAnimationFrame(dongu); panel.secim();
 }

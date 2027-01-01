@@ -706,7 +706,7 @@ const yapilir = d.tek.filter(acik), bitmis = d.tek.filter(t => t.var), oneri = b
       { ad: tx('Güçlen'), alt: t.savunan >= t.gereken ? tx`şimdiden yeterli, böyle kalırsa +${t.caydirPuan} puan` : tx`${t.gereken - t.savunan} güç daha gerek, vazgeçerlerse +${t.caydirPuan} puan`, ana: ana(true), f: () => { osek = 'uret'; goster('ordu'); } },
       { ad: tx`Önce vur: ${zayif.ad}`, alt: tx`gücü ${zayif.guc}, önce savaş hesabını görürsün`, kirmizi: 1, f: () => S.savasSor(zayif.id, null) },
       { ad: tx('Bekle'), alt: t.savunan >= t.gereken ? tx('güçlü kalırsan saldırmazlar') : tx('günü gelince saldırırlar'), ikincil: 1, iptal: 1, f: () => {} },
-    ], t.by[0].id, { ton: 'savas', etiket: tx('Saldırı uyarısı'), sure: tx`${zaman(t.kalan)} kaldı`, html: `<p class="ort-iki"><span>${tx('Sen')}</span><span>${tx('Saldıranlar')}</span></p>${gucCub(t.savunan, t.saldiran)}` });
+    ], t.by[0].id, { ton: 'savas', gorsel: 'sinir', etiket: tx('Saldırı uyarısı'), sure: tx`${zaman(t.kalan)} kaldı`, html: `<p class="ort-iki"><span>${tx('Sen')}</span><span>${tx('Saldıranlar')}</span></p>${gucCub(t.savunan, t.saldiran)}` });
     return true;
   }
   const yildizY = n => `<span class="yil" role="img" aria-label="${tx`${n} yıldız`}">${ik('yildiz').repeat(n)}</span>`;
