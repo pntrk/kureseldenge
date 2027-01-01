@@ -6877,5 +6877,18 @@
   "{0} onarıma girdi ({1})": "{0} est en réparation ({1})",
   "Birinin geçiş izni yeter: {0}.": "Le passage d'un seul suffit : {0}.",
   "Gemiyle {0} kıyısına çıkar, oradan karadan ilerler.": "Vos unités débarquent en {0} puis avancent par la terre.",
-  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Vos unités débarquent en {0} puis avancent via {1}."
+  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Vos unités débarquent en {0} puis avancent via {1}.",
+  "Kuvvetler": "Forces",
+  "Kuvvetlerin": "Vos forces",
+  "dokun, yönet": "touchez pour gérer",
+  "Süren işler": "En cours",
+  "Günlük gider": "Coût quotidien",
+  "{0}, bütçe {1}": "{0}, budget {1}",
+  "{0} sonra yeni birlik": "nouvelles unités dans {0}",
+  "hazırlık %{0}": "préparation {0} %",
+  "yeni model durdu": "nouveau modèle à l'arrêt",
+  "yeni model %{0}": "nouveau modèle {0} %",
+  "yeni model hazır": "nouveau modèle prêt",
+  "eski model var": "anciens modèles présents",
+  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "Les unités retirées quittent le service aussitôt. Fermé en guerre."
 }

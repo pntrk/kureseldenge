@@ -2549,7 +2549,7 @@
   "Danışmana bırak": "Deixar com o conselheiro",
   "Henüz hamle yapmadın. Bir anlaşma, vergi ya da yaptırım kararı verince sonucu burada izlersin.": "Você ainda não fez jogadas. Quando decidir um tratado, imposto ou sanção, poderá acompanhar o resultado aqui.",
   "Rozetler o günden beri değişenleri gösterir; dünyadaki başka olayların payı da vardır.": "As etiquetas mostram o que mudou desde então; outros eventos do mundo também influenciam.",
-  "Haritada göster": "Mostrar no mapa",
+  "Haritada göster": "Ver no mapa",
   "bugün": "hoje",
   "{0} gün önce": "há {0} {0|dia|dias}",
   "Henüz belirgin bir değişiklik yok": "Ainda sem mudança clara",
@@ -6877,5 +6877,18 @@
   "{0} onarıma girdi ({1})": "{0} entrou em reparo ({1})",
   "Birinin geçiş izni yeter: {0}.": "Basta a passagem de um: {0}.",
   "Gemiyle {0} kıyısına çıkar, oradan karadan ilerler.": "Suas unidades desembarcam em {0} e avançam por terra.",
-  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Suas unidades desembarcam em {0} e avançam via {1}."
+  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Suas unidades desembarcam em {0} e avançam via {1}.",
+  "Kuvvetler": "Forças",
+  "Kuvvetlerin": "Suas forças",
+  "dokun, yönet": "toque para gerenciar",
+  "Süren işler": "Em andamento",
+  "Günlük gider": "Custo diário",
+  "{0}, bütçe {1}": "{0}, orçamento {1}",
+  "{0} sonra yeni birlik": "novas unidades em {0}",
+  "hazırlık %{0}": "prontidão {0}%",
+  "yeni model durdu": "novo modelo parado",
+  "yeni model %{0}": "novo modelo {0}%",
+  "yeni model hazır": "novo modelo pronto",
+  "eski model var": "há modelos antigos",
+  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "O que é aposentado sai de serviço na hora. Fechado em guerra."
 }

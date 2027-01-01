@@ -2549,7 +2549,7 @@
   "Danışmana bırak": "Serahkan ke penasihat",
   "Henüz hamle yapmadın. Bir anlaşma, vergi ya da yaptırım kararı verince sonucu burada izlersin.": "Kamu belum membuat langkah. Setelah memutuskan perjanjian, pajak, atau sanksi, hasilnya bisa diikuti di sini.",
   "Rozetler o günden beri değişenleri gösterir; dünyadaki başka olayların payı da vardır.": "Lencana menunjukkan yang berubah sejak saat itu; peristiwa lain di dunia juga berpengaruh.",
-  "Haritada göster": "Tampilkan di peta",
+  "Haritada göster": "Lihat di peta",
   "bugün": "hari ini",
   "{0} gün önce": "{0} hari lalu",
   "Henüz belirgin bir değişiklik yok": "Belum ada perubahan jelas",
@@ -6877,5 +6877,18 @@
   "{0} onarıma girdi ({1})": "{0} masuk perbaikan ({1})",
   "Birinin geçiş izni yeter: {0}.": "Cukup izin lintas dari salah satu: {0}.",
   "Gemiyle {0} kıyısına çıkar, oradan karadan ilerler.": "Unitmu mendarat di {0} dengan kapal, lalu maju lewat darat.",
-  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Unitmu mendarat di {0} dengan kapal, lalu maju lewat {1}."
+  "Gemiyle {0} kıyısına çıkar, {1} üzerinden karadan ilerler.": "Unitmu mendarat di {0} dengan kapal, lalu maju lewat {1}.",
+  "Kuvvetler": "Pasukan",
+  "Kuvvetlerin": "Pasukanmu",
+  "dokun, yönet": "ketuk untuk kelola",
+  "Süren işler": "Sedang berjalan",
+  "Günlük gider": "Biaya harian",
+  "{0}, bütçe {1}": "{0}, anggaran {1}",
+  "{0} sonra yeni birlik": "unit baru dalam {0}",
+  "hazırlık %{0}": "kesiapan {0}%",
+  "yeni model durdu": "model baru terhenti",
+  "yeni model %{0}": "model baru {0}%",
+  "yeni model hazır": "model baru siap",
+  "eski model var": "ada model lama",
+  "Emekli edilen hemen hizmetten çıkar. Savaşta kapalıdır.": "Yang dipensiunkan langsung keluar dari dinas. Ditutup saat perang."
 }

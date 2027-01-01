@@ -1,6 +1,6 @@
-# Envanter ekranı
+# Kuvvetler ekranı
 
-Ordu › Envanter, bir birliğin siparişten emekliliğe yolunu tek ekranda gösterir. Sayılar `src/motor/hat.ts` dosyasından, çizim `src/harita/envanterUi.js` dosyasından gelir.
+Ordu › Kuvvetler, bir birliğin siparişten emekliliğe yolunu tek ekranda gösterir. Eski Envanter ve Geliştir sekmeleri burada birleşti: üstte beş durak, altında beş kuvvet tek satır olarak durur, dokunulan açılır ve aynı anda yalnız biri açık kalır. Ordular sekmesi de aynı düzendedir. Panele yeni bilgi eklerken kapalı satırı uzatma, açılan karta koy. Sayılar `src/motor/hat.ts` dosyasından, çizim `src/harita/envanterUi.js` dosyasından gelir.
 
 - **Üretim:** biten sipariş yedeğe katılır, orduya oyuncu ya da komutan bakanı dağıtır.
 - **Yeni nesil:** program bitince model üretime açılır; eldekilerin yerine geçmez. Kasa yetmezse program durur.
