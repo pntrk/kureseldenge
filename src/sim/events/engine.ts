@@ -5,6 +5,7 @@ import { strength } from '../military/forces';
 import { applyEvent, eventOther } from './apply';
 import { processScheduled } from './effects';
 import { EVENTS, eventWeight } from './catalog';
+import { fitOf } from './fit';
 import { asSeat, humans, inSeat, isHuman } from '../seats';
 import { moodOf } from '../fortune/mood';
 import { hash01 } from '../personality';
@@ -21,7 +22,7 @@ function happen(state: GameState, id: string, rng: number, ask?: boolean): { sta
   const isPlayer = isHuman(state, id);
   const asked = state.fortune?.asked[id] ?? [];
   // `ask`: doğru ise yalnız karar soruları, yanlış ise yalnız sorusuz olaylar; yoksa hepsi
-  const weigh = (k: EventKind) => eventWeight(k, isPlayer) * (moodOf(state)?.events[k] ?? 1) * (isPlayer && asked.includes(k) ? 0 : 1);
+  const weigh = (k: EventKind) => eventWeight(k, isPlayer) * (moodOf(state)?.events[k] ?? 1) * (isPlayer && asked.includes(k) ? 0 : 1) * (isPlayer && EVENTS[k].options.length ? fitOf(state, id, k).weight : 1);
   const kinds = (Object.keys(EVENTS) as EventKind[]).filter((k) => !EVENTS[k].chainOnly && (ask === undefined || EVENTS[k].options.length > 0 === ask) && weigh(k) > 0 && EVENTS[k].eligible(state, id));
   if (kinds.length === 0) return { state, rng };
   const total = kinds.reduce((s, k) => s + weigh(k), 0);

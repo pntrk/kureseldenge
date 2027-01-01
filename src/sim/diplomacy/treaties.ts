@@ -3,6 +3,7 @@ import { PERSONALITIES, personalityOf, treatyAttitude } from '../personality';
 import { hasResource, isEnergyExporter } from '../identity';
 import { logForPlayer } from '../log';
 import type { GameState, Reason, TreatyCategory, TreatyType } from '../types';
+import { mayPass } from '../military/route';
 import { buildDiplomacyIndex, MAX_TRADE_PARTNERS, propagateTreatyIndexAdd } from './effects';
 import {
   adjustCredibility,
@@ -105,8 +106,8 @@ export const TREATY_SPECS: Record<TreatyType, TreatySpec> = {
     label: tx('Askeri geçiş hakkı'),
     category: 'defense',
     threshold: 15,
-    maxPartners: 6,
-    summary: tx('Bölgesel konuşlanma ve cephe lojistik ikmalini (+%8) güçlendirir'),
+    maxPartners: 0,
+    summary: tx('Kara birliklerin topraklarından geçer, uzaktaki cepheye kara yolu açılır'),
   },
   militaryBase: {
     id: 'militaryBase',
@@ -302,6 +303,10 @@ export function evaluateProposal(
   if (type === 'energyPact' && !isEnergyExporter(cFrom) && !isEnergyExporter(cTo)) {
     blocked = true;
     reasons.push({ label: tx('Taraflardan en az biri enerji ihracatçısı olmalı'), amount: 0 });
+  }
+  if (type === 'militaryAccess' && !hasTreaty(state, from, to, 'militaryAccess') && mayPass(state, from, to)) {
+    blocked = true;
+    reasons.push({ label: tx('Bağınız geçiş iznini zaten veriyor'), amount: 0 });
   }
   if (type === 'militaryBase' && !hasTreaty(state, from, to, 'alliance') && !hasTreaty(state, from, to, 'militaryAccess')) {
     blocked = true;

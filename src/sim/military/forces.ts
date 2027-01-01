@@ -6,6 +6,7 @@ import { branchMult, type CustomModels } from './models';
 import { DOCTRINES, UNITS } from './units';
 import { copyTable } from '../table';
 import { PLANT_ARMY, plantsOf } from '../course';
+import { canMeet } from './route';
 
 export const REFERENCE_SPENDING_PER_SOLDIER = 100_000;
 const QUALITY_LIMITS = [0.25, 4] as const;
@@ -24,11 +25,11 @@ export function isNeighbor(state: GameState, a: string, b: string): boolean {
   return (state.neighbors[a] ?? []).includes(b);
 }
 
-/** Bir ülkenin belirli bir cepheye konuşlandırma yapıp yapamayacağı (kara komşusu VEYA aktif denizaşırı savaş hedefi). */
+/** Bir ülkenin belirli bir cepheye konuşlandırma yapıp yapamayacağı (kara komşusu ya da izinli kara yolundan veya denizden ulaşılan savaş). */
 export function canDeployTo(state: GameState, from: string, to: string): boolean {
   if (isNeighbor(state, from, to)) return true;
   const key = from < to ? `${from}|${to}` : `${to}|${from}`;
-  return key in state.wars;
+  return key in state.wars && canMeet(state, from, to);
 }
 
 /** Bir ülkenin aktif cephe hedefleri: tüm kara komşuları + aktif denizaşırı savaş düşmanları. */

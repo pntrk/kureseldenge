@@ -27,7 +27,8 @@ import {
   type War,
 } from '../types';
 import { withoutBlocMember } from '../diplomacy/actions';
-import { canDeployTo, deployedTotal, frontKey, isNeighbor, navalPower, quality, reserve, strength } from './forces';
+import { landRoute } from './route';
+import { canDeployTo, deployedTotal, frontKey, navalPower, quality, reserve, strength } from './forces';
 import { handOverParts, mergedParts } from './parts';
 import { branchMult, branchProfile, combatTraitShares, distributeBranchLoss, modelDef, syncInventory, type CustomModels } from './models';
 import { applyCasualtiesToGroups, forcesPower, frontBranchForces, recallInvalidGroups, zeroForces } from './groups';
@@ -230,7 +231,8 @@ function fight(state: GameState, key: string, war: War, day: DayTables, { pinned
     return state;
   }
 
-  const isNaval = war.kind === 'naval' || !isNeighbor(state, war.attacker, war.defender);
+  const isNaval = !landRoute(state, war.attacker, war.defender); // geçiş izni alınınca ya da bitince cephenin türü de değişir
+  if (isNaval !== (war.kind === 'naval')) { war = { ...war, kind: isNaval ? 'naval' : 'land' }; state = { ...state, wars: { ...state.wars, [key]: war } }; }
   const coastalShared = att.coastal && def.coastal;
   const aFront = state.deployments[frontKey(war.attacker, war.defender)] ?? 0;
   const dFront = state.deployments[frontKey(war.defender, war.attacker)] ?? 0;

@@ -10,10 +10,11 @@ import { declareWar, isDigesting, PLAYER_GRACE_DAYS, warsOf } from '../military/
 import { appendLog } from '../log';
 import { pick } from '../rng';
 import { clamp, LIMITS, UNIT_TYPES, type Country, type EventKind, type GameState, type Reason } from '../types';
-import { borderRivals, coldNeighbors, coldOnes, enemiesOf, EVENTS, pipelineBuyers, rapprochementPartners, refugeeSources, warmOnes, warringOthers } from './catalog';
+import { borderRivals, coldNeighbors, coldOnes, enemiesOf, EVENTS, needyFriends, pipelineBuyers, rapprochementPartners, refugeeSources, warringOthers } from './catalog';
 import { moodOf } from '../fortune/mood';
 import { hasResource } from '../identity';
 import { applyEffects } from './effects';
+import { fitOf } from './fit';
 import { isHuman } from '../seats';
 import { logConcerned } from '../events/effects';
 import { num, tx } from '../../i18n';
@@ -33,7 +34,7 @@ export function eventOther(state: GameState, kind: EventKind, countryId: string,
   else if (kind === 'spyRing' || kind === 'defector') pool = coldOnes(state, countryId);
   else if (kind === 'borderShow') pool = coldNeighbors(state, countryId);
   else if (kind === 'mediation') pool = warringOthers(state, countryId);
-  else if (kind === 'allyPlea') pool = warmOnes(state, countryId);
+  else if (kind === 'allyPlea') pool = needyFriends(state, countryId);
   else if (kind === 'frontRaid' || kind === 'corridor') pool = enemiesOf(state, countryId);
   else if (kind === 'cyberAttack') {
     // Saldırının izi en kötü ilişkideki ülkeye çıkar (eşitlikte alfabetik).
@@ -43,6 +44,8 @@ export function eventOther(state: GameState, kind: EventKind, countryId: string,
     return { otherId: worst, rng };
   }
   if (pool.length === 0) return { otherId: null, rng };
+  // Oyuncuya sorulacaksa karşı taraf da o günün hâline uymalı
+  if (isHuman(state, countryId) && EVENTS[kind].options.length) { const fit = pool.filter((x) => fitOf(state, countryId, kind, x).weight > 0); if (fit.length) pool = fit; }
   const r = pick(rng, [...pool].sort());
   return { otherId: r.item, rng: r.rng };
 }
@@ -58,65 +61,17 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
   let c: Country = { ...base };
   let next = state;
   const notes: string[] = [];
-  let growth = 0;
-  let stabilityPerDay = 0;
-  let days = 0;
   const stab = (d: number) => {
     c.stability = clamp(c.stability + d, ...LIMITS.stability);
     notes.push(tx`istikrar ${d > 0 ? '+' : ''}${d}`);
-  };
-  const pay = (amount: number) => {
-    const paid = Math.min(c.treasury, amount);
-    c.treasury -= paid;
-    c.debt += amount - paid;
   };
   const relate = (other: string | null, d: number) => {
     if (!other) return;
     next = adjustRelation(next, countryId, other, d);
     notes.push(tx`${next.countries[other]?.name ?? other} ile ilişki ${d > 0 ? '+' : ''}${d}`);
   };
-  const neighbors = (state.neighbors[countryId] ?? []).filter((n) => state.countries[n]);
 
   switch (kind) {
-    case 'earthquake':
-      c.gdp *= 0.98;
-      notes.push(tx('GSYİH −%2'));
-      stab(-5);
-      growth = -0.03;
-      days = 180;
-      if (option === 0) {
-        c.debt += c.gdp * 0.005;
-        stab(3);
-      } else if (option === 1) {
-        pay(c.gdp * 0.01);
-        growth /= 2;
-      }
-      break;
-    case 'crisis':
-      days = 365;
-      if (option === 1) {
-        stab(-8);
-        growth = -0.02;
-      } else {
-        c.debt += c.gdp * 0.03;
-        growth = -0.01;
-      }
-      break;
-    case 'boom':
-      growth = 0.03;
-      days = 365;
-      break;
-    case 'govCrisis':
-      stab(-15);
-      if (option === 1) {
-        stab(10);
-        for (const n of neighbors) relate(n, -10);
-      } else {
-        stab(5);
-        growth = -0.01;
-        days = 90;
-      }
-      break;
     case 'coup':
       c.stability = 25;
       // Asker sayısı birlik kollarından türetilir: kesinti kollara ve envantere işlenmezse ertesi gün geri gelir
@@ -128,11 +83,6 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
       relate(otherId, option === 1 ? -15 : -60);
       stab(option === 1 ? -3 : 5);
       break;
-    case 'discovery':
-      growth = 0.02;
-      days = 730;
-      for (const n of neighbors) relate(n, -10);
-      break;
     case 'refugees':
       c.unemployment = clamp(c.unemployment + 2, ...LIMITS.unemployment);
       notes.push(tx('işsizlik +2'));
@@ -142,26 +92,10 @@ export function applyEvent(state: GameState, kind: EventKind, countryId: string,
         stab(-5);
       } else relate(otherId, -15);
       break;
-    case 'pandemic':
-      days = 120;
-      growth = option === 1 ? -0.05 : -0.02;
-      stabilityPerDay = option === 1 ? 0 : -0.1;
-      break;
-    case 'rapprochement':
-      relate(otherId, 30);
-      break;
-    case 'tech':
-      growth = 0.015;
-      days = 1095;
-      break;
   }
   c.gdp = Math.max(c.gdp, 1);
   next = { ...next, countries: { ...next.countries, [countryId]: c }, recentEvents: [...next.recentEvents, { kind, countryId, day: state.day }] };
   if (kind === 'coup') next = applyCasualtiesToGroups(next, countryId, '', zeroForces()); // ordu grupları yeni mevcuda sığar
-  if (days > 0 && (growth !== 0 || stabilityPerDay !== 0)) {
-    next = { ...next, activeEvents: [...next.activeEvents, { kind, countryId, start: state.day, end: state.day + days, growth, stability: stabilityPerDay }] };
-    if (growth !== 0) notes.push(tx`ekonomi ${growth > 0 ? '+' : '−'}${pct(Math.abs((growth * days) / 365))}, ${zaman(days)} içinde`);
-  }
   next = logConcerned(next, state, countryId, otherId, `${EVENTS[kind].label} (${base.name}): ${notes.join(', ')}`);
   // Sınır olayı tırmanabilir: düşmanca ilişki + yeterli üstünlük → yapay zekâ savaş ilan eder.
   // Yalnızca sert karşılıkta (seçenek 0); savaştaki, paktlı ya da gücü sıfır taraflar arasında tırmanmaz.

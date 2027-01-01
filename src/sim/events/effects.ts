@@ -5,6 +5,7 @@ import { hasResource } from '../identity';
 import { appendLog } from '../log';
 import { clamp, LIMITS, type Country, type EventKind, type GameState, type ScheduledEvent } from '../types';
 import { EVENTS } from './catalog';
+import { growthFlow, SUPPORT_DAYS } from './active';
 import { describeEffects, type EventEffect } from './effectText';
 import { humans, isHuman } from '../seats';
 
@@ -63,6 +64,7 @@ export function applyEffects(state: GameState, kind: EventKind, countryId: strin
         break;
       case 'support':
         c.support = clamp(c.support + e.amount, ...LIMITS.support);
+        activeEvents.push({ kind, countryId, start: state.day, end: state.day + SUPPORT_DAYS, growth: 0, stability: 0, support: e.amount });
         break;
       case 'unemployment':
         c.unemployment = clamp(c.unemployment + e.amount, ...LIMITS.unemployment);
@@ -81,7 +83,13 @@ export function applyEffects(state: GameState, kind: EventKind, countryId: strin
         c.debt += c.gdp * e.gdpShare;
         break;
       case 'growth':
-        activeEvents.push({ kind, countryId, start: state.day, end: state.day + e.days, growth: e.rate, stability: 0 });
+        activeEvents.push({ kind, countryId, start: state.day, end: state.day + e.days, growth: e.rate, stability: 0, income: growthFlow(base.gdp, e.rate) });
+        break;
+      case 'calm':
+        activeEvents.push({ kind, countryId, start: state.day, end: state.day + e.days, growth: 0, stability: e.amount });
+        break;
+      case 'debtCut':
+        c.debt *= 1 - e.pct;
         break;
       case 'energyShock':
         energyShock += e.amount;
@@ -91,6 +99,8 @@ export function applyEffects(state: GameState, kind: EventKind, countryId: strin
           if (otherId) relate(otherId, e.amount);
         } else if (e.target === 'oilExporters') {
           for (const o of Object.values(state.countries)) if (hasResource(o, 'oil')) relate(o.id, e.amount);
+        } else if (e.target === 'neighbors') {
+          for (const o of state.neighbors[countryId] ?? []) relate(o, e.amount);
         } else if (base.regime === 'democracy') {
           for (const o of Object.values(state.countries)) if (o.regime === 'democracy') relate(o.id, e.amount);
         }

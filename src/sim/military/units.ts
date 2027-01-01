@@ -293,6 +293,7 @@ export function ensureCountryFields<T extends Partial<Country> & Pick<Country, '
     licenses: raw.licenses,
     modernized: raw.modernized,
     modernizing: raw.modernizing,
+    repairing: raw.repairing,
     army: raw.army,
     elite: raw.elite,
     kit: raw.kit,

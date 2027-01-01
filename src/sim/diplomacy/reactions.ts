@@ -5,6 +5,7 @@ import { tx } from '../../i18n';
 import { logForPlayer } from '../log';
 import { isNeighbor, MIN_NAVY_FOR_OVERSEAS, strength } from '../military/forces';
 import { syncInventory } from '../military/inventory';
+import { landRoute } from '../military/route';
 import { coalitionAgainst, COALITION_JOINERS, truceUntil } from '../military/strategy';
 import { manpowerTotal } from '../military/units';
 import { isAtWar, warKey, warsOf } from '../military/war';
@@ -82,7 +83,7 @@ const aside = (state: GameState, id: string, attacker: string) =>
   hasTreaty(state, id, attacker, 'alliance') || isAtWar(state, id, attacker) || state.countries[id].overlordId === attacker || state.countries[attacker].overlordId === id;
 
 function reaches(state: GameState, id: string, attacker: string): boolean {
-  if (isNeighbor(state, id, attacker)) return true;
+  if (landRoute(state, id, attacker)) return true;
   const [me, him] = [state.countries[id], state.countries[attacker]];
   return me.coastal && him.coastal && (me.forces.navy ?? 0) >= MIN_NAVY_FOR_OVERSEAS;
 }

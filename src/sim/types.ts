@@ -247,6 +247,7 @@ export interface Country {
   licenses?: ModelId[]; // lisansla üretilen yabancı modeller
   modernized?: Record<ModelId, number>; // modernize edilmiş adet
   modernizing?: Modernization[];
+  repairing?: Modernization[]; // paralı onarımdaki yıpranmış araçlar
   army?: ArmyBooks;
   drill?: number; // savunma bütçesinin orduya yansımış payı; bütçe değişince günler içinde ona yaklaşır
   kit?: Partial<Record<ClassId, number>>; // araç sınıflarının kendi kolundaki payı, 0–1
@@ -739,7 +740,7 @@ export type EventKind =
   // dinamik ekonomi, cephe ve diplomasi olayları
   | 'costOfLiving' | 'warWeariness' | 'armsExportBoom' | 'diplomaticSummit'
   // duruma bağlı, riskli seçenekli kararlar (yalnız oyuncuya sorulur)
-  | 'spyRing' | 'borderShow' | 'mediation' | 'defector' | 'oreTender' | 'officers' | 'frontRaid' | 'corridor' | 'worldFair' | 'offshoreDrill' | 'allyPlea' | 'smugglers'
+  | 'spyRing' | 'borderShow' | 'mediation' | 'defector' | 'oreTender' | 'officers' | 'frontRaid' | 'corridor' | 'worldFair' | 'offshoreDrill' | 'allyPlea' | 'smugglers' | 'debtDeal' | 'unity'
   // zincir olayları (yalnızca bir kararın sonucu olarak gelir)
   | 'opecRetaliation' | 'subsidyBill' | 'strikeWave' | 'scandalGrows' | 'unrestReturns' | 'billsArrive' | 'costOfLivingCrisis' | 'mineDisaster';
 
@@ -750,6 +751,9 @@ export interface ActiveEvent {
   end: number;
   growth: number; // yıllık büyüme etkisi
   stability: number; // günlük istikrar etkisi
+  support?: number; // sürdüğü sürece halk desteği hedefine eklenen
+  income?: number; // her adım hazineye giren (eksi: çıkan) para
+  label?: string; // olay değil anlaşmaysa adı
 }
 
 /** Bir kararın sonucu olarak ileride gelecek zincir olayı. */

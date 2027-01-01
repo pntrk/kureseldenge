@@ -13,6 +13,7 @@ import { stepOutput } from './output';
 import { resourceGrowth, stepEnergy } from './energy';
 import { eventGrowth, eventStability, expireEvents } from './events/apply';
 import { rollEvents } from './events/engine';
+import { stepEventFlows } from './events/active';
 import { appendLog, privateEntry } from './log';
 import { stepAims } from './military/aim';
 import { stepWill } from './military/will';
@@ -27,6 +28,7 @@ import { processRecruitment } from './military/recruit';
 import { buildStrategicIndex, stepCoalitionsAndProxyAid, stepStrategicDynamics } from './military/strategy';
 import { stepPolitics, supportStability } from './politics';
 import { dropStaleWarCalls, stepWarReactions } from './military/war';
+import { recallInvalidGroups } from './military/groups';
 import { ensureCountryFields } from './military/units';
 import { dayOffset } from './stagger';
 import { stepResearch } from './tech/engine';
@@ -232,7 +234,10 @@ export function tick(previous: GameState): GameState {
     const flow = next.countries[me].treasury - lentOut.countries[me].treasury;
     if (flow !== 0) next = asSeat(next, me, (s) => ({ ...s, lastChanges: withFlow(s.lastChanges, tx('Dış kredi ve yatırım'), flow) }));
   }
-  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepProvinces(eachSeat(stepPolitics(stepEnergy(stepWarReactions(stepAid(stepWill(stepAims(resolveCombat(processRecruitment(next)))))))), stepElections)))));
+  const flowed = stepEventFlows(next);
+  next = flowed.state;
+  for (const me of humans(next)) if (flowed.flows[me]) next = asSeat(next, me, (s) => ({ ...s, lastChanges: withFlow(s.lastChanges, tx('Süren kararlar'), flowed.flows[me]) }));
+  next = stepDiplomacyMaintenance(stepCoalitionsAndProxyAid(stepStrategicDynamics(stepProvinces(eachSeat(stepPolitics(stepEnergy(stepWarReactions(stepAid(stepWill(stepAims(resolveCombat(recallInvalidGroups(processRecruitment(next))))))))), stepElections)))));
   if (next.playerId && !next.countries[next.playerId]) next = { ...next, lastChanges: [] };
   if (day % DRIFT_INTERVAL === 1) next = driftRelations(next, DRIFT_INTERVAL);
   const actors = aiActorsToday(next, day);

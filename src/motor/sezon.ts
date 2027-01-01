@@ -490,17 +490,21 @@ export function sezonKur(b: SezonBaglam) {
     if (odul) b.say('perde', odul, tx`${p + 1}. dönemi ${sira}. sırada bitirdin.`);
     return { sira, odul };
   }
+  /** Karşılığı kalmamış pencere gösterilmez. Kuyruktan yalnız dünya saati ya da hamle siler: bakmak dünyayı değiştirirse oyuncular ayrı dünya görür. */
+  const canli = (q: Bekleyen): boolean => (q.tur === 'kriz' ? !!d.kriz : q.tur === 'koalisyon' ? !!d.koalisyon : q.tur === 'ikili' ? ikiliGecerli(s(), ben, q.q) : true);
+  const ilk = (): Bekleyen | undefined => d.kuyruk.find(canli);
+  const ayikla = () => { while (d.kuyruk.length && !canli(d.kuyruk[0])) d.kuyruk.shift(); };
   /** Dünya beklemez: yanıtsız pencere bir gün sonra bedelsiz seçenekle (sonuncusu) kapanır. */
   function pencereSure() {
     if (!d.kuyruk.length) { d.bekleme = 0; return; }
     d.bekleme = (d.bekleme ?? 0) + 1;
     if (d.bekleme < PENCERE_SURE) return;
     d.bekleme = 0;
-    if (!pencere()) return;
     if (!sec(secenekler().length - 1)) d.kuyruk.shift();
   }
   function gun() {
     if (!s().countries[ben]) return;
+    ayikla();
     if (b.cok) pencereSure();
     const no = Math.min(3, Math.floor(s().day / PERDE_GUN));
     if (no > d.perde) {
@@ -528,16 +532,15 @@ export function sezonKur(b: SezonBaglam) {
     return k.hedef === ben ? tx`Saldıracaklar: ${ad}. Kalan süre ${gun}. Güçleri ${saldiran}, seninki müttefiklerinle ${savunan}. ${savunan > saldiran ? tx('Böyle kalırsa saldıramazlar.') : tx('Güçlerini geçersen saldıramazlar.')}` : tx`Saldıracaklar: ${ad}. Kalan süre ${gun}. Güçleri ${saldiran}, savunan taraf ${savunan}.`;
   }
   function secenekler(): Secenek[] {
-    const q = d.kuyruk[0];
+    const q = ilk();
     if (q?.tur === 'kriz' && d.kriz) return krizSecenek(d.kriz);
     if (q?.tur === 'koalisyon' && d.koalisyon) return koalisyonSecenek(d.koalisyon);
     if (q?.tur === 'ikili') return ikiliSec(q.q);
     return [{ ad: tx('Dönemi başlat'), alt: '', engel: '', f: () => {} }];
   }
   function pencere(): SezonPencere | null {
-    const q = d.kuyruk[0];
+    const q = ilk();
     if (!q) return null;
-    if (q.tur === 'ikili' && !ikiliGecerli(s(), ben, q.q)) { d.kuyruk.shift(); return pencere(); }
     const secenek = secenekler().map(({ ad, alt, engel }) => ({ ad, alt, engel }));
     if (q.tur === 'perde') {
       const p = PERDELER[q.perde], O = SIRA_ODUL[q.perde];
@@ -556,10 +559,10 @@ export function sezonKur(b: SezonBaglam) {
     if (q.tur === 'ikili') { const { a, b: z } = q.q, kim = (x: string) => ({ ad: tx`${adi(x)}: ilişkiniz ${Math.round(getRelation(s(), ben, x))}, gücü ${b.guc(x)}` });
       return { tur: 'ikili', ad: tx('İki teklif, bir imza'), etiket: tx('Seçim'), ulke: '', secenek, not: '', meta: [kim(a), kim(z)],
         metin: isAtWar(s(), a, z) ? tx`${adi(a)} ve ${adi(z)} birbiriyle savaşta. İkisi de seninle imza istiyor. Birini seçersen öteki teklifini geri çeker.` : tx`${adi(a)} ve ${adi(z)} birbirine düşman, ilişkileri ${Math.round(getRelation(s(), a, z))}. İkisi de seninle imza istiyor. Birini seçersen öteki teklifini geri çeker.` }; }
-    d.kuyruk.shift(); // karşılığı kalmamış pencere
-    return pencere();
+    return null;
   }
   function sec(i: number): boolean {
+    ayikla();
     const o = secenekler()[i];
     if (!d.kuyruk.length || !o || o.engel) return false;
     const q = d.kuyruk.shift()!;
@@ -584,5 +587,5 @@ export function sezonKur(b: SezonBaglam) {
   /** Oyuncuya karşı günü belli saldırının güçleri; yoksa boş. */
   const plan = (u: string) => { const p = (s().plannedAttacks ?? []).find((x) => x.target === ben && x.by.includes(u)); return p ? { ...saldiriGuc({ hedef: ben, uyeler: p.by }, p.by), ortak: !!p.joint, puan: p.joint ? DAGITMA_PUAN : b.carpili('caydir', CAYDIR_PUAN) } : null; };
   const uc: SezonUc = { bahisGor, pencereKoy: (q) => { if (s().countries[ben]) d.kuyruk.push({ tur: q }); }, pencereSil: () => { d.kuyruk = d.kuyruk.filter((q) => q.tur !== 'koalisyon'); } };
-  return { uc, baglam: b, plan, gun, pencere, sec, gorunum, bekliyor: () => d.kuyruk.length > 0, zafer: () => { d.zafer++; } };
+  return { uc, baglam: b, plan, gun, pencere, sec, gorunum, bekliyor: () => !!ilk(), zafer: () => { d.zafer++; } };
 }

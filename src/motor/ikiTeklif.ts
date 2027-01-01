@@ -45,14 +45,23 @@ export function ikiliUygula(s: GameState, ben: string, q: IkiTeklif, i: number, 
   const [kim, oteki] = i ? [q.b, q.a] : [q.a, q.b];
   let y = imzala(s, ben, kim, i ? q.tb : q.ta);
   const c = y.countries[ben], d = y.countries[kim];
-  if (i) {
-    const f = { ...c.forces, [q.kol]: c.forces[q.kol] + q.adet }, g = { ...d.forces, [q.kol]: d.forces[q.kol] - q.adet };
-    y = { ...y, countries: { ...y.countries, [ben]: { ...c, forces: f, troops: manpowerTotal(f), elite: q.kol === 'infantry' ? diluted(c, q.adet) : c.elite }, [kim]: { ...d, forces: g, troops: manpowerTotal(g) } } };
-  } else y = { ...y, countries: { ...y.countries, [ben]: { ...c, treasury: c.treasury + PESIN * para }, [kim]: { ...d, treasury: d.treasury - PESIN * para } } };
+  if (i) y = birlikVer(y, kim, ben, q.kol, q.adet);
+  else y = { ...y, countries: { ...y.countries, [ben]: { ...c, treasury: c.treasury + PESIN * para }, [kim]: { ...d, treasury: d.treasury - PESIN * para } } };
   return kus(s, y, ben, oteki, n);
 }
 
-const guclenme = (s: GameState, b: IkiliBaglam, u: UnitType, n: number) => { const c = s.countries[b.ben], f = { ...c.forces, [u]: c.forces[u] + n }; return b.gucu({ ...s, countries: { ...s.countries, [b.ben]: { ...c, forces: f, troops: manpowerTotal(f), elite: u === 'infantry' ? diluted(c, n) : c.elite } } }) - b.gucu(s); };
+const guclenme = (s: GameState, b: Pick<IkiliBaglam, 'ben' | 'gucu'>, u: UnitType, n: number) => { const c = s.countries[b.ben], f = { ...c.forces, [u]: c.forces[u] + n }; return b.gucu({ ...s, countries: { ...s.countries, [b.ben]: { ...c, forces: f, troops: manpowerTotal(f), elite: u === 'infantry' ? diluted(c, n) : c.elite } } }) - b.gucu(s); };
+
+/** Veren ülkenin `hedef` güç için yollayacağı en iyi kol; veren, o kolunun üçte birinden çoğunu yollamaz. */
+export function enIyiKol(s: GameState, b: Pick<IkiliBaglam, 'ben' | 'birimGuc' | 'gucu'>, veren: string, hedef: number): { u: UnitType; adet: number; g: number } {
+  const c = s.countries[b.ben];
+  return KOL.map((u) => { const ham = Math.ceil(hedef / b.birimGuc(u)), kat = c.forces[u] > 0 ? clamp(hedef / Math.max(1, guclenme(s, b, u, ham)), 1, 3) : 1, adet = Math.min(Math.ceil(ham * kat), Math.floor(s.countries[veren].forces[u] / 3)); return { u, adet, g: adet > 0 && c.forces[u] > 0 ? guclenme(s, b, u, adet) : 0 }; }).sort((p, r) => r.g - p.g)[0];
+}
+/** Birlik el değiştirir: verenden çıkar, alana girer. */
+export function birlikVer(s: GameState, veren: string, alan: string, kol: UnitType, adet: number): GameState {
+  const c = s.countries[alan], d = s.countries[veren], f = { ...c.forces, [kol]: c.forces[kol] + adet }, g = { ...d.forces, [kol]: Math.max(0, d.forces[kol] - adet) };
+  return { ...s, countries: { ...s.countries, [alan]: { ...c, forces: f, troops: manpowerTotal(f), elite: kol === 'infantry' ? diluted(c, adet) : c.elite }, [veren]: { ...d, forces: g, troops: manpowerTotal(g) } } };
+}
 
 /** O gün gelecek iki teklif: önce komşular ve seninle arası iyi olanlar; aynı çift ve son teklifi yapanlar yinelenmez. */
 export function ikiliBul(s: GameState, b: IkiliBaglam, adaylar: readonly string[], gecmis: readonly string[]): IkiTeklif | null {
@@ -71,7 +80,7 @@ export function ikiliBul(s: GameState, b: IkiliBaglam, adaylar: readonly string[
       const ta = EKONOMI.filter((t) => !hasTreaty(s, ben, a, t)).sort((p, r) => anlasmaDegeri(s, ben, a, r, b.para) - anlasmaDegeri(s, ben, a, p, b.para))[0];
       const tb = (getRelation(s, ben, z) >= 25 && !hasTreaty(s, ben, z, 'alliance') ? 'alliance' : GUVENLIK.find((t) => !hasTreaty(s, ben, z, t))) as TreatyType | undefined;
       // En çok gücü veren kol; veren ülke o kolunun üçte birinden çoğunu yollamaz
-      const kol = KOL.map((u) => { const ham = Math.ceil(SILAH_GUC / b.birimGuc(u)), kat = c.forces[u] > 0 ? clamp(SILAH_GUC / Math.max(1, guclenme(s, b, u, ham)), 1, 3) : 1, adet = Math.min(Math.ceil(ham * kat), Math.floor(s.countries[z].forces[u] / 3)); return { u, adet, g: adet > 0 && c.forces[u] > 0 ? guclenme(s, b, u, adet) : 0 }; }).sort((p, r) => r.g - p.g)[0];
+      const kol = enIyiKol(s, b, z, SILAH_GUC);
       if (!ta || !tb || kol.g < SILAH_EN_AZ || s.countries[a].treasury < 3 * PESIN * b.para) continue;
       const q: IkiTeklif = { a, b: z, ta, tb, kol: kol.u, adet: kol.adet, ek: Math.max(EK_PUAN, b.imzaPuan(z, tb) - b.imzaPuan(a, ta) + EK_FARK) };
       // Kural motorunun kabul etmeyeceği teklif gösterilmez

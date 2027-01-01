@@ -1,6 +1,8 @@
 import { isEnergyExporter } from '../identity';
 import type { EventKind, GameState } from '../types';
 import { EVENTS } from './catalog';
+import { SEASON_STEPS } from '../clock';
+import { growthFlow } from './active';
 import { gambleTest } from './chance';
 import type { EventEffect } from './effectText';
 
@@ -19,7 +21,9 @@ function worth(state: GameState, id: string, other: string | null, e: EventEffec
     case 'stability': return e.amount * 1.5;
     case 'support': return e.amount;
     case 'unemployment': return e.amount * -3;
-    case 'growth': return ((e.rate * e.days) / 365) * 700;
+    case 'growth': return (growthFlow(c.gdp, e.rate) * Math.min(SEASON_STEPS, e.days)) / HAZINE + ((e.rate * e.days) / 365) * 300;
+    case 'calm': return e.amount * e.days * 1.5;
+    case 'debtCut': return (c.debt * e.pct) / HAZINE / 2;
     case 'gdp': return e.pct * 800;
     case 'relation': return e.amount * 0.4;
     case 'capital': return e.amount * 1.2;
@@ -39,7 +43,7 @@ const PAYS = new Set<EventEffect['type']>(['treasury', 'debt', 'capital', 'taxCu
 const passive = (state: GameState, id: string, other: string | null, L: readonly EventEffect[]): boolean => L.every((e) => e.type !== 'gamble' && !PAYS.has(e.type) && worth(state, id, other, e) <= 0);
 
 /** Etkileri veriyle değil kodla uygulanan eski olayların seçenek değerleri. */
-const ESKI: Partial<Record<EventKind, number[]>> = { earthquake: [-15, -42, -11], crisis: [-52, -16], govCrisis: [-15, -20], border: [-17, -10], refugees: [-20, -15], pandemic: [-19, -3] };
+const ESKI: Partial<Record<EventKind, number[]>> = { border: [-17, -10], refugees: [-20, -15] };
 
 /** Seçeneklerin puanı. `war`: sınır olayında sert karşılık savaş çıkarıyor mu. */
 export function optionPoints(state: GameState, kind: EventKind, id: string, other: string | null, war = false): number[] {

@@ -1,6 +1,7 @@
 // Sürümlü oyun kaydı ve otomatik devam motoru (localStorage tabanlı, bozulma korumalı).
+import type { KararKaydi } from './sonuc';
 import { gunNo, SEASON_STEPS } from '../sim/clock';
-import type { GameState } from '../sim/types';
+import type { GameState, UnitType } from '../sim/types';
 import type { DanismanDurum } from './danisman';
 import type { KabineDurum } from './kabine';
 import type { TepkiDurum } from './tepki';
@@ -24,7 +25,9 @@ export interface MotorAnlik {
   istekler: {
     id: string;
     kim: string;
-    tur: 'satis' | 'takas' | 'ortak' | 'yaptirim' | 'koruma' | 'yardim' | 'silah' | 'ortakSaldiri';
+    tur: 'satis' | 'takas' | 'ortak' | 'yaptirim' | 'koruma' | 'yardim' | 'silah' | 'ortakSaldiri' | 'kredi' | 'tedarik';
+    kol?: UnitType;
+    adet?: number;
     hedef?: string;
     metin: string;
     karsilik: string;
@@ -48,6 +51,7 @@ export interface MotorAnlik {
   duzenZafer?: boolean;
   oduller?: string[];
   tekPaylasSon?: Record<string, number>;
+  kararlar?: KararKaydi[]; // verilen kararlar ve sonuçları
   anlasmaPuan?: Record<string, number>; // imzalanan anlaşmanın verdiği puan: bozulunca aynısı geri alınır
 }
 

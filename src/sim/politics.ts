@@ -1,4 +1,5 @@
 import { financeSupport, financeSupportReasons } from './finance/books';
+import { eventSupport } from './events/active';
 import { foodSupportDrag } from './trade/effects';
 import { buildDiplomacyIndex, type DiplomacyIndex } from './diplomacy/effects';
 import { diplomaticSupportDrag } from './diplomacy/geopolitics';
@@ -44,7 +45,7 @@ export function supportTarget(state: GameState, id: string, idx?: StrategicIndex
   const overextPenalty = -0.18 * overextensionOf(state, id, idx);
   const dipDrag = diplomaticSupportDrag(state, id, dipIdx);
   const fatigue = electionPeriod(c.regime) === null ? 0 : Math.max(MAX_FATIGUE, (FATIGUE_PER_YEAR * Math.max(0, state.day - c.govSince)) / 365);
-  return 55 + homeSupport(c) + war + exhaustionPenalty + overextPenalty + dipDrag + foodSupportDrag(state, id) + fatigue + financeSupport(state, id);
+  return 55 + homeSupport(c) + war + exhaustionPenalty + overextPenalty + dipDrag + foodSupportDrag(state, id) + eventSupport(state, id) + fatigue + financeSupport(state, id);
 }
 
 /** Destek hedefini 55'ten ayıran nedenler (ekran için); toplamları `supportTarget` ile aynıdır. */
@@ -62,6 +63,7 @@ export function supportReasons(state: GameState, id: string): Reason[] {
     { label: tx('Aşırı yayılma'), amount: -0.18 * overextensionOf(state, id) },
     { label: tx('Dış politika'), amount: diplomaticSupportDrag(state, id) },
     { label: tx('Geçim'), amount: livelihoodSupport(c) },
+    { label: tx('Süren kararlar'), amount: eventSupport(state, id) },
     { label: tx('Gıda sıkıntısı'), amount: foodSupportDrag(state, id) },
     { label: tx('İktidar yıpranması'), amount: electionPeriod(c.regime) === null ? 0 : Math.max(MAX_FATIGUE, (FATIGUE_PER_YEAR * Math.max(0, state.day - c.govSince)) / 365) },
     ...financeSupportReasons(state, id),

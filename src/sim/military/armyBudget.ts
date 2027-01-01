@@ -180,7 +180,9 @@ export function mergedBooks(winner: Country, population: number, gdp: number): A
 }
 
 const heldOf = (c: Country, item: ArmyItem): number => (item === 'infantry' ? c.forces.infantry : (c.inventory[item] ?? 0));
-export const retireCount = (c: Country, item: ArmyItem): number => Math.min(Math.floor(heldOf(c, item)), Math.ceil(heldOf(c, item) * RETIRE_SHARE));
+export const retireCount = (c: Country, item: ArmyItem, share = RETIRE_SHARE): number => Math.min(Math.floor(heldOf(c, item)), Math.ceil(heldOf(c, item) * share));
+/** Emekli edilen araçların hurda geliri. */
+export const scrapOf = (state: GameState, id: string, item: ArmyItem, n: number): number => (item === 'infantry' ? 0 : n * modelUnitCost(state.countries[id], item, state.customModels) * SCRAP);
 
 export function retireBlock(state: GameState, id: string, item: ArmyItem): string | null {
   const c = state.countries[id];
@@ -188,11 +190,11 @@ export function retireBlock(state: GameState, id: string, item: ArmyItem): strin
   return warsOf(state, id).length > 0 ? tx('Savaşta olmaz') : null;
 }
 
-/** Birliğin onda birini terhis eder ya da hurdaya ayırır. */
-export function retire(state: GameState, id: string, item: ArmyItem): GameState {
+/** Birliğin `share` kadarını (yazılmazsa onda birini) terhis eder ya da hurdaya ayırır. Yenilenmiş araçlar en sona kalır. */
+export function retire(state: GameState, id: string, item: ArmyItem, share = RETIRE_SHARE): GameState {
   if (retireBlock(state, id, item) !== null) return state;
   const c = state.countries[id];
-  const n = retireCount(c, item);
+  const n = retireCount(c, item, share);
   const branch = item === 'infantry' ? 'infantry' : modelDef(item, state.customModels)?.branch;
   if (!branch) return state;
   const forces = { ...c.forces, [branch]: Math.max(0, c.forces[branch] - n) };
@@ -203,7 +205,7 @@ export function retire(state: GameState, id: string, item: ArmyItem): GameState 
     next = {
       ...next,
       inventory: { ...c.inventory, [item]: left },
-      treasury: c.treasury + n * modelUnitCost(c, item, state.customModels) * SCRAP,
+      treasury: c.treasury + scrapOf(state, id, item, n),
       ...(modern !== undefined && modern > left ? { modernized: { ...c.modernized, [item]: left } } : {}),
     };
   }

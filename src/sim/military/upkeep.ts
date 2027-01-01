@@ -32,6 +32,10 @@ const PART_NEED = [0.5, 0.5, 0.75, 1, 1, 1] as const;
 export const MODERNIZE_DAYS = 60;
 const MODERNIZE_COST = 0.35; // yeni birim fiyatının payı
 const MODERN_PARTS: readonly PartId[] = ['electronics', 'munitions'];
+/** Paralı onarım: parçayı piyasadan alır, aracı bir günde tam hazır eder. Bağ kopuksa hazırlık sonra yine düşer. */
+export const REPAIR_DAYS = 24;
+const REPAIR_COST = 0.25; // eksik hazırlığın, yeni birim fiyatındaki payı
+const WORN = 0.99;
 const MIN_COUNT = 1; // bu sayının altındaki kalan birim için iş açılmaz
 
 export const readinessOf = (c: Country, model: ModelId): number => c.readiness?.[model] ?? 1;
@@ -116,6 +120,15 @@ function finishModernizing(c: Country, day: number): Country {
   return { ...c, modernized, modernizing: left.length > 0 ? left : undefined };
 }
 
+function finishRepair(c: Country, day: number): Country {
+  const jobs = c.repairing;
+  if (!jobs?.some((j) => j.until <= day)) return c;
+  const readiness = { ...c.readiness };
+  for (const j of jobs) if (j.until <= day) delete readiness[j.model];
+  const left = jobs.filter((j) => j.until > day);
+  return { ...c, readiness: Object.keys(readiness).length > 0 ? readiness : undefined, repairing: left.length > 0 ? left : undefined };
+}
+
 /** Oyuncunun biten modernizasyonu her gün işlenir. Derdi olmayan ülke aynı nesne kalır. */
 export function stepUpkeep(state: GameState): GameState {
   const world = state.day % WORLD_STEP === 0;
@@ -124,7 +137,7 @@ export function stepUpkeep(state: GameState): GameState {
   for (const id of world ? Object.keys(state.countries) : new Set([...humans(state), ...(warDay ? fighting : [])])) {
     const c = state.countries[id];
     if (!c) continue;
-    let next = finishModernizing(c, state.day);
+    let next = finishRepair(finishModernizing(c, state.day), state.day);
     if (fighting.has(id)) next = !warDay ? next : stepReadiness(state, trimModernized(next), WAR_STEP, true);
     else if (!isHuman(state, id)) next = stepReadiness(state, trimModernized(next), WORLD_STEP);
     else if (state.day % UPKEEP_STEP === 0) next = stepReadiness(state, trimModernized(next), UPKEEP_STEP);
@@ -150,6 +163,27 @@ export function settleReadiness(state: GameState): GameState {
     if (Object.keys(readiness).length > 0) countries[id] = { ...c, readiness };
   }
   return { ...state, countries };
+}
+
+export function repairCost(state: GameState, id: string, model: ModelId): number {
+  const c = state.countries[id];
+  return (c.inventory[model] ?? 0) * modelUnitCost(c, model, state.customModels) * (1 - readinessOf(c, model)) * REPAIR_COST;
+}
+
+/** Onarımın engeli; yoksa `null`. */
+export function repairBlock(state: GameState, id: string, model: ModelId): string | null {
+  const c = state.countries[id];
+  if (!c || !modelDef(model, state.customModels)) return tx('Bilinmeyen model');
+  if (c.repairing?.some((j) => j.model === model)) return tx('Sürüyor');
+  if ((c.inventory[model] ?? 0) < MIN_COUNT) return tx('Elde yok');
+  if (readinessOf(c, model) > WORN) return tx('Onarım gerekmiyor');
+  return armsMoney(c) < repairCost(state, id, model) ? tx('Hazine yetersiz') : null;
+}
+
+export function repair(state: GameState, id: string, model: ModelId): GameState {
+  if (repairBlock(state, id, model) !== null) return state;
+  const c = state.countries[id], job = { model, count: c.inventory[model], until: state.day + REPAIR_DAYS };
+  return logForPlayer({ ...state, countries: { ...state.countries, [id]: { ...payForArms(c, repairCost(state, id, model)), repairing: [...(c.repairing ?? []), job] } } }, [id], tx`${modelDef(model, state.customModels)!.name} onarıma girdi (${zaman(REPAIR_DAYS)})`);
 }
 
 /** Modernize edilmemiş adet. */

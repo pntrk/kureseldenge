@@ -10,6 +10,7 @@ import { logForPlayer } from '../log';
 import { clamp, type DoctrineId, type GameState, type Pact, type PendingWarCall, type War, type WarReactionLevel } from '../types';
 import { isNeighbor, MIN_NAVY_FOR_OVERSEAS, strength, warDays } from './forces';
 import { recallInvalidGroups } from './groups';
+import { landRoute } from './route';
 import { applyMeasure, applyReactions, joinersOf, recordReaction, stepReactions, warReactions, type ReactionTie, MAX_JOINERS, worldAid } from '../diplomacy/reactions';
 import { addThreat, attackerHold, estimateWarThreat, truceUntil } from './strategy';
 import { DOCTRINE_COOLDOWN_DAYS, DOCTRINES } from './units';
@@ -72,7 +73,7 @@ export function canDeclareWar(state: GameState, attacker: string, defender: stri
   if (truceEnd > state.day) {
     return tx`Barış ateşkesi devam ediyor (${zaman(truceEnd - state.day)} kaldı)`;
   }
-  if (isNeighbor(state, attacker, defender)) return null;
+  if (landRoute(state, attacker, defender)) return null;
   if (!att.coastal || !def.coastal) return tx('Ortak kara sınırı yok ve denizaşırı erişim mümkün değil');
   if ((att.forces.navy ?? 0) < MIN_NAVY_FOR_OVERSEAS) {
     return tx`Denizaşırı harekât için en az ${MIN_NAVY_FOR_OVERSEAS} savaş gemisi gerekir`;
@@ -81,7 +82,7 @@ export function canDeclareWar(state: GameState, attacker: string, defender: stri
 }
 
 export function warKindBetween(state: GameState, a: string, b: string): 'land' | 'naval' {
-  return isNeighbor(state, a, b) ? 'land' : 'naval';
+  return landRoute(state, a, b) ? 'land' : 'naval';
 }
 
 const nameOf = (state: GameState, id: string) => state.countries[id]?.name ?? id;

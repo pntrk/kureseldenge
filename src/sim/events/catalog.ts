@@ -6,9 +6,10 @@ import { shortageOf } from '../trade/effects';
 import { getRelation } from '../diplomacy/relations';
 import { isHuman } from '../seats';
 import { gambleTest } from './chance';
+import { needWhy } from './fit';
 import { zaman } from '../clock';
 import type { Country, EventKind, GameState } from '../types';
-import { describeEffects, describeGamble, type EventEffect } from './effectText';
+import { describeEffects, describeGamble, gambleNeed, type EventEffect } from './effectText';
 import { tx } from '../../i18n';
 
 export interface EventOption {
@@ -50,6 +51,9 @@ export function optionLabels(state: GameState, kind: EventKind, id: string, othe
     return `${o.base} (${o.effects.map(text).filter(Boolean).join(o.effects.some((e) => e.type === 'gamble' || e.type === 'chain') ? '; ' : ', ')})`;
   });
 }
+/** Seçeneğin şartı (güç, istikrar, itibar) ve bugün tutup tutmadığı; şartsızsa boş. */
+export const optionNeed = (state: GameState, kind: EventKind, id: string, other: string | null, i: number): string =>
+  (EVENTS[kind].options[i]?.effects ?? []).map((e) => (e.type === 'gamble' ? gambleNeed(e, gambleTest(state, id, other, e)) : '')).filter(Boolean).join(' ');
 const country = (s: GameState, id: string): Country => s.countries[id];
 const daysToElection = (s: GameState, id: string) => {
   const next = country(s, id).nextElection;
@@ -92,6 +96,8 @@ export function warmOnes(state: GameState, id: string): string[] {
   const near = state.neighbors[id] ?? [];
   return [...new Set([...near, ...near.flatMap((n) => state.neighbors[n] ?? [])])].filter((n) => n !== id && state.countries[n] && !isAtWar(state, id, n) && getRelation(state, id, n) >= 25);
 }
+/** Gerçekten zorda olan dost ülkeler: savaşta, istikrarsız ya da kasası boş. */
+export const needyFriends = (state: GameState, id: string): string[] => warmOnes(state, id).filter((n) => needWhy(state, n) !== '');
 /** Oyuncunun karışmadığı savaşların tarafları (barışı bir insanın kararına kalmayanlar). */
 export function warringOthers(state: GameState, id: string): string[] {
   const out = new Set<string>();
@@ -102,18 +108,28 @@ export const enemiesOf = (state: GameState, id: string): string[] => warsOf(stat
 
 export const EVENTS: Record<EventKind, EventDef> = {
   earthquake: {
-    kind: 'earthquake', label: tx('Deprem'), description: tx('Büyük bir deprem şehirleri yıktı. Ekonomi %2 küçüldü; onarım bitene dek büyüme yavaşlayacak.'), weight: 1, eligible: always,
-    options: [{ label: tx('Uluslararası yardım iste (borç ~+17, istikrar −2, ekonomi −%1,5, 8 gün içinde)') }, { label: tx('Kendi kaynaklarınla onar (hazine ~−33, istikrar −5, ekonomi −%0,7, 8 gün içinde)') }, { label: tx('Bir şey yapma (istikrar −5, ekonomi −%1,5, 8 gün içinde)') }],
+    kind: 'earthquake', label: tx('Deprem'), description: tx('Büyük bir deprem şehirleri yıktı. Onarım bitene dek gelirin düşük kalacak.'), weight: 1, eligible: always,
+    options: [
+      opt(tx('Uluslararası yardım iste'), [{ type: 'gdp', pct: -0.02 }, { type: 'stability', amount: -2 }, { type: 'debt', gdpShare: 0.005 }, { type: 'growth', rate: -0.03, days: 180 }]),
+      opt(tx('Kendi kaynaklarınla onar'), [{ type: 'gdp', pct: -0.02 }, { type: 'stability', amount: -5 }, { type: 'treasury', gdpShare: 0.005 }, { type: 'growth', rate: -0.015, days: 180 }]),
+      opt(tx('Bir şey yapma'), [{ type: 'gdp', pct: -0.02 }, { type: 'stability', amount: -5 }, { type: 'growth', rate: -0.03, days: 180 }]),
+    ],
   },
   crisis: {
-    kind: 'crisis', label: tx('Ekonomik kriz'), description: tx('Bankacılık sistemi sarsıldı, piyasalar çöküyor.'), weight: 1, eligible: always,
-    options: [{ label: tx('Teşvik paketi (borç ~+100, ekonomi −%1, 15 gün içinde)') }, { label: tx('Kemer sıkma (istikrar −8, ekonomi −%2, 15 gün içinde)') }],
+    kind: 'crisis', label: tx('Ekonomik kriz'), description: tx('Borcun büyüdükçe piyasalar sana güvenmiyor, bankalar sarsıldı.'), weight: 1, eligible: always,
+    options: [
+      opt(tx('Teşvik paketi'), [{ type: 'debt', gdpShare: 0.015 }, { type: 'growth', rate: -0.01, days: 240 }]),
+      opt(tx('Kemer sıkma'), [{ type: 'stability', amount: -8 }, { type: 'growth', rate: -0.02, days: 240 }]),
+    ],
   },
-  boom: { kind: 'boom', label: tx('Ekonomik patlama'), description: tx('Yatırımlar ve ihracat rekor kırıyor.'), weight: 1, eligible: always, options: [] },
+  boom: { kind: 'boom', label: tx('Ekonomik patlama'), description: tx('Yatırımlar ve ihracat rekor kırıyor.'), weight: 1, eligible: always, options: [], effects: [{ type: 'growth', rate: 0.03, days: 365 }] },
   govCrisis: {
     kind: 'govCrisis', label: tx('Hükümet krizi'), description: tx('Koalisyon dağıldı, sokaklar karışık.'), weight: 1,
     eligible: (s, id) => country(s, id).regime !== 'authoritarian',
-    options: [{ label: tx('Hükümeti yeniden kur (istikrar −10, ekonomi −%0,2, 4 gün içinde)') }, { label: tx('Sıkıyönetim (istikrar −5, komşularla ilişki −10)') }],
+    options: [
+      opt(tx('Hükümeti yeniden kur'), [{ type: 'stability', amount: -10 }, { type: 'growth', rate: -0.01, days: 90 }]),
+      opt(tx('Sıkıyönetim'), [{ type: 'stability', amount: -5 }, { type: 'relation', target: 'neighbors', amount: -10 }]),
+    ],
   },
   coup: {
     kind: 'coup', label: tx('Darbe'), description: tx('Ordunun bir kısmı yönetime el koydu.'), weight: 1, options: [],
@@ -126,20 +142,23 @@ export const EVENTS: Record<EventKind, EventDef> = {
     kind: 'border', label: tx('Sınır olayı'), description: tx('Sınırda silahlı bir çatışma çıktı.'), weight: 8, playerWeight: 4, eligible: (s, id) => borderRivals(s, id).length > 0,
     options: [{ label: tx('Sert karşılık ver (ilişki −60, istikrar +5)') }, { label: tx('Özür dile (ilişki −15, istikrar −3)') }],
   },
-  discovery: { kind: 'discovery', label: tx('Kaynak keşfi'), description: tx('Büyük bir enerji yatağı bulundu; komşular kıskanıyor.'), weight: 1, eligible: always, options: [] },
+  discovery: { kind: 'discovery', label: tx('Kaynak keşfi'), description: tx('Büyük bir enerji yatağı bulundu; komşular kıskanıyor.'), weight: 1, eligible: always, options: [], effects: [{ type: 'growth', rate: 0.02, days: 730 }, { type: 'relation', target: 'neighbors', amount: -10 }] },
   refugees: {
     kind: 'refugees', label: tx('Mülteci dalgası'), description: tx('Komşudaki kaos yüz binleri sınıra yığdı.'), weight: 1, eligible: (s, id) => refugeeSources(s, id).length > 0,
     options: [{ label: tx('Sınırı kapat (istikrar −5, işsizlik +2, kaynakla ilişki −15)') }, { label: tx('Kabul et (istikrar −10, işsizlik +2, kaynakla ilişki +15)') }],
   },
   pandemic: {
     kind: 'pandemic', label: tx('Salgın'), description: tx('Hızla yayılan bir hastalık hastaneleri doldurdu.'), weight: 1, eligible: always,
-    options: [{ label: tx('Hayat devam etsin (istikrar −12, ekonomi −%0,7, 5 gün içinde)') }, { label: tx('Karantina (ekonomi −%1,6, 5 gün içinde, istikrar korunur)') }],
+    options: [
+      opt(tx('Hayat devam etsin'), [{ type: 'calm', amount: -0.1, days: 120 }, { type: 'growth', rate: -0.02, days: 120 }]),
+      opt(tx('Karantina'), [{ type: 'growth', rate: -0.05, days: 120 }]),
+    ],
   },
   rapprochement: {
     kind: 'rapprochement', label: tx('Diplomatik yakınlaşma'), description: tx('Liderler bir zirvede yakınlaştı.'), weight: 2,
-    eligible: (s, id) => rapprochementPartners(s, id).length > 0, options: [],
+    eligible: (s, id) => rapprochementPartners(s, id).length > 0, options: [], effects: [{ type: 'relation', target: 'other', amount: 30 }],
   },
-  tech: { kind: 'tech', label: tx('Teknoloji atılımı'), description: tx('Yerli bir buluş verimliliği artırdı.'), weight: 1, eligible: always, options: [] },
+  tech: { kind: 'tech', label: tx('Teknoloji atılımı'), description: tx('Yerli bir buluş verimliliği artırdı.'), weight: 1, eligible: always, options: [], effects: [{ type: 'growth', rate: 0.015, days: 1095 }] },
 
   // ── Ülke kimliğine bağlı olaylar ──
   opecCut: {
@@ -394,7 +413,7 @@ export const EVENTS: Record<EventKind, EventDef> = {
   },
   allyPlea: {
     kind: 'allyPlea', label: tx('Dost ülkeden yardım çağrısı'), description: tx('Zor günler geçiren dost bir ülke destek istiyor.'), weight: 1.1, playerOnly: true,
-    eligible: (s, id) => warmOnes(s, id).length > 0,
+    eligible: (s, id) => needyFriends(s, id).length > 0,
     options: [
       opt(tx('Kredi ve yardım gönder'), [{ type: 'treasury', gdpShare: 0.005 }, { type: 'relation', target: 'other', amount: 22 }, { type: 'capital', amount: 5 }]),
       opt(tx('Uzmanlar gönder'), [{ type: 'relation', target: 'other', amount: 10 }, { type: 'support', amount: -2 }]),
@@ -407,6 +426,23 @@ export const EVENTS: Record<EventKind, EventDef> = {
     options: [
       opt(tx('Büyük baskın düzenle'), [{ type: 'gamble', tilt: 'stability', win: [{ type: 'income', gdpShare: 0.007 }, { type: 'support', amount: 5 }], lose: [{ type: 'stability', amount: -4 }, { type: 'support', amount: -3 }] }]),
       opt(tx('Gümrükleri sıkılaştır'), [{ type: 'stability', amount: 2 }, { type: 'growth', rate: -0.003, days: 180 }]),
+    ],
+  },
+
+  debtDeal: {
+    kind: 'debtDeal', label: tx('Alacaklılar masada'), description: tx('Borcun ağırlaştı. Alacaklılar borcu hafifletmek için şart koşuyor.'), weight: 1, playerOnly: true, eligible: always,
+    options: [
+      opt(tx('Kemer sıkma karşılığı indirim'), [{ type: 'debtCut', pct: 0.3 }, { type: 'support', amount: -10 }, { type: 'stability', amount: -3 }]),
+      opt(tx('Devlet varlıklarını sat'), [{ type: 'income', gdpShare: 0.015 }, { type: 'growth', rate: -0.015, days: 240 }]),
+      opt(tx('Masadan kalk'), [{ type: 'support', amount: 4 }, { type: 'capital', amount: -5 }]),
+    ],
+  },
+  unity: {
+    kind: 'unity', label: tx('Ulusal birlik çağrısı'), description: tx('Ülke dağılmanın eşiğinde. Muhalefet ve ordu senden bir yol seçmeni bekliyor.'), weight: 1, playerOnly: true, eligible: always,
+    options: [
+      opt(tx('Muhalefetle güç paylaş'), [{ type: 'stability', amount: 12 }, { type: 'capital', amount: -8 }]),
+      opt(tx('Olağanüstü hal ilan et'), [{ type: 'calm', amount: 0.15, days: 120 }, { type: 'support', amount: -8 }, { type: 'relation', target: 'democracies', amount: -5 }]),
+      opt(tx('Halka destek paketi'), [{ type: 'treasury', gdpShare: 0.006 }, { type: 'support', amount: 12 }, { type: 'stability', amount: 5 }]),
     ],
   },
 
