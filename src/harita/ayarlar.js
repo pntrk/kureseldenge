@@ -16,7 +16,7 @@ export function ayarlarKur(S) {
   const el = S.$('ayarlar'), sek = el.querySelector('.ay-sek'), ic = el.querySelector('.ay-ic'), alt = el.querySelector('.ay-alt');
   const dosya = el.querySelector('input[type=file]');
   let ac = false, bol = 'ses', donus = null, durdurdu = false, not = null;
-  const BOL = [['ses', tx('Ses'), 'hoparlor'], ['uyari', tx('Bildirim'), 'zil'], ['kayit', tx('Kayıt'), 'disket'], ['dil', tx('Dil'), 'diplomasi'], ['gorunum', tx('Görünüm'), 'ekran']], CV = ['hesap', tx('Hesap'), 'karne'];
+  const BOL = [['ses', tx('Ses'), 'hoparlor'], ['uyari', tx('Bildirim'), 'zil'], ['kayit', tx('Kayıt'), 'disket'], ['dil', tx('Dil'), 'diplomasi'], ['gorunum', tx('Görünüm'), 'ekran'], ['kontrol', tx('Kontroller'), 'konum']], CV = ['hesap', tx('Hesap'), 'karne'];
   const bolumler = () => S.cevrim?.acik() ? [...BOL.filter(([k]) => k !== 'kayit'), CV] : [...BOL, CV];
 
   const anahtar = (f, a, acik, ad, aciklama) => `<button class="ay-anahtar" role="switch" aria-checked="${!!acik}" data-f="${f}" data-a="${a}"><span><b>${ad}</b>${aciklama ? `<small>${aciklama}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
@@ -56,6 +56,13 @@ export function ayarlarKur(S) {
     dil() {
       return `<div class="ay-iki">${LANGS.map(l => `<button class="cip" lang="${l.id}" aria-pressed="${l.id === currentLang()}" data-f="dil" data-a="${l.id}">${l.name}</button>`).join('')}</div><p class="ay-not">${S.oyunda() ? tx('Oyun kaydedilir ve seçtiğin dilde kaldığı yerden açılır.') : tx('Oyun seçtiğin dilde yeniden açılır.')}</p>`;
     },
+    kontrol() {
+      const t = (ad, L) => `<h4>${ad}</h4><dl class="ay-kon">${L.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+      const dok = t(tx('Dokunmatik ekran'), [[tx('Orduya dokun'), tx('Seçer. Başka orduya dokununca o da eklenir.')], [tx('Orduya iki kez dokun'), tx('Aynı cephedekilerin hepsini seçer.')], [tx('Orduyu sürükle'), tx('Bıraktığın ülkeye, cephe etiketine ya da alttaki cephe kartına gider.')], [tx('Basılı tut'), tx('Ordu, ülke ya da kendi toprağın için hızlı emirleri açar.')], [tx('Basılı tut, sonra sürükle'), tx('Boş yerde alan çizip orduları topluca seçer.')]]);
+      const far = t(tx('Fare ve klavye'), [[tx('Sol tık'), tx('Orduyu seçer. Ctrl ya da Shift ile eklenir.')], [tx('Shift ile sürükle'), tx('Alan çizip topluca seçer.')], [tx('Sağ tık'), tx('Seçili orduları hedefe yollar. Seçim yoksa hızlı emirleri açar.')], [tx('Sağ tuşla sürükle'), tx('Haritayı çevirir.')], ['1–9', tx('Seçilenleri o sıradaki cepheye yollar.')], ['H', tx('Seçilenleri yurda çeker.')], ['Ctrl + A', tx('Bütün orduları seçer.')], ['Esc', tx('Seçimi bırakır.')]]);
+      const fare = matchMedia('(any-pointer:fine)').matches, parmak = matchMedia('(any-pointer:coarse)').matches;
+      return matchMedia('(pointer:fine)').matches ? far + (parmak ? dok : '') : dok + (fare ? far : '');
+    },
     gorunum() {
       return anahtar('gece', '', S.geceMi(), tx('Gece görünümü'), tx('Haritayı gece ışıklarıyla gösterir.'))
         + anahtar('pil', '', S.pil(), tx('Pil tasarrufu'), tx('Çözünürlüğü düşürür ve saniyede 30 kareyi aşmaz. Telefon ısınıyorsa aç.'));
@@ -68,6 +75,7 @@ export function ayarlarKur(S) {
     const od = document.activeElement?.closest?.('#ayIc [data-f]'), iz = od && [od.dataset.f, od.dataset.a ?? ''];
     ic.innerHTML = CIZ[bol]();
     if (iz) [...ic.querySelectorAll('[data-f]')].find(b => b.dataset.f === iz[0] && (b.dataset.a ?? '') === iz[1])?.focus({ preventScroll: true });
+    { const s = sek.querySelector('[aria-selected=true]'); if (s) sek.scrollLeft = s.offsetLeft - (sek.clientWidth - s.offsetWidth) / 2; }
     alt.innerHTML = `${S.oyunda() ? `<button data-f="rehber">${tx('İlk adımlar rehberi')}</button>` : ''}<a href="gizlilik.html">${tx('Gizlilik Politikası')}</a>`;
   }
 
